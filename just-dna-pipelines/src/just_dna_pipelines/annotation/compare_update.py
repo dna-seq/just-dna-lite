@@ -9,6 +9,9 @@ them are then on one version. Samples that already agree are left alone, however
 A module annotated under a bare name, as the retired HuggingFace collection had it (``cancer``), is the installed
 store module of that name (``just_dna_seq__cancer``).
 
+A sample nothing was run on yet is annotated first, with the modules the others have (every installed module when nobody
+has any), so a person added to a cohort is compared without being sent away to run something (Anton, 2026-12-26).
+
 An annotation replaces the sample's previous one, so a sample is redone only when nothing of it would be lost: with a
 module that is no longer installed, it keeps what it has, and the comparison says where versions differ.
 """
@@ -32,11 +35,12 @@ class SampleUpdate(BaseModel):
 
     modules: list[str]
     changes: list[str]
+    first: bool = Field(False, description="Nothing was run on this sample before")
 
 
 class UpdatePlan(BaseModel):
-    """By each sample's place in the comparison. With anyone ``blocked`` nobody is updated: a comparison of new
-    results with old ones is no better than the one there was."""
+    """By each sample's place in the comparison. With anyone ``blocked`` no existing result is updated: a comparison of
+    new results with old ones is no better than the one there was. A ``first`` annotation is due either way."""
 
     updates: dict[int, SampleUpdate] = Field(default_factory=dict)
     blocked: dict[int, str] = Field(default_factory=dict)
@@ -55,22 +59,34 @@ def installed_module(name: str, infos: Mapping[str, ModuleInfo]) -> Optional[str
     return renamed[0] if len(renamed) == 1 else None
 
 
+def has_results(sample_dir: Path) -> bool:
+    """Whether an annotation run of this sample ended with something to compare: it wrote its manifest."""
+    return (sample_dir / "modules" / "manifest.json").is_file()
+
+
 def _run_modules(sample_dir: Path) -> list[ModuleOutputMapping]:
-    path = sample_dir / "modules" / "manifest.json"
-    if not path.is_file():
+    if not has_results(sample_dir):
         return []
+    path = sample_dir / "modules" / "manifest.json"
     return AnnotationManifest.model_validate_json(path.read_text(encoding="utf-8")).modules
 
 
 def plan_updates(sample_dirs: list[Path], infos: Mapping[str, ModuleInfo]) -> UpdatePlan:
-    """Who has to be annotated again before *sample_dirs* are compared; an empty plan when their versions agree."""
+    """Who has to be annotated, for the first time or again, before *sample_dirs* are compared; an empty plan when their versions agree."""
     runs = [_run_modules(d) for d in sample_dirs]
+    plan = UpdatePlan()
+    installed = [now for modules in runs for m in modules if (now := installed_module(m.module, infos)) is not None]
+    wanted = list(dict.fromkeys(installed)) or list(infos)
     seen: dict[str, dict[int, set[tuple[Optional[str], Optional[str]]]]] = {}
     for i, modules in enumerate(runs):
+        if wanted and not has_results(sample_dirs[i]):
+            plan.updates[i] = SampleUpdate(modules=wanted, changes=[], first=True)
+            for name in wanted:    # it will have what is installed now, and the others are held to that
+                version, digest, _ = read_module_provenance(infos[name])
+                seen.setdefault(name, {})[i] = {(version, digest)}
         for m in modules:
             seen.setdefault(installed_module(m.module, infos) or m.module, {}).setdefault(i, set()).add((m.version, m.digest))
     differing = {name for name, per in seen.items() if len(per) > 1 and len(set().union(*per.values())) > 1}
-    plan = UpdatePlan()
     if not differing:
         return plan
 

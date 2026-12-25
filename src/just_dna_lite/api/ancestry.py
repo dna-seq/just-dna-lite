@@ -63,7 +63,7 @@ def get_sample_ancestry(user: str, sample: str) -> SampleAncestry:
 )
 def run_sample_ancestry(user: str, sample: str, body: AncestryStart, response: Response) -> JobView:
     """Run the models for this genome in a worker process; answers at once with the job (kind ``ancestry``).
-    400 for an unknown model, one whose files are not installed, or a sample not prepared yet; 409 for a
+    A file nothing has read yet is read first. 400 for an unknown model or one whose files are not installed; 409 for a
     sample of a species ancestry is not offered for."""
     with ops_errors():
         record = ancestry_ops.start_sample_ancestry(safe_component(user, "user"), safe_component(sample, "sample"), body)
@@ -88,8 +88,8 @@ def get_cohort_ancestry(user: str, cohort_id: str) -> CohortAncestry:
     dependencies=[refuse_when_immutable("Running an ancestry model")],
 )
 def run_cohort_ancestry(user: str, cohort_id: str, body: AncestryStart, response: Response) -> JobView:
-    """One job over every member, each an entry of its own: a member of another species or not prepared yet is
-    skipped with the reason, one that fails says why, and the job is then ``partial``. 409 when no member is of
+    """One job over every member, each an entry of its own: a member of another species, or whose file is not
+    on this machine, is skipped with the reason, a file nothing has read yet is read first, one that fails says why, and the job is then ``partial``. 409 when no member is of
     a species ancestry is offered for."""
     with ops_errors():
         record = ancestry_ops.start_cohort_ancestry(safe_component(user, "user"), cohort_id, body)

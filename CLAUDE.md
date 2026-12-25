@@ -250,7 +250,7 @@ writes a new one holding the last one's metadata with only the given fields repl
 `description`), so neither UI loses what the other wrote; the test reads it back through
 `webui.dagster_reads.file_info_from_metadata`. **A cohort's
 polygenic scores** (`just_dna_pipelines.lite_mcp.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
-of kind `prs` (`lite_mcp.prs_worker`, a Dagster run per member), refusing a member with no normalized parquet (not downloaded or not annotated);
+of kind `prs` (`lite_mcp.prs_worker`, a Dagster run per member), reading first a file nothing has read yet and refusing only a member whose file is not on this machine;
 each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through
 `module_prs.score_ids_cached`, one cache file per score id under `<sample>/prs_scores/` (keyed on the normalized file,
 just-prs and its reference distributions; the ancestry is stored and must match), so a scored id is not scored again
@@ -289,8 +289,8 @@ has a reference distribution (PGS000018 has none today). Older routes:
 member list it becomes; each a listed sample, no repeats), `POST .../cohorts/new` (the replaced cohort becomes
 `previous`) and `POST .../cohorts/restore` (swaps the two). Each cohort may carry a name (`current_name`,
 `previous_name`; `PUT .../cohorts/current/name`, at most 80 characters, or `name` on `.../new`; Anton, 2026-12-21), which travels
-with its members through new and restore and heads the cohort view. A cohort may take samples of any folder. `POST /api/users/{user}/comparisons` checks each sample has
-`modules/` and starts a job of kind `comparison`: `jobs.create_comparison_job` spawns
+with its members through new and restore and heads the cohort view. A cohort may take samples of any folder. `POST /api/users/{user}/comparisons` checks each sample's
+file is on this machine and starts a job of kind `comparison`: `jobs.create_comparison_job` spawns
 `python -m just_dna_pipelines.lite_mcp.compare_worker`, which executes the Dagster job `compare_samples_job` (asset
 `user_comparison_report`, `annotation/compare_assets.py`; partition `user/sampleA+sampleB`, one per group whatever its
 order, in `user_comparisons`; it depends on `user_hf_module_annotations`) into `<user>/comparisons/` and owns
@@ -298,12 +298,43 @@ order, in `user_comparisons`; it depends on `user_hf_module_annotations`) into `
 **A comparison is a Dagster run** (Anton, 2026-12-25: "comparison must be a dagster asset"; the design in
 `docs/MULTI_SAMPLE_REPORT.md` said so and the first worker skipped it): one for all its samples, so its id is the job's
 own `run_id`, set as the run starts, and the runs tab links that run, never Dagster's front page.
+**A new file is read by itself** (Anton, 2026-12-26, five genomes uploaded into a cohort that then said "not read yet"
+and offered nothing: "I do not see anything happening, I even do not see a way to run it"): an upload, a public genome
+downloaded and a Zenodo import each start a job of kind `normalize` (`lite_mcp.reading.read_new_files`,
+`python -m just_dna_pipelines.lite_mcp.normalize_worker`, a run of `normalize_vcf_job` per sample under the sample's
+lock), which is in the heavy queue. A reading that cannot start is logged and never undoes the upload. The species a file
+is uploaded with (`species`, a form field of the upload and a field of the Zenodo import) is saved before the reading,
+which depends on it. `POST /api/users/{user}/readings` {samples} (202) reads files that were here before; 409
+(`reading.Busy`) when all of them are being read already. **Every analysis runs what is missing before it**, in the same
+job: scores, ancestry and relatedness read an unread file first (`dagster_run.read_file_first`, sample status
+`preparing`), and a comparison annotates a person nothing was run on (below). A route refuses only what the app cannot
+do: a file that is not on this machine (`cohort_prs.cannot_run_reason`), another species. A prediction still needs the
+file read, since its variants come from an annotation or a region. Tests: `tests/test_reading_new_files.py`.
+**Normalizing, annotating and comparing stay three steps a person can start one by one** (Anton, 2026-12-26: "should I
+not be able to first get normalization myself before running full cohort? Also, I should be able to add annotations
+before I decide on running the cohort"): *New analysis* lists them in that order (*Normalize the files*, *Choose
+annotation modules*, scores, *Compare everyone*), a cohort's table has each member's normalization state with *Normalize*
+and *Annotate* on the row, and the module picker ticks people as well as modules. The next-step notice offers annotation
+first and comparing second. What an analysis does by itself is only the step missing before it. The page says
+"normalization" beside "reading the file" wherever it names the step.
+**All work going on is said in the page** (Anton, 2026-12-26: "if any work is happening as a user I should be informed
+about it in ui"): `Activity.tsx` in the top bar of every page says how many runs go and wait; its panel names each one,
+its people, what it is doing now (`jobWords.doing`: the job's `step`, the sample's Dagster step, a scoring's progress),
+for how long, its run in Dagster, and what ended or failed since the person last looked. A problem tried again is
+counted once. The same feed (`jobsFeed.ts`, one poll a page: every 3 s while something goes, 15 s otherwise) puts a
+spinner on a cohort's card, the run's name on a sample's row, *Now* on a run's card, and over a cohort or a sample the
+notice of `Reading.tsx`: whose file is being read or waits, which could not be read and why (*Try again*), which nothing
+has read (*Read N files now*), and once all are read the next step with its button. A new kind of job gets its words in
+`jobWords.KIND` and a `step` where its samples' states do not say what it does. A step's failure is told in the app's own
+sentence, without the exception's name (`annotation_runner.failure_reason`; other libraries' errors keep theirs).
 **Module versions are the app's to settle, never the person's** (his rule the same day: "things not working asking for
 user to manually update by default is definately no go"): `lite_mcp.version_settling.settle_versions`, which the worker
 and `pipelines compare-report` both call first, annotates each sample that is behind again with its own modules, as
 installed now, when a module two samples share differs (`annotation/compare_update.plan_updates`; a bare name of the
 retired collection, `cancer`, is the installed `just_dna_seq__cancer`). Each is a Dagster run of its own on that
-sample's entry, and its `note` says what changed. Samples that agree are left alone, however old. Nobody is redone when
+sample's entry, and its `note` says what changed. **A person nothing was run on is annotated first**
+(`compare_update.has_results`: `modules/manifest.json`), with the modules the others have, else with every installed one,
+and the job's `step` says so while it goes; one whose first annotation fails ends the job. Samples that agree are left alone, however old. Nobody is redone when
 one of them cannot be (its genome file is gone, or a module is no longer installed, whose results a new annotation
 would lose): they are compared as they are, the note says why, and the report marks the module. Only an annotation
 that fails ends the job, with that reason. `allow_mismatch` compares the annotations as they are. Never add a refusal
@@ -543,7 +574,7 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   server records the pid in `worker.pid` rather than rewriting it. State lives on disk so a stdio
   server restarted by the next client session can still report on an earlier job.
 - **One queue for heavy jobs** (`lite_mcp.turn`; Anton, 2026-12-25). A job of a kind in `turn.HEAVY_KINDS`
-  (annotation, prs, comparison, prediction, ancestry, kinship, vcf_export, module_build: each reads whole genomes or holds
+  (normalize, annotation, prs, comparison, prediction, ancestry, kinship, vcf_export, module_build: each reads whole genomes or holds
   gigabytes; `download` only waits on the network and is not one) starts when fewer than `JUST_DNA_MAX_HEAVY_JOBS`
   (default 1) heavy jobs are ahead of it: those running, and those recorded earlier that still wait. Until then it stays
   `queued` and its process writes `queue_position` (1 = next) and `queued_behind` (job ids) to `job.json` whenever they
@@ -573,7 +604,8 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   heavy job is a Dagster run: Dagster's concurrency keys would bound only what runs under one daemon. Tests:
   `tests/test_job_queue.py` (real spawned workers whose scorer waits at a gate, `tests/job_queue_worker.py`).
 - **Every heavy job is a Dagster run a person can open** (Anton, 2026-12-25: "comparison must be a dagster asset"; the
-  other kinds the same day). One run per sample, its id on `samples[].run_id`: annotation, `prs` (asset
+  other kinds the same day). One run per sample, its id on `samples[].run_id`: annotation, `normalize` (`user_vcf_normalized`,
+  `normalize_vcf_job`), `prs` (asset
   `user_prs_scores`, `score_prs_job`), `ancestry` (`user_ancestry`, `compute_ancestry_job`), `vcf_export`
   (`user_vcf_exports`, `export_vcf_job`), prediction. One run for the whole job, on the job's own `run_id`: comparison,
   `kinship` (`user_kinship_estimates`, `estimate_kinship_job`; partition `user/sampleA+sampleB` in
@@ -1915,7 +1947,7 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
 Architecture and troubleshooting: [docs/DAGSTER_GUIDE.md](docs/DAGSTER_GUIDE.md); first-run config:
 [docs/CLEAN_SETUP.md](docs/CLEAN_SETUP.md).
 
-Jobs: `normalize_vcf_job` (auto on upload), `annotate_and_report_job` (default: normalize → HF modules
+Jobs: `normalize_vcf_job` (auto on upload, download and Zenodo import, in both UIs), `annotate_and_report_job` (default: normalize → HF modules
 → report), `annotate_all_job` (adds Ensembl DuckDB), `annotate_ensembl_only_job`,
 `predict_variant_effects_job` (prediction models, see "Predictions"), `compare_samples_job` (a report for several
 samples, see "Cohorts"), and `score_prs_job`, `compute_ancestry_job`, `estimate_kinship_job`, `export_vcf_job`,
@@ -2341,10 +2373,10 @@ ends added. `ModelState.stale_reason` is `file` or `model`, and the report words
   (each member as the sample route answers, in member order). A run is a job of kind `ancestry`
   (`jobs.create_ancestry_job`, `python -m just_dna_pipelines.lite_mcp.ancestry_worker`), one entry and one run of
   `compute_ancestry_job` per sample: a
-  member of another species or not prepared is `skipped` with the reason, one that fails says why, a model that
+  member of another species or whose file is not here is `skipped` with the reason, an unread file is read first, one that fails says why, a model that
   gave no answer is named in the entry, and any of these makes the job `partial`. A non-human sample's `GET` is
   200 with `species_refusal` and every model `not_assessed`, showing nothing stored. 400 for an unknown or
-  not-installed model and an unprepared sample, 409 for a run on another species, 403 for any run on the public
+  not-installed model and a sample whose file is not here, 409 for a run on another species, 403 for any run on the public
   demo, which reads the `public` user only. Neither the routes nor the worker name a model: a new registry entry
   is served and run with no change to them.
 - The report has no ancestry section and the MCP server no ancestry tool.
@@ -2417,7 +2449,8 @@ to be and an estimate of relatedness, never a paternity test, and every place th
   /api/users/{user}/cohorts/{cohort_id}/kinship` (`CohortKinship`: the stored pairs as `LabelledPair`, computing
   nothing); `POST` there (202, a job of kind `kinship` run by `python -m just_dna_pipelines.lite_mcp.kinship_worker` as
   one run of `estimate_kinship_job` for the group;
-  400 under two prepared members, 403 in immutable mode). A member not prepared is skipped with its reason; a job
+  400 under two members on this machine, 403 in immutable mode). A file nothing has read yet is read first; a member
+  whose file is not here or cannot be read is left out with its reason; a job
   with a pair not assessed is `partial`.
 - **CLI**: `pipelines kinship pairs SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` (exit 1 when a label
   and the DNA disagree) and `pipelines kinship import-pedigree FILE --user U` (a PLINK `.fam`, `.ped` or `.psam`;

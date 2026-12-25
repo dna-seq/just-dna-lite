@@ -285,14 +285,12 @@ def test_a_run_that_cannot_start_says_why_and_records_no_job(
     assert "superpopulation, fine_population, gnomad_mixture" in unknown.json()["detail"]
     missing = client.post(url, json={"models": ["fine_population"]})
     assert missing.status_code == 400 and "install-artefact fine_population" in missing.json()["detail"]
-    unprepared = client.post("/api/samples/alice/raw/ancestry", json={"models": ["superpopulation"]})
-    assert unprepared.status_code == 400 and "alice/raw" in unprepared.json()["detail"]
     assert client.post("/api/samples/alice/absent/ancestry", json={}).status_code == 404
     assert client.get("/api/samples/alice/absent/ancestry").status_code == 404
     assert client.post(url, json={"models": "superpopulation"}).status_code == 422
     assert job_ids(home) == []
     assert runners.asked == []
-    # A sample not prepared yet reads as not computed, saying so.
+    # A sample whose file nothing has read yet reads as not computed, saying so.
     raw = {m["id"]: m for m in client.get("/api/samples/alice/raw/ancestry").json()["models"]}
     assert (raw["superpopulation"]["status"], raw["superpopulation"]["reason"]) == ("not_computed", results.NOT_PREPARED)
 
@@ -359,22 +357,24 @@ def test_a_cohort_shows_every_member_in_order_and_one_job_runs_them_each_on_its_
     assert started.status_code == 202, started.text
     assert started.json()["kind"] == "ancestry"
     assert [(s["sample_id"], s["status"], s["error"]) for s in started.json()["samples"]] == [
-        ("alice/anna", "queued", None), ("alice/rex", "skipped", why), ("alice/raw", "skipped", results.NOT_PREPARED),
+        ("alice/anna", "queued", None), ("alice/rex", "skipped", why), ("alice/raw", "queued", None),
         ("alice/bad", "queued", None), ("alice/ben", "queued", None)]
     record = jobs.read_job(started.json()["job_id"])
-    assert [Path(d).name for d in record.ancestry.sample_dirs] == ["anna", "bad", "ben"]
-    assert record.ancestry.species == [None, None, None] and len(record.ancestry.declared_builds) == 3
+    assert [Path(d).name for d in record.ancestry.sample_dirs] == ["anna", "raw", "bad", "ben"]
+    assert record.ancestry.species == [None] * 4 and len(record.ancestry.declared_builds) == 4
 
     done = ancestry_worker.run_ancestry(jobs.job_dir(record.job_id))
     assert done.status == "partial"
     assert [(s.sample_id, s.status) for s in done.samples] == [
-        ("alice/anna", "succeeded"), ("alice/rex", "skipped"), ("alice/raw", "skipped"), ("alice/bad", "failed"),
+        ("alice/anna", "succeeded"), ("alice/rex", "skipped"), ("alice/raw", "failed"), ("alice/bad", "failed"),
         ("alice/ben", "succeeded")]
-    assert {s.sample_id: s.error for s in done.samples}["alice/bad"] == "RuntimeError: the file of bad could not be read"
+    errors = {s.sample_id: s.error for s in done.samples}
+    assert errors["alice/bad"] == "RuntimeError: the file of bad could not be read"
+    assert errors["alice/raw"].startswith("Its file could not be read: ")      # a VCF with no sample in it, tried first
     assert [name for name, _, _ in runners.asked] == ["anna", "anna", "bad", "ben", "ben"]  # one failure stops nobody else
 
     # Run again (`lite_mcp.rerun`) asks the same models of the same people, though the cohort has changed since; who
-    # can be run is judged anew: the one not prepared then is prepared now.
+    # can be run is judged anew.
     add_sample(home, "alice", "raw")
     assert client.patch(f"/api/users/alice/cohorts/{cohort}", json={"members": members[:2]}).status_code == 200
     again = client.post(f"/api/jobs/{record.job_id}/again", json={})
@@ -545,6 +545,7 @@ def test_a_cohort_with_nobody_to_run_starts_no_job(client: TestClient, home: Pat
     dogs = client.post("/api/users/alice/cohorts", json={"members": ["alice/rex"]}).json()["cohort_id"]
     assert client.post(f"/api/users/alice/cohorts/{dogs}/ancestry", json={}).status_code == 409
     unready = client.post("/api/users/alice/cohorts", json={"members": ["alice/raw"]}).json()["cohort_id"]
+    (home / "input" / "alice" / "raw.vcf").unlink()                      # listed in the cohort, its file gone
     refused = client.post(f"/api/users/alice/cohorts/{unready}/ancestry", json={})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"]
     assert client.get("/api/users/alice/cohorts/c-00000000/ancestry").status_code == 404

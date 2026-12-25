@@ -37,7 +37,7 @@ def run_ancestry(job_dir: Path, instance: Optional[DagsterInstance] = None) -> J
     ]
     with start_action(action_type="ancestry_worker:run", job_id=record.job_id, models=request.model_ids):
         run_each_sample(record, instance or open_instance(), job=ANCESTRY_JOB, asset=ANCESTRY_ASSET,
-                        run_configs=run_configs)
+                        run_configs=run_configs, read_first=True)
         return end_job(record)
 
 

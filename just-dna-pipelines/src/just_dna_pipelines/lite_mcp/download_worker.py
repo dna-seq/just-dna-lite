@@ -6,7 +6,7 @@ places each in the user's input folder (``resources.resolve_default_sample``: Ze
 (Anton, 2026-12-21: a cohort with a genome not downloaded shows a warning, and clicking it downloads). A genome of
 several hundred megabytes takes minutes, so it never runs in the API process. Like the other workers it owns
 ``job.json`` for its lifetime; each genome is its own entry, so one that fails names its reason and the rest go on
-(the job is then ``partial``).
+(the job is then ``partial``). What was placed is then read by a job of its own (``lite_mcp.reading``), as an upload is.
 """
 
 from __future__ import annotations
@@ -18,8 +18,9 @@ from pathlib import Path
 from eliot import start_action
 
 from just_dna_pipelines.annotation.resources import resolve_default_sample
+from just_dna_pipelines.lite_mcp.reading import read_new_files
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now
-from just_dna_pipelines.lite_mcp.samples import SampleExists, import_zenodo_record
+from just_dna_pipelines.lite_mcp.samples import SampleDetailsChange, SampleExists, import_zenodo_record, write_details
 from just_dna_pipelines.runtime import load_env
 
 
@@ -45,6 +46,8 @@ def run_download(job_dir: Path) -> JobRecord:
             try:
                 if record.download.zenodo_url:
                     sample.sample_id = import_zenodo_record(user, record.download.zenodo_url)
+                    if record.download.species:    # before anything reads the file
+                        write_details(sample.sample_id, SampleDetailsChange(species=record.download.species))
                 else:
                     resolve_default_sample(sample.requested, user_name=user, log=None)
             except SampleExists as exc:
@@ -62,6 +65,10 @@ def run_download(job_dir: Path) -> JobRecord:
                 sample.status = "succeeded"
             sample.finished_at = utc_now()
             save_job(record)
+
+    placed = [s.sample_id for s in record.samples if s.status == "succeeded" and s.sample_id]
+    if placed:
+        read_new_files(user, placed)
 
     outcomes = {s.status for s in record.samples}
     if outcomes == {"succeeded"}:

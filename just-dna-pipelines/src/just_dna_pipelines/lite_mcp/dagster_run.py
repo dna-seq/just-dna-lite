@@ -22,9 +22,16 @@ from typing import Any, Literal, Optional
 from dagster import DagsterEvent, DagsterInstance, DynamicPartitionsDefinition
 from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
+from just_dna_pipelines.annotation.annotation_runner import (
+    ensure_dagster_home,
+    failure_reason,
+    normalize_config,
+    sample_run_lock,
+)
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.definitions import defs
+from just_dna_pipelines.annotation.normalization import NORMALIZED_PARQUET_NAME
+from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.run_progress import (
     SHORTFALL_KEY,
     ProgressListener,
@@ -32,6 +39,12 @@ from just_dna_pipelines.annotation.run_progress import (
     listen_to_progress,
 )
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, SampleRun, cancel_marker, job_dir_of, save_job, utc_now
+from just_dna_pipelines.lite_mcp.worker import SampleResolutionError, resolve_sample
+
+
+#: Reading a file: the first step of every analysis, and a job of its own after an upload.
+NORMALIZE_JOB = "normalize_vcf_job"
+NORMALIZE_ASSET = "user_vcf_normalized"
 
 
 class RunOutcome(BaseModel):
@@ -49,16 +62,14 @@ def open_instance() -> DagsterInstance:
 
 
 def failure_words(event: DagsterEvent) -> str:
-    """What the step itself raised, under Dagster's wrapper: the description of a `Failure`, else
-    ``ClassName: message``."""
+    """What the step itself raised, under Dagster's wrapper: the description of a `Failure`, else the exception's words
+    (``annotation_runner.failure_reason``)."""
     data = event.step_failure_data
     if data.user_failure_data is not None and data.user_failure_data.description:
         return data.user_failure_data.description
     if data.error is None:
         return f"{event.step_key} failed without an error"
-    raised = data.error.cause or data.error
-    name, separator, message = raised.message.strip().partition(": ")
-    return f"{name.rpartition('.')[2]}{separator}{message}"
+    return failure_reason(data.error)
 
 
 def execute_run(record: Optional[JobRecord], instance: DagsterInstance, *, job: str, asset: str,
@@ -89,18 +100,72 @@ def execute_run(record: Optional[JobRecord], instance: DagsterInstance, *, job: 
     return RunOutcome(run_id=run_id, status="failed", error="; ".join(failures) or "run failed without a step failure event")
 
 
+def is_read(sample_id: str) -> bool:
+    """Whether the sample's file has been read: its normalized parquet, which every analysis works on, is there."""
+    return (get_user_output_dir() / sample_id / NORMALIZED_PARQUET_NAME).is_file()
+
+
+def read_file(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -> RunOutcome:
+    """Read the sample's file (``normalize_vcf_job``) under the run id on its entry. It holds the sample's lock, as an
+    annotation does, so the two never write one sample at the same time."""
+    sample_id = sample.sample_id or sample.requested
+    try:
+        vcf, _, details = resolve_sample(sample_id, record.request.user)
+    except SampleResolutionError:
+        return RunOutcome(run_id=None, status="failed", error="its genome file is not on this machine")
+    with sample_run_lock(get_user_output_dir() / sample_id):
+        return execute_run(record, instance, job=NORMALIZE_JOB, asset=NORMALIZE_ASSET, partitions=user_vcf_partitions,
+                           partition_key=sample_id, run_id=sample.run_id or str(uuid.uuid4()),
+                           run_config={"ops": {NORMALIZE_ASSET: normalize_config(vcf, details.get("sex"))}})
+
+
+def read_file_first(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -> Optional[RunOutcome]:
+    """Read the sample's file when nothing has read it yet, so an analysis started right after an upload runs instead of
+    sending the person away to "annotate it first" (Anton, 2026-12-26). A run of its own, on the entry while it goes.
+    None when the file is read by now; else how the reading ended, which is how the sample's work ends."""
+    if is_read(sample.sample_id or sample.requested):
+        return None
+    sample.status, sample.run_id, sample.note = "preparing", str(uuid.uuid4()), "Its file had not been read yet: it was read first."
+    save_job(record)
+    outcome = read_file(record, sample, instance)
+    if outcome.status == "succeeded":
+        return None
+    sample.note = None
+    return outcome.model_copy(update={"error": f"Its file could not be read: {outcome.error}"} if outcome.error else {})
+
+
 def run_each_sample(record: JobRecord, instance: DagsterInstance, *, job: str, asset: str,
                     run_configs: Sequence[dict[str, Any]],
-                    listener: Optional[Callable[[SampleRun], ProgressListener]] = None) -> None:
-    """One run per sample the job works on, in order, recording each state change in ``job.json``. *run_configs* has
-    one entry per sample that is not ``skipped``: a member skipped when the job was made keeps its entry and reason.
-    One person's failure does not stop the others. *listener* gives what hears a sample's progress. The job's own
-    outcome is set on *record* and saved by :func:`end_job`, which the caller calls once the record is complete."""
+                    listener: Optional[Callable[[SampleRun], ProgressListener]] = None,
+                    read_first: bool = False) -> None:
+    """One run of *job* per sample the job works on, in order. *run_configs* has one entry per sample that is not
+    ``skipped``. *listener* gives what hears a sample's progress. With *read_first* a sample whose file nothing has read
+    yet is read before its run (:func:`read_file_first`)."""
+    samples = [s for s in record.samples if s.status != "skipped"]
+    configs = {id(s): config for s, config in zip(samples, run_configs, strict=True)}
+
+    def work(sample: SampleRun) -> RunOutcome:
+        if read_first and (unread := read_file_first(record, sample, instance)) is not None:
+            return unread
+        sample.status, sample.run_id = "running", str(uuid.uuid4())
+        save_job(record)
+        with listen_to_progress(listener(sample)) if listener is not None else nullcontext():
+            return execute_run(record, instance, job=job, asset=asset, partitions=user_vcf_partitions,
+                               partition_key=sample.sample_id or sample.requested, run_config=configs[id(sample)],
+                               run_id=sample.run_id)
+
+    work_through(record, work)
+
+
+def work_through(record: JobRecord, work: Callable[[SampleRun], RunOutcome]) -> None:
+    """Do *work* for each sample in order, recording each state change in ``job.json``: a member skipped when the job
+    was made keeps its entry and reason, and one person's failure does not stop the others. The job's own outcome is set
+    on *record* and saved by :func:`end_job`, which the caller calls once the record is complete."""
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)
     samples = [s for s in record.samples if s.status != "skipped"]
-    for sample, run_config in zip(samples, run_configs, strict=True):
+    for sample in samples:
         if cancel_marker(job_dir_of(record)).exists():
             sample.status = "canceled"
             continue
@@ -108,10 +173,7 @@ def run_each_sample(record: JobRecord, instance: DagsterInstance, *, job: str, a
         sample.started_at = utc_now()
         sample.run_id = str(uuid.uuid4())
         save_job(record)
-        with listen_to_progress(listener(sample)) if listener is not None else nullcontext():
-            outcome = execute_run(record, instance, job=job, asset=asset, partitions=user_vcf_partitions,
-                                  partition_key=sample.sample_id or sample.requested, run_config=run_config,
-                                  run_id=sample.run_id)
+        outcome = work(sample)
         # A run that did its work but not all of it says what is missing, and the entry carries it.
         sample.run_id, sample.status = outcome.run_id, outcome.status
         sample.error = outcome.error or outcome.metadata.get(SHORTFALL_KEY)

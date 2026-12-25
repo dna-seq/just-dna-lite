@@ -143,6 +143,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/users/{user}/downloads"),
     ("POST", "/api/users/{user}/zenodo-imports"),
     ("POST", "/api/users/{user}/samples"),
+    ("POST", "/api/users/{user}/readings"),
     ("DELETE", "/api/samples/{user}/{sample}"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
@@ -198,6 +199,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (tmp_path / folder).mkdir()
         monkeypatch.setenv(name, str(tmp_path / folder))
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
+    monkeypatch.setattr(jobs, "create_normalize_job", jobs.new_normalize_job)   # an upload records its reading; nothing is spawned
     return tmp_path
 
 
@@ -605,6 +607,7 @@ def annotated(home: Path, user: str, sample: str) -> Path:
     add_sample(home, user, f"{sample}.vcf")
     folder = home / "output" / user / sample
     (folder / "modules").mkdir(parents=True, exist_ok=True)
+    _annotated_with(folder)
     return folder
 
 
@@ -1319,12 +1322,16 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     assert alone.status_code == 202, alone.text
     assert prs_worker.run_prs(jobs.job_dir(alone.json()["job_id"])).status == "succeeded"
     assert "PGS000011" in {r["pgs_id"] for r in client.get("/api/samples/alice/s1/prs").json()["scores"]}
-    assert client.post("/api/samples/alice/raw/prs", json={"pgs_ids": ["PGS000011"]}).status_code == 400
 
+    # A member whose file nothing has read yet is scored too, its file read first; one not on this machine is refused.
     with_raw = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/raw"]}).json()
+    scoring = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
+    assert [(s["sample_id"], s["status"]) for s in scoring.json()["samples"]] == [("alice/s1", "queued"), ("alice/raw", "queued")]
+    assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
+    for vcf in (home / "input" / "alice").glob("raw.vcf*"):
+        vcf.unlink()
     refused = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"]
-    assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
 
 
 def _distributions(pgs_ids: list[str]) -> pl.DataFrame:
@@ -1635,12 +1642,12 @@ def test_a_user_that_is_not_one_path_component_is_refused(client: TestClient, ho
     assert not any(home.rglob("cohorts.json"))
 
 
-def test_a_comparison_of_samples_not_annotated_starts_no_job(client: TestClient, home: Path) -> None:
+def test_a_comparison_that_cannot_be_made_starts_no_job(client: TestClient, home: Path) -> None:
     annotated(home, "alice", "s1")
     add_sample(home, "alice", "s2.vcf")                       # listed, never annotated
     cases = [
-        ({"samples": ["alice/s1", "alice/s2"]}, "alice/s2 has no annotations"),
-        ({"samples": ["alice/s1", "nobody/ghost"]}, "nobody/ghost has no annotations"),
+        ({"samples": ["alice/s1", "alice/s2"], "allow_mismatch": True}, "alice/s2 has no annotations"),   # as they are
+        ({"samples": ["alice/s1", "nobody/ghost"]}, "nobody/ghost has no annotations to compare, and its file is not on"),
         ({"samples": ["alice/s1", "alice/s1"]}, "more than once"),
         ({"samples": ["alice/s1", "alice"]}, "is not a sample id"),
         ({"samples": ["alice/s1", "alice/.."]}, "not a valid sample"),
@@ -1749,6 +1756,7 @@ def annotator(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, li
     def run(request: AnnotationRequest, instance: DagsterInstance, defs: object, run_id: str) -> AnnotationOutcome:
         ran.append((request.partition_key, request.modules))
         folder = home / "output" / request.partition_key
+        (folder / "modules").mkdir(parents=True, exist_ok=True)
         _annotated_with(folder, **{m: version_settling.MODULE_INFOS[m].manifest_version for m in request.modules})
         return AnnotationOutcome(run_id=run_id, success=True, job_name="j", partition_key=request.partition_key,
                                  normalized_reused=True, sample_output_dir=str(folder),
@@ -1830,6 +1838,59 @@ def test_versions_that_cannot_be_settled_are_marked_in_the_report_and_never_an_e
     assert (said in done.samples[0].note) if said else done.samples[0].note is None
 
 
+@pytest.mark.parametrize(("others", "wanted"), [
+    ({"m": "1.0.0", "other": "3.1.0"}, ["m", "other"]),            # the modules the other person has, as installed now
+    (None, ["m", "other", "third"]),                                # nobody has any: every installed module
+])
+def test_a_person_nothing_was_run_on_is_annotated_first_and_then_compared(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]],
+    others: dict[str, str] | None, wanted: list[str]
+) -> None:
+    """Anton, 2026-12-26: five genomes were added to a cohort, and *Compare everyone* was switched off until each had
+    been annotated by hand."""
+    monkeypatch.setattr(jobs, "create_comparison_job", jobs.new_comparison_job)
+    _installed(monkeypatch, m="1.1.0", other="3.1.0", third="1.0.0")
+    if others is None:
+        add_sample(home, "alice", "s1.vcf")
+    else:
+        _annotated_with(annotated(home, "alice", "s1"), **others)
+    add_sample(home, "alice", "new.vcf")
+    started = client.post("/api/users/alice/comparisons", json={"samples": ["alice/s1", "alice/new"], "labels": ["Anton", "Mum"]})
+    assert started.status_code == 202, started.text
+    done = compare_worker.run_comparison(jobs.job_dir(started.json()["job_id"]), DagsterInstance.ephemeral())
+    assert (done.status, done.error) == ("succeeded", None)
+    # The other one is behind on `m`, so both end on the version installed now.
+    assert sorted(annotator) == [("alice/new", wanted), ("alice/s1", wanted)]
+    assert done.samples[1].note.startswith("Nothing had been run on this sample yet") and done.samples[1].run_id
+    assert client.get("/api/users/alice/comparisons").json()[0]["versions_differ"] == {}
+
+
+def test_a_first_annotation_is_made_although_another_sample_cannot_be_brought_up_to_date(
+    home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]]
+) -> None:
+    """The one behind would lose the results of a module no longer installed, so it stays; the new person still needs
+    results, or there is nothing to compare. One whose file is gone ends the comparison, saying so."""
+    _installed(monkeypatch, m="1.1.0")
+    dirs = [annotated(home, "alice", "s1"), home / "output" / "alice" / "new"]
+    _annotated_with(dirs[0], m="1.0.0", gone="1.0.0")
+    add_sample(home, "alice", "new.vcf")
+
+    def compare() -> jobs.JobRecord:
+        record = jobs.new_comparison_job(["alice/s1", "alice/new"], jobs.ComparisonRequest(
+            sample_dirs=[str(d) for d in dirs], labels=["Anton", "Mum"], out_dir=str(cohorts.comparisons_dir("alice")), user="alice"))
+        return compare_worker.run_comparison(jobs.job_dir(record.job_id), DagsterInstance.ephemeral())
+
+    done = compare()
+    assert done.status == "succeeded" and annotator == [("alice/new", ["m"])]
+    assert "gone is no longer installed" in done.samples[0].note
+
+    (dirs[1] / "modules" / "manifest.json").unlink()
+    (home / "input" / "alice" / "new.vcf").unlink()
+    refused = compare()
+    assert refused.status == "failed" and annotator == [("alice/new", ["m"])]
+    assert refused.error == "Mum could not be annotated with the installed modules: its genome file is no longer on this machine"
+
+
 def _no_file(*args: object, **kw: object) -> None:
     raise SampleResolutionError("not a listed sample id")
 
@@ -1843,7 +1904,7 @@ def test_an_annotation_that_fails_ends_the_comparison_with_its_reason(
         update={"success": False, "error": "the file is cut short"}))
     done = _compared(home, {"m": "1.0.0"}, {"m": "1.1.0"})
     assert done.status == "failed" and done.output_path is None and done.run_id is None
-    assert done.error == "Anton could not be annotated again with the installed modules: the file is cut short"
+    assert done.error == "Anton could not be annotated with the installed modules: the file is cut short"
 
 
 def test_the_comparison_asset_run_from_dagster_itself_marks_the_versions_that_differ(
@@ -3464,9 +3525,10 @@ def test_a_cohort_with_a_member_of_another_species_scores_and_shows_its_human_me
     assert after["PGS000018"]["alice/ben"]["percentile"] == 61.0 and after["PGS000018"]["alice/rex"]["reason"] == why
     # The MCP says the same.
     assert _mcp("get_cohort_scores", {"user": "alice", "cohort_id": cohort})["not_for_species"] == {"alice/rex": why}
-    # A member not prepared is still refused by name, and a cohort of people alone has nobody skipped.
+    # A member whose file is gone is still refused by name, and a cohort of people alone has nobody skipped.
     add_sample(home, "alice", "raw.vcf")
     with_raw = client.post("/api/users/alice/cohorts", json={"members": ["alice/rex", "alice/raw"]}).json()["cohort_id"]
+    (home / "input" / "alice" / "raw.vcf").unlink()
     refused = client.post(f"/api/users/alice/cohorts/{with_raw}/prs", json={"pgs_ids": ["PGS000018"]})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"] and "alice/rex" not in refused.json()["detail"]
     set_species(client, "alice/rex", "Homo sapiens")

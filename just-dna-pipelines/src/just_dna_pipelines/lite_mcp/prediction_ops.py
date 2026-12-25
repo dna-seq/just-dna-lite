@@ -114,7 +114,7 @@ def start_prediction(user: str, sample: str, body: PredictionStart) -> JobRecord
     if refused:
         raise Invalid(refused)
     if not (sample_dir / NORMALIZED_PARQUET).is_file():
-        raise Invalid(f"{info.sample_id} is not prepared yet: annotate it once (or wait for its normalization) first")
+        raise Invalid(f"The file of {info.sample_id} has not been read yet: a prediction can start once the app has read it")
     region: str | None = None
     if body.variant_set == VARIANT_SET_REGION:
         region = (body.region or "").strip()

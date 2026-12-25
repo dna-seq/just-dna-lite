@@ -235,7 +235,7 @@ def _refuse_on_demo(action: str) -> None:
 
 class JobView(BaseModel):
     job_id: str
-    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `prediction` (a prediction model's report for one sample), `vcf_export` (a sample's results as VCF files) or `module_build` (an uploaded module spec, compiled and registered)")
+    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `normalize` (reading files that arrived, the step before every analysis), `prediction` (a prediction model's report for one sample), `vcf_export` (a sample's results as VCF files) or `module_build` (an uploaded module spec, compiled and registered)")
     status: str
     created_at: str
     started_at: Optional[str]
@@ -254,6 +254,9 @@ class JobView(BaseModel):
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, a built module's directory, or a VCF export's "
                           "folder, once written")
+    step: Optional[str] = Field(
+        None, description="What the job is doing now, in words, where the samples' states do not say it (a comparison's "
+                          "steps); null once it ends")
     queue_position: Optional[int] = Field(
         None, description="Set while the job is `queued` behind other heavy jobs (at most JUST_DNA_MAX_HEAVY_JOBS, "
                           "default 1, run at once): 1 when it is the next to start. Null once it runs or ends, and "
@@ -337,6 +340,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
         error=record.error,
         log_path=record.log_path,
         log_tail=_tail(Path(record.log_path), log_lines),
+        step=record.step if record.status == "running" else None,
         dagster_ui=resolve_dagster_web_public_url(),
         run_id=record.run_id,
         output_path=record.output_path,
@@ -1004,13 +1008,13 @@ def get_score_chart(
 @mcp.tool(annotations={"openWorldHint": False})
 def start_comparison(
     user: Annotated[str, Field(description="The user whose comparisons folder receives the report")],
-    samples: Annotated[list[str], Field(description="Two or more sample_ids, each annotated already", min_length=2)],
+    samples: Annotated[list[str], Field(description="Two or more sample_ids; one nothing was run on yet is annotated first", min_length=2)],
     labels: Annotated[Optional[list[str]], Field(description="A name per sample, in order; default: each sample's name")] = None,
     allow_mismatch: Annotated[bool, Field(description="Compare the annotations as they are, even where module versions differ, saying so in the report")] = False,
 ) -> JobView:
     """Write one report comparing several genomes, position by position, in a worker process; returns the job at
-    once. When a module's version differs between them, the outdated genomes are annotated again with the modules
-    installed now before the comparison (each sample's `note` says so), unless allow_mismatch."""
+    once. A genome nothing was run on yet is annotated first, with the modules the others have. When a module's version
+    differs between them, the outdated genomes are annotated again with the modules installed now before the comparison (each sample's `note` says so), unless allow_mismatch."""
     _refuse_on_demo('Starting a comparison')
     with _ops():
         return _view(cohort_ops.start_comparison(user, samples, labels, allow_mismatch))

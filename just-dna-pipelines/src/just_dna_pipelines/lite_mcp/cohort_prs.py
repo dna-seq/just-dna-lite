@@ -35,7 +35,9 @@ from just_dna_pipelines.annotation.module_prs import (
     SUPERPOPULATIONS,
     cached_score,
 )
-from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.ancestry.results import NOT_PREPARED
+from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir
+from just_dna_pipelines.input_formats import sample_file_for
 from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME
 
 
@@ -94,10 +96,17 @@ def sample_dir(sample_id: str) -> Path:
 
 
 def not_ready_reason(sample_id: str) -> Optional[str]:
-    """Why the member cannot be scored yet, or None when its normalized file is there."""
-    if (sample_dir(sample_id) / NORMALIZED_PARQUET_NAME).exists():
+    """Why the member has no result to show yet, or None when its file has been read (normalized)."""
+    return None if (sample_dir(sample_id) / NORMALIZED_PARQUET_NAME).exists() else NOT_PREPARED
+
+
+def cannot_run_reason(sample_id: str) -> Optional[str]:
+    """Why no analysis can be started for the member, or None. A file on this machine that nothing has read yet is no
+    reason: the job reads it first (`dagster_run.read_file_first`)."""
+    user, _, sample = sample_id.partition("/")
+    if not_ready_reason(sample_id) is None or sample_file_for(get_user_input_dir() / user, sample) is not None:
         return None
-    return "not prepared yet: annotate it first (download it first if the cohort lists it as not downloaded)"
+    return "its file is not on this machine: download it first"
 
 
 def _checkpoint_rows(folder: Path) -> dict[str, dict]:

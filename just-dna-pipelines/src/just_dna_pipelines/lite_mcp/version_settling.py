@@ -1,4 +1,5 @@
-"""Bringing the samples of a comparison to one version of every module, before they are compared.
+"""Bringing the samples of a comparison to one version of every module, before they are compared, and annotating the
+ones nothing was run on yet.
 
 ``annotation.compare_update`` decides who is behind; this runs those annotations, each a Dagster run of its own. The
 comparison worker and ``pipelines compare-report`` both start here, so neither ever asks a person to update by hand
@@ -50,15 +51,21 @@ def settle_versions(sample_ids: Sequence[Optional[str]], sample_dirs: Sequence[P
             blocked[i] = "its genome file is no longer on this machine"
 
     settled: dict[int, Settled] = {}
+    for i, reason in blocked.items():
+        first = i in plan.updates and plan.updates[i].first
+        settled[i] = Settled(note=(f"Nothing was run on this sample, and it cannot be annotated now: {reason}." if first else
+                                   f"Module versions differ and this sample was compared as it is: {reason}."),
+                             error=reason if first else None)
+        on_change(i, settled[i])
+        if first:
+            return settled                             # there is nothing of this person to compare
     if blocked:
-        for i, reason in blocked.items():
-            settled[i] = Settled(note=f"Module versions differ and this sample was compared as it is: {reason}.")
-            on_change(i, settled[i])
-        return settled
+        requests = {i: request for i, request in requests.items() if plan.updates[i].first}
 
     for i, request in requests.items():
         changes = plan.updates[i].changes
         entry = settled[i] = Settled(run_id=str(uuid.uuid4()), note=(
+            "Nothing had been run on this sample yet: it was annotated first." if plan.updates[i].first else
             "Annotated again with the installed modules first, so that everyone is compared on the same versions"
             + (f" ({', '.join(changes)})" if changes else "") + "."))
         on_change(i, entry)

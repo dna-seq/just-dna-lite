@@ -42,7 +42,7 @@ def run_prs(job_dir: Path, instance: Optional[DagsterInstance] = None) -> JobRec
 
     with start_action(action_type="prs_worker:run", job_id=record.job_id, pgs_ids=request.pgs_ids):
         run_each_sample(record, instance or open_instance(), job=PRS_JOB, asset=PRS_ASSET, listener=progress_of,
-                        run_configs=[prs_run_config(request.pgs_ids, folder) for folder in request.sample_dirs])
+                        run_configs=[prs_run_config(request.pgs_ids, folder) for folder in request.sample_dirs], read_first=True)
         return end_job(record)
 
 

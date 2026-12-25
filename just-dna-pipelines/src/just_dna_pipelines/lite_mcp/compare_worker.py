@@ -8,7 +8,7 @@ It builds each member's report view model with Polars, minutes on real genomes, 
 started it (the API or the MCP server). It waits its turn like every heavy job (``lite_mcp.turn``) and owns
 ``job.json`` from start to end.
 
-Members annotated with different versions of a module are brought to the installed ones first
+A member nothing was run on yet is annotated first. Members annotated with different versions of a module are brought to the installed ones first
 (``lite_mcp.version_settling``): each outdated one is annotated again in this process, a Dagster run of its own on its
 sample's entry. A difference that cannot be settled that way (the genome's file or a module is gone) never fails the
 job: the members are compared as they are, the entry's ``note`` says why, and the page marks the module.
@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from dagster import DagsterEvent, DagsterInstance
+from dagster import DagsterInstance
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.compare_assets import (
@@ -33,17 +33,10 @@ from just_dna_pipelines.annotation.compare_assets import (
     user_comparison_partitions,
 )
 from just_dna_pipelines.annotation.definitions import defs
+from just_dna_pipelines.lite_mcp.dagster_run import failure_words
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.lite_mcp.version_settling import Settled, settle_versions
 from just_dna_pipelines.runtime import load_env
-
-
-def _failure_words(event: DagsterEvent) -> str:
-    """What the asset itself raised, under Dagster's wrapper."""
-    error = event.step_failure_data.error
-    while error is not None and error.cause is not None:
-        error = error.cause
-    return error.message.strip() if error is not None else f"{event.step_key} failed without an error"
 
 
 def update_samples(record: JobRecord, instance: DagsterInstance) -> Optional[str]:
@@ -51,13 +44,14 @@ def update_samples(record: JobRecord, instance: DagsterInstance) -> Optional[str
     comparison cannot go on (an annotation that failed), else None."""
     def note(i: int, entry: Settled) -> None:
         sample = record.samples[i]
+        record.step = f"Annotating {record.comparison.labels[i]} first"
         sample.note, sample.run_id, sample.error = entry.note, entry.run_id, entry.error
         save_job(record)
 
     request = record.comparison
     settled = settle_versions([s.sample_id or s.requested for s in record.samples],
                               [Path(d) for d in request.sample_dirs], request.user, instance, note)
-    failed = [f"{request.labels[i]} could not be annotated again with the installed modules: {entry.error}"
+    failed = [f"{request.labels[i]} could not be annotated with the installed modules: {entry.error}"
               for i, entry in settled.items() if entry.error]
     return failed[0] if failed else None
 
@@ -101,6 +95,7 @@ def _compare(record: JobRecord, instance: DagsterInstance) -> None:
     still differs is marked in its section of the page, never an error."""
     request = record.comparison
     record.run_id = str(uuid.uuid4())
+    record.step = f"Writing the report of {len(request.labels)} people"
     save_job(record)
     partition_key = comparison_partition_key(request.user, [s.sample_id or s.requested for s in record.samples])
     try:
@@ -125,7 +120,7 @@ def _compare(record: JobRecord, instance: DagsterInstance) -> None:
             record.status = "succeeded"
             record.output_path = str(metadata["report_path"].value)
         else:
-            failures = [_failure_words(event) for event in result.all_events if event.is_step_failure]
+            failures = [failure_words(event) for event in result.all_events if event.is_step_failure]
             record.status = "failed"
             record.error = "; ".join(failures) or "run failed without a step failure event"
 

@@ -25,11 +25,12 @@ from just_dna_pipelines.kinship_cli import app as kinship_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
+from just_dna_pipelines.lite_mcp.cohort_prs import cannot_run_reason
 from just_dna_pipelines.lite_mcp.samples import sample_id_of
 from just_dna_pipelines.module_store import install_default_modules
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.compare_report import write_comparison
-from just_dna_pipelines.annotation.compare_update import plan_updates
+from just_dna_pipelines.annotation.compare_update import has_results, plan_updates
 from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
@@ -142,7 +143,7 @@ def _settle_versions(samples: list[Path], labels: list[str]) -> None:
 
     def say(i: int, entry: Settled) -> None:
         if entry.error:
-            console.print(f"[red]{labels[i]} could not be annotated again:[/red] {entry.error}")
+            console.print(f"[red]{labels[i]} could not be annotated:[/red] {entry.error}")
         else:
             console.print(f"[bold]{labels[i]}[/bold]: {entry.note}")
 
@@ -162,15 +163,19 @@ def compare_report_command(
 ) -> None:
     """One report for several people (RM20): each person's rows of every shared module, joined by position.
 
-    Where a module's version differs between them, the outdated samples are annotated again with the installed modules
+    A sample nothing was run on yet is annotated first. Where a module's version differs between them, the outdated samples are annotated again with the installed modules
     first (each a Dagster run, minutes a genome), unless --allow-mismatch.
     """
     labels = list(label) if label else [s.name.split(".")[0] for s in samples]
     target = out_dir or samples[0].parent / "comparisons"
-    # A person whose run failed left no results: the page used to come out nearly empty, with exit 0 (2026-12-25).
-    without = [str(s) for s in samples if not (s / "modules" / "manifest.json").is_file()]
+    # A person without results gave a nearly empty page with exit 0 (2026-12-25). One of this app's samples is annotated
+    # first; for a folder elsewhere there is no genome file to do it from.
+    without = [str(s) for s in samples if not has_results(s)
+               and (allow_mismatch or sample_id_of(s) is None or cannot_run_reason(sample_id_of(s)) is not None)]
     if without:
-        console.print(f"[red]No annotation results in:[/red] {', '.join(without)}. Annotate these samples first.")
+        console.print(f"[red]No annotation results in:[/red] {', '.join(without)}, and no genome file on this machine to "
+                      "annotate them from." if not allow_mismatch else
+                      f"[red]No annotation results in:[/red] {', '.join(without)}. Without --allow-mismatch they are annotated first.")
         raise typer.Exit(1)
     try:
         pgs_ids = normalize_pgs_ids(pgs or [])

@@ -303,7 +303,7 @@ def test_a_prediction_needs_a_prepared_listed_sample_and_a_cap_in_range(client: 
     out = add_prepared_sample(home, "alice", "s1")
     (out / "user_vcf_normalized.parquet").unlink()
     response = client.post("/api/samples/alice/s1/predictions", json={})
-    assert response.status_code == 400 and "not prepared" in response.json()["detail"]
+    assert response.status_code == 400 and "has not been read yet" in response.json()["detail"]
     for cap in (0, 201):
         assert client.post("/api/samples/alice/s1/predictions", json={"max_variants": cap}).status_code == 422
     assert client.post("/api/samples/alice/..%2Fx/predictions", json={}).status_code in (400, 404)

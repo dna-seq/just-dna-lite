@@ -33,6 +33,7 @@ from just_dna_pipelines.module_compiler import CompilationResult
 
 import dagster_job_worker
 from test_api_kinship import PEOPLE
+from tiny_vcf import write_vcf
 
 WORKER_MODULE = "dagster_job_worker"
 TESTS_DIR = Path(__file__).resolve().parent
@@ -105,6 +106,12 @@ def _build_job(home: Path) -> jobs.JobRecord:
     return jobs.new_module_build_job("hfe_compound_het", staged)
 
 
+def _normalize_job(home: Path) -> jobs.JobRecord:
+    for name in ("dad", "kid"):
+        write_vcf(home, "alice", name)
+    return jobs.new_normalize_job("alice", ["alice/dad", "alice/kid"])
+
+
 #: Per kind: the job, its Dagster job and asset, the partition of each run (in order), whether the runs are the
 #: samples' own or the job's, how the job ends, and a file the work leaves.
 KINDS: dict[str, tuple[Callable[[Path], jobs.JobRecord], str, str, list[str], str, str, str]] = {
@@ -118,6 +125,8 @@ KINDS: dict[str, tuple[Callable[[Path], jobs.JobRecord], str, str, list[str], st
                    "output/alice/dad/vcf_exports/all_annotations.vcf.gz"),
     "module_build": (_build_job, "build_module_job", "registered_custom_module", ["hfe_compound_het"], "job", "succeeded",
                      "output/registered_modules/hfe_compound_het/manifest.json"),
+    "normalize": (_normalize_job, "normalize_vcf_job", "user_vcf_normalized", ["alice/dad", "alice/kid"], "samples",
+                  "succeeded", "output/alice/kid/user_vcf_normalized.parquet"),
 }
 
 

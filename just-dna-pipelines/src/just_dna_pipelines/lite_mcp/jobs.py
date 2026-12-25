@@ -1,4 +1,4 @@
-"""Background jobs (annotations, comparisons, downloads, scores, predictions, module builds) that outlive the
+"""Background jobs (file readings, annotations, comparisons, downloads, scores, predictions, module builds) that outlive the
 session that started them.
 
 A job is a directory under ``data/interim/lite_mcp/jobs/{job_id}/`` holding ``job.json`` and the
@@ -61,7 +61,9 @@ KINSHIP_WORKER_MODULE = "just_dna_pipelines.lite_mcp.kinship_worker"
 PREDICTION_WORKER_MODULE = "just_dna_pipelines.lite_mcp.predict_worker"
 MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
 VCF_EXPORT_WORKER_MODULE = "just_dna_pipelines.lite_mcp.vcf_export_worker"
-JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship"]
+NORMALIZE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.normalize_worker"
+JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship",
+                  "normalize"]
 
 
 class Progress(BaseModel):
@@ -121,6 +123,7 @@ class DownloadRequest(BaseModel):
     aliases: list[str] = Field(default_factory=list,
                                description="One alias per genome (resources.default_sample_aliases)")
     zenodo_url: Optional[str] = Field(None, description="https://zenodo.org/records/<id>: import its VCF")
+    species: str = Field("", description="A Zenodo import's species, saved on the sample before its file is read")
 
     @model_validator(mode="after")
     def _one_source(self) -> "DownloadRequest":
@@ -215,6 +218,9 @@ class JobRecord(BaseModel):
     prediction: Optional[PredictionRequest] = Field(None, description="Set on a prediction job")
     module_build: Optional[ModuleBuildRequest] = Field(None, description="Set on a module build job")
     vcf_export: Optional[VcfExportRequest] = Field(None, description="Set on a VCF export job")
+    step: Optional[str] = Field(
+        None, description="What the worker is doing now, in words for the person waiting, where the samples' own states "
+                          "do not say it: a comparison annotating somebody first, or writing the report")
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, a built module's directory, or a VCF export's "
                           "folder, once written")
@@ -421,11 +427,11 @@ def create_download_job(sample_ids: list[str], download: DownloadRequest) -> Job
     return _spawn_worker(new_download_job(sample_ids, download), DOWNLOAD_WORKER_MODULE)
 
 
-def new_zenodo_import_job(user: str, record_url: str) -> JobRecord:
+def new_zenodo_import_job(user: str, record_url: str, species: str = "") -> JobRecord:
     """Record a download job importing one Zenodo record's VCF, without starting it. Its one entry is requested as the
     record's address; the sample id is set by the worker once the record says which file it holds."""
     job_id, directory = _new_job_dir()
-    download = DownloadRequest(user=user, zenodo_url=record_url)
+    download = DownloadRequest(user=user, zenodo_url=record_url, species=species)
     record = JobRecord(
         job_id=job_id,
         kind="download",
@@ -439,9 +445,9 @@ def new_zenodo_import_job(user: str, record_url: str) -> JobRecord:
     return record
 
 
-def create_zenodo_import_job(user: str, record_url: str) -> JobRecord:
+def create_zenodo_import_job(user: str, record_url: str, species: str = "") -> JobRecord:
     """Record a Zenodo import and start its worker (``lite_mcp.download_worker``). Returns immediately."""
-    return _spawn_worker(new_zenodo_import_job(user, record_url), DOWNLOAD_WORKER_MODULE)
+    return _spawn_worker(new_zenodo_import_job(user, record_url, species), DOWNLOAD_WORKER_MODULE)
 
 
 def new_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
@@ -472,7 +478,7 @@ def create_prs_job(sample_ids: list[str], prs: PrsRequest, skipped: Optional[Map
 def new_ancestry_job(sample_ids: list[str], ancestry: AncestryRequest,
                      skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
     """Record an ancestry job (one entry per sample, in order) without starting it. *skipped* (sample id to
-    reason) are members the job does not run, e.g. one of another species or one not prepared yet: each keeps
+    reason) are members the job does not run, e.g. one of another species or one whose file is gone: each keeps
     an entry, `skipped` from the start with its reason, and has no folder in ``ancestry.sample_dirs``."""
     skipped = skipped or {}
     job_id, directory = _new_job_dir()
@@ -499,7 +505,7 @@ def create_ancestry_job(sample_ids: list[str], ancestry: AncestryRequest,
 def new_kinship_job(sample_ids: list[str], kinship: KinshipRequest,
                     skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
     """Record a kinship job (one entry per member, in order) without starting it. *skipped* (sample id to reason)
-    are members not prepared yet: each keeps an entry, `skipped` from the start, and is in no pair the job reads."""
+    are members whose file is not on this machine: each keeps an entry, `skipped` from the start, and is in no pair the job reads."""
     skipped = skipped or {}
     job_id, directory = _new_job_dir()
     record = JobRecord(
@@ -615,3 +621,24 @@ def create_vcf_export_job(export: VcfExportRequest) -> JobRecord:
     """Record a VCF export job and start its worker (``lite_mcp.vcf_export_worker``). Returns immediately: a whole
     genome's combined export reads every call and once held 48 GB inside the API (2026-12-22)."""
     return _spawn_worker(new_vcf_export_job(export), VCF_EXPORT_WORKER_MODULE)
+
+
+def new_normalize_job(user: str, sample_ids: list[str]) -> JobRecord:
+    """Record a job that reads each sample's file (one entry per sample, in order) without starting it."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="normalize",
+        request=JobRequest(samples=sample_ids, modules=[], user=user),
+        samples=[SampleRun(requested=s, sample_id=s) for s in sample_ids],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+    )
+    save_job(record)
+    return record
+
+
+def create_normalize_job(user: str, sample_ids: list[str]) -> JobRecord:
+    """Record a reading of these samples' files and start its worker (``lite_mcp.normalize_worker``). Returns
+    immediately."""
+    return _spawn_worker(new_normalize_job(user, sample_ids), NORMALIZE_WORKER_MODULE)

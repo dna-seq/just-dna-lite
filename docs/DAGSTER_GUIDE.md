@@ -149,7 +149,11 @@ Example: `data/output/users/anonymous/other_livia/user_vcf_normalized.parquet`
 - `annotate_ensembl_only_job`: Ensembl only (normalize → Ensembl DuckDB, no HF modules or report)
 
 **When normalize runs:**
-- On upload: the Web UI runs `normalize_vcf_job` in a **compute child** (see below) after each VCF upload.
+- On upload: the Reflex web UI runs `normalize_vcf_job` in a **compute child** (see below) after each VCF upload. The new
+  UI's API starts a job of kind `normalize` for every file that arrives (upload, public genome, Zenodo import), a run
+  per sample in the queue of heavy jobs, and `POST /api/users/{user}/readings` does it for files that were here before.
+- Before an analysis: scores, ancestry and relatedness started from the app read an unread file first, in a run of its
+  own that the job's sample entry links while it goes.
 - With full pipeline: `annotate_and_report_job` materializes `user_vcf_normalized` first, then downstream assets.
 
 **If normalized parquet is missing:**
@@ -178,7 +182,8 @@ whatever order the samples were given in. It depends on `user_hf_module_annotati
 its config and metadata. The page and its manifest go to `data/output/users/{user}/comparisons/`.
 
 Started from the app, the comparison's worker first brings the samples to the same module versions: each one that is
-behind is annotated again with the installed modules, a run of its own on that sample's partition. Launched from the
+behind is annotated again with the installed modules, a run of its own on that sample's partition, and one nothing was
+run on yet is annotated for the first time. Launched from the
 Dagster UI, the asset compares the annotations as they are. Either way a version that still differs is marked in the
 module's section and in the run's `versions_differ` metadata.
 

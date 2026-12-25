@@ -188,6 +188,9 @@ export interface ComparisonFile {
 }
 
 /** One sample's part of a job; `error` may be set on a succeeded entry (a PRS job names the ids it could not score). */
+/** How far a sample's work has come: a scoring's ids settled out of those asked. */
+export interface JobProgress { done: number; total: number; unit: string }
+
 export interface JobSample {
   sample_id: string | null;
   requested: string;
@@ -198,6 +201,9 @@ export interface JobSample {
   /** This sample's Dagster run, set as it starts: an annotation, scores, ancestry, an export or a prediction, or the
    * annotation a comparison made again first. A sample whose work never started has none. */
   run_id?: string | null;
+  /** The Dagster step going on, of a sample whose run is. */
+  step_running?: string | null;
+  progress?: JobProgress | null;
 }
 
 export interface JobView {
@@ -212,6 +218,11 @@ export interface JobView {
   finished_at?: string | null;
   /** The modules an annotation job runs; empty for the other kinds. */
   modules?: string[];
+  /** What the worker is doing now, where the samples' own states do not say it (a comparison's steps). */
+  step?: string | null;
+  /** While the job waits its turn: its place in the queue (1 is next) and the jobs that go first. */
+  queue_position?: number | null;
+  queued_behind?: string[];
   /** The last lines of the worker's log. */
   log_tail?: string[];
   /** Dagster's address on this machine; a run is `${dagster_ui}/runs/${run_id}`. */
@@ -585,9 +596,10 @@ export async function replacePublishedLogo(key: string, namespace: string, modul
 export const removeOwnModule = (name: string): Promise<unknown> => request(`/api/modules/${encodeURIComponent(name)}`, { method: "DELETE" });
 
 /** Upload a VCF into a user's folder; a 409 means a sample of that file name is there (send again with replace). */
-export async function uploadSample(user: string, file: File, replace: boolean): Promise<SampleInfo> {
+export async function uploadSample(user: string, file: File, replace: boolean, species = ""): Promise<SampleInfo> {
   const body = new FormData();
   body.append("file", file);
+  if (species) body.append("species", species);
   const response = await fetch(`/api/users/${encodeURIComponent(user)}/samples${replace ? "?replace=true" : ""}`, {
     method: "POST",
     headers: { Accept: "application/json" },
@@ -599,8 +611,14 @@ export async function uploadSample(user: string, file: File, replace: boolean): 
       ? answer.detail : response.statusText;
     throw new ApiError(response.status, detail);
   }
+  for (const listener of jobStartListeners) listener();    // the server reads the new file at once, a run of its own
   return answer as SampleInfo;
 }
+
+/** Read the samples' files, the step before every analysis: an upload does it by itself, this is for a file that was
+ * here before, or to try again. */
+export const startReading = (user: string, samples: string[]): Promise<JobView> =>
+  request(`${userPath(user)}/readings`, { method: "POST", body: { samples } });
 
 /** Remove a sample's VCF; its outputs and reports stay. */
 export const deleteSample = (sample: SampleInfo): Promise<void> =>
@@ -884,8 +902,8 @@ export const startDownloads = (user: string, samples: string[]): Promise<JobView
 
 /** Import the VCF of a Zenodo record (its address, DOI or number) into a user's folder; answers at once with the job,
  * a download whose one entry names the sample once the record is read, or the reason it failed. */
-export const importFromZenodo = (user: string, record: string): Promise<JobView> =>
-  request(`${userPath(user)}/zenodo-imports`, { method: "POST", body: { record } });
+export const importFromZenodo = (user: string, record: string, species = ""): Promise<JobView> =>
+  request(`${userPath(user)}/zenodo-imports`, { method: "POST", body: { record, species } });
 
 /** Remove a cohort from the list; its comparisons stay. */
 export const deleteCohort = (user: string, cohortId: string): Promise<void> =>

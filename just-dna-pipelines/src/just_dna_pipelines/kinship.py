@@ -268,7 +268,7 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not normalized.is_file():
         return SampleSites(name=name, sample_dir=sample_dir, source={},
-                           refusal=f"{name} is not prepared yet (no normalized file)")
+                           refusal=f"the file of {name} has not been read yet")
     source = source_key(sample_dir)
 
     def refused(why: str) -> SampleSites:
@@ -606,7 +606,7 @@ def stored_pair(a: Path, b: Path, a_name: Optional[str] = None, b_name: Optional
         except (ValueError, KeyError, AttributeError, OSError):  # ValueError: JSON cut short, or another shape
             pass
     return PairKinship(a=a_name, b=b_name, status="not_computed",
-                       reason="" if key is not None else "a sample is not prepared yet")
+                       reason="" if key is not None else "a sample's file has not been read yet")
 
 
 def _store(first: SampleSites, second: SampleSites, pair: PairKinship) -> None:

@@ -18,6 +18,7 @@ from typing import Any, Optional
 from eliot import log_message
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.compare_update import has_results
 from just_dna_pipelines.annotation.resources import get_user_output_dir, zenodo_record_url
 from just_dna_pipelines.family import FamilyLabels, link_problem
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, cohorts, examples, jobs, sample_qc, samples
@@ -260,7 +261,7 @@ def start_download(user: str, sample_ids: list[str]) -> JobRecord:
     return jobs.create_download_job(sample_ids, DownloadRequest(user=user, aliases=aliases))
 
 
-def start_zenodo_import(user: str, record: str) -> JobRecord:
+def start_zenodo_import(user: str, record: str, species: str = "") -> JobRecord:
     """A job importing the VCF of one Zenodo record into *user*'s folder (the Reflex UI's *Import from Zenodo*).
     *record* is the record's address, its DOI or its number; anything else is `Invalid` before a job exists. Whether
     the record is open, permissively licensed and holds a VCF is read by the worker, since that asks Zenodo."""
@@ -269,7 +270,7 @@ def start_zenodo_import(user: str, record: str) -> JobRecord:
         record_url = zenodo_record_url(record)
     except ValueError as exc:
         raise Invalid(str(exc)) from exc
-    return jobs.create_zenodo_import_job(user, record_url)
+    return jobs.create_zenodo_import_job(user, record_url, species)
 
 
 def cohort_scores(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
@@ -395,14 +396,14 @@ def sample_summary(user: str, sample: str, pgs_ids: list[str], names: Optional[l
 
 
 def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: dict[str, str]) -> JobRecord:
-    """A job scoring the ids for each member (each against their own inferred ancestry); a member not prepared
-    yet (not downloaded, not annotated) is refused, naming it. A member in *refused* (its species has no
+    """A job scoring the ids for each member (each against their own inferred ancestry), a file nothing has read yet
+    being read first; a member whose file is not on this machine is refused, naming it. A member in *refused* (its species has no
     polygenic scores) is not scored: its entry in the job is `skipped` from the start, with the reason."""
     ids = _job_pgs_ids(pgs_ids)
     if not members:
         raise Invalid("The cohort has no members")
     scored = [m for m in members if m not in refused]
-    unready = {m: r for m in scored if (r := cohort_prs.not_ready_reason(m)) is not None}
+    unready = {m: r for m in scored if (r := cohort_prs.cannot_run_reason(m)) is not None}
     if unready:
         raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
     return jobs.create_prs_job(members, PrsRequest(
@@ -427,12 +428,15 @@ def start_sample_scoring(user: str, sample: str, pgs_ids: list[str]) -> JobRecor
     return _start_scoring(user, [_listed_for_scores(user, sample)], pgs_ids, {})
 
 
-def annotated_sample_dir(sample_id: str) -> Path:
-    """A sample's output folder holding ``modules/`` from an annotation run."""
+def comparable_sample_dir(sample_id: str, annotate: bool) -> Path:
+    """The output folder of a sample that can be compared: one holding an annotation run's results or, with
+    *annotate*, one whose file is on this machine, which the job annotates first."""
     user, sample = parse_sample_id(sample_id)
     directory = get_user_output_dir() / user / sample
-    if not (directory / "modules").is_dir():
-        raise Invalid(f"{sample_id} has no annotations to compare (no modules/ folder): annotate it first")
+    if not has_results(directory) and not (annotate and cohort_prs.cannot_run_reason(sample_id) is None):
+        raise Invalid(f"{sample_id} has no annotations to compare" + (
+            ", and its file is not on this machine: download it first" if annotate
+            else ": leave allow_mismatch out and it is annotated first"))
     return directory
 
 
@@ -453,8 +457,8 @@ def comparison_labels(sample_ids: list[str], labels: Optional[list[str]]) -> lis
 
 def start_comparison(user: str, sample_ids: list[str], labels: Optional[list[str]] = None,
                      allow_mismatch: bool = False) -> JobRecord:
-    """A job comparing the samples in one report (RM20). Where a module's version differs between them, the job
-    annotates the outdated samples again first (`compare_update`), unless *allow_mismatch*."""
+    """A job comparing the samples in one report (RM20). A sample nothing was run on yet is annotated first, and where a
+    module's version differs between them the outdated ones again (`compare_update`), unless *allow_mismatch*."""
     plain_component(user, "user")
     if len(sample_ids) < 2:
         raise Invalid("Compare two or more samples")
@@ -466,7 +470,7 @@ def start_comparison(user: str, sample_ids: list[str], labels: Optional[list[str
     refused = comparison_refusal(samples.member_species(sample_ids))
     if refused:
         raise NotForSpecies(refused)
-    sample_dirs = [annotated_sample_dir(s) for s in sample_ids]
+    sample_dirs = [comparable_sample_dir(s, annotate=not allow_mismatch) for s in sample_ids]
     return jobs.create_comparison_job(sample_ids, ComparisonRequest(
         sample_dirs=[str(d) for d in sample_dirs], labels=comparison_labels(sample_ids, labels),
         out_dir=str(cohorts.comparisons_dir(user)), user=user, allow_mismatch=allow_mismatch,

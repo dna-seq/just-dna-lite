@@ -483,7 +483,7 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 | `POST /api/users/{user}/cohorts/{cohort_id}/ancestry` | the same body; one job over all members |
 
 - A model's `status` is `computed`, `not_assessed` (with the reason), `not_computed` (nothing stored; the reason
-  says when the sample is not prepared yet) or `not_installed` (its file is not on this machine). `stale` is true
+  says when the file has not been read yet) or `not_installed` (its file is not on this machine). `stale` is true
   when what is stored is of another normalized file or another version of the model; the stored result is still
   served. `stale_reason` says which: `file` (the sample was normalized again since; said first, whatever the
   model), `model` (only the model changed: "The model has changed since this was computed", never "computed
@@ -502,10 +502,10 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 - Reading computes nothing. A sample of another species answers 200 with `species_refusal` set and every model
   `not_assessed`; nothing stored for it is shown.
 - A run with no `models` runs every model that is installed or downloadable. An unknown model id, a named model
-  that is neither and a sample that is not prepared are 400; a run for a sample of another species is 409; on the public demo every
+  that is neither and a sample whose file is not on this machine are 400; a file nothing has read yet is read first; a run for a sample of another species is 409; on the public demo every
   run is 403 and only the `public` user is read.
 - The job is the MCP's kind of job (`/api/jobs/{id}`, its events): one entry per sample. In a cohort's job a
-  member of another species or one not prepared is `skipped` with the reason, a member that fails says why, and
+  member of another species or one whose file is not on this machine is `skipped` with the reason, a member that fails says why, and
   the others go on; the job is then `partial`. A model that gave no answer for a member is named in that member's
   entry (`not assessed: model (reason)`) and also makes the job `partial`.
 - The worker is `python -m just_dna_pipelines.lite_mcp.ancestry_worker`, which executes the Dagster job

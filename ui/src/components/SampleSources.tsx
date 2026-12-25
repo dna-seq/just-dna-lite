@@ -1,6 +1,6 @@
 import { createEffect, createResource, createSignal, For, Show } from "solid-js";
 import {
-  ApiError, changeSampleDetails, followJob, importFromZenodo, listSpecies, uploadSample, type SampleInfo, type Species,
+  ApiError, followJob, importFromZenodo, listSpecies, uploadSample, type SampleInfo, type Species,
 } from "../api/client";
 
 /** A sample this machine now holds, by its id. */
@@ -36,44 +36,33 @@ export function SampleSources(props: {
   // The options come after the select is drawn, so its value is set again once they are there.
   createEffect(() => { species(); const id = speciesId(); if (picker) picker.value = id; });
 
-  /** Save the chosen species on the new sample before anything reads it; human is what no species means. */
-  const placeSpecies = async (sample: PlacedSample, id: string) => {
-    const of = species().find((s) => s.id === id);
-    if (id === HUMAN || of === undefined) return;
-    await changeSampleDetails(sample as SampleInfo, { species: of.scientific_name });
-  };
-  const place = async (placed: PlacedSample[], id: string, from: string) => {
-    for (const sample of placed) {
-      try {
-        await placeSpecies(sample, id);
-      } catch (error) {
-        say("negative", `The species of ${sample.sample} was not saved (${message(error)}): set it in the Sample editor, under Details, before an analysis.`);
-      }
-    }
+  /** What the server saves on the new sample before it reads the file; human is what no species means. */
+  const speciesName = () => (speciesId() === HUMAN ? "" : (species().find((s) => s.id === speciesId())?.scientific_name ?? ""));
+  const place = async (placed: PlacedSample[], from: string) => {
     const names = placed.map((s) => s.sample).join(", ");
     const where = await props.onPlaced(placed);
     if (where === null) say("negative", `${names} ${placed.length === 1 ? "is" : "are"} on this machine now, but did not join the cohort. Add ${placed.length === 1 ? "it" : "them"} from the list of samples.`);
-    else say("positive", `Added ${names}${from}${where}.`);
+    else say("positive", `Added ${names}${from}${where}. The app is reading ${placed.length === 1 ? "the file" : "the files"} now.`);
   };
 
   const upload = async (files: File[]) => {
     setNotes([]);
-    const folder = props.folder, id = speciesId(), placed: PlacedSample[] = [];
+    const folder = props.folder, of = speciesName(), placed: PlacedSample[] = [];
     for (const [at, file] of files.entries()) {
       setBusy(files.length === 1 ? file.name : `${file.name} (${at + 1} of ${files.length})`);
       try {
         try {
-          placed.push(await uploadSample(folder, file, false));
+          placed.push(await uploadSample(folder, file, false, of));
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 409)) throw error;
           if (!window.confirm(`${folder} already has a sample named ${file.name}. Replace it?`)) continue;
-          placed.push(await uploadSample(folder, file, true));
+          placed.push(await uploadSample(folder, file, true, of));
         }
       } catch (error) {
         say("negative", `${file.name} was not added: ${message(error)}`);
       }
     }
-    if (placed.length > 0) await place(placed, id, "");
+    if (placed.length > 0) await place(placed, "");
     setBusy(null);
   };
 
@@ -84,16 +73,15 @@ export function SampleSources(props: {
     if (!text || importing()) return;
     setNotes([]);
     setImporting("starting");
-    const id = speciesId();
     try {
-      const started = await importFromZenodo(props.folder, text);
+      const started = await importFromZenodo(props.folder, text, speciesName());
       setImporting(started.status);
       followJob(started.job_id, (job) => setImporting(job.status), (last) => {
         void (async () => {
           const entry = last?.samples?.[0];
           if (last?.status === "succeeded" && entry?.sample_id) {
             const [user, ...rest] = entry.sample_id.split("/");
-            await place([{ sample_id: entry.sample_id, user, sample: rest.join("/") }], id, " from Zenodo");
+            await place([{ sample_id: entry.sample_id, user, sample: rest.join("/") }], " from Zenodo");
             setRecord("");
           } else {
             say("negative", `Nothing was imported from ${text}: ${entry?.error ?? last?.error ?? "the import stopped without saying why"}`);
@@ -139,7 +127,7 @@ export function SampleSources(props: {
       </div>
       <p class="muted sample-sources-help" aria-live="polite">
         <Show when={busy()} fallback={
-          <Show when={importing()} fallback={<>A VCF (.vcf, .vcf.gz) or a DNA test's raw data (.txt, .zip). Files are kept on this machine, in the folder {props.folder}.</>}>
+          <Show when={importing()} fallback={<>A VCF (.vcf, .vcf.gz) or a DNA test's raw data (.txt, .zip). Files are kept on this machine, in the folder {props.folder}, and read as soon as they are here.</>}>
             Fetching the Zenodo record ({importing()})… a whole genome takes a few minutes.
           </Show>}>
           Uploading {busy()}…

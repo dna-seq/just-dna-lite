@@ -25,11 +25,15 @@ import {
   type SampleInfo,
   type SpeciesCapabilities,
   canDo,
+  speciesProblem,
+  startReading,
 } from "../api/client";
 import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
 import { ModulePicker } from "./ModulePicker";
+import { normalizeWords, ReadingNotice, readingWords } from "./Reading";
+import { readingOf, useJobs, type Reading } from "./jobsFeed";
 import { AncestryTab } from "./AncestryTab";
 import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
@@ -67,6 +71,8 @@ export function CohortCard(props: {
   icon: string;
   selected: boolean;
   toDownload: number;
+  /** A run is going on or waiting for one of its people. */
+  busy: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -77,6 +83,9 @@ export function CohortCard(props: {
         <b>{props.title}</b>
         <small>{props.subtitle}</small>
       </span>
+      <Show when={props.busy}>
+        <i class="sync alternate loading icon card-busy" title="A run is going on for this cohort's people" aria-label="A run is going on" />
+      </Show>
       <Show when={props.toDownload > 0}>
         <i class="cloud download icon to-download"
            title={`${samplesWord(props.toDownload)} not on this machine yet: Download on its About cohort tab`}
@@ -258,18 +267,56 @@ export function CohortView(props: ViewProps) {
     if (lacking("annotation_modules").length > 0)
       return `No modules exist yet for the species of ${namedWithSpecies(lacking("annotation_modules"))}, so there is nothing to compare.`;
     if (speciesIds().length > 1) return "The samples are not of one species: a comparison needs samples of one species.";
-    if (shared().length === 0) return "No module was run on every sample yet: a comparison needs one they all have.";
     if (running()) return "A comparison is running: its progress is on the Analysis runs tab.";
     return undefined;
   };
+  // People nothing was run on yet are annotated by the comparison itself, with the modules the others have.
+  const withoutResults = () => members().filter((id) => sampleOf(id) !== undefined && modulesOf(id).length === 0);
+  const namesOf = (ids: string[]) => ids.map(memberLabel).join(", ");
+  const compareWords = () =>
+    withoutResults().length === members().length ? "One report with a column for each sample. Nobody has results yet: every installed module is run on everyone first."
+    : withoutResults().length > 0 ? `One report with a column for each sample. ${namesOf(withoutResults())}: no results yet, so the modules the others have are run on them first.`
+    : `One report with a column for each sample: ${sharedWords() || "the modules the samples share"}.`;
+  const feed = useJobs();
+  const readingFor = (id: string) => { const s = sampleOf(id); return s ? readingOf(feed.jobs(), id, s.normalized) : null; };
+  const chipTitle = (id: string) => [`Open ${id}`, readingWords(readingFor(id), sampleOf(id)?.normalized ?? true)].filter(Boolean).join(". ");
+  const unread = () => members().filter((id) => sampleOf(id)?.normalized === false);
+  const beingRead = (id: string) => { const now = readingFor(id); return now !== null && now.state !== "failed"; };
+  // What Normalize takes: the files nothing has read; with all of them read, everyone's again.
+  const toRead = () => (unread().length > 0 ? unread() : members()).filter((id) => !beingRead(id));
+  const readFiles = async (ids: string[]) => {
+    setStartError(null);
+    try {
+      await startReading(props.user, ids);
+    } catch (error) {
+      setStartError(String((error as Error).message));
+    }
+  };
   const items = (): AnalysisItem[] => [
     {
-      icon: "columns",
-      title: "Compare everyone",
-      description: `One report with a column for each sample: ${sharedWords() || "the modules every sample has"}.`,
-      tab: "Reports",
-      disabled: compareBlocker(),
-      run: () => void compare(),
+      icon: "file import",
+      title: "Normalize the files",
+      description: normalizeWords(unread().length, members().length),
+      tab: "Analysis runs",
+      disabled: props.readOnly ? "Turned off on this public demo."
+        : props.cohort === null ? "Make this example your own cohort first (About cohort)."
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : toRead().length === 0 ? "The files are being read already."
+        : undefined,
+      run: () => void readFiles(toRead()),
+    },
+    {
+      icon: "tasks",
+      title: "Choose annotation modules",
+      description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
+        ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
+        : "Pick modules, and on whom to run them: one sample, some or all. Nobody is compared by it.",
+      tab: "Analysis runs",
+      disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
+        : undefined,
+      run: () => setPicking(canAnnotate()),
     },
     {
       icon: "chart bar",
@@ -288,17 +335,12 @@ export function CohortView(props: ViewProps) {
       },
     },
     {
-      icon: "tasks",
-      title: "Choose annotation modules",
-      description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
-        ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
-        : "Pick modules and run them on every sample in the cohort.",
-      tab: "Analysis runs",
-      disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
-        : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
-        : undefined,
-      run: () => setPicking(true),
+      icon: "columns",
+      title: "Compare everyone",
+      description: compareWords(),
+      tab: "Reports",
+      disabled: compareBlocker(),
+      run: () => void compare(),
     },
   ];
 
@@ -311,7 +353,8 @@ export function CohortView(props: ViewProps) {
   // The comparison shown inside the cohort view (Anton, 2026-12-22: "it is fine to use the panel"); null shows the list.
   const [viewing, setViewing] = createSignal<{ url: string; title: string } | null>(null);
   const [runsActive, setRunsActive] = createSignal(false);
-  const [picking, setPicking] = createSignal(false);
+  // Whom the module picker opens on; null keeps it closed.
+  const [picking, setPicking] = createSignal<string[] | null>(null);
   return (
     <section class="view">
       <div class="banner">
@@ -323,9 +366,12 @@ export function CohortView(props: ViewProps) {
       <p class="view-meta">
         <For each={members()}>
           {(id) => (
-            <button type="button" class="ui basic label chip-button" title={`Open ${id}`} onClick={() => props.onOpenSample(id)}>
+            <button type="button" class="ui basic label chip-button" title={chipTitle(id)} onClick={() => props.onOpenSample(id)}>
               <SpeciesIcon id={sampleOf(id)?.species_id ?? null} label={sampleOf(id)?.species || null} size={22} />{memberLabel(id)}
               <FamilyLabel sample={sampleOf(id)} />
+              <Show when={readingFor(id)}>
+                {(r) => <i class={r().state === "failed" ? "red exclamation circle icon chip-state" : "teal sync alternate loading icon chip-state"} aria-hidden="true" />}
+              </Show>
               <Show when={members().filter((m) => memberLabel(m) === memberLabel(id)).length > 1}>
                 <span class="chip-folder">{id.split("/")[0]}</span>
               </Show>
@@ -350,10 +396,35 @@ export function CohortView(props: ViewProps) {
           <span class="muted">No sample in this cohort yet: add samples on the About cohort tab.</span>
         </Show>
       </p>
-      <Show when={picking()}>
-        <ModulePicker sampleIds={canAnnotate()} user={props.user} who={samplesWord(canAnnotate().length)}
-                      onClose={() => setPicking(false)}
-                      onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
+      <ReadingNotice samples={members().flatMap((id) => { const s = sampleOf(id); return s && !speciesProblem(s) ? [s] : []; })} label={memberLabel}
+                     user={props.user} readOnly={props.readOnly || props.cohort === null} onShowRuns={() => setTab("runs")}>
+        <Show when={editable() && withoutResults().length > 0 && canAnnotate().length > 0 && picking() === null && !runsActive() && !running()}>
+          <Notice icon="play circle outline" kind="info">
+            <div class="header">Everyone's file is read (normalized). Next: annotation</div>
+            <p>
+              {namesOf(withoutResults())}: no results yet. Choose the modules and whom to run them on; each person gets a report of their own.
+              {members().length > 1 ? " Comparing is a step of its own, for when you decide on it. Started now, it runs what is missing first." : ""}
+            </p>
+            <button type="button" class="ui small teal button" onClick={() => setPicking(withoutResults().filter((id) => canAnnotate().includes(id)))}>
+              <i class="tasks icon" aria-hidden="true" />Choose annotation modules
+            </button>
+            <Show when={members().length > 1 && compareBlocker() === undefined}>
+              <button type="button" class="ui small basic teal button" onClick={() => void compare()}>
+                <i class="columns icon" aria-hidden="true" />Compare everyone
+              </button>
+            </Show>
+          </Notice>
+        </Show>
+      </ReadingNotice>
+      <Show when={startError() && tab() !== "about" && tab() !== "reports"}>
+        <Notice icon="exclamation circle" kind="negative"><p>The run did not start: {startError()}</p></Notice>
+      </Show>
+      <Show when={picking()} keyed>
+        {(first) => (
+          <ModulePicker people={canAnnotate().map((id) => ({ id, label: memberLabel(id) }))} chosenAtFirst={first} user={props.user}
+                        onClose={() => setPicking(null)}
+                        onStarted={() => { setPicking(null); setRunsActive(true); setTab("runs"); }} />
+        )}
       </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Cohort views">
         <TabButton id="about" current={tab()} onSelect={setTab} icon="info circle" label="About cohort"
@@ -392,6 +463,9 @@ export function CohortView(props: ViewProps) {
             <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} gone={gone()}
                          memberLabel={memberLabel} download={download()} downloading={downloading()}
                          onDownload={() => void startDownload()} startError={startError()} shared={shared()}
+                         readingFor={readingFor} onRead={(id) => void readFiles([id])}
+                         onAnnotate={props.readOnly || props.cohort === null ? undefined : (id) => setPicking([id])}
+                         canAnnotate={(id) => canAnnotate().includes(id)}
                          editable={editable()} adding={adding()} onAdding={setAdding} draft={draft} />
           </Match>
           <Match when={tab() === "reports"}>
@@ -615,6 +689,12 @@ function AboutCohort(props: ViewProps & {
   downloading: boolean;
   onDownload: () => void;
   startError: string | null;
+  /** Where the reading of a member's file stands (`jobsFeed.readingOf`). */
+  readingFor: (id: string) => Reading | null;
+  onRead: (id: string) => void;
+  /** Opens the module picker on one person; undefined where nothing may be run (an example, a public demo). */
+  onAnnotate?: (id: string) => void;
+  canAnnotate: (id: string) => boolean;
   shared: string[];
   editable: boolean;
   adding: boolean;
@@ -763,8 +843,7 @@ function AboutCohort(props: ViewProps & {
                       <span class="muted">
                         {props.members.length < 2
                           ? "Add at least two samples to compare them."
-                          : "None yet: a comparison needs a module every sample was annotated with. " +
-                            "Run one on everyone with New analysis, Choose annotation modules."}
+                          : "None yet. Annotate each sample below, or several at once with New analysis; compare them when you decide to."}
                       </span>
                     }>
                 <details class="shared-modules">
@@ -801,7 +880,7 @@ function AboutCohort(props: ViewProps & {
         <div class="table-scroll-x">
         <table class="ui very basic table members-table phone-labelled">
           <thead>
-            <tr><th>Sample</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Modules</th><th>Where</th><th /></tr>
+            <tr><th>Sample</th><th>File</th><th>Genome</th><th>Sex</th><th>Licence</th><th>Normalized</th><th>Modules</th><th>Where</th><th /></tr>
           </thead>
           <tbody>
             <For each={props.members}>
@@ -814,7 +893,26 @@ function AboutCohort(props: ViewProps & {
                     <td data-label="Genome">{(() => { const s = sample(); return s ? buildText(s) : "?"; })()}</td>
                     <td data-label="Sex" data-empty={sample()?.sex ? undefined : ""}>{sample()?.sex ?? ""}</td>
                     <td data-label="Licence" data-empty={sample()?.license ? undefined : ""}>{sample()?.license ?? ""}</td>
-                    <td data-label="Modules">{sample()?.annotated_modules.length ?? 0}</td>
+                    <td data-label="Normalized">
+                      <Switch>
+                        <Match when={props.readingFor(id)?.state === "reading"}><i class="teal sync alternate loading icon" aria-hidden="true" />Being read</Match>
+                        <Match when={props.readingFor(id)?.state === "queued"}><i class="grey clock outline icon" aria-hidden="true" />Waiting</Match>
+                        <Match when={sample()?.normalized}><i class="green check icon" aria-hidden="true" />Yes</Match>
+                        <Match when={true}>
+                          <Show when={props.readingFor(id)} fallback="Not yet"><span class="red-text">Failed</span></Show>
+                          <Show when={props.onAnnotate}>
+                            <button type="button" class="ui mini basic teal button in-cell" onClick={() => props.onRead(id)}>Normalize</button>
+                          </Show>
+                        </Match>
+                      </Switch>
+                    </td>
+                    <td data-label="Modules">
+                      {sample()?.annotated_modules.length ?? 0}
+                      <Show when={props.onAnnotate && props.canAnnotate(id)}>
+                        <button type="button" class="ui mini basic teal button in-cell" aria-label={`Annotate ${props.memberLabel(id)}`}
+                                onClick={() => props.onAnnotate?.(id)}>Annotate</button>
+                      </Show>
+                    </td>
                     <td data-label="Where"><i class="green check icon" aria-hidden="true" />On this machine</td>
                     <td class="row-actions">
                       <button type="button" class="ui mini basic button" onClick={() => props.onOpenSample(id)}>Open sample</button>
@@ -835,7 +933,7 @@ function AboutCohort(props: ViewProps & {
                   <tr class="pending-row" classList={{ "gone-row": gone() }}>
                     <td><b>{props.memberLabel(id)}</b></td>
                     <td class="file-cell" data-label="File">{id.split("/").pop()} <span class="muted">({id.split("/")[0]})</span></td>
-                    <td colspan="4" class="muted">{gone() ? "This sample was removed from this machine" : "Known once downloaded"}</td>
+                    <td colspan="5" class="muted">{gone() ? "This sample was removed from this machine" : "Known once downloaded"}</td>
                     <td data-label="Where">
                       <Show when={gone()} fallback={<><i class="orange cloud download icon" aria-hidden="true" />To download</>}>
                         <i class="grey ban icon" aria-hidden="true" />Not here any more

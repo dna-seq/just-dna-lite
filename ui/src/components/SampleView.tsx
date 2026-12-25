@@ -2,7 +2,7 @@ import { AncestryTab } from "./AncestryTab";
 import { SpeciesIcon } from "./SpeciesIcon";
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import LocalModelSettings from "./LocalModelSettings";
-import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
+import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startReading, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { PredictionPanel } from "./PredictionPanel";
@@ -11,6 +11,8 @@ import { AnnotatedTables } from "./AnnotatedTables";
 import { SampleFiles } from "./SampleFiles";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
+import { normalizeWords, ReadingNotice } from "./Reading";
+import { readingOf, useJobs } from "./jobsFeed";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -198,7 +200,28 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
   const problem = () => speciesProblem(props.sample);
   const items = (): AnalysisItem[] => allItems().filter((item) => item.shown !== false);
   const showPrs = () => canDo(props.sample, "prs");
+  const feed = useJobs();
+  const reading = () => readingOf(feed.jobs(), props.sample.sample_id, props.sample.normalized);
+  const [readProblem, setReadProblem] = createSignal<string | null>(null);
+  const readFile = async () => {
+    setReadProblem(null);
+    try {
+      await startReading(props.sample.user, [props.sample.sample_id]);
+      setTab("runs");
+    } catch (error) {
+      setReadProblem(String((error as Error).message));
+    }
+  };
   const allItems = (): (AnalysisItem & { shown?: boolean })[] => [
+    {
+      shown: canDo(props.sample, "annotation_modules"),
+      icon: "file import",
+      title: "Normalize the file",
+      description: normalizeWords(props.sample.normalized ? 0 : 1, 1),
+      tab: "Analysis runs",
+      disabled: props.readOnly ? "Turned off on this public demo." : reading() !== null && reading()?.state !== "failed" ? "The file is being read already." : undefined,
+      run: () => void readFile(),
+    },
     {
       shown: canDo(props.sample, "annotation_modules"),
       icon: "tasks",
@@ -253,14 +276,32 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           <p>The modules, polygenic scores and prediction models here are all for human genomes. The file can be kept, read and looked at under Files.</p>
         </Notice>
       </Show>
+      <Show when={readProblem()}>
+        <Notice icon="exclamation circle" kind="negative"><p>The normalization did not start: {readProblem()}</p></Notice>
+      </Show>
       <Show when={picking()}>
-        <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
+        <ModulePicker people={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} user={props.sample.user}
                       onClose={() => setPicking(false)}
                       onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
       </Show>
       <Show when={predicting()}>
         <PredictionPanel sample={props.sample} who={sampleTitle(props.sample)} onClose={() => setPredicting(false)}
                          onStarted={() => { setPredicting(false); setRunsActive(true); setTab("runs"); }} />
+      </Show>
+      <Show when={!problem()}>
+        <ReadingNotice samples={[props.sample]} label={() => sampleTitle(props.sample)} user={props.sample.user}
+                       readOnly={props.readOnly} onShowRuns={() => setTab("runs")}>
+          <Show when={canDo(props.sample, "annotation_modules") && props.sample.annotated_modules.length === 0
+                      && !props.readOnly && !picking() && !runsActive()}>
+            <Notice icon="play circle outline" kind="info">
+              <div class="header">The file is read. No analysis has been run yet</div>
+              <p>Pick modules to get a report; polygenic scores and ancestry have tabs of their own below.</p>
+              <button type="button" class="ui small teal button" onClick={() => { setPredicting(false); setPicking(true); }}>
+                <i class="tasks icon" aria-hidden="true" />Choose annotation modules
+              </button>
+            </Notice>
+          </Show>
+        </ReadingNotice>
       </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
@@ -324,18 +365,16 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           </Match>
           <Match when={tab() === "prs" && showPrs()}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
-                          label={() => sampleTitle(props.sample)} readOnly={props.readOnly || !props.sample.normalized}
+                          label={() => sampleTitle(props.sample)} readOnly={props.readOnly}
                           load={() => getSamplePrs(props.sample)}
                           chart={(ids) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample))}
                           summary={(ids) => getPrsSummary(`/api/samples/${encodeURIComponent(props.sample.user)}/${encodeURIComponent(props.sample.sample)}`, ids)}
                           score={(ids) => startSamplePrs(props.sample, ids)}
-                          emptyHint={props.sample.normalized
-                            ? "No score has been computed for this sample yet."
-                            : "Scores are computed once this sample's file has been read (normalized)."} />
+                          emptyHint="No score has been computed for this sample yet." />
           </Match>
           <Match when={tab() === "ancestry" && canDo(props.sample, "ancestry")}>
             <AncestryTab target={{ sample: props.sample }} members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]}
-                         readOnly={props.readOnly || !props.sample.normalized} />
+                         readOnly={props.readOnly} />
           </Match>
           <Match when={tab() === "tables"}>
             <AnnotatedTables people={[{ sample: props.sample, label: sampleTitle(props.sample) }]} moduleTitle={props.moduleTitle} />
@@ -345,10 +384,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
               <SampleQualityTable members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} />
             </Show>
             <Show when={!props.sample.normalized}>
-              <Notice icon="hourglass half" kind="warning">
-                <div class="header">Not read yet</div>
-                <p>This sample has not been read yet: it is analysed once its file is normalized.</p>
-              </Notice>
+              <p class="muted">The file's quality and its tables show here once it is read.</p>
             </Show>
             <Show when={props.sample.normalized}>
               <SampleFiles sample={props.sample} readOnly={props.readOnly} />

@@ -1,6 +1,8 @@
 import { createResource, For, Match, Show, Switch, type JSX } from "solid-js";
 import { getSampleQc, type QcSpread, type SampleQc } from "../api/client";
 import { Notice } from "./Fomantic";
+import { readingOf, useJobs } from "./jobsFeed";
+import { readingWords } from "./Reading";
 
 /** One person's column: their quality record, or why there is none. */
 interface QcColumn {
@@ -159,11 +161,13 @@ async function loadColumns(members: { id: string; label: string }[]): Promise<Qc
  * geneticist looks for and what is usual on hover. A value the file does not state reads "not recorded". */
 export function SampleQualityTable(props: { members: { id: string; label: string }[]; heading?: string }) {
   const [columns] = createResource(() => props.members.map((m) => ({ ...m })), loadColumns);
+  const feed = useJobs();
+  const unread = (c: QcColumn) => readingWords(readingOf(feed.jobs(), c.id, false), false);
   return (
     <div class="sample-quality">
       <div class="list-heading">{props.heading ?? "Sequencing quality"}</div>
       <Switch>
-        <Match when={columns.loading}>
+        <Match when={columns.latest === undefined && !columns.error}>
           <Notice icon="notched circle loading" kind="info">
             <p>Reading the {props.members.length === 1 ? "file" : "files"}: the first time takes about ten seconds a genome.</p>
           </Notice>
@@ -172,10 +176,10 @@ export function SampleQualityTable(props: { members: { id: string; label: string
           <Notice icon="exclamation circle" kind="negative"><p>The quality could not be read: {String(columns.error?.message)}</p></Notice>
         </Match>
         {/* No file read yet: a sentence, never a table of empty cells (a new cohort's fresh uploads, 2026-12-25). */}
-        <Match when={columns()?.every((c) => !c.error && c.qc && c.qc.status !== "ready")}>
-          <p class="muted">Not read yet. Each file is read before its first analysis, and its quality shows here after that.</p>
+        <Match when={columns.latest?.every((c) => !c.error && c.qc && c.qc.status !== "ready")}>
+          <p class="muted">Shown here as soon as {props.members.length === 1 ? "the file is" : "a file is"} read.</p>
         </Match>
-        <Match when={columns()}>
+        <Match when={columns.latest}>
           {(cols) => (
             <div class="table-scroll-x">
               <table class="ui celled compact definition table quality-table phone-labelled">
@@ -202,7 +206,7 @@ export function SampleQualityTable(props: { members: { id: string; label: string
                                 data-empty={i() > 0 && (c.error || (c.qc && c.qc.status !== "ready")) ? "" : undefined}>
                               <Switch>
                                 <Match when={c.error}>{i() === 0 ? `Could not be read: ${c.error}` : ""}</Match>
-                                <Match when={c.qc && c.qc.status !== "ready"}>{i() === 0 ? "Not read yet: the file has not been normalized" : ""}</Match>
+                                <Match when={c.qc && c.qc.status !== "ready"}>{i() === 0 ? unread(c) : ""}</Match>
                                 <Match when={c.qc}>{(qc) => row.value(qc())}</Match>
                               </Switch>
                             </td>

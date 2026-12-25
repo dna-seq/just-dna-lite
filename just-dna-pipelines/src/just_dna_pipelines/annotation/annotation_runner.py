@@ -221,6 +221,11 @@ def select_job(request: AnnotationRequest, instance: DagsterInstance) -> tuple[s
     return FULL_JOB, False
 
 
+def normalize_config(vcf_path: Path, sex: Optional[str] = None) -> dict[str, Any]:
+    """The ``user_vcf_normalized`` config of a run that reads this file."""
+    return {"config": {"vcf_path": str(vcf_path), **({"sex": sex} if sex else {})}}
+
+
 def build_run_config(request: AnnotationRequest, job_name: str) -> dict[str, Any]:
     """The ``ops``-keyed run config for *job_name* (asset jobs take ``ops``, never ``assets``)."""
     vcf = str(request.vcf_path)
@@ -248,10 +253,7 @@ def build_run_config(request: AnnotationRequest, job_name: str) -> dict[str, Any
         },
     }
     if job_name != REUSE_NORMALIZED_JOB:
-        normalize_config: dict[str, Any] = {"vcf_path": vcf}
-        if request.sex:
-            normalize_config["sex"] = request.sex
-        ops["user_vcf_normalized"] = {"config": normalize_config}
+        ops["user_vcf_normalized"] = normalize_config(request.vcf_path, request.sex)
     if job_name == ENSEMBL_JOB:
         ops["user_annotated_vcf_duckdb"] = {
             "config": {
@@ -277,17 +279,16 @@ def latest_report(reports_dir: Path, not_before: Optional[float] = None) -> Opti
     return max(reports, key=lambda p: p.stat().st_mtime)
 
 
-def _failure_reason(error: Any) -> str:
-    """A step failure's message down to what raised it. Dagster wraps the asset's exception, and the wrapper's
-    own message ("Error occurred while executing op …") was all a caller saw: a refusal that says what to do
-    (a file of several samples, a build that cannot be named) reached nobody."""
-    said: list[str] = []
-    while error is not None:
-        message = (error.message or "").strip()
-        if message and message not in said:
-            said.append(message)
-        error = getattr(error, "cause", None)
-    return " ".join(said)
+def failure_reason(error: Any) -> str:
+    """What the step itself raised, for the person waiting. Dagster wraps the asset's exception, and the wrapper's own
+    message ("Error occurred while executing op …") says nothing. A refusal of this app's own is its sentence alone (a
+    file of several samples, a build it cannot read); any other exception keeps its class name, which is then most of
+    what is known."""
+    raised = getattr(error, "cause", None) or error
+    name, separator, message = (raised.message or "").strip().partition(": ")
+    if name.startswith("just_dna_pipelines.") and message:
+        return message
+    return f"{name.rpartition('.')[2]}{separator}{message}"
 
 
 def run_annotation(
@@ -344,7 +345,7 @@ def run_annotation(
     success = bool(result is not None and result.success)
     if result is not None and not success:
         failures = [
-            f"{event.step_key}: {_failure_reason(event.event_specific_data.error)}"
+            f"{event.step_key}: {failure_reason(event.event_specific_data.error)}"
             for event in result.all_events
             if event.is_step_failure and event.event_specific_data is not None
         ]

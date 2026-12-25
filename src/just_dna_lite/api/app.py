@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
 from eliot import log_message
-from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -44,6 +44,7 @@ from just_dna_pipelines.lite_mcp import (
     jobs,
     prediction_ops,
     prs_catalog,
+    reading,
     sample_qc,
     samples,
     server,
@@ -54,6 +55,7 @@ from just_dna_pipelines.lite_mcp.cohorts import Cohort, CohortState
 from just_dna_pipelines.lite_mcp.examples import ExampleCohortView
 from just_dna_pipelines.lite_mcp.catalog import InstallResult, ModuleSummary, SampleInfo, SampleListing
 from just_dna_pipelines.lite_mcp.jobs import JobRecord
+from just_dna_pipelines.lite_mcp.prediction_ops import Busy
 from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStatus
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
@@ -181,17 +183,25 @@ class DownloadStart(BaseModel):
     samples: list[str] = Field(min_length=1, description="Sample ids from a cohort's not_downloaded (or an example's)")
 
 
+class ReadingStart(BaseModel):
+    """The body of ``POST /api/users/{user}/readings``: the samples whose files to read."""
+
+    samples: list[str] = Field(min_length=1, description="Sample ids (user/sample)")
+
+
 class ZenodoImportStart(BaseModel):
     """The body of ``POST /api/users/{user}/zenodo-imports``: the record whose VCF to import."""
 
     record: str = Field(min_length=1, max_length=300,
                         description="The record's address (https://zenodo.org/records/N), its DOI or its number")
+    species: str = Field("", max_length=samples.DETAIL_TEXT_MAX,
+                         description="The sample's species, saved before its file is read; human when empty")
 
 
 class ComparisonStart(BaseModel):
     """The body of ``POST /api/users/{user}/comparisons``: the samples of a cohort, compared in one report (RM20)."""
 
-    samples: list[str] = Field(min_length=2, description="Two or more sample ids (user/sample), each already annotated")
+    samples: list[str] = Field(min_length=2, description="Two or more sample ids (user/sample); one nothing was run on yet is annotated first")
     labels: Optional[list[str]] = Field(None, description="A name per sample, in order; default: each sample's name")
     allow_mismatch: bool = Field(False, description="Compare even when a module's version differs, saying so in its section")
 
@@ -274,6 +284,8 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except cohort_ops.Unprocessable as exc:   # narrower than Invalid: a parent link that cannot be
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except Busy as exc:                        # narrower than Invalid: what was asked for is already going on
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except cohort_ops.Invalid as exc:
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
     except cohort_ops.NotForSpecies as exc:
@@ -765,13 +777,16 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         dependencies=[refuse_when_immutable("Uploading a genome")],
     )
     def upload_sample(user: str, response: Response, file: UploadFile = File(...),
+                      species: str = Form("", max_length=samples.DETAIL_TEXT_MAX,
+                                          description="The sample's species, saved before its file is read; human when empty"),
                       replace: bool = Query(False, description="Overwrite a sample of the same file name")) -> SampleInfo:
         """Add a genotype file to *user*'s samples, registered as the Reflex UI registers an upload: a VCF
         (``.vcf``, ``.vcf.gz``) or a genotyping-chip export of ``GET /api/samples/formats`` (``.txt``, ``.txt.gz``
         or the ``.zip`` as downloaded). A chip-named file is read for what it holds before it is kept: one that
         is no genotype file in an accepted format is a 400 whose ``detail`` is the sentence to show, and nothing
         is kept. 409 when a file of that name is there and ``replace`` is not set, or when another file of the
-        folder already is that sample (``a.vcf`` beside an uploaded ``a.txt``)."""
+        folder already is that sample (``a.vcf`` beside an uploaded ``a.txt``). The app then reads the file by itself, in
+        a job of kind ``normalize`` that ``GET /api/jobs`` lists."""
         safe_component(user, "user")
         filename = safe_component(Path(file.filename or "").name, "file name")
         try:
@@ -786,10 +801,30 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
                         else f"{user} already has this sample as {held}; remove it first, or rename the file"),
             ) from exc
         partition_key = samples.register_source(user, path)
+        if species.strip():
+            samples.write_details(partition_key, samples.SampleDetailsChange(species=species.strip()))
+        reading.read_new_files(user, [partition_key])
         log_message(message_type="api:sample_uploaded", sample=partition_key, size_bytes=path.stat().st_size)
         info = next(s for s in catalog.list_samples(user).samples if s.sample_id == partition_key)
         response.headers["Location"] = f"/api/samples/{user}/{info.sample}/reports"
         return info
+
+    @app.post(
+        "/api/users/{user}/readings",
+        tags=["samples"],
+        operation_id="startReading",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Reading a genome")],
+    )
+    def start_reading(user: str, body: ReadingStart, response: Response) -> JobView:
+        """Read the files of samples, the step before every analysis, in a worker process; answers at once with the job.
+        An upload does this by itself: this is for files that were here before, and to try again. A sample already being
+        read is left out, and 409 when that is all of them."""
+        with ops_errors():
+            record = reading.start_reading(safe_component(user, "user"), body.samples)
+        log_message(message_type="api:reading_started", job_id=record.job_id, samples=body.samples)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
 
     @app.delete(
         "/api/samples/{user}/{sample}",
@@ -878,7 +913,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         a closed record, one under another licence, one without a VCF or a file name *user* already has fails the
         job with the reason."""
         with ops_errors():
-            record = cohort_ops.start_zenodo_import(safe_component(user, "user"), body.record)
+            record = cohort_ops.start_zenodo_import(safe_component(user, "user"), body.record, body.species.strip())
         log_message(message_type="api:zenodo_import_started", job_id=record.job_id, record=record.samples[0].requested)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
@@ -1083,8 +1118,8 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     )
     def score_cohort_prs(user: str, cohort_id: str, body: PrsStart, response: Response) -> JobView:
         """Score the ids for every member in a worker process (each against their own inferred ancestry, about 40 s
-        a score uncached); answers at once with the job. A member not prepared yet (not downloaded, not annotated)
-        is refused, naming it."""
+        a score uncached); answers at once with the job. A file nothing has read yet is read first; a member
+        whose file is not on this machine is refused, naming it."""
         with ops_errors():
             record = cohort_ops.start_cohort_scoring(safe_component(user, "user"), cohort_id, body.pgs_ids)
         log_message(message_type="api:cohort_prs_started", job_id=record.job_id, cohort=cohort_id,
