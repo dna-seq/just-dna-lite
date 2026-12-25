@@ -2,7 +2,7 @@ import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import { searchPrsTraits, type ListSort, type PrsTrait, type TraitGrouping } from "../api/client";
-import { FilterBar, GridFilters } from "./gridFilter";
+import { FilterBar, GridFilters, type FilterKind } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 
 const escape = (text: string): string =>
@@ -51,8 +51,9 @@ export function TraitPickerGrid(props: {
       { title: "With a percentile", field: "n_with_percentile", headerSortStartingDir: "desc", hozAlign: "right", minWidth: 175,
         headerTooltip: "Scores with a reference distribution, so a person can be placed among others" },
     ];
+    const KINDS: Record<string, FilterKind> = { trait: "text", also_known_as: "text", n_scores: "integer", n_with_percentile: "integer" };
     grid = new Tabulator(holder, {
-      columns,
+      columns: columns.map((c) => { const kind = KINDS[String(c.field)]; return kind ? filters.column(c, kind) : c; }),
       index: "trait",
       layout: "fitColumns",
       // As tall as its rows up to 440 px: a fixed height left one match above an empty box.

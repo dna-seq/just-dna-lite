@@ -12,8 +12,10 @@ beside this file.
 - **Done 2026-12-25:** Run again for every kind of analysis (`lite_mcp/rerun.py`; scores clicked to the end, a comparison started and stopped, a prediction and an ancestry run tested, not clicked).
 - **Done 2026-12-25:** the store account's rest: new account, new namespace, withdraw and bring back a version, its notes and logo (`registry_account.py`, `StorePublished.tsx`; clicked and tested against the real registry server run locally, runs/storeaccount, never the public store).
 - **Done 2026-12-25:** the score chart with 106 scores (7a41431, for the paper's Figure 5). Left: on a phone the percentile labels lie over each other.
-- **Mine, next:** when the lead lands 2ae6996 (table filters), bring over my beb4a2d, then filters on phone cards; the queue and progress fields once `job-limits` is on main (654903444: `queue_position`, `queued_behind`, `progress` {done, total, unit}, per sample too).
-- **Waits on a branch:** filters on file tables, pickers and phone cards (2ae6996, `ui-filters-next`); chip files (`chip-input`);
+- **Done 2026-12-25:** a filter in every column head of the file tables and both pickers, over the whole data (the lead's af8deea and mine). Clicked: runs/tabulator/filter2.py.
+- **Done 2026-12-25:** main's browser test (2f58464): run `scripts/ui_click/run.py` before pushing a change to a label, a route or a heading.
+- **Mine, next:** filters on phone cards; the queue and progress fields once `job-limits` is on main (654903444: `queue_position`, `queued_behind`, `progress` {done, total, unit}, per sample too).
+- **Waits on a branch:** chip files (`chip-input`);
   relatedness (`exomes-kinship`): the Family tab opened on "Not Found" on main, now hidden until the server has the route.
 - **Asked, not built:** interactive ancestry map (654777454), Personal Genome Project cohort (654803875), queue and
   progress on runs (654842260, the lead's fields).

@@ -3258,3 +3258,37 @@ def test_a_picker_s_whole_list_is_ordered_by_a_column_with_empty_cells_last(
             stated = sorted((k for r in unsorted if (k := key(r, column)) is not None), reverse=descending)
             assert got == (stated + [None] * (len(unsorted) - len(stated)))[:120], (column, descending)
     assert client.get(route, params={"sort": "nonsense"}).status_code == 422
+
+
+@pytest.mark.parametrize(("route", "rows_key", "filters", "keep"), [
+    ("/api/prs/traits", "traits", ["n_scores:ge:5", "trait:contains:CHOLESTEROL"],
+     lambda r: r["n_scores"] >= 5 and "cholesterol" in r["trait"].lower()),
+    ("/api/prs/traits", "traits", ["also_known_as:null"], lambda r: not r["also_known_as"].strip()),
+    ("/api/prs/scores", "scores", ["n_variants:le:100", "concept:contains:cancer"],
+     lambda r: (r["n_variants"] or 101) <= 100 and "cancer" in " · ".join([r["concept"], r["trait"], r["name"]]).lower()),
+    ("/api/prs/scores", "scores", ["quality_label:eq:High"], lambda r: r["quality_label"] == "High"),
+    ("/api/prs/scores", "scores", ["higher_percentile_means:notnull"], lambda r: bool(r["higher_percentile_means"].strip())),
+], ids=["bounds-and-words", "empty-cells", "fewer-variants", "quality", "reviewed-direction"])
+def test_a_picker_s_filters_hold_for_the_whole_list(client: TestClient, route: str, rows_key: str, filters: list[str], keep) -> None:
+    """Anton, 2026-12-25: "a typical bug is when something works only on a part of data". The expected rows come from
+    the whole unfiltered list, and the filtered answer is read in small pages, sorted by another column."""
+    _prs_catalog_or_skip()
+
+    def read(limit: int, **params: object) -> tuple[int, list[dict]]:
+        rows: list[dict] = []
+        while True:
+            page = client.get(route, params={"limit": limit, "offset": len(rows), **params}).json()
+            rows += page[rows_key]
+            if not page[rows_key] or len(rows) >= page["total"]:
+                return page["total"], rows
+
+    _, everything = read(500)
+    if not everything:
+        pytest.skip("no PGS Catalog metadata in this cache")
+    ident = "trait" if rows_key == "traits" else "pgs_id"
+    expected = {r[ident] for r in everything if keep(r)}
+    assert expected and len(expected) < len(everything)
+    total, rows = read(min(500, max(40, len(expected) // 3)), filter=filters, sort=ident)
+    assert total == len(rows) == len(expected) and {r[ident] for r in rows} == expected
+    for bad in ("nonsense:eq:1", "pgs_ids:notnull"):
+        assert client.get(route, params={"filter": bad}).status_code == 400

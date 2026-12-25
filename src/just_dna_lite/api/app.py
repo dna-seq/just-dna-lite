@@ -58,6 +58,7 @@ from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStat
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.species import SPECIES, Species, SpeciesCapabilities, SpeciesStatus, UnknownSpecies, species_filter
+from just_dna_lite.api.table_filters import BadFilter, filter_expr
 from just_dna_lite.api import store as store_api
 from just_dna_lite.api import sample_files
 from just_dna_lite.api.sample_files import (
@@ -280,6 +281,15 @@ def file_errors() -> Iterator[None]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except sample_files.Busy as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@contextmanager
+def filter_errors() -> Iterator[None]:
+    """A filter a list cannot apply is a 400 saying why."""
+    try:
+        yield
+    except BadFilter as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 def sample_parts(user: str, sample: str) -> tuple[str, str]:
@@ -937,10 +947,13 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         offset: int = Query(0, ge=0),
         sort: Optional[prs_catalog.ScoreSort] = Query(None, description="Order the whole list by this column; empty cells last"),
         descending: bool = Query(False),
+        filters: PageFilters = None,
     ) -> prs_catalog.PrsScorePage:
         """PGS Catalog scores to choose from (GRCh38, quarantined ones left out), searched as the Reflex PRS tab
         searches: curated ones first, each saying whether it gives a percentile."""
-        return prs_catalog.search_scores(query, limit, offset, sort, descending)
+        with filter_errors():
+            return prs_catalog.search_scores(query, limit, offset, sort, descending,
+                                             lambda schema: filter_expr(filters or [], schema))
 
     @app.get("/api/prs/traits", tags=["prs"], operation_id="searchPrsTraits")
     def search_prs_traits(
@@ -950,10 +963,13 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         offset: int = Query(0, ge=0),
         sort: Optional[prs_catalog.TraitSort] = Query(None, description="Order the whole list by this column; empty cells last"),
         descending: bool = Query(False),
+        filters: PageFilters = None,
     ) -> prs_catalog.PrsTraitPage:
         """The catalog's traits, each with its scores, as the Reflex PRS tab's By trait table groups them, largest
         first; a trait is kept whole when its label or any of its scores matches."""
-        return prs_catalog.search_traits(query, group_by, limit, offset, sort, descending)
+        with filter_errors():
+            return prs_catalog.search_traits(query, group_by, limit, offset, sort, descending,
+                                             lambda schema: filter_expr(filters or [], schema))
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs/summary", tags=["cohorts"], operation_id="getCohortPrsSummary")
     def get_cohort_prs_summary(
