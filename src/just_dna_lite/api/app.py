@@ -70,7 +70,16 @@ from just_dna_lite.api.sample_files import (
     TablePage,
     VcfExportRequest,
 )
-from just_dna_lite.api import ancestry, local_model, own_modules, predictions, registry, registry_account, reruns
+from just_dna_lite.api import (
+    ancestry,
+    kinship,
+    local_model,
+    own_modules,
+    predictions,
+    registry,
+    registry_account,
+    reruns,
+)
 from just_dna_lite.api.guards import PUBLIC_USER, immutable_refusal, refuse_when_immutable, safe_component
 from just_dna_lite.api.guards import public_only as _public_only
 
@@ -1147,6 +1156,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
 
     app.include_router(predictions.router)
     app.include_router(ancestry.router)
+    app.include_router(kinship.router)
     app.include_router(local_model.router)
     app.include_router(registry.router)
     app.include_router(registry_account.router)

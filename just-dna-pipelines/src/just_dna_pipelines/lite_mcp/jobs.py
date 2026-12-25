@@ -39,10 +39,11 @@ COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
 DOWNLOAD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.download_worker"
 PRS_WORKER_MODULE = "just_dna_pipelines.lite_mcp.prs_worker"
 ANCESTRY_WORKER_MODULE = "just_dna_pipelines.lite_mcp.ancestry_worker"
+KINSHIP_WORKER_MODULE = "just_dna_pipelines.lite_mcp.kinship_worker"
 PREDICTION_WORKER_MODULE = "just_dna_pipelines.lite_mcp.predict_worker"
 MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
 VCF_EXPORT_WORKER_MODULE = "just_dna_pipelines.lite_mcp.vcf_export_worker"
-JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry"]
+JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship"]
 
 
 class SampleRun(BaseModel):
@@ -116,6 +117,17 @@ class AncestryRequest(BaseModel):
     declared_builds: list[Optional[str]] = Field(description="Each run sample's declared build, in step with sample_dirs")
 
 
+class KinshipRequest(BaseModel):
+    """What a kinship job estimates (``kinship.cohort_kinship``): every pair of these sample folders, in order."""
+
+    user: str
+    cohort_id: str = ""
+    force: bool = Field(False, description="Estimate again the pairs already stored for these files")
+    sample_ids: list[str] = Field(description="The members the job reads (prepared ones), in order")
+    sample_dirs: list[str] = Field(description="Their folders, in step with sample_ids")
+    species: list[Optional[str]] = Field(description="Each one's species text, in step with sample_ids")
+
+
 class PredictionRequest(BaseModel):
     """What a prediction job runs: ``predict_variant_effects_job`` for one sample (``predictions.run_config``)."""
 
@@ -160,6 +172,7 @@ class JobRecord(BaseModel):
     download: Optional[DownloadRequest] = Field(None, description="Set on a download job")
     prs: Optional[PrsRequest] = Field(None, description="Set on a PRS job")
     ancestry: Optional[AncestryRequest] = Field(None, description="Set on an ancestry job")
+    kinship: Optional[KinshipRequest] = Field(None, description="Set on a kinship job")
     prediction: Optional[PredictionRequest] = Field(None, description="Set on a prediction job")
     module_build: Optional[ModuleBuildRequest] = Field(None, description="Set on a module build job")
     vcf_export: Optional[VcfExportRequest] = Field(None, description="Set on a VCF export job")
@@ -435,6 +448,32 @@ def create_ancestry_job(sample_ids: list[str], ancestry: AncestryRequest,
                         skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
     """Record an ancestry job and start its worker (``lite_mcp.ancestry_worker``). Returns immediately."""
     return _spawn_worker(new_ancestry_job(sample_ids, ancestry, skipped), ANCESTRY_WORKER_MODULE)
+
+
+def new_kinship_job(sample_ids: list[str], kinship: KinshipRequest,
+                    skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
+    """Record a kinship job (one entry per member, in order) without starting it. *skipped* (sample id to reason)
+    are members not prepared yet: each keeps an entry, `skipped` from the start, and is in no pair the job reads."""
+    skipped = skipped or {}
+    job_id, directory = _new_job_dir()
+    record = JobRecord(
+        job_id=job_id,
+        kind="kinship",
+        request=JobRequest(samples=sample_ids, modules=[], user=kinship.user),
+        samples=[SampleRun(requested=s, sample_id=s, status="skipped", error=skipped[s], finished_at=utc_now())
+                 if s in skipped else SampleRun(requested=s, sample_id=s) for s in sample_ids],
+        created_at=utc_now(),
+        log_path=str(directory / "worker.log"),
+        kinship=kinship,
+    )
+    save_job(record)
+    return record
+
+
+def create_kinship_job(sample_ids: list[str], kinship: KinshipRequest,
+                       skipped: Optional[Mapping[str, str]] = None) -> JobRecord:
+    """Record a kinship job and start its worker (``lite_mcp.kinship_worker``). Returns immediately."""
+    return _spawn_worker(new_kinship_job(sample_ids, kinship, skipped), KINSHIP_WORKER_MODULE)
 
 
 def new_prediction_job(prediction: PredictionRequest) -> JobRecord:

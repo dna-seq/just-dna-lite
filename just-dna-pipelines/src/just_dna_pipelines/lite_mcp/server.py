@@ -226,7 +226,7 @@ def _refuse_on_demo(action: str) -> None:
 
 class JobView(BaseModel):
     job_id: str
-    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `download` (public genomes), `prediction` (a prediction model's report for one sample) or `module_build` (an uploaded module spec, compiled and registered)")
+    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `prediction` (a prediction model's report for one sample) or `module_build` (an uploaded module spec, compiled and registered)")
     status: str
     created_at: str
     started_at: Optional[str]

@@ -175,6 +175,10 @@ EXPECTED_ROUTES = {
     ("POST", "/api/samples/{user}/{sample}/ancestry"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
+    # Relatedness and family labels (tests/test_api_kinship.py).
+    ("GET", "/api/kinship/vocabulary"),
+    ("GET", "/api/users/{user}/cohorts/{cohort_id}/kinship"),
+    ("POST", "/api/users/{user}/cohorts/{cohort_id}/kinship"),
 }
 
 
@@ -1440,7 +1444,9 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     assert client.get("/api/samples/alice/s1/details").json() == {
         "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "tissue": "Blood", "study_name": "",
         "vcf_sample": "",
-        "notes": "", "custom_fields": {"cohort": "A"}}
+        "notes": "", "custom_fields": {"cohort": "A"},
+        # Family labels: a record written before them reads as empty (tests/test_api_kinship.py).
+        "family_id": "", "family_role": "", "family_note": "", "father": "", "mother": ""}
 
     changed = client.patch("/api/samples/alice/s1/details", json={"notes": " Twin of s2 ", "tissue": "Saliva"}).json()
     assert (changed["sex"], changed["tissue"], changed["notes"], changed["custom_fields"]) == (
