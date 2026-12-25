@@ -308,7 +308,7 @@ def test_a_callset_that_cannot_be_restored_leaves_absent_markers_unread(tmp_path
     small_table().write_parquet(table_path)
     table = ae.read_markers(table_path, GROUPS)
     normalized = write_sample(tmp_path / "sample", [("1", 100, "A", "G", ["A", "G"]), ("2", 600, "A", "G", ["G", "G"])],
-                              facet={"absence_means": "weak_reference"})
+                              facet={"assembly_label": "GRCh38", "absence_means": "weak_reference"})
     pl.DataFrame({"chrom": ["1"], "start": [150]}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(
         normalized.with_name(ae.FILTERED_OUT_SITES_NAME))
     sample = ae.read_sample(table, normalized)
@@ -354,7 +354,7 @@ def test_on_a_whole_genome_file_absent_markers_are_restored_by_the_repository_s_
     folder.mkdir()
     normalized = folder / "user_vcf_normalized.parquet"
     calls.write_parquet(normalized)
-    (folder / ae.VCF_FACET_NAME).write_text(json.dumps({"absence_means": "weak_reference"}), encoding="utf-8")
+    (folder / ae.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": "GRCh38", "absence_means": "weak_reference"}), encoding="utf-8")
     pl.DataFrame({"chrom": ["1"], "start": [dropped]}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(
         folder / ae.FILTERED_OUT_SITES_NAME)
     table = pl.DataFrame({

@@ -138,6 +138,15 @@ VCF_FACET_NAME = "user_vcf_facet.json"
 #: is refused: a gVCF's gaps between blocks are positions nobody called.
 ABSENCE_ALLOWS_RESTORATION = frozenset({"weak_reference", "reference", "unknown"})
 
+#: Why restoration is off for a file whose build nothing names (GitHub issue 54): no contig lengths, no reference
+#: line, so `normalization.build_action` reads it as GRCh38 without proof. A GRCh37 file read so has nothing at the
+#: GRCh38 places, and restoration filled them with the reference letters: APOE e4/e4 was shown as e3/e3. Worded for
+#: a reader too: a comparison prints it in the person's column head.
+BUILD_UNKNOWN_REFUSAL = (
+    "the file does not say which human reference build it is on (its header names no chromosome lengths and no "
+    "reference), so it is read as GRCh38 without proof, and a place it leaves out may be one it holds on another build"
+)
+
 #: `clin_sig` tiers that assert a variant allele causes disease; a hom-ref row carrying one is never
 #: restored (`hom_ref_rows`).
 PATHOGENIC_TIERS = frozenset({"pathogenic", "likely_pathogenic"})
@@ -821,12 +830,31 @@ def site_coverage(
     return done()
 
 
+def _label_missing(record: dict) -> bool:
+    """True when the facet record names no build. Every record since just-vcf read the file (normalization
+    version 4) carries the key; a species' own record always fills it (normalization refuses a file whose assembly
+    cannot be named), so only a human file without lengths or a reference line is null here."""
+    return record.get("assembly_label") is None
+
+
+def build_unknown(facet_path: Path) -> bool:
+    """True when the sample's facet record exists and names no build, so restoration is off for that reason
+    (`BUILD_UNKNOWN_REFUSAL`); the report then says so where it counts the places not read."""
+    if not facet_path.exists():
+        return False
+    record = json.loads(facet_path.read_text(encoding="utf-8"))
+    absence = record.get("absence_means")
+    blocks = absence is not None and absence not in ABSENCE_ALLOWS_RESTORATION
+    return not record.get("lifted_from") and not blocks and _label_missing(record)
+
+
 def absence_refusal(facet_path: Path) -> str:
     """Why restoration must stay off for the sample whose facet record is `facet_path`, or `""`.
 
     A missing record means the parquet was normalized before just-vcf read the file, and nothing says
     what an absent position means there; restoration is off until the sample is normalized again. A
-    lifted sample (`lifted_from` in the record) is refused whatever its `absence_means` says.
+    lifted sample (`lifted_from` in the record) is refused whatever its `absence_means` says, and so is a file
+    whose build nothing names (`assembly_label` null: `build_unknown`).
     """
     if not facet_path.exists():
         return (
@@ -842,9 +870,9 @@ def absence_refusal(facet_path: Path) -> str:
             "is absent from it without being a reference call"
         )
     absence = record.get("absence_means")
-    if absence is None or absence in ABSENCE_ALLOWS_RESTORATION:
-        return ""
-    return (
-        f"the file states its absent positions as {absence!r} (just-vcf), so an absent position is "
-        "not a reference call here"
-    )
+    if absence is not None and absence not in ABSENCE_ALLOWS_RESTORATION:
+        return (
+            f"the file states its absent positions as {absence!r} (just-vcf), so an absent position is "
+            "not a reference call here"
+        )
+    return BUILD_UNKNOWN_REFUSAL if _label_missing(record) else ""

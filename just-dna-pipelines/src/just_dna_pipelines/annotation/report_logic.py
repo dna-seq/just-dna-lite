@@ -49,6 +49,8 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_COLUMN,
     EVIDENCE_RESTORED,
     FLANK_COLUMN,
+    VCF_FACET_NAME,
+    build_unknown,
     unread_sites_path,
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
@@ -4758,6 +4760,24 @@ def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:
     return notes
 
 
+#: The `restoration_off` reason for a file whose build nothing names (GitHub issue 54), in the same plain words.
+BUILD_UNKNOWN_REASON_TEXT = (
+    "your test gave no result here, and your file does not say which version of the human reference it was read "
+    "against, so no result cannot be taken to mean the common version"
+)
+
+
+def say_build_unknown(coverage_notes: dict[str, dict]) -> None:
+    """For a sample whose file names no build (`restoration.build_unknown`): each section's count of places not read
+    says why nothing was inferred, instead of the general "with this kind of file". Changes `coverage_notes` in
+    place and marks each note `build_unknown`."""
+    for note in coverage_notes.values():
+        for reason in note["reasons"]:
+            if reason["text"] == COVERAGE_REASON_TEXT["restoration_off"]:
+                reason["text"] = BUILD_UNKNOWN_REASON_TEXT
+        note["build_unknown"] = True
+
+
 #: How many of a module's unread places a section of another species' report lists one by one.
 UNLISTED_PLACES_SHOWN = 50
 
@@ -5394,6 +5414,8 @@ def build_report_context(
         coverage_notes = module_coverage_notes(module_provenance)
         if other_species:
             say_unlisted_places(coverage_notes, modules_dir, other_species["label"])
+        elif build_unknown(modules_dir.parent / VCF_FACET_NAME):
+            say_build_unknown(coverage_notes)
         opening_summary = build_opening_summary(
             longevity_data, other_modules_data, pgx_modules_data, phenotype_modules, coverage_notes,
             MODULE_DISPLAY_NAMES,
