@@ -3211,6 +3211,11 @@ def test_a_ratio_without_a_per_copy_model_is_a_study_dot_with_the_allele_count_a
     assert html.count('class="effect-dot"') == 3
     # The numbered ends say what they measure (the module seat's review, 2026-12-24: "0.21" and "4.72" bare).
     assert html.count("Scale: the odds in the study") == 3 and "1× · no difference" in html
+    # Nor is it the module's highest figure: a scale is a table's (eyes_ears 0.3.3 said 7.15 where MEPE has 12.3).
+    assert "highest figure in this module" not in html
+    # A reader with no copy is told the figure is not about them; one with a copy keeps the study's direction.
+    assert dots["rs1"]["side"] == "Higher odds" and dots["rs3"]["side"] == "about people who carry it"
+    assert html.count("so this figure is not about you") == 1
 
 
 @pytest.mark.parametrize("name, expected, unwanted", [

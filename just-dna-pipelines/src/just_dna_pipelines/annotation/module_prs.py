@@ -77,11 +77,41 @@ _SEP = ("|", ";", ",")
 #: covers, and how well a published test shows it separates people) in words a reader can weigh.
 _QUALITY_TEXT = {
     "high": "High: enough of the score was found in the file, and a published test shows it separates people well.",
-    "moderate": "Moderate: a middle rating. The score lacks either a published test showing it separates people well "
-                "or enough of its positions in the file, so read the percentile as a rough guide.",
+    # Three ways to a Moderate, and just-prs does not say which: PGS000115 (LDL), fully read and tested, was told it
+    # lacked one of the two (the module seat, 2026-12-25).
+    "moderate": "Moderate: a middle rating. Either our records hold no published test of how well the score tells "
+                "people with the trait from people without it (a measured value such as cholesterol usually has none), "
+                "or that test gave a modest result, or part of the score was not found in the file. Read the "
+                "percentile as a rough guide.",
     "low": "Low: carried over from an older version of the genome, without a strong published test. Give it little weight.",
     "very low": "Very low: too little of the score was found in the file to rely on the percentile.",
 }
+
+
+_MEANS = re.compile(r"^higher score = (more|less) (.+)$", re.DOTALL)
+_PLAIN_CHOLESTEROL = (("non-HDL cholesterol", "non-HDL cholesterol (every kind but the \"good\" one)"),
+                      ("LDL cholesterol", "LDL (\"bad\") cholesterol"), ("HDL cholesterol", "HDL (\"good\") cholesterol"))
+
+
+def score_meaning(text: str) -> str:
+    """just-prs's curated reading as a sentence: "higher score = more LDL cholesterol level" is "A higher score means a
+    higher LDL (\"bad\") cholesterol level". Only the words change, never the direction; another shape stays as written."""
+    found = _MEANS.match(text.strip())
+    if not found:
+        return text
+    amount, what = found.group(1), found.group(2)
+    height = "a higher" if amount == "more" else "a lower"
+    for term, plain in _PLAIN_CHOLESTEROL:
+        if what.startswith(term):
+            what = plain + what.removeprefix(term)
+            break
+    if re.search(r"\blevel\b", what) or what.startswith("risk of "):
+        said = f"{height} {what}"
+    elif what.startswith("likelihood of "):
+        said = f"{height} chance of {what.removeprefix('likelihood of ')}"
+    else:
+        said = f"{amount} {what}"
+    return f"A higher score means {said}"
 
 
 _AGE = re.compile(r"\bage|birth", re.IGNORECASE)
@@ -321,7 +351,7 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
             "matched": (f"{r['variants_matched']:,} of {r['variants_total']:,}"
                         if r and isinstance(r.get("variants_matched"), int) and isinstance(r.get("variants_total"), int)
                         else ""),
-            "higher_means": means if curation == "resolved" and means else _CURATION_TEXT.get(
+            "higher_means": score_meaning(means) if curation == "resolved" and means else _CURATION_TEXT.get(
                 curation if curation in _CURATION_TEXT else "", _CURATION_TEXT[""]),
             "curated": curation == "resolved" and bool(means),
             "training_ancestry": training,

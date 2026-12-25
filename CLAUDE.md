@@ -1086,7 +1086,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `as_reported` with `study` naming what showed): a ratio as a grey dot on a log axis centred on 1 headed "Study: 1.3× the odds for allele T ·
   Higher odds" in the study's digits ("per T" only where a per-copy model is stated; check-report fails "per <allele>" beside
   "did not specify how the effect changes with each copy"), numbered axis ends, the reader's allele count on its own line and why there is no bar
-  (`_STUDY_NOTES`); any other measure as the study's direction in words, toward the scale's named end where its unit names
+  (`_STUDY_NOTES`), and for a person with no copy "about people who carry it" in place of "Higher odds" (the module seat, 2026-12-25); any other measure as the study's direction in words, toward the scale's named end where its unit names
   them (`_scale_ends`: "toward blond"), else for a disease (a `MONDO_` trait) as a higher or lower chance of the
   disease its category names (`_disease_words`; "a higher value" beside an unscaled Beta for glaucoma, the model
   reviewer, 2026-12-19); an allele the module cannot orient (`strand_unconfirmed`) says why (mirror letters,
@@ -1313,7 +1313,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   people (`ancestry_people`), and the chart's titles and percentile labels are reworded after just-prs
   (`_plain_titles`, `_same_rounding`: it cuts decimals off where the table rounds). Scored
   rows are cached in `<sample>/module_prs/<module>.json`, keyed on the normalized file, the ids and the reference
-  ancestry. Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
+  ancestry. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_test_covariates`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
   distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:
   `tests/test_module_prs.py`.
 - **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's

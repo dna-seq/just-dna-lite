@@ -222,6 +222,19 @@ def test_a_score_carries_the_modules_note_and_its_rating_only_when_assessed() ->
     assert module_prs.quality_text("Untold") == "Untold" and module_prs.quality_text(None) == ""
 
 
+@pytest.mark.parametrize("written, said", [
+    ("higher score = more LDL cholesterol level", 'A higher score means a higher LDL ("bad") cholesterol level'),
+    ("higher score = less HDL cholesterol level (as the deposited weights are oriented)",
+     'A higher score means a lower HDL ("good") cholesterol level (as the deposited weights are oriented)'),
+    ("higher score = more risk of type 2 diabetes", "A higher score means a higher risk of type 2 diabetes"),
+    ("higher score = less likelihood of thinness", "A higher score means a lower chance of thinness"),
+    ("higher score = more standing height (adult)", "A higher score means more standing height (adult)"),
+    ("happier", "happier"),
+])
+def test_a_curated_reading_is_a_sentence_and_keeps_its_direction(written: str, said: str) -> None:
+    assert module_prs.score_meaning(written) == said
+
+
 @pytest.mark.parametrize("covariates, opens, says", [
     ("age, sex, UKB array type, Genotype PCs", "Not known for the score alone", "each person's age and sex"),
     ("Sex,birthYear,genotyping.array,PC1", "Not known for the score alone", "each person's age and sex"),
