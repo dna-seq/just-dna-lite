@@ -950,11 +950,12 @@ items:
   where: 2.1 Annotation Pipeline
   line: 124
   status: addressed
-  now: 'A differently written indel is therefore missed rather than mismatched: an empty report section for a disease-predisposition
-    module does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
-  why: 'The sentence says what it costs: a differently written indel is missed, so a real carrier can go unreported,
-    never a false match. The ledger''s earlier suggestion to cite a re-anchoring step is not taken: that step is
-    retired in the code. Applied by the reviser.'
+  now: 'No reference genome is consulted for the comparison, so some indels that are in fact the same change stay unread:
+    an empty report section for a disease-predisposition module still does not show that the genome carries none of the
+    module''s indels.'
+  why: 'Since 25 December 2026 the engine reads an indel written at another position within 10 bases when the two
+    records alone show the same change, and the paragraph says so. What it still costs is said in this sentence:
+    some identical indels stay unread, never falsely matched and never inferred as reference. Rewritten by the writer.'
   category: Claims and evidence
   severity: major
   stage: writing
@@ -982,9 +983,10 @@ items:
   where: 2.1 Annotation Pipeline
   line: 124
   status: addressed
-  now: 'A differently written indel is therefore missed rather than mismatched: an empty report section for a disease-predisposition
-    module does not show that the genome carries none of the module''s indels, since a real carrier can go unreported.'
-  why: The inference is spelled out in the same sentence. Applied by the reviser.
+  now: 'No reference genome is consulted for the comparison, so some indels that are in fact the same change stay unread:
+    an empty report section for a disease-predisposition module still does not show that the genome carries none of the
+    module''s indels.'
+  why: The inference is spelled out in the same sentence, rewritten on 25 December 2026 for the engine's new reading of indels.
   category: Writing and clarity
   severity: minor
   stage: writing
