@@ -857,3 +857,18 @@ body:has(.faq-page) { background: #f9fafb; }
   .file-row-top .file-name { flex: 1 1 calc(100% - 48px); min-width: 0; overflow-wrap: anywhere; }
   .file-row-top .ui.button:first-of-type { margin-left: 38px; }
 }
+
+/* Add your own module, above the store's cards: one row to choose and send the zip, then what came of it. */
+.own-module { margin: 14px 0 18px; padding: 14px 16px; border: 2px solid var(--teal); border-radius: var(--round); background: #fbfefe; }
+.own-module-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.own-module-head h3 { margin: 0; }
+.own-module-row, .own-module-taken.ui.message { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.own-module-row .ui.button { margin: 0; position: relative; }
+/* Kept in the page, not hidden, so the keyboard reaches it; its button shows the focus. */
+.own-module-file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.own-module-row label:focus-within { outline: 3px solid var(--tint-edge); }
+.own-module-name { overflow-wrap: anywhere; font-weight: 600; }
+.own-module-findings { margin: 8px 0; padding-left: 1.3em; overflow-wrap: anywhere; }
+.own-module-warnings { margin-top: 10px; }
+.own-module-warnings summary { cursor: pointer; font-weight: 600; }
+.installed-list .link-button { align-self: flex-start; padding: 0; font-size: 0.9rem; text-align: left; }

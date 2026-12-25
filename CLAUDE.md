@@ -335,7 +335,7 @@ wording failures with `describe_contract_mismatch` / `report_registry_failure`. 
 and device entries refused); a spec is validated now (422 with the findings, nothing kept) and compiled by
 `register_custom_module` in a `module_build` job (`lite_mcp.module_build_worker`, so the Ensembl provisioning and the
 compile never run in the API; the API sees it after `GET /api/modules?refresh=true`); a compiled module is installed by
-`catalog.install_module` (201). No answer carries a secret. Tests: `tests/test_api_settings_and_runs.py`.
+`catalog.install_module` (201). No answer carries a secret. A spec's name already on this machine is a 409 with `replace=false`, one another source supplies always a 400, and a built module enters the MCP's install ledger (`catalog.record_own_build`), so it can be removed. **Its screen** is the Module Catalog's *Add your own module* (`OwnModule.tsx`): the check's errors listed, warnings folded, the build followed, a taken name asked about before it is replaced; *Remove* beside each module added here. Tests: `tests/test_api_settings_and_runs.py`.
 
 **Other species** (RM22; Anton, 2026-12-23: cow, mouse, cat, dog and horse prepared, a dog never run with human
 modules, what a species lacks not shown). `just_dna_pipelines.species` is the one vocabulary (`SPECIES`: id such as

@@ -478,8 +478,15 @@ def install_module(compiled_dir: Path, name: Optional[str] = None, replace: bool
     )
 
 
+def record_own_build(name: str, source: Path) -> None:
+    """Enter a module built here from an uploaded spec in the ledger, so :func:`uninstall_module` may remove it."""
+    ledger = _read_ledger()
+    ledger.installs[name] = {"source": str(source), "installed_at": datetime.now(timezone.utc).isoformat()}
+    _write_ledger(ledger)
+
+
 def uninstall_module(name: str) -> bool:
-    """Remove a module installed through :func:`install_module`. Refuses anything else."""
+    """Remove a module installed through :func:`install_module` or built from an upload. Refuses anything else."""
     ledger = _read_ledger()
     if name not in ledger.installs:
         raise InstallError(f"{name!r} was not installed through this server; refusing to delete it")

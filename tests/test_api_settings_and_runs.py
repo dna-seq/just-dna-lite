@@ -27,7 +27,7 @@ from fastapi.testclient import TestClient
 from just_dna_compiler.compiler import compile_module
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.lite_mcp import catalog, jobs
-from just_dna_pipelines.lite_mcp.catalog import InstallResult
+from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult
 from just_dna_pipelines.module_config import default_registry_store, get_registry_stores
 from just_dna_pipelines.module_registry import copy_spec_files
 from just_dna_pipelines.predictions.download import model_files_present
@@ -728,6 +728,34 @@ def test_a_valid_spec_comes_back_with_its_findings_and_a_build_job(client: TestC
     uploaded = {p.relative_to(MODULE_SPEC).as_posix() for p in MODULE_SPEC.rglob("*") if p.is_file()}
     assert {p.relative_to(spec_dir).as_posix() for p in spec_dir.rglob("*") if p.is_file()} == uploaded
     assert list(own_modules.uploads_dir().iterdir()) == []                 # the staging folder is gone
+
+
+@pytest.mark.usefixtures("no_spawn")
+def test_a_spec_whose_name_is_taken_is_asked_about_before_it_is_built(client: TestClient, home: Path,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(catalog, "CUSTOM_MODULES_DIR", home / "registered")
+    monkeypatch.setattr(catalog, "module_infos", lambda: {MODULE: object()})
+    monkeypatch.setattr(catalog, "local_module_dir", lambda _info: home / "registered" / MODULE)
+    refused = upload(client, spec_zip(MODULE_SPEC), replace="false")
+    assert refused.status_code == 409 and MODULE in refused.json()["detail"]
+    assert job_dirs(home) == []
+    assert upload(client, spec_zip(MODULE_SPEC), replace="true").status_code == 202
+
+    monkeypatch.setattr(catalog, "local_module_dir", lambda _info: home / "elsewhere" / MODULE)
+    shadowed = upload(client, spec_zip(MODULE_SPEC), replace="true")
+    assert shadowed.status_code == 400 and "another source" in shadowed.json()["detail"]
+    assert len(job_dirs(home)) == 1
+
+
+def test_a_module_built_from_an_upload_may_be_removed_again(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    removed: list[str] = []
+    monkeypatch.setattr(catalog, "unregister_custom_module", lambda name: removed.append(name) or True)
+    with pytest.raises(InstallError):
+        catalog.uninstall_module(MODULE)
+    catalog.record_own_build(MODULE, home / "spec")
+    assert catalog.uninstall_module(MODULE) is True and removed == [MODULE]
+    with pytest.raises(InstallError):
+        catalog.uninstall_module(MODULE)
 
 
 @pytest.mark.usefixtures("no_spawn")

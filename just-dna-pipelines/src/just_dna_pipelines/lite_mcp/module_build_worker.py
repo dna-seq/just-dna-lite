@@ -16,6 +16,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from just_dna_pipelines.lite_mcp.catalog import record_own_build
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.module_registry import (
     CUSTOM_MODULES_DIR,
@@ -42,6 +43,7 @@ def run_build(job_dir: Path) -> JobRecord:
     else:
         if result.success:
             record.status = "succeeded"
+            record_own_build(request.module_name, Path(request.spec_dir))
             record.output_path = str(CUSTOM_MODULES_DIR / request.module_name)
         else:
             record.status = "failed"
