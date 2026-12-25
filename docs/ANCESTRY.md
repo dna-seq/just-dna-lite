@@ -66,9 +66,25 @@ The genome is fitted as a mixture of eight of gnomAD v4.1's genetic-ancestry gro
 Admixed American, Ashkenazi Jewish, East Asian, Finnish, Middle Eastern, non-Finnish European, South Asian), from
 the allele frequency gnomAD publishes for each group at 250,292 markers. A result lists the groups by share.
 
-**A share is "like gnomAD's group" of that name, never evidence of ancestors from that group.** This sentence is in the model's
-`caveats`, in every group's name ("like gnomAD's Finnish group") and in every result (`reading`), and has to be
-shown wherever a mixture is shown. The reasons:
+**A share is "like gnomAD's group X", never evidence of that ancestry: gnomAD has eight coarse groups, and a
+person from a population it lacks is fitted as a mixture of the nearest ones.** That is every result's `reading`
+(`models.MIXTURE_READING`, with what a share measures in front), the model's first caveat, and in every group's
+name ("like gnomAD's Finnish group"). It has to stand in sight wherever shares are shown, with its reason: a
+Romanian reader who sees an Ashkenazi share needs the why beside it, not in a fold. The model's `headline` says the
+same in fewer words and does not replace it.
+
+**The continental view, `coarse_shares`.** gnomAD's only European groups are non-Finnish European, Finnish and
+Ashkenazi Jewish, so a European from a population it lacks is spread over the three, and the split reads as
+nonsense (24 % Ashkenazi for one public genome, 17 % Finnish for the other). Beside `shares`, a result gives the
+same fit with those three added into one European entry and every other group as its own:
+`coarse_shares: [{id, name, short_name, share, low, high, members}]`, largest first. Which groups are added is
+read from the registry (`Group.region`: `EUR` for the three, none for the others), not from a second list. An
+entry's `share` is the sum of its members'. Its interval is taken from the bootstrap draws summed per draw, never
+from the members' interval ends added: within Europe a draw that gives one group more gives another less, so the
+sum moves far less than its parts. The two public genomes: European 0.972 and 0.912. A result stored before
+2026-12-25 has no `coarse_shares` and is served without it.
+
+The reasons a share is no more than "like the group":
 
 - gnomAD has eight coarse groups and no finer ones. Ukrainians and Romanians are both inside its non-Finnish
   European group.
@@ -118,17 +134,62 @@ and nearly every European has all three."
 
 What it does not mean (the entry's `caveats`, to be shown with every result):
 
-- **The shares describe populations of 5,000 to 9,000 years ago, not recent family** (`reading`, in every result).
-  Nearly every European has all three, so a share says nothing about a country, a people or a family.
+- **The shares describe populations of 5,000 to 9,000 years ago, not recent family.** Nearly every European has
+  all three, so a share says nothing about a country, a people or a family.
 - **The interval is the method's own error, about 3 points, not the model's.** Against published values for 21
   present-day populations (Haak et al. 2015) the shares differ by 5 to 8 points on average and up to 20 for single
   populations; the hunter-gatherer share is the weakest. Two people's shares should not be compared more finely
-  than about 5 points.
-- **It is for European ancestry only**, and it checks that itself, see `fit` below.
-- **A person of mixed ancestry can pass that check**: all 25 Puerto Ricans, 18 of 25 Colombians and 12 of 25
-  Mexicans tried were given shares that mean nothing for the African and Native American parts of their genomes.
-  The check is necessary, not sufficient.
+  than about 5 points. **Both of these are in every result's `reading`** (`models.ANCIENT_READING`), which a
+  page shows beside the shares and never folds: the interval alone would read as the whole uncertainty.
+- **It is for European ancestry only.** Two checks stand before an answer: the European gate, then `fit`.
 - It is a research result, not a measurement.
+
+**The European gate** (`compute.european_gate`, model version 2). The model's own distance assumes a person's two
+alleles at a site come from one population. For a child of parents from two populations its heterozygosity term
+takes the parents' difference off, so such a child scores lower than a European does: an independent review
+(2026-12-25) found children of a British and a Han, Esan, Gujarati, Karitiana or Bedouin parent at 0.001 to 0.003,
+`inside`, served three shares with two-point intervals. The fix is a second, independent check and not a tuned
+distance: the ancient mixture answers only when the sample's current `gnomad_mixture` answer, read with absent
+positions restored, gives gnomAD's African, Admixed American, East Asian and South Asian groups at most 13 %
+together and its Middle Eastern group at most 30 %. Without such an answer it is `not_assessed` and says to run
+`gnomad_mixture` first; a run does that by itself (the registry's `requires`), so asking for the ancient mixture
+alone computes, or reuses, the gnomAD mixture before it, and an ancient answer is computed again whenever the
+gnomAD answer it read was. A refused genome's `result` is `{gate}` only: no shares and no fit.
+
+Measured (`scripts/ancestry/european_gate_measure.py`, 912 present-day people of the AADR read from whole
+genomes; children simulated by drawing one allele from each parent at every site, a grandchild from such a child
+and another European, six per other group; the gnomAD fit there on the 43,835 markers the 1240K set shares with
+the marker table, a sixth of what a genome reads):
+
+| Who | Kept | Refused |
+|---|---|---|
+| 254 Europeans of 11 groups | 254 | 0 |
+| 120 children of two Europeans of different groups | 120 | 0 |
+| Children of a European and an African, East Asian, South Asian, Siberian, Oceanian or Indigenous American person (21 groups) | 0 | 126 of 126 |
+| Their grandchildren (one such grandparent) | 0 | 126 of 126 |
+| Children and grandchildren with an African Caribbean or African American parent or grandparent | 0 | 24 of 24 |
+| Children of a European and a Puerto Rican, Colombian or Mexican | 0 | 18 of 18 |
+| Their grandchildren | 3 | 15 of 18 |
+| Children of a European and a Bedouin, Druze or Adygei person | 6 (all six Adygei) | 12 of 18 |
+| Their grandchildren | 14 | 4 of 18 |
+| Great-grandchildren, all groups | 91 | 83 of 174 |
+
+**The gate is not complete, and cannot be made so with these groups.** The limits sit where the Europeans end:
+the largest outside-Europe share among them is 12.3 % (a Russian; gnomAD has no eastern European group and reads
+Russians as 3 to 12 % like its East Asian group), the largest Middle Eastern share 27 % (Sardinians and Tuscans).
+A grandchild of a Druze or Bedouin person (19 to 41 % Middle Eastern) and a grandchild of a Puerto Rican (8 to
+20 % outside Europe) fall inside the Europeans' range. Refusing them would refuse Sardinians or Russians. Lower
+limits were measured: at 5 % outside Europe 20 of the 254 Europeans are refused and still only 5 of 18
+grandchildren of a Middle Eastern or Caucasian person. The model's caveats say who gets through.
+
+**Heterozygosity does not separate them cleanly**, so it is reported and not used as a gate. A child of two
+populations is heterozygous at more sites than the fitted mixture predicts (`heterozygosity_excess` in the
+result; `ancient.heterozygosity_excess`). Among the 254 Europeans it runs from −0.036 to +0.030; children of a
+European and an African person are at +0.13 to +0.23 and of an East Asian at +0.064 to +0.093, but those of a
+South Asian start at +0.028, of a Druze at +0.019 and of an Adygei at +0.006, inside the Europeans' range, and
+every grandchild has half the excess. A limit of +0.035 refuses no European and 146 of 174 children, 103 of 174
+grandchildren: fewer than the gate above. Parents who are related and missed heterozygous
+positions make it negative (−0.12 to −0.02, −0.08 to −0.03).
 
 **`fit`** is the model's own answer to "does this apply to you". The `distance` is an estimate of how far the
 genome's population lies from the best mixture of the three sources (a squared frequency difference over
@@ -138,7 +199,12 @@ heterozygosity; near zero for a mixture of them).
 |---|---|---|
 | `inside` | distance up to 0.06, every source above zero | `computed`: the shares |
 | `edge` | distance up to 0.06, a source at zero (its share or the lower end of its interval under 0.01) | `computed`: the shares, with the warning in `note`: "One of the three sources is at zero, which usually means ancestry this model has no source for (for example from the Caucasus or the Near East)." |
-| `outside` | distance above 0.06 | `not_assessed`, **no shares**: "This model describes ancestry in Europe. Your genome is too different from any mixture of its three sources for the numbers to mean anything." The record's `result` holds `fit`, `distance`, `distance_limit` and `markers` only |
+| `outside` | distance above 0.06 | `not_assessed`, **no shares**: "This file does not fit the model, so no shares are given. That can mean ancestry from outside Europe, parents who are related, or a file with many missed positions; the model cannot tell which." The record's `result` holds `fit`, `distance`, `distance_limit`, `heterozygosity_excess`, `markers` and `gate` only |
+
+The refusal names what is known, the misfit, and every cause measured to produce it. Of 20 Europeans given one
+sixteenth of the genome identical on both copies (parents who are first cousins) 15 were `outside`, and of 20 with
+one heterozygous position in twenty read as reference 13 were; the sentence used to tell them their genome was
+"too different".
 
 The limit of 0.06 lies just above the largest distance among 254 present-day Europeans read from whole genomes
 (0.054), and was set on those same people. Every person tried from outside West Eurasia was beyond it (563 people:
@@ -245,24 +311,32 @@ The ancient mixture alone, on the login node at low priority: 18 seconds from st
 ## Names, places and the one sentence that stays visible
 
 Each group of a model carries a `short_name` for a list row ("North-western European", "Tuscan", "Ashkenazi",
-"Hunter-gatherers") beside its long `name`, and each model a `headline`, the one caveat that stays in view when
+"Hunter-gatherers") beside its long `name`, and each model a `headline`, one short sentence that stays in view when
 its text is folded: for the continental group and the nearest populations that the answer names reference people
 and not where ancestors lived, for the gnomAD mixture that a share means "like gnomAD's group", for the ancient
-mixture that the shares describe populations of 5,000 to 9,000 years ago.
+mixture that the shares are rough, of populations of 5,000 to 9,000 years ago, and 5 to 10 points from other
+methods. The headline is a field of its own and need not be one of the caveats word for word. **A mixture's
+result carries a longer `reading`, and a page shows both**: the headline once above the model's fold, the reading
+beside every person's shares, whatever the headline says. Hiding the reading when it equalled the headline was
+right only while the two were one sentence.
+
+**A point is where the reference people were sampled**, not where anyone's ancestors lived; the field's
+description in the API says so, and a map should too.
 
 Only the fine model's groups are places, so only they carry `lat` and `lon` (`models.FINE_COORDINATES`). The
 numbers are the International Genome Sample Resource's population table
 (https://www.internationalgenome.org/data-portal/population, read 2026-12-25), which lists the 1000 Genomes
 sampling places and the HGDP panel's sampling coordinates. They are copied as given, also where the table is
-coarse (it puts the Colombians of Medellin at Bogota, the Tuscans north of Rome, the Esan at Abuja). Where a label
-is not one row of that table:
+coarse (it puts the Tuscans north of Rome and the Esan at Abuja). Where a label is not one row of that table as it
+stands:
 
 - a label that merges a 1000 Genomes and an HGDP sample of one people (YRI, JPT, TSI, CDX) has the mean of the two;
 - `CEU_GBR` has GBR's place: the CEU people were sampled in Utah, which is not where the label's people live;
-- a sample collected in another country than its name describes has none (GIH in Houston, ITU and STU in the
-  United Kingdom, MXL in Los Angeles): a marker at the collection place would mislead, and the table gives no
-  coordinate for the place the name describes. ACB (Barbados) and ASW (the south-west of the United States) keep
-  theirs, since their names describe the people of that place.
+- CLM, "Colombian in Medellin", is pinned at Medellin (6.2442, −75.5812), where its people were sampled; the
+  table puts it at Bogota, 240 km away;
+- a sample whose collection place would read on a map as an origin has none: one collected in another country
+  than its name describes (GIH in Houston, ITU and STU in the United Kingdom, MXL in Los Angeles), and the two
+  diaspora samples (ACB in Barbados, ASW in the south-west of the United States).
 
 The continental groups, gnomAD's groups and the ancient sources have no coordinates: none of them is a place.
 
@@ -373,6 +447,8 @@ A mixture's `result`:
 
 - `shares`: `[{group, name, short_name, share, low, high}]`, largest first; `low` and `high` are `null` without
   intervals;
+- `coarse_shares` (the gnomAD mixture): `[{id, name, short_name, share, low, high, members: [group ids]}]`, the
+  continental view described above; absent from a result stored before it existed;
 - `markers`: `in_table`, `used`, `called`, `restored`, `absent`, `unreadable`, and how the hard-to-read regions
   were handled: `hard_region_mask` (`true` the map was used, `false` it could not be loaded and `note` says so,
   `null` nothing was restored) and `left_out_in_hard_regions` (markers the file lists inside them, not used);
@@ -380,10 +456,11 @@ A mixture's `result`:
 
 The ancient mixture's `result` has the same `shares` (always with `low` and `high`), `markers`, `absent_read_as`
 (always `restore`), `intervals` (always `true`), `note` and `reading`, and adds `fit` (`inside` or `edge`),
-`distance` and `distance_limit` (0.06). A genome `outside` the model has `status: "not_assessed"`, the refusal as
-its `reason`, and a `result` of `{fit: "outside", distance, distance_limit, markers}` with no `shares` key: a page
-can say how far outside, and has no number to show by mistake. It is the one `not_assessed` record that carries a
-`result`.
+`distance`, `distance_limit` (0.06), `heterozygosity_excess` and `gate` (`{model, model_version,
+outside_europe_share, limit, groups, near_europe_share, near_europe_limit, near_europe_group}`: what the gnomAD
+answer it read said). It has no `coarse_shares`. Two `not_assessed` records carry a `result`, neither with a
+`shares` key, so a page has no number to show by mistake: a genome the gate refused (`{gate}`), and a genome
+`outside` the model (`{fit: "outside", distance, distance_limit, heterozygosity_excess, markers, gate}`).
 
 ## HTTP API
 
@@ -398,15 +475,20 @@ can say how far outside, and has no number to show by mistake. It is the one `no
 - A model's `status` is `computed`, `not_assessed` (with the reason), `not_computed` (nothing stored; the reason
   says when the sample is not prepared yet) or `not_installed` (its file is not on this machine). `stale` is true
   when what is stored is of another normalized file or another version of the model; the stored result is still
-  served.
+  served. `stale_reason` says which: `file` (the sample was normalized again since; said first, whatever the
+  model), `model` (only the model changed: "The model has changed since this was computed", never "computed
+  before this file last changed"), or empty.
+- `requires` (in the listing) names the models a run computes first because this one reads their answer: the
+  ancient mixture requires `gnomad_mixture`. A job started for it lists both.
 - `downloadable` (in the listing and in each model's state) is true when the model is not installed and every
   file it lacks is published: a run's worker downloads them first, so the run can be offered, and the
   `not_installed` reason then reads "is downloaded on its first run". It is false once the files are here, and
   for a model that lacks a file published nowhere. `installed || downloadable` is "a run can be started".
 - A group's `short_name` is a few words for a list row or a map label (at most 30 characters; `name` stays the
   long one), `lat` and `lon` its sampling place in degrees or `null`, `region` its broad group or `null`.
-  `headline` is the one sentence to keep visible when a model's text folds (at most 160 characters): it is
-  `caveats[0]` word for word, and for the two mixtures also every result's `reading`.
+  A point is where the group's reference people were sampled. `headline` is the one short sentence to keep
+  visible when a model's text folds (at most 160 characters), a field of its own; a mixture's result carries a
+  longer `reading` to show beside its shares in every case.
 - Reading computes nothing. A sample of another species answers 200 with `species_refusal` set and every model
   `not_assessed`; nothing stored for it is shown.
 - A run with no `models` runs every model that is installed or downloadable. An unknown model id, a named model
@@ -423,6 +505,10 @@ can say how far outside, and has no number to show by mistake. It is the one `no
 ## Not done
 
 - The MCP server has no ancestry tools.
+- The European gate lets through most grandchildren of a Middle Eastern or Caucasian person and some of a Latin
+  American person (see "The European gate"); its limits were measured on a sixth of the markers a genome reads,
+  and on simulated children, not real ones.
+- The new UI shows neither `coarse_shares` nor `stale_reason`, and still hides a `reading` equal to the headline.
 - The ancient panel is not published; an install has it only after `install-artefact`. The new UI does not read
   `downloadable` yet, so it offers no run for a model whose file is still to be downloaded.
 - The fine model on a file made unlike the panel's (another caller, an exome, a chip) is not measured, nor is the

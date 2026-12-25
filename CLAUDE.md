@@ -2116,10 +2116,19 @@ SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS
 `short_name` (at most 30 characters, a list row's words; left out, the name) and `lat` / `lon` (the fine model's
 sampling places from the IGSR population table, `models.FINE_COORDINATES` with its three rules; null for every
 group that is not a place and for a sample collected in another country than its name describes), and each model
-a `headline` (at most 160 characters, the sentence that stays visible when its text folds): it must be one of the
-caveats word for word (the entry's validator), the first by convention, so write it once as a constant; for the
-two mixtures it is the `reading` every result carries (`MIXTURE_READING`, `ANCIENT_READING`).
-Results' `ranked` and `shares` rows carry `short_name`.
+a `headline` (at most 160 characters, one short sentence that stays visible when its text folds; a field of its
+own, not required to be a caveat). **A mixture's `reading` is longer than its headline and is never hidden or
+folded**: `MIXTURE_READING` keeps its reason (gnomAD has eight coarse groups, and a person from a population it
+lacks is fitted as a mixture of the nearest ones: the maintainer's condition for showing a mixture), and
+`ANCIENT_READING` says the shares are rough and 5 to 10 points from other methods, because the interval beside a
+share is only the method's own 3 points. The report shows the reading beside every person's shares
+(`ancestry_report._mixture_answer`) and leaves it out of the folded caveats. Results' `ranked` and `shares` rows
+carry `short_name`. A point (`lat`, `lon`) is where the reference people were sampled: CLM is pinned at Medellin,
+and ACB and ASW have none, as the samples collected abroad have none (a diaspora's sampling place reads as an
+origin on a map). **`coarse_shares`** on a gnomAD result is the continental view (`compute.coarse_shares`): the
+groups sharing a `region` in the registry (nfe, fin, asj are `EUR`) added into one entry, the others each their
+own, the interval from the bootstrap draws summed per draw (`mixture.Estimate.bootstrap_draws`), never from the
+ends added. `ModelState.stale_reason` is `file` or `model`, and the report words the two apart.
 
 - **A published file is downloaded on a model's first run, never by the API's process.** `Artefact.published`
   (`repo_id`, `revision`, `path`; `models.published_as`) says where a file lies in the public dataset
@@ -2182,8 +2191,24 @@ Results' `ranked` and `shares` rows carry `short_name`.
   **Where restoration is off for the file (a gVCF, an exome, a lifted file, no facet record) it is `not_assessed`**,
   never the truncated fallback the gnomAD mixture takes: only the biased estimator could run there and the check
   could not. Absent sites are read by `mixture.read_sample` itself, so both mixtures share the gates and the mask
-  rule. Under `compute.MIN_ANCIENT_SITES` (50,000, chosen) nothing is given. A mixed-ancestry person can pass the
-  check; the caveats say so and must be shown.
+  rule. Under `compute.MIN_ANCIENT_SITES` (50,000, chosen) nothing is given.
+- **The ancient mixture has a second gate, `compute.european_gate`, and never answers without it.** Its distance
+  cannot see a person whose parents come from two populations (the heterozygosity term cancels their difference:
+  a child of a British and a Han parent scored 0.001 to 0.003, `inside`). So it reads the sample's current
+  `gnomad_mixture` record: afr + amr + eas + sas at most `MAX_OUTSIDE_EUROPE_SHARE` (0.13) and mid at most
+  `MAX_NEAR_EUROPE_SHARE` (0.30), read with `restore`; no such record is `not_assessed` naming the model to run.
+  `AncestryModel.requires` makes a run compute that model first (`artefacts.with_required_models`, also what
+  `ancestry_ops` lists in a job), and a stored ancient answer is not reused in a call that made the gnomAD
+  answer anew. The limits are where 254 reference Europeans end (docs/ANCESTRY.md, "The European gate", with
+  who still gets through: grandchildren of a Middle Eastern, Caucasian or Latin American person); do not tighten
+  them without that table. `heterozygosity_excess` is reported, not a gate: it does not separate cleanly.
+  `ANCIENT_OUTSIDE_REASON` names the misfit and its three measured causes, never "your genome is too different".
+  A test that runs the ancient model end to end stores a gnomAD record first (`test_ancestry_ancient.py`'s
+  `gnomad_says`).
+- **Small download rules**: a `.downloading` file older than `artefacts.STALE_PARTIAL_SECONDS` is swept by the
+  next fetch (a younger one may be in flight); a run with `fetch_missing` replaces an installed file of the right
+  size and wrong bytes once; a file the dataset does not hold (404, a missing path) is said to be this app's
+  fault, never "try again when online".
 - **The ancient panel is built by `pipelines ancestry build-ancient-panel AADR_DIR`** (`ancestry/ancient_panel.py`)
   from the Poseidon packages named in `SOURCE_PACKAGES`: the 1240K `.bim` is GRCh37 and is lifted with the chain
   `prepare-liftover` fetches, each marker's `ref` is the GRCh38 base at the lifted position (the FASTA of `predict

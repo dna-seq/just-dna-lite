@@ -73,7 +73,11 @@ could not be loaded (two findings of an independent review; `gnomad_mixture` is 
 (https://huggingface.co/datasets/just-dna-seq/ancestry-models, pinned to a commit) on a model's first run, in the
 worker or the command line, never in the API's process (`pipelines ancestry fetch`; `downloadable` beside
 `installed`), and gives every group a `short_name` and, for the fine model, sampling coordinates, and every model a
-`headline`. Left: the new UI reading `downloadable`; publishing
+`headline`, and adds an independent European gate to the ancient mixture (it answers only for a genome the gnomAD
+mixture reads as European, after a review found that its own check passes children of two populations; the gate
+still lets through grandchildren of a Middle Eastern, Caucasian or Latin American person) and a continental view
+of the gnomAD shares (`coarse_shares`: its three European groups added). Left: the new UI reading `downloadable`,
+`coarse_shares` and showing a mixture's `reading` always; publishing
 the ancient panel (1.4 MB; installed by hand until then; it needs the list of the publications behind its 366
 people, which is not compiled; the licence of the two published files as derived files is not reviewed); any accuracy on files made unlike the panel's, and any on real people for the
 gnomAD mixture; a Ukrainian or Romanian label (the one Ukrainian class tried learned its cohort's processing and is not
