@@ -14,7 +14,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from just_dna_pipelines.module_config import DEFAULT_ICON, get_module_meta
+import yaml
+
+from just_dna_pipelines.module_config import DEFAULT_ICON, _default_config_path, get_module_meta
 
 ICON_PATHS = Path(__file__).parent / "icons" / "fomantic_solid.json.gz"
 # Names modules and modules.yaml use that Fomantic spells otherwise (the web UI's `fomantic_icon` maps them too).
@@ -43,6 +45,14 @@ def draw_icon(name: Optional[str], colour: Optional[str]) -> Optional[dict]:
             "colour": colour if _COLOUR.fullmatch(str(colour or "")) else _PLAIN_COLOUR}
 
 
+@lru_cache(maxsize=1)
+def _shipped_metadata() -> dict:
+    """The `module_metadata` of the modules.yaml this app ships, apart from the working copy: installing a module writes
+    an entry of its own there, without an icon when the manifest names none, and that entry replaces the shipped one."""
+    path = _default_config_path()
+    return ((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("module_metadata") or {}) if path else {}
+
+
 def chosen_icon(module_name: str, icon: Optional[str], colour: Optional[str]) -> tuple[str, str]:
     """A module's icon, by Fomantic's name, and its colour: its manifest's own, else the one modules.yaml gives it (by
     the name the module is found by, which for a store module is its install key), else a plain grey helix, so that no
@@ -50,7 +60,8 @@ def chosen_icon(module_name: str, icon: Optional[str], colour: Optional[str]) ->
 
     The format's default (a database cylinder) says nothing about a module that chose no icon, so it is not shown."""
     meta = get_module_meta(module_name)
-    for name, of in ((icon, colour), (meta.icon, meta.color)):
+    shipped = _shipped_metadata().get(module_name) or {}
+    for name, of in ((icon, colour), (meta.icon, meta.color), (shipped.get("icon"), shipped.get("color"))):
         if name and name != DEFAULT_ICON and (drawn := draw_icon(name, of)):
             return drawn["name"], drawn["colour"]
     return "dna", _PLAIN_COLOUR

@@ -9,7 +9,7 @@ import yaml
 from just_dna_pipelines import module_config
 from just_dna_pipelines.annotation import module_icons
 from just_dna_pipelines.annotation.report_logic import report_environment
-from just_dna_pipelines.module_config import DEFAULT_ICON, MODULES_CONFIG, ModuleMetadata
+from just_dna_pipelines.module_config import DEFAULT_ICON, ModuleMetadata
 
 
 @pytest.fixture
@@ -30,10 +30,15 @@ def test_a_module_that_chose_none_gets_the_plain_helix(unconfigured, name) -> No
 
 
 def test_every_icon_modules_yaml_and_the_report_s_own_tabs_name_can_be_drawn() -> None:
-    for key, meta in MODULES_CONFIG.module_metadata.items():
-        assert module_icons.draw_icon(meta.icon, meta.color), f"{key}: {meta.icon}"
-        assert meta.icon != DEFAULT_ICON, key
+    for key, meta in module_icons._shipped_metadata().items():
+        assert module_icons.draw_icon(meta["icon"], meta["color"]), f"{key}: {meta['icon']}"
+        assert meta["icon"] != DEFAULT_ICON, key
     assert all(module_icons.section_icons().values())
+
+
+def test_an_installed_module_s_own_entry_without_an_icon_does_not_hide_the_shipped_one(unconfigured) -> None:
+    """Installing writes the manifest's title and colour under the same key, with the format's default icon."""
+    assert module_icons.module_icon("just_dna_seq__bones_joints_pain", DEFAULT_ICON, "#6435c9")["name"] == "bone"
 
 
 def test_both_shipped_modules_yaml_give_the_same_icons() -> None:
