@@ -514,7 +514,7 @@ FINE_POPULATION = AncestryModel(
         ),
         fails_on=(
             "A person from a population that is not in the panel gets the nearest one that is: the Ukrainian "
-            "genome was called north-western European at 92 % and the Romanian one Tuscan at 89 %, both marked "
+            "genome was called north-western European at 0.92 and the Romanian one Tuscan at 0.89, both marked "
             "as not close to the panel. That mark is also given to 5 of 100 people whose population is in the "
             "panel, and the Pakistani and the small East Asian groups are told apart poorly."
         ),

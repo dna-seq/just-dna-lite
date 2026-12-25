@@ -287,7 +287,7 @@ def test_a_run_that_cannot_start_says_why_and_records_no_job(
     url = "/api/samples/alice/s1/ancestry"
     unknown = client.post(url, json={"models": ["superpopulation", "nonsense"], "intervals": False})
     assert unknown.status_code == 400 and "nonsense" in unknown.json()["detail"]
-    assert "superpopulation, fine_population, gnomad_mixture" in unknown.json()["detail"]
+    assert "superpopulation, european_population, fine_population, gnomad_mixture" in unknown.json()["detail"]
     missing = client.post(url, json={"models": ["fine_population"]})
     assert missing.status_code == 400 and "install-artefact fine_population" in missing.json()["detail"]
     assert client.post("/api/samples/alice/absent/ancestry", json={}).status_code == 404
@@ -312,8 +312,9 @@ def test_a_sample_of_another_species_answers_200_with_the_refusal_and_runs_nothi
     assert "dog (Canis lupus familiaris)" in why
     shown = client.get(url)
     assert shown.status_code == 200, shown.text
-    assert shown.json() == {"species_refusal": why, "models": [
+    assert shown.json() == {"species_refusal": why, "default_population_model": "", "models": [
         {"id": model_id, "status": "not_assessed", "reason": why, "computed_at": None, "stale": False,
+         "default_for_sample": False,
          "stale_reason": "", "downloadable": False, "result": None}
         for model_id in MODEL_IDS]}  # nothing of what was stored while it was taken for human
     refused = client.post(url, json={"models": ["superpopulation"]})

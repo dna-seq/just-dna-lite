@@ -77,7 +77,9 @@ def test_nothing_computed_shows_nothing(tmp_path: Path) -> None:
 
 def test_every_model_is_listed_and_one_not_computed_says_so(two_people) -> None:
     view = ancestry_models_view(two_people)
-    assert [m["id"] for m in view] == list(MODELS)
+    # No continental call is stored for either, so their default population model is the one for every continent,
+    # and it has an answer: it leads (D14), the others follow in the registry's order.
+    assert [m["id"] for m in view] == [FINE_POPULATION.id, *(m for m in MODELS if m != FINE_POPULATION.id)]
     superpop = next(m for m in view if m["id"] == SUPERPOPULATION.id)
     assert {p["status"] for p in superpop["people"]} <= {"not_computed", "not_installed"}
     assert [p["label"] for p in superpop["people"]] == ["Anton", "Livia"]
