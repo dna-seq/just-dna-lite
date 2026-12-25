@@ -415,12 +415,15 @@ def scored_rows(sample_dir: Path, module: str, declared: list[dict], ancestry: s
     None when the sample has no normalized parquet (nothing to score). The cache is written whole (temp file,
     then replace); a cache from another file, other ids, another ancestry or another version is scored again.
     """
-    return _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
-                           scorer, label=module)
+    scored = _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
+                             scorer, label=module)
+    return scored[0] if scored is not None else None
 
 
 def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestry: str,
-                    scorer: Optional[Scorer], label: str) -> Optional[list[dict]]:
+                    scorer: Optional[Scorer], label: str) -> Optional[tuple[list[dict], dict[str, str]]]:
+    """The scored rows, and the ids lost to a failure of the scoring itself with the error (`ScoredIds.failed`):
+    those are not the sample's doing and say so wherever they are shown. None without a normalized parquet."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not declared or not normalized.exists():
         return None
@@ -430,23 +433,23 @@ def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestr
     if cache.exists():
         record = json.loads(cache.read_text(encoding="utf-8"))
         if record.get("key") == key:
-            return record["rows"]
+            return record["rows"], {}
     # Scored in bounded chunks, each id cached on its own as it is scored (`score_ids_cached`), so a run that
     # stops halfway keeps what it had and the next one scores only the rest.
     with start_action(action_type="module_prs:score", module=label, pgs_ids=ids, ancestry=ancestry):
         scored = score_ids_cached(sample_dir, ids, ancestry, scorer)
     rows = [{k: v for k, v in scored.rows[i].items() if k != "ancestry"} for i in ids if i in scored.rows]
-    if scored.failed_chunks:
+    if scored.failed:
         # Some ids were lost to an error, not to the scorer's own answer: show what was scored, and leave this
         # file unwritten so the next report scores the lost ids (the others are cached one by one).
-        return rows
+        return rows, scored.failed
     # Scoring may have pulled newer distributions: store the key as they now are on disk.
     key = {**key, "reference": reference_key()}
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps({"key": key, "rows": rows}, indent=1), encoding="utf-8")
     tmp.replace(cache)
-    return rows
+    return rows, {}
 
 
 def _percentile_text(value: object) -> str:
@@ -455,7 +458,8 @@ def _percentile_text(value: object) -> str:
 
 def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
                     superpopulation: Optional[str], failure: str = "",
-                    tests: Optional[dict[str, dict]] = None) -> list[dict]:
+                    tests: Optional[dict[str, dict]] = None,
+                    failed: Optional[dict[str, str]] = None) -> list[dict]:
     """One table row per declared score: the percentile, or why it is not assessed, with the module's caveats.
 
     A row scored with no percentile says the scorer's own caveat as the reason where it gave one (a chip
@@ -465,6 +469,8 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
     None. A score scored but under the module's `match_rate_floor` is not assessed; an id the scorer returned
     nothing for is "not scored"; no normalized file at all is "not scored" too. ``failure`` is the reason the
     scoring itself failed, said on every row in place of "not scored". ``tests`` is `published_tests`.
+    ``failed`` names the ids lost to a failure partway (one chunk's download, say): those rows say scoring failed,
+    never "not scored for this file", which reads as the sample's doing; the rows around them are shown.
     """
     by_id = {r["pgs_id"]: r for r in (scored or [])}
     rows = []
@@ -474,7 +480,8 @@ def module_prs_view(declared: list[dict], scored: Optional[list[dict]],
         match = r.get("match_rate") if r else None
         status, reason = "assessed", ""
         if r is None:
-            status, reason = "not_assessed", f"scoring failed: {failure}" if failure else "not scored for this file"
+            lost = failure or (SCORING_FAILED_TEXT if d["pgs_id"] in (failed or {}) else "")
+            status, reason = "not_assessed", f"scoring failed: {lost}" if lost else "not scored for this file"
         elif isinstance(floor, (int, float)) and isinstance(match, (int, float)) and match < floor:
             status = "not_assessed"
             reason = (f"{match:.0%} of the score's variants were found in your file, under the module's floor of "
@@ -538,20 +545,29 @@ def module_prs_for_report(sample_dir: Path, module: str, pgs: Optional[pl.DataFr
     if not declared:
         return []
     ancestry = superpopulation or "EUR"
-    scored, failure = _score_or_failure(
-        lambda: scored_rows(sample_dir, module, declared, ancestry, scorer), module)
-    return module_prs_view(declared, scored, superpopulation, failure, published_tests())
+    scored, failure, failed = _score_or_failure(
+        lambda: _scored_rows_at(sample_dir, sample_dir / MODULE_PRS_DIRNAME / f"{module}.json", declared, ancestry,
+                                scorer, label=module), module)
+    return module_prs_view(declared, scored, superpopulation, failure, published_tests(), failed)
 
 
-def _score_or_failure(score: Callable[[], Optional[list[dict]]], label: str) -> tuple[Optional[list[dict]], str]:
-    """The scored rows and "", or None and the reason in plain words when scoring itself failed."""
+#: What a reader is told when scoring itself failed; the error as raised is in the log and in a job's entry. A
+#: failed reference download once read as "not scored for this file", which sent a reviewer looking at the sample.
+SCORING_FAILED_TEXT = "the score files or reference distributions could not be read"
+
+
+def _score_or_failure(score: Callable[[], Optional[tuple[list[dict], dict[str, str]]]], label: str,
+                      ) -> tuple[Optional[list[dict]], str, dict[str, str]]:
+    """The scored rows, "" and the ids lost to a failure partway; or None and the reason in plain words when
+    nothing could be scored at all."""
     try:
-        return score(), ""
+        scored = score()
     except Exception as exc:  # noqa: BLE001 - a scoring failure must not cost the reader the rest of the report
         log_message(message_type="module_prs:scoring_failed", module=label, error=f"{type(exc).__name__}: {exc}")
-        # Plain words for the reader; the full error is in the log. A failed reference download read as
-        # "not scored for this file", which sent a reviewer looking at the sample (2026-12-16).
-        return None, "the score files or reference distributions could not be read"
+        return None, SCORING_FAILED_TEXT, {}
+    if scored is None:
+        return None, "", {}
+    return scored[0], "", scored[1]
 
 
 def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Optional[str],
@@ -566,7 +582,7 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
         return []
     ancestry = superpopulation or "EUR"
     declared = [{"pgs_id": i} for i in ids]
-    scored, failure = _score_or_failure(
+    scored, failure, failed = _score_or_failure(
         lambda: _scored_rows_at(sample_dir, sample_dir / REQUESTED_PRS_FILENAME, declared, ancestry, scorer,
                                 label="requested"), "requested")
     by_id = {r["pgs_id"]: r for r in (scored or [])}
@@ -574,8 +590,9 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
     for pgs_id in ids:
         r = by_id.get(pgs_id)
         if r is None:
+            lost = failure or (SCORING_FAILED_TEXT if pgs_id in failed else "")
             rows.append({"pgs_id": pgs_id, "percentile": "", "percentile_reliable": False,
-                         "percentile_caveat": f"scoring failed: {failure}" if failure else "not scored for this file"})
+                         "percentile_caveat": f"scoring failed: {lost}" if lost else "not scored for this file"})
         else:
             rows.append({**r, "percentile": _percentile_text(r.get("percentile"))})
     return rows
@@ -626,8 +643,9 @@ class ScoredIds(BaseModel):
     """What `score_ids_cached` found or scored, and why each other id was not scored."""
 
     rows: dict[str, dict] = Field(default_factory=dict, description="Id -> its row, the ancestry under `ancestry`")
-    unscored: dict[str, str] = Field(default_factory=dict, description="Id -> why it was not scored")
-    failed_chunks: int = Field(0, description="Chunks that raised: their ids are unscored for now, not for good")
+    unscored: dict[str, str] = Field(default_factory=dict, description="Id -> why the scorer did not score it")
+    failed: dict[str, str] = Field(default_factory=dict, description="Id -> the error that cost it: scoring itself "
+                                   "failed (a download, say), for now and not for good, and not for the sample")
 
 
 def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
@@ -637,9 +655,11 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
     could not score is named with its reason, never cached. The one path every scoring takes: a PRS job, a
     module's own scores at report time and the scores a run asks for by id.
 
-    A chunk that raises costs only its own ids, each named with the error: the chunks before it are already on
-    disk and the ones after it still run. When the very first chunk raises, nothing in this call has worked and
-    the error is raised as before. *on_progress* is called once the cache is read and after every chunk.
+    A chunk that raises costs only its own ids, each named in ``failed`` with the error (never in ``unscored``,
+    the scorer's own answer): the chunks before it are already on disk and the ones after it still run. When the
+    very first chunk scored here raises, nothing in this call has worked, so the chunks after it are not tried
+    and their ids are ``failed`` with the same error; ids already cached are returned all the same. Nothing is
+    raised for a chunk. *on_progress* is called once the cache is read and after every chunk.
     FileNotFoundError without a normalized parquet (nothing to score)."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
     if not normalized.exists():
@@ -648,7 +668,7 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
     found = {i: r for i in ids if (r := cached_score(sample_dir, i)) is not None and r["ancestry"] == ancestry}
     missing = [i for i in ids if i not in found]
     unscored: dict[str, str] = {}
-    failed_chunks = 0
+    failed: dict[str, str] = {}
     size = prs_chunk_size()
     if on_progress is not None:
         on_progress(len(found), len(ids))
@@ -659,11 +679,14 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
                               chunk=number + 1, chunks=-(-len(missing) // size)):
                 rows = (scorer or just_prs_scorer)(normalized, chunk, ancestry)
         except Exception as exc:  # noqa: BLE001 - one chunk's failure must not cost the chunks around it
+            error = f"{type(exc).__name__}: {exc}"
+            lost = missing[begin:] if number == 0 else chunk
+            log_message(message_type="module_prs:chunk_failed", pgs_ids=lost, error=error, first_chunk=number == 0)
+            failed.update({i: error for i in lost})
             if number == 0:
-                raise
-            log_message(message_type="module_prs:chunk_failed", pgs_ids=chunk, error=f"{type(exc).__name__}: {exc}")
-            unscored.update({i: f"{type(exc).__name__}: {exc}" for i in chunk})
-            failed_chunks += 1
+                if on_progress is not None:
+                    on_progress(len(ids), len(ids))
+                break
             rows = []
         unscored.update({r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r})
         key = _score_cache_key(normalized)
@@ -678,6 +701,6 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
         if on_progress is not None:
             on_progress(min(len(ids), len(found) + sum(1 for i in missing[:begin + size] if i not in found)), len(ids))
     returned = {i: found[i] for i in ids if i in found}
-    return ScoredIds(rows=returned, unscored={i: unscored.get(i, "the scorer returned no result for it")
-                                              for i in ids if i not in returned},
-                     failed_chunks=failed_chunks)
+    return ScoredIds(rows=returned, failed=failed,
+                     unscored={i: unscored.get(i, "the scorer returned no result for it")
+                               for i in ids if i not in returned and i not in failed})

@@ -8,7 +8,6 @@ into ``<sample>/vcf_exports/``. The combined export reads every call of the geno
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -18,7 +17,7 @@ from eliot import start_action
 from just_dna_pipelines.annotation.module_prs import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.vcf_export_logic import VCF_EXPORTS_DIRNAME, export_sample_vcfs
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now, take_turn
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.runtime import load_env
 
 
@@ -29,7 +28,6 @@ def run_export(job_dir: Path) -> JobRecord:
         raise ValueError(f"job {record.job_id} is not a VCF export job")
     export = record.vcf_export
     folder = get_user_output_dir() / export.sample_id
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     entry = record.samples[0]
@@ -57,8 +55,7 @@ def run_export(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    if take_turn(job_dir):
-        run_export(job_dir)
+    run_export(job_dir)
     return 0
 
 

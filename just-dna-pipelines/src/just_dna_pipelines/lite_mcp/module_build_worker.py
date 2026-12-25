@@ -11,13 +11,12 @@ after its next discovery (``GET /api/modules?refresh=true``).
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
 
 from just_dna_pipelines.lite_mcp.catalog import record_own_build
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now, take_turn
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.module_registry import (
     CUSTOM_MODULES_DIR,
     register_custom_module,
@@ -30,7 +29,6 @@ def run_build(job_dir: Path) -> JobRecord:
     if record.kind != "module_build" or record.module_build is None:
         raise ValueError(f"job {record.job_id} is not a module build job")
     request = record.module_build
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)
@@ -57,8 +55,7 @@ def run_build(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    if take_turn(job_dir):
-        run_build(job_dir)
+    run_build(job_dir)
     return 0
 
 

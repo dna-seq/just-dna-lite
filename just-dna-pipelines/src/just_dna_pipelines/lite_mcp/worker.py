@@ -2,7 +2,7 @@
 
 Samples run one after another in this process (each a Dagster ``execute_in_process``), because a
 whole-genome normalization is memory-heavy and two at once is how a laptop starts swapping. Jobs
-queue behind each other for the same reason (`jobs.take_turn`, shared by every kind of worker).
+queue behind each other for the same reason (`lite_mcp.turn`, which starts every kind of worker once its turn has come).
 
 Owns ``job.json`` for its lifetime and rewrites it after every state change.
 """
@@ -38,7 +38,6 @@ from just_dna_pipelines.lite_mcp.jobs import (
     read_job_at,
     results_dir,
     save_job,
-    take_turn,
     utc_now,
 )
 from just_dna_pipelines.runtime import load_env
@@ -141,8 +140,6 @@ def run_sample(record: JobRecord, sample: SampleRun, instance: DagsterInstance) 
 def main(job_dir: Path) -> int:
     load_env()
     ensure_dagster_home()
-    if not take_turn(job_dir):
-        return 0
     record = read_job_at(job_dir)
     record.status = "running"
     record.started_at = utc_now()

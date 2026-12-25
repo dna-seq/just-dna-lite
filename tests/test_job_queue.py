@@ -1,8 +1,8 @@
 """One queue for heavy jobs, a PRS job's progress, and the limit on score ids in one request.
 
 Anton, 2026-12-25: "we have to be careful how PRS-es are computed. They ideally should be managed somehow ... to
-avoid running hundreds of PRS-es together to overflow memory." The queue is `jobs.take_turn`, which every worker
-calls first. The tests that start workers start real processes (`jobs._spawn_worker`) running the PRS worker's own
+avoid running hundreds of PRS-es together to overflow memory." The queue is `lite_mcp.turn`, the small process every
+worker starts as. The tests that start workers start real processes (`jobs._spawn_worker`) running the PRS worker's own
 code with one thing replaced, the scorer, which waits at a gate the test opens (`tests/job_queue_worker.py`).
 """
 
@@ -17,13 +17,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Iterator
 
+import psutil
 import pytest
 from fastapi.testclient import TestClient
 from fastmcp.exceptions import ToolError
 
 from just_dna_lite.api.app import create_app
 from just_dna_pipelines.annotation import module_prs
-from just_dna_pipelines.lite_mcp import jobs, prs_worker, server
+from just_dna_pipelines.lite_mcp import jobs, prs_worker, server, turn
 from just_dna_pipelines.prs_files import DEFAULT_MAX_PGS_IDS, MAX_PGS_IDS_ENV, PRS_CHUNK_SIZE_ENV, check_pgs_id_count
 
 import job_queue_worker
@@ -176,25 +177,28 @@ def test_a_job_cancelled_while_it_waits_never_runs_and_frees_its_place(home: Pat
         _stop([a, b, c])
     assert [_status(i) for i in (a, b, c)] == ["succeeded", "canceled", "succeeded"]
     assert not _gate(home, b, "started").exists()                        # it never scored anything
-    assert not jobs._pid_alive(jobs.worker_pid(jobs.read_job(b)))
+    assert not jobs.worker_alive(jobs.read_job(b))
 
 
 # --- The rule itself, in this process ------------------------------------------------------------------------
 
 
-def _as_worker(record: jobs.JobRecord, status: str, pid: int) -> jobs.JobRecord:
+def _as_worker(record: jobs.JobRecord, status: str, pid: int, started: float | None = None) -> jobs.JobRecord:
     """Record *pid* as the job's worker, as the server does after spawning and the worker does on starting."""
     record.status = status
     record.pid = pid
+    record.pid_started = turn.process_started(pid) if started is None else started
     jobs.save_job(record)
-    jobs.pid_file(jobs.job_dir(record.job_id)).write_text(str(pid))
+    jobs.pid_file(jobs.job_dir(record.job_id)).write_text(f"{pid} {record.pid_started}")
     return record
 
 
-def _dead_pid() -> int:
-    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+def _dead_worker() -> tuple[int, float]:
+    """A pid and start time of a process that has ended."""
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.3)"])
+    started = psutil.Process(proc.pid).create_time()
     proc.wait()
-    return proc.pid
+    return proc.pid, started
 
 
 def _takes_turn_within(record: jobs.JobRecord, seconds: float) -> bool:
@@ -209,8 +213,8 @@ def _takes_turn_within(record: jobs.JobRecord, seconds: float) -> bool:
 
 
 def test_a_job_whose_worker_died_does_not_hold_the_queue(home: Path) -> None:
-    dead_running = _as_worker(_prs_record(home, "dead-running"), "running", _dead_pid())
-    dead_queued = _as_worker(_prs_record(home, "dead-queued"), "queued", _dead_pid())
+    dead_running = _as_worker(_prs_record(home, "dead-running"), "running", *_dead_worker())
+    dead_queued = _as_worker(_prs_record(home, "dead-queued"), "queued", *_dead_worker())
     waiting = _prs_record(home, "waiting")
     assert _takes_turn_within(waiting, 5.0)
     after = jobs.read_job(waiting.job_id)
@@ -375,3 +379,156 @@ def test_the_id_limit_is_read_from_the_setting(monkeypatch: pytest.MonkeyPatch, 
             check_pgs_id_count(_ids(count))
     else:
         check_pgs_id_count(_ids(count))
+
+
+# --- At scale: many jobs, small waiters, pids that are not ours (the review of 2026-12-25) ---------------------
+
+
+def _finished_records(home: Path, count: int) -> None:
+    """*count* finished PRS jobs, written as the workers write them."""
+    for number in range(count):
+        record = jobs.new_prs_job(["alice/s"], jobs.PrsRequest(user="alice", pgs_ids=["PGS000018"],
+                                                               sample_dirs=[str(home / "output" / "alice" / "s")]))
+        record.status = "succeeded"
+        jobs.save_job(record)
+
+
+def test_the_queue_sees_a_running_job_behind_any_number_of_newer_records(home: Path) -> None:
+    """The queue once read the newest 200 records: a running job older than that was not seen, and the next
+    heavy job started beside it."""
+    running = _as_worker(_prs_record(home, "running"), "running", os.getpid())
+    _finished_records(home, 300)
+    waiting = _prs_record(home, "waiting")
+    assert [j.job_id for j in jobs.heavy_jobs_ahead(waiting)] == [running.job_id]
+    assert not _takes_turn_within(waiting, 1.0)
+
+
+def test_the_first_of_many_queued_jobs_still_waits_for_the_running_one(home: Path) -> None:
+    running = _as_worker(_prs_record(home, "running"), "running", os.getpid())
+    queued = [_as_worker(_prs_record(home, f"q{n}"), "queued", os.getpid()) for n in range(205)]
+    assert [j.job_id for j in jobs.heavy_jobs_ahead(queued[0])] == [running.job_id]
+    assert len(jobs.heavy_jobs_ahead(queued[-1])) == 205
+    assert {j.job_id for j in jobs.active_jobs()} == {running.job_id, *(q.job_id for q in queued)}
+
+
+def test_finding_the_active_jobs_reads_no_finished_record(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """History must not slow the queue: with 2,000 finished jobs it reads the active ones only."""
+    running = _as_worker(_prs_record(home, "running"), "running", os.getpid())
+    _finished_records(home, 2000)
+    waiting = _prs_record(home, "waiting")
+    read: list[str] = []
+    real = turn.read_record
+    monkeypatch.setattr(turn, "read_record", lambda directory: read.append(directory.name) or real(directory))
+    assert [j.job_id for j in jobs.heavy_jobs_ahead(waiting)] == [running.job_id]
+    assert set(read) == {running.job_id, waiting.job_id}
+    index = turn.active_index(jobs.jobs_dir())
+    assert {entry.name for entry in index.iterdir()} == {running.job_id, waiting.job_id}
+
+
+def test_an_installation_with_jobs_from_before_the_index_still_sees_its_active_ones(home: Path) -> None:
+    running = _as_worker(_prs_record(home, "running"), "running", os.getpid())
+    _finished_records(home, 3)
+    index = turn.active_index(jobs.jobs_dir())
+    for entry in index.iterdir():
+        entry.unlink()
+    index.rmdir()                                                        # as before the index existed
+    assert [j.job_id for j in jobs.active_jobs()] == [running.job_id]
+    assert {entry.name for entry in index.iterdir()} == {running.job_id}
+
+
+def test_the_index_follows_a_job_from_recorded_to_ended(home: Path) -> None:
+    record = _prs_record(home, "one")
+    index = turn.active_index(jobs.jobs_dir())
+    assert (index / record.job_id).exists()
+    record.status = "running"
+    jobs.save_job(record)
+    assert (index / record.job_id).exists()
+    assert jobs.cancel_job(record.job_id).status == "canceled"
+    assert not (index / record.job_id).exists() and jobs.active_jobs() == []
+
+
+def test_the_waiting_process_loads_none_of_the_heavy_libraries() -> None:
+    """A job that waits must cost almost nothing: what waits is `lite_mcp.turn`, which imports the standard
+    library and psutil only."""
+    listed = subprocess.run(
+        [sys.executable, "-c", "import sys, just_dna_pipelines.lite_mcp.turn\n"
+                               "print(sorted(m for m in sys.modules if m.split('.')[0] in "
+                               "('polars', 'dagster', 'pydantic', 'just_prs', 'duckdb', 'eliot', 'pyarrow', 'numpy')))"],
+        capture_output=True, text=True, check=True)
+    assert listed.stdout.strip() == "[]"
+
+
+def test_a_queued_job_s_process_is_small_until_its_turn_comes(home: Path) -> None:
+    """Measured before: a worker that waited after its imports held about 310 MiB and 21 threads."""
+    a, b = _spawn(home, "a"), _spawn(home, "b")
+    try:
+        _wait(lambda: _gate(home, a, "started").exists() and jobs.read_job(b).queue_position == 1,
+              "the first scores and the second waits", [a, b])
+        time.sleep(1.0)                                                  # whatever it would import, it has by now
+        waiting = psutil.Process(jobs.worker_pid(jobs.read_job(b)))
+        rss_mib, threads = waiting.memory_info().rss / 2**20, waiting.num_threads()
+        print(f"a waiting job: {rss_mib:.0f} MiB, {threads} thread(s)")
+        assert rss_mib < 64 and threads == 1
+        _gate(home, a, "go").touch()
+        _gate(home, b, "go").touch()
+        _wait(lambda: all(_status(i) not in jobs.ACTIVE for i in (a, b)), "both end", [a, b])
+        assert waiting.pid == jobs.read_job(b).pid                       # the waiter became the worker
+    finally:
+        _stop([a, b])
+    assert [_status(i) for i in (a, b)] == ["succeeded"] * 2
+
+
+def _bystander() -> subprocess.Popen:
+    """A process of ours that is no job's worker, standing for the program a recycled pid now belongs to."""
+    return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+
+
+def test_a_stale_record_whose_pid_passed_to_another_program_neither_holds_the_queue_nor_gets_it_killed(
+        home: Path) -> None:
+    bystander = _bystander()
+    try:
+        started_then = psutil.Process(bystander.pid).create_time() - 3600      # the worker died an hour before it
+        stale = _as_worker(_prs_record(home, "stale"), "running", bystander.pid, started_then)
+        assert not jobs.worker_alive(stale)
+        waiting = _prs_record(home, "waiting")
+        assert _takes_turn_within(waiting, 5.0)                           # it once waited for ever
+        ended = jobs.read_job(stale.job_id)
+        assert ended.status == "failed" and "exited without finishing" in ended.error
+
+        again = _as_worker(_prs_record(home, "stale-again"), "running", bystander.pid, started_then)
+        assert jobs.cancel_job(again.job_id).status == "canceled"
+        assert bystander.poll() is None                                   # the other program was not touched
+    finally:
+        bystander.kill()
+        bystander.wait()
+
+
+def test_a_live_process_that_started_when_the_record_says_but_was_not_started_for_the_job_is_never_signalled(
+        home: Path) -> None:
+    """The second proof before a signal: the command line names the job. The pid and start time alone are this
+    test process's own, which a cancel must not kill either."""
+    bystander = _bystander()
+    try:
+        record = _as_worker(_prs_record(home, "claimed"), "running", bystander.pid)
+        assert jobs.worker_alive(record)                                  # same pid, same start: it counts as alive
+        assert turn.may_signal(jobs.job_dir(record.job_id), record.model_dump(mode="json")) is None
+        assert jobs.cancel_job(record.job_id).status == "canceled"
+        assert bystander.poll() is None
+    finally:
+        bystander.kill()
+        bystander.wait()
+
+
+def test_a_record_without_a_start_time_is_believed_only_when_the_process_names_the_job(home: Path) -> None:
+    """Records written before the start time was kept: the pid alone is not proof."""
+    bystander = _bystander()
+    try:
+        record = _prs_record(home, "old-style")
+        record.status, record.pid = "running", bystander.pid
+        jobs.save_job(record)
+        assert not jobs.worker_alive(record)
+        assert jobs.reconcile(jobs.read_job(record.job_id)).status == "failed"
+        assert bystander.poll() is None
+    finally:
+        bystander.kill()
+        bystander.wait()

@@ -13,11 +13,13 @@ process, which has already used Polars (see "Process Model & Fork Safety" in AGE
 a console-script wrapper (locked-down Windows refuses to execute those).
 
 **One queue for heavy jobs** (Anton, 2026-12-25: scores "should be managed somehow ... to avoid running hundreds of
-PRS-es together to overflow memory"). Every worker calls `take_turn` before it does anything: a job of a kind in
-`HEAVY_KINDS` starts only when fewer than `max_heavy_jobs()` (`JUST_DNA_MAX_HEAVY_JOBS`, default 1) heavy jobs are
-ahead of it, in creation order, and until then stays `queued` with its place in ``job.json`` (`queue_position`,
-`queued_behind`). Measured on a whole genome: one batch of polygenic scores peaks near 3 GB however many ids it
-holds, and two side by side take that each and run 2.2 times slower each, so running them together buys nothing.
+PRS-es together to overflow memory"). Every worker is started through `lite_mcp.turn`, a process that imports nothing
+heavy, waits for the job's turn and only then imports and runs the worker module: a job of a kind in `HEAVY_KINDS`
+starts only when fewer than `max_heavy_jobs()` (`JUST_DNA_MAX_HEAVY_JOBS`, default 1) heavy jobs are ahead of it, in
+creation order, and until then stays `queued` with its place in ``job.json`` (`queue_position`, `queued_behind`).
+The rule, the index of active jobs and the test of whose process a pid is live in `lite_mcp.turn`, on plain JSON;
+this module is the typed side of the same records. Measured on a whole genome: one batch of polygenic scores peaks
+near 3 GB however many ids it holds, and two side by side take that each and run 2.2 times slower each.
 """
 
 from __future__ import annotations
@@ -26,7 +28,6 @@ import os
 import shutil
 import subprocess
 import sys
-import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,11 +38,20 @@ from pydantic import BaseModel, Field, model_validator
 
 from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome
 from just_dna_pipelines.annotation.resources import get_workspace_root
-from just_dna_pipelines.lite_mcp.catalog import lite_mcp_dir, write_json
+from just_dna_pipelines.lite_mcp import turn
+from just_dna_pipelines.lite_mcp.catalog import lite_mcp_dir
+from just_dna_pipelines.lite_mcp.turn import (  # noqa: F401 - the queue's settings, named from here too
+    HEAVY_KINDS,
+    MAX_HEAVY_JOBS_ENV,
+    POLL_SECONDS_ENV,
+    SPAWN_GRACE_SECONDS,
+    max_heavy_jobs,
+)
 
 JobStatus = Literal["queued", "running", "succeeded", "partial", "failed", "canceled"]
 SampleStatus = Literal["queued", "preparing", "running", "succeeded", "failed", "canceled", "skipped"]
-ACTIVE: frozenset[str] = frozenset({"queued", "running"})
+ACTIVE = turn.ACTIVE
+TURN_MODULE = "just_dna_pipelines.lite_mcp.turn"
 WORKER_MODULE = "just_dna_pipelines.lite_mcp.worker"
 COMPARE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.compare_worker"
 DOWNLOAD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.download_worker"
@@ -52,24 +62,6 @@ PREDICTION_WORKER_MODULE = "just_dna_pipelines.lite_mcp.predict_worker"
 MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
 VCF_EXPORT_WORKER_MODULE = "just_dna_pipelines.lite_mcp.vcf_export_worker"
 JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship"]
-
-#: The kinds that wait for a slot (`take_turn`), each for what it holds while it runs:
-#: `annotation` normalizes a whole-genome VCF (the reason jobs queued in the first place: two at once is how a
-#: laptop swaps); `prs` peaks near 3 GB per batch whatever its size (measured, 2026-12-25); `prediction` holds
-#: 3.3 GB and every core for minutes a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
-#: `ancestry` and `comparison` each read whole samples and hold a core for minutes; `module_build` resolves a spec
-#: against the Ensembl snapshot in DuckDB (not measured: counted as heavy to stay safe).
-#: `download` only waits on the network, so it neither waits nor makes another job wait.
-HEAVY_KINDS: frozenset[str] = frozenset(
-    {"annotation", "comparison", "prs", "prediction", "module_build", "vcf_export", "ancestry"})
-MAX_HEAVY_JOBS_ENV = "JUST_DNA_MAX_HEAVY_JOBS"
-DEFAULT_MAX_HEAVY_JOBS = 1
-#: How often a waiting worker looks again (`JUST_DNA_JOB_POLL_SECONDS` overrides, for tests).
-POLL_SECONDS = 3.0
-POLL_SECONDS_ENV = "JUST_DNA_JOB_POLL_SECONDS"
-#: A job recorded this long ago that still names no worker process has none (the spawn failed between the two
-#: writes, or it was recorded by `new_*_job` and never started): it holds no place in the queue.
-SPAWN_GRACE_SECONDS = 60.0
 
 
 class Progress(BaseModel):
@@ -202,6 +194,9 @@ class JobRecord(BaseModel):
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
     pid: Optional[int] = None
+    pid_started: Optional[float] = Field(
+        None, description="When the worker process started (psutil's create_time): with the pid it names our "
+                          "worker, where the pid alone may by now be another program's")
     error: Optional[str] = None
     log_path: str
     comparison: Optional[ComparisonRequest] = Field(None, description="Set on a comparison job")
@@ -259,10 +254,7 @@ def pid_file(directory: Path) -> Path:
 
 
 def worker_pid(record: JobRecord) -> Optional[int]:
-    if record.pid is not None:
-        return record.pid
-    path = pid_file(job_dir(record.job_id))
-    return int(path.read_text().strip()) if path.exists() else None
+    return turn.worker_identity(job_dir(record.job_id), record.model_dump(mode="json"))[0]
 
 
 def read_job(job_id: str) -> JobRecord:
@@ -277,37 +269,20 @@ def read_job_at(directory: Path) -> JobRecord:
 
 
 def save_job(record: JobRecord) -> None:
-    write_json(job_file(job_dir(record.job_id)), record.model_dump(mode="json"))
+    """Write the record and keep the index of active jobs in step with its status (`turn.write_record`)."""
+    turn.write_record(job_dir(record.job_id), record.model_dump(mode="json"))
 
 
-def _pid_alive(pid: Optional[int]) -> bool:
-    if pid is None:
-        return False
-    if not psutil.pid_exists(pid):
-        return False
-    try:
-        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
-    except psutil.NoSuchProcess:
-        return False
+def worker_alive(record: JobRecord) -> bool:
+    """Whether the job's own worker process is running (`turn.worker_alive`: the pid and when it started)."""
+    return turn.worker_alive(job_dir(record.job_id), record.model_dump(mode="json"))
 
 
 def reconcile(record: JobRecord) -> JobRecord:
-    """Mark a job whose worker died without finishing as failed, rather than running forever."""
-    pid = worker_pid(record)
-    if record.status in ACTIVE and pid is not None and not _pid_alive(pid):
-        record = read_job(record.job_id)  # the worker may have finished between the two reads
-        if record.status not in ACTIVE:
-            return record
-        record.status = "failed"
-        record.error = record.error or f"worker process {pid} exited without finishing; see {record.log_path}"
-        record.finished_at = record.finished_at or utc_now()
-        record.queue_position, record.queued_behind = None, []
-        for sample in record.samples:
-            if sample.status in ("queued", "preparing", "running"):
-                sample.status = "failed"
-                sample.error = sample.error or "worker exited mid-run"
-        save_job(record)
-    return record
+    """Mark a job whose worker died without finishing as failed, rather than running forever (`turn.reconcile`)."""
+    if record.status not in ACTIVE:
+        return record
+    return JobRecord.model_validate(turn.reconcile(job_dir(record.job_id)))
 
 
 def list_jobs(limit: int = 20) -> list[JobRecord]:
@@ -320,78 +295,24 @@ def list_jobs(limit: int = 20) -> list[JobRecord]:
 
 
 def active_jobs() -> list[JobRecord]:
-    return [r for r in list_jobs(limit=200) if r.status in ACTIVE]
-
-
-def max_heavy_jobs() -> int:
-    """How many heavy jobs may run at once: `JUST_DNA_MAX_HEAVY_JOBS`, at least 1; 1 when unset or not a number."""
-    raw = os.environ.get(MAX_HEAVY_JOBS_ENV, "").strip()
-    return max(1, int(raw)) if raw.isdigit() else DEFAULT_MAX_HEAVY_JOBS
-
-
-def _poll_seconds() -> float:
-    raw = os.environ.get(POLL_SECONDS_ENV, "").strip()
-    return float(raw) if raw.replace(".", "", 1).isdigit() else POLL_SECONDS
-
-
-def _created(record: JobRecord) -> tuple[datetime, str]:
-    """The queue's order: when the job was recorded, the id settling a tie."""
-    return datetime.fromisoformat(record.created_at), record.job_id
-
-
-def _in_queue(record: JobRecord) -> bool:
-    """Whether an active job holds or awaits a heavy slot: a heavy kind with a worker, or recorded so recently that
-    its worker may not have been started yet."""
-    if record.kind not in HEAVY_KINDS:
-        return False
-    if worker_pid(record) is not None:
-        return True
-    age = (datetime.now(timezone.utc) - datetime.fromisoformat(record.created_at)).total_seconds()
-    return age < SPAWN_GRACE_SECONDS
+    """Every queued or running job, from the index of active jobs: all of them, however many, and without reading
+    the records of finished ones."""
+    root = jobs_dir()
+    if not root.is_dir():
+        return []
+    records = [JobRecord.model_validate(record) for _, record in turn.active_records(root)]
+    return sorted(records, key=lambda r: r.created_at, reverse=True)
 
 
 def heavy_jobs_ahead(record: JobRecord) -> list[JobRecord]:
-    """The heavy jobs *record* waits for, in order: those running, and those recorded before it that still wait.
-    A job whose worker died is reconciled to `failed` by the listing, so it is never among them."""
-    mine = _created(record)
-    ahead = [j for j in active_jobs()
-             if j.job_id != record.job_id and _in_queue(j) and (j.status == "running" or _created(j) < mine)]
-    return sorted(ahead, key=_created)
-
-
-def _mark_canceled(record: JobRecord) -> None:
-    record.status = "canceled"
-    record.finished_at = utc_now()
-    record.queue_position, record.queued_behind = None, []
-    for sample in record.samples:
-        if sample.status in ("queued", "preparing", "running"):
-            sample.status = "canceled"
+    """The heavy jobs *record* waits for, in order (`turn.jobs_ahead`)."""
+    return [read_job(job_id) for job_id in turn.jobs_ahead(job_dir(record.job_id), record.model_dump(mode="json"))]
 
 
 def take_turn(job_directory: Path) -> bool:
-    """A worker's first call: record its pid, then wait until the job may start. A heavy job (`HEAVY_KINDS`) waits
-    while `max_heavy_jobs()` or more heavy jobs are ahead of it, writing its place to ``job.json`` whenever it
-    changes; any other kind starts at once. False when the job was cancelled while it waited: it is then recorded
-    as `canceled` and the worker has nothing to run."""
-    record = read_job_at(job_directory)
-    record.pid = os.getpid()
-    save_job(record)
-    if record.kind not in HEAVY_KINDS:
-        return True
-    while True:
-        if cancel_marker(job_directory).exists():
-            _mark_canceled(record)
-            save_job(record)
-            return False
-        ahead = [j.job_id for j in heavy_jobs_ahead(record)]
-        waiting = len(ahead) - max_heavy_jobs() + 1
-        position, behind = (waiting, ahead) if waiting > 0 else (None, [])
-        if (record.queue_position, record.queued_behind) != (position, behind):
-            record.queue_position, record.queued_behind = position, behind
-            save_job(record)
-        if position is None:
-            return True
-        time.sleep(_poll_seconds())
+    """Wait for the job's turn in this process (`turn.take_turn`, what a spawned worker does before it imports
+    anything heavy). False when the job was cancelled while it waited."""
+    return turn.take_turn(job_directory)
 
 
 def _detached_kwargs() -> dict[str, object]:
@@ -409,12 +330,14 @@ def _new_job_dir() -> tuple[str, Path]:
 
 
 def _spawn_worker(record: JobRecord, worker_module: str) -> JobRecord:
-    """Start ``python -m <worker_module> <job_dir>`` detached, logging to the job's log. Returns immediately."""
+    """Start the job's worker detached, logging to the job's log; returns immediately. The process is
+    ``python -m just_dna_pipelines.lite_mcp.turn <worker_module> <job_dir>``: it waits for the job's turn holding
+    almost nothing, then imports and runs *worker_module* in itself."""
     directory = job_dir(record.job_id)
     try:
         with Path(record.log_path).open("ab") as log:
             proc = subprocess.Popen(
-                [sys.executable, "-m", worker_module, str(directory)],
+                [sys.executable, "-m", TURN_MODULE, worker_module, str(directory)],
                 cwd=str(get_workspace_root()),
                 stdin=subprocess.DEVNULL,
                 stdout=log,
@@ -428,8 +351,10 @@ def _spawn_worker(record: JobRecord, worker_module: str) -> JobRecord:
         save_job(failed)
         raise
     # job.json belongs to the worker from here on; the pid goes in a file of its own.
-    pid_file(directory).write_text(str(proc.pid))
-    return record.model_copy(update={"pid": proc.pid})
+    # With the pid goes the moment the process started: together they name our worker, the pid alone does not.
+    started = turn.process_started(proc.pid)
+    pid_file(directory).write_text(f"{proc.pid} {started}" if started is not None else str(proc.pid))
+    return record.model_copy(update={"pid": proc.pid, "pid_started": started})
 
 
 def create_job(request: JobRequest) -> JobRecord:
@@ -635,14 +560,15 @@ def create_module_build_job(module_name: str, spec_source: Path) -> JobRecord:
 
 
 def cancel_job(job_id: str) -> JobRecord:
-    """Ask the worker to stop, then kill it. Returns the record after the fact."""
+    """Ask the worker to stop, then kill it. Returns the record after the fact. Only a process shown to be this
+    job's worker is signalled (`turn.may_signal`): a pid that has passed to another program is left alone."""
     record = read_job(job_id)
     if record.status not in ACTIVE:
         return record
-    cancel_marker(job_dir(job_id)).touch()
-    pid = worker_pid(record)
-    if pid is not None and _pid_alive(pid):
-        root = psutil.Process(pid)
+    directory = job_dir(job_id)
+    cancel_marker(directory).touch()
+    root = turn.may_signal(directory, record.model_dump(mode="json"))
+    if root is not None:
         tree = [root, *root.children(recursive=True)]
         for proc in tree:
             try:
@@ -655,10 +581,10 @@ def cancel_job(job_id: str) -> JobRecord:
                 proc.kill()
             except psutil.NoSuchProcess:
                 pass
-    record = read_job(job_id)
-    _mark_canceled(record)
-    save_job(record)
-    return record
+    raw = turn.read_record(directory)
+    turn.mark_canceled(raw)
+    turn.write_record(directory, raw)
+    return read_job(job_id)
 
 
 def new_vcf_export_job(export: VcfExportRequest) -> JobRecord:

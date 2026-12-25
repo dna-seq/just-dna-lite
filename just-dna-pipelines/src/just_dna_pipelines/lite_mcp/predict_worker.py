@@ -18,7 +18,7 @@ from dagster import DagsterInstance
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.definitions import defs
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, take_turn, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.predictions.run_config import (
     PREDICTION_ASSET,
     PREDICTION_JOB,
@@ -80,8 +80,7 @@ def run_prediction(job_dir: Path, instance: DagsterInstance) -> JobRecord:
 def main(job_dir: Path) -> int:
     load_env()
     ensure_dagster_home()
-    if take_turn(job_dir):
-        run_prediction(job_dir, DagsterInstance.get())
+    run_prediction(job_dir, DagsterInstance.get())
     return 0
 
 

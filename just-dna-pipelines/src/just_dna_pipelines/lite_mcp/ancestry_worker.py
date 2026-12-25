@@ -9,7 +9,6 @@ in that person's entry with why, and makes the job ``partial``: it did not compu
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -17,7 +16,7 @@ from pathlib import Path
 from eliot import start_action
 
 from just_dna_pipelines.ancestry.compute import run_models
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now, take_turn
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, cancel_marker, read_job_at, save_job, utc_now
 from just_dna_pipelines.runtime import load_env
 
 
@@ -27,7 +26,6 @@ def run_ancestry(job_dir: Path) -> JobRecord:
     if record.kind != "ancestry" or record.ancestry is None:
         raise ValueError(f"job {record.job_id} is not an ancestry job")
     request = record.ancestry
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)
@@ -76,8 +74,7 @@ def run_ancestry(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    if take_turn(job_dir):
-        run_ancestry(job_dir)
+    run_ancestry(job_dir)
     return 0
 
 

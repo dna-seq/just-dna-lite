@@ -5,14 +5,13 @@ same parts as a sample, its polygenic scores among them). Each person is read ag
 superpopulation (`sample_ancestry`, cached beside the sample; EUR when inconclusive, as the report does) and each
 score is cached in its own file (`module_prs.score_ids_cached`, in chunks of `prs_files.prs_chunk_size()` ids), so a
 person already scored for an id is not scored again, a job stopped halfway keeps its finished chunks, and two cohorts
-never overwrite each other. The job waits its turn among the heavy jobs first (`jobs.take_turn`). Scoring takes about
+never overwrite each other. The job waits its turn among the heavy jobs first (`lite_mcp.turn`, before this module is imported). Scoring takes about
 1.5 s for a small score and 8 s for a genome-wide one once its file is cached (2026-12-25), hence a worker. Like the
 other workers it owns ``job.json``; each person is an entry, so one that fails names its reason and the rest go on.
 """
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -28,7 +27,6 @@ from just_dna_pipelines.lite_mcp.jobs import (
     cancel_marker,
     read_job_at,
     save_job,
-    take_turn,
     utc_now,
 )
 from just_dna_pipelines.runtime import load_env
@@ -44,7 +42,6 @@ def run_prs(job_dir: Path, scorer: Optional[Scorer] = None) -> JobRecord:
     if record.kind != "prs" or record.prs is None:
         raise ValueError(f"job {record.job_id} is not a PRS job")
     request = record.prs
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     save_job(record)
@@ -69,9 +66,14 @@ def run_prs(job_dir: Path, scorer: Optional[Scorer] = None) -> JobRecord:
                 sample.status = "failed"
                 sample.error = f"{type(exc).__name__}: {exc}"
             else:
-                sample.status = "succeeded"
-                sample.error = ("not scored: " + "; ".join(f"{i} ({why})" for i, why in scored.unscored.items())
-                                if scored.unscored else None)
+                # Nothing scored and scoring itself failed: the sample failed. Otherwise it is done, and what it
+                # lacks is named, the scorer's own answers apart from the failures.
+                sample.status = "failed" if scored.failed and not scored.rows else "succeeded"
+                sample.error = "; ".join(filter(None, [
+                    "not scored: " + "; ".join(f"{i} ({why})" for i, why in scored.unscored.items())
+                    if scored.unscored else "",
+                    "scoring failed: " + "; ".join(f"{i} ({why})" for i, why in scored.failed.items())
+                    if scored.failed else ""])) or None
             sample.finished_at = utc_now()
             save_job(record)
 
@@ -102,8 +104,7 @@ def _progress_writer(record: JobRecord, sample: SampleRun) -> ProgressCallback:
 
 def main(job_dir: Path) -> int:
     load_env()
-    if take_turn(job_dir):
-        run_prs(job_dir)
+    run_prs(job_dir)
     return 0
 
 

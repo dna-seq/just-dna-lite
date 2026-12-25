@@ -126,9 +126,15 @@ its status is `queued` and the job says where it stands:
 | `queue_position` | 1 when the job is the next to start, 2 when one more is ahead, and so on. Null once it runs or ends. |
 | `queued_behind` | The ids of the jobs it waits for, in order. |
 
-`cancel_job` on a waiting job ends it without running it. A job whose worker process died is marked failed the next
-time jobs are listed, so it does not hold the queue. Downloads of public genomes only wait on the network; they
-neither wait nor make another job wait.
+`cancel_job` on a waiting job ends it without running it. Downloads of public genomes only wait on the network; they
+neither wait nor make another job wait. `uv run annotate` takes no turn: the command line runs at once, beside the
+queue.
+
+A waiting job is a small process (17 MiB and one thread, measured): it loads the pipeline libraries only when its turn
+comes, so a long queue costs little memory. A job whose worker process died is marked failed the next time the queue
+or a listing looks at it, so it does not hold the queue. A worker is recognised by its process id together with the
+time that process started, so a stale record whose process id now belongs to another program is treated as dead, and
+cancelling a job never signals a process that is not that job's worker.
 
 Raise `JUST_DNA_MAX_HEAVY_JOBS` only on a machine with memory to spare: two scoring jobs side by side took 2.9 GB
 each and ran 2.2 times slower each than one alone (4 cores, a whole genome).
@@ -144,8 +150,10 @@ the sum over the people it scores:
 {"done": 40, "total": 120, "unit": "scores"}
 ```
 
-`done` counts ids that are settled: already saved, scored now, or found impossible to score (the entry's `error`
-names those when the person is finished).
+`done` counts ids that are settled: already saved, scored now, or not scored. When the person is finished the
+entry's `error` names the ids not scored in two groups: `not scored:` for an id just-prs could not score, and
+`scoring failed:` for an id lost because scoring itself failed (a download, for example) with the error. The second
+kind is worth sending again; a report shows it as "scoring failed", never as something missing from the file.
 
 One request names at most 200 score ids (`JUST_DNA_PRS_MAX_IDS`). More is refused with the number given and the
 limit; send the ids as several requests, which queue behind each other. The limit is about time, not memory: a

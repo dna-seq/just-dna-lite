@@ -1,7 +1,7 @@
 """A PRS worker whose scorer waits at a gate: the workload of `tests/test_job_queue.py`.
 
-Started as a real worker process (``python -m job_queue_worker <job_dir>``, through `jobs._spawn_worker`), it takes
-its turn and runs the job exactly as `lite_mcp.prs_worker` does; only the scorer is replaced. The scorer writes
+Started as a real worker process through `jobs._spawn_worker`, so `lite_mcp.turn` waits for the job's turn and then
+runs this module as it runs `lite_mcp.prs_worker`; the job runs exactly as there, only the scorer is replaced. The scorer writes
 ``<job id>.started`` into the gate folder, waits there for ``<job id>.go``, then writes ``<job id>.ended``, so the
 test decides when each job ends and reads which jobs were scoring at the same time.
 """
@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from just_dna_pipelines.lite_mcp import jobs, prs_worker
+from just_dna_pipelines.lite_mcp import prs_worker
 from just_dna_pipelines.runtime import load_env
 
 GATE_ENV = "JOB_QUEUE_TEST_GATE"
@@ -34,8 +34,7 @@ def main(job_dir: Path) -> int:
         return [{"pgs_id": i, "percentile": 50.0} for i in pgs_ids]
 
     prs_worker.sample_ancestry = lambda folder: {"superpopulation": "EUR", "confidence": 0.95}
-    if jobs.take_turn(job_dir):
-        prs_worker.run_prs(job_dir, scorer=scorer)
+    prs_worker.run_prs(job_dir, scorer=scorer)
     return 0
 
 

@@ -11,7 +11,6 @@ error (which module, and each member's version), unless the request allows it.
 
 from __future__ import annotations
 
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -19,7 +18,7 @@ from pathlib import Path
 from eliot import start_action
 
 from just_dna_pipelines.annotation.compare_report import ModuleVersionMismatch, write_comparison
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now, take_turn
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.runtime import load_env
 
 MISMATCH_PREFIX = "Module versions differ between samples: "
@@ -31,7 +30,6 @@ def run_comparison(job_dir: Path) -> JobRecord:
     if record.kind != "comparison" or record.comparison is None:
         raise ValueError(f"job {record.job_id} is not a comparison job")
     request = record.comparison
-    record.pid = os.getpid()
     record.status = "running"
     record.started_at = utc_now()
     for sample in record.samples:
@@ -70,8 +68,7 @@ def run_comparison(job_dir: Path) -> JobRecord:
 
 def main(job_dir: Path) -> int:
     load_env()
-    if take_turn(job_dir):
-        run_comparison(job_dir)
+    run_comparison(job_dir)
     return 0
 
 

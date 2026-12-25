@@ -418,6 +418,11 @@ def _ids(count: int) -> list[str]:
     return [f"PGS{n:06d}" for n in range(1, count + 1)]
 
 
+def _sample_named(tmp_path: Path, name: str) -> Path:
+    (tmp_path / name).mkdir()
+    return _sample(tmp_path / name)
+
+
 class _Recording:
     """Scores every id it is given, remembering each call; `fail_on` (1-based call numbers) raise instead."""
 
@@ -464,7 +469,8 @@ def test_a_chunk_that_fails_costs_only_its_own_ids_and_the_next_run_scores_just_
     scored = module_prs.score_ids_cached(sample, ids, "EUR", scorer, on_progress=lambda d, t: progress.append((d, t)))
     assert len(scorer.calls) == 3                                                # the chunk after the failure ran
     assert list(scored.rows) == ids[:20] + ids[40:]
-    assert scored.unscored == {i: "OSError: scoring file unreachable" for i in ids[20:40]}
+    assert scored.failed == {i: "OSError: scoring file unreachable" for i in ids[20:40]}
+    assert scored.unscored == {}                                                 # the scorer refused none of them
     assert progress[-1] == (45, 45)                                              # every id is settled, scored or not
     cached = {p.stem for p in (sample / module_prs.PRS_SCORES_DIRNAME).glob("*.json")}
     assert cached == set(ids[:20] + ids[40:])                                    # a failure is never cached
@@ -472,7 +478,7 @@ def test_a_chunk_that_fails_costs_only_its_own_ids_and_the_next_run_scores_just_
     again = _Recording()
     resumed = module_prs.score_ids_cached(sample, ids, "EUR", again)
     assert again.calls == [ids[20:40]]                                           # only what was lost
-    assert list(resumed.rows) == ids and resumed.unscored == {}
+    assert list(resumed.rows) == ids and resumed.unscored == {} == resumed.failed
 
 
 def test_a_run_stopped_between_chunks_keeps_the_chunks_it_finished(tmp_path: Path) -> None:
@@ -486,11 +492,45 @@ def test_a_run_stopped_between_chunks_keeps_the_chunks_it_finished(tmp_path: Pat
     assert again.calls == [ids[40:]]
 
 
-def test_a_failure_of_the_very_first_chunk_is_raised_as_one_batch_failing_was(tmp_path: Path) -> None:
-    sample, scorer = _sample(tmp_path), _Recording(fail_on=(1,))
-    with pytest.raises(OSError, match="scoring file unreachable"):
-        module_prs.score_ids_cached(sample, _ids(45), "EUR", scorer)
-    assert len(scorer.calls) == 1                                                # nothing works: do not go on
+def test_when_the_first_chunk_fails_the_rest_are_not_tried_and_cached_scores_are_kept(tmp_path: Path) -> None:
+    sample, ids = _sample(tmp_path), _ids(45)
+    module_prs.score_ids_cached(sample, ids[:3], "EUR", _Recording())            # three scored on an earlier day
+    scorer = _Recording(fail_on=(1,))
+    progress: list[tuple[int, int]] = []
+    scored = module_prs.score_ids_cached(sample, ids, "EUR", scorer, on_progress=lambda d, t: progress.append((d, t)))
+    assert scorer.calls == [ids[3:23]]                                           # nothing works: do not go on
+    assert list(scored.rows) == ids[:3]                                          # what was cached is not lost
+    assert scored.failed == {i: "OSError: scoring file unreachable" for i in ids[3:]} and scored.unscored == {}
+    assert progress == [(3, 45), (45, 45)]
+
+
+def test_a_score_lost_to_a_failed_chunk_says_scoring_failed_never_that_the_file_lacks_it(tmp_path: Path) -> None:
+    """The review of 2026-12-25: with chunk 2 raising ConnectionError its ids read "not scored for this file", the
+    words that once sent a reviewer looking at the sample."""
+    sample, ids = _sample(tmp_path), _ids(45)
+    lost = "scoring failed: the score files or reference distributions could not be read"
+    pgs = _pgs([{**CAD, "pgs_id": i} for i in ids])
+    shown = module_prs_for_report(sample, "big_panel", pgs, "EUR",
+                                  _Recording(fail_on=(2,), error=ConnectionError("reset by peer")))
+    assert [r["reason"] for r in shown] == [""] * 20 + [lost] * 20 + [""] * 5
+    assert [r["status"] for r in shown] == ["assessed"] * 20 + ["not_assessed"] * 20 + ["assessed"] * 5
+
+    asked = _sample_named(tmp_path, "asked")
+    rows = requested_prs_rows(asked, ids, "EUR", _Recording(fail_on=(2,), error=ConnectionError("reset by peer")))
+    assert [r["percentile_caveat"] for r in rows[20:40]] == [lost] * 20
+    assert all(r["percentile"] == "82" for r in rows[:20] + rows[40:])
+    assert not (asked / REQUESTED_PRS_FILENAME).exists()
+
+    # The scorer's own refusal is another thing, and keeps its words.
+    refused = _sample_named(tmp_path, "refused")
+    rows = requested_prs_rows(refused, ids[:2], "EUR", lambda path, asked_ids, ancestry: [
+        _scored(ids[0]), {"pgs_id": ids[1], module_prs.UNSCORED_KEY: "no scoring file"}])
+    assert [r["percentile_caveat"] for r in rows] == ["", "not scored for this file"]
+
+    # A first chunk that fails does not make failures of the scores already cached.
+    again = requested_prs_rows(asked, ids, "EUR", _Recording(fail_on=(1,)))
+    assert [r["percentile"] for r in again[:20] + again[40:]] == ["82"] * 25
+    assert [r["percentile_caveat"] for r in again[20:40]] == [lost] * 20
 
 
 def test_a_modules_own_scores_and_a_runs_requested_ones_take_the_chunked_path(tmp_path: Path) -> None:
@@ -513,7 +553,8 @@ def test_a_modules_own_scores_and_a_runs_requested_ones_take_the_chunked_path(tm
     stopped = module_prs_for_report(interrupted, "big_panel", _pgs([{**CAD, "pgs_id": i} for i in ids]), "EUR",
                                     _Recording(fail_on=(2,)))
     assert [r["status"] for r in stopped] == ["assessed"] * 20 + ["not_assessed"] * 20 + ["assessed"] * 5
-    assert {r["reason"] for r in stopped[20:40]} == {"not scored for this file"}
+    assert {r["reason"] for r in stopped[20:40]} == {
+        "scoring failed: the score files or reference distributions could not be read"}
     assert not (interrupted / MODULE_PRS_DIRNAME / "big_panel.json").exists()    # an error is not the last word
     retry = _Recording()
     whole = module_prs_for_report(interrupted, "big_panel", _pgs([{**CAD, "pgs_id": i} for i in ids]), "EUR", retry)
