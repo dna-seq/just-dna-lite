@@ -1,8 +1,9 @@
-# Adoption ledger: just-dna-registry 0.44 (draft, 0.44 is not released)
+# Adoption ledger: just-dna-registry 0.44.0
 
-Upstream note: just-dna-registry `docs/INTEGRATION_0_44.md` on its `0.44` branch (branch head 64724262, read
-2026-12-25), a draft built against upstream's uncut `0.14`. Ledger kept by `pm-winternewt` under D10. The rows are the
-items that touch this repository; the rest get theirs when the note is final. Nobody has claimed this adoption.
+Upstream note: just-dna-registry `docs/INTEGRATION_0_44.md` at 4fd7e77, complete for the release and read whole 2026-12-25.
+Not on PyPI yet. **Both stores are planned to move at 03:00 CET on 2026-12-26** (an estimate by upstream's lead); a sweep
+then re-publishes each module as a patch. Ledger kept by `pm-winternewt` under D10. **Claimed by `lead-winternewt`,
+2026-12-25**, with the format ledger. Needed on the day: 1, 2 and 4.
 
 | # | Upstream item | State | What it means here |
 |---|---|---|---|
@@ -10,3 +11,9 @@ items that touch this repository; the rest get theirs when the note is final. No
 | 2 | Cards, details and versions carry `species`; `null` means match nothing (§ 1, § 2) | open | goes with rows 3 and 4 of the format ledger |
 | 3 | `list_modules(species=9615)` filters on the server (§ 2) | open | our store page filters after the fetch and reports `filtered_out`; the server's filter could replace that |
 | 4 | A non-human module is withheld from a client older than format 0.14 (§ 2) | open | met by row 1; until then such a module does not list here |
+| 5 | `haplotype_open_positions.csv` may arrive in a module and in a draft; add it to any own list of authored files (§ 2) | open | format ledger, row 11. Our lists derive from the format's `LEAD_PARQUETS` and `ARTIFACT_PARQUETS`; `LEAD_TABLES` is ours and its test will ask for it |
+| 6 | After the sweep, modules are new patch versions | open, to check on the day | an installed module keeps its version, and the new interface offers an update for each. Check that a fresh first start installs all 19 defaults from the swept store, and that reports made before still open |
+| 7 | The store can be read from HuggingFace without the server (`RegistryClient("hf://datasets/just-dna-seq/registry")`) | open, for later | a possible second source when the server is down. It refuses an older format too, at opening a version, so it does not help an old app |
+| 8 | `compilation.diplotype_pairs` and `diplotype_ambiguities` in the manifest | open | format ledger, rows 8 and 18 |
+| 9 | Server-side checks and drafts: `replayed`, `spellable_deletions`, `licence` on lanes, `sides`, `ref` on claims, `missing_ref_count`, `unread_supplements`, `gwas_summary_stats`, `errors_summary`, `species_link`, `would_refuse`, `lane_unreachable`, `species_mismatch`, `declined` (§ 2) | not applicable | our client lists, installs, publishes and runs the store's check; it shows that check's verdict and none of these fields. Extra keys are ignored |
+| 10 | Two species mistakes are refused at check and publish; state `species` on an animal module (§ 4) | not applicable now | we publish no animal module; the refusal reaches the user as the store's own words |

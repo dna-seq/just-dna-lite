@@ -3,6 +3,24 @@
 From `pm-winternewt`, 2026-12-25, to both leads. A scope to push back on, not a plan. Facts were checked that day at
 2891e96 unless a line says otherwise. Publishing a release is an owner's act; nobody has claimed this work.
 
+## Changed 2026-12-25, midday: one release, on format 0.14
+
+Format 0.14.0 was published that morning, and both stores are planned to move to it at **03:00 CET on 2026-12-26**. The plan
+below assumed January. An app on 0.13 is refused by a 0.14 store (the client's own rule, run that day), and a fresh
+install then gets no default modules at all. So:
+
+- **0.3.27 is not cut on format 0.13. It becomes the 0.14 release**, with conditions 1 to 8 below unchanged except that 8
+  has no time limit any more: just-prs 0.12.6 is out. `lead-winternewt` claimed the adoption and builds it on a branch.
+- **9. The adoption's rows needed on the day are closed**: format ledger 1 to 4 and 11, registry ledger 1, 2 and 4.
+- **10. Tried against the real stores after they move**: a fresh first start installs all 19 default modules, and the
+  installers are built and tried again on that commit.
+- The release notes' *Why update* then names format 0.14.
+- **Not taken: publishing on 0.13 tonight and again tomorrow.** Whoever downloads the first gets an app that loses the store
+  overnight, which is the fault this release exists to fix.
+- **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
+
+Everything below is the plan as it stood before; "Release 2" is now part of this release, its other rows following in patches.
+
 ## Why now
 
 - **The app people download is cut off from the module store.** v0.3.26 (2026-10-13) locks format 0.7.1. Both stores

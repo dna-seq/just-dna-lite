@@ -3,16 +3,17 @@
 State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 06:20
 CET, before a reset. Seated 2026-12-25 on october, on the account seat-29.
 
-## Release 1 (0.3.27, format 0.13): what it waits on
+## Release 0.3.27, now on format 0.14: what it waits on
 
-The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`; both leads agree to it. lead-winternewt builds it.
+The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section (midday 2026-12-25). Both stores are planned to move
+to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. lead-winternewt
+claimed the adoption (654975623) and builds it on a branch.
 
-Conditions 1 to 7 are met (the proposal says how each was checked; #54 and #55 run again by this seat on 2dcdb1d).
-**Open: condition 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58)**, the corrected GRCh37 conversion. lead-winternewt has it claimed; it waits for
-just-prs 0.12.6 on PyPI, held on 2026-12-25 at 10:40 CET by an auto-mode rule gap (654961865). **Limit 20:00 CET that
-day**, then the release goes without it and the notes say so. After it: one more trial build, then the question.
-
-- **The person's part comes once, when condition 8 is met or its limit has passed**: publish or not, the Windows try, who has a Mac. On the desk if
+- Conditions 1 to 7 met on 0.13 (#54 and #55 run again by this seat on 2dcdb1d).
+- 8, [#58](https://github.com/dna-seq/just-dna-lite/issues/58): just-prs 0.12.6 is on PyPI, so it can land.
+- 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
+- **Asked of the registry** (654975698): say when both servers have switched, when the sweep is done, or if it slips.
+- **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
 - Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52) (drug_response 0.1.2,
   statin_response 0.3.0). just-dna-curation has it from both sides, asked to publish before the stores move to 0.14.
@@ -20,13 +21,11 @@ day**, then the release goes without it and the notes say so. After it: one more
 - Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
   just-dna-registry serving old manifests as published (asked, 654906410).
 
-## Release 2: the 0.14 adoption
+## The 0.14 ledgers
 
-Ledgers `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`, drafts, **unclaimed by either side**.
-Needed on the day: rows 1 to 4 and 11 (open positions of star alleles). Largest: row 6 (`meta_rules.parquet`). Anton's
-lead offers the branch `trial/format-0.14-preview` for rows 3 and 4. Upstream's cut: not before about 29 December, more
-likely early January. The third preview probe runs on 9916efc4, which upstream calls green; the cut has started, no date promised.
-The rest of upstream's note gets its rows when the note is final.
+`docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`, complete against the final notes (2026-12-25). Each open
+row is closed with the lead's commit and test. Largest of the rows not needed on the day: 6 (`meta_rules.parquet`). The
+third preview probe (9916efc4, a813517) is running and stands for 0.14.0 and 0.44.0 by correspondence-winternewt's reading.
 
 ## Open
 
