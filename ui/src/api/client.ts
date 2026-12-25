@@ -536,6 +536,39 @@ export const checkBeforePublishing = (key: string, module: string, namespace: st
 export const publishModule = (key: string, module: string, namespace: string, changelog: string): Promise<{ message: string }> =>
   request(`${storeAccountPath(key)}/publish`, { method: "POST", body: { module, namespace, changelog } });
 
+/** Make an account at a store, or get this machine's earlier one back; signs in. */
+export const createStoreAccount = (key: string, display_name: string): Promise<{ store: StoreAccount; message: string }> =>
+  request(`${storeAccountPath(key)}/account`, { method: "POST", body: { display_name } });
+export const claimNamespace = (key: string, namespace: string): Promise<{ store: StoreAccount; message: string }> =>
+  request(`${storeAccountPath(key)}/namespaces`, { method: "POST", body: { namespace } });
+
+/** One version of a module the account published; `withdrawn` is out of the listings, still downloadable by version. */
+export interface PublishedVersion {
+  version: string;
+  withdrawn: boolean;
+  notes: string;
+  published: string | null;
+  downloads: number;
+}
+
+const publishedPath = (key: string, namespace: string, module?: string, version?: string): string =>
+  [`${storeAccountPath(key)}/published/${encodeURIComponent(namespace)}`, ...(module ? [encodeURIComponent(module), "versions"] : []),
+    ...(version ? [encodeURIComponent(version)] : [])].join("/");
+export const listPublished = (key: string, namespace: string): Promise<{ name: string; title: string }[]> => get(publishedPath(key, namespace));
+export const listPublishedVersions = (key: string, namespace: string, module: string): Promise<PublishedVersion[]> =>
+  get(publishedPath(key, namespace, module));
+export const changePublishedVersion = (
+  key: string, namespace: string, module: string, version: string, change: { withdrawn: boolean } | { notes: string },
+): Promise<{ message: string }> => request(publishedPath(key, namespace, module, version), { method: "PATCH", body: change });
+export async function replacePublishedLogo(key: string, namespace: string, module: string, version: string, file: File): Promise<{ message: string }> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(`${publishedPath(key, namespace, module, version)}/logo`, { method: "PUT", headers: { Accept: "application/json" }, body });
+  const answer = (await response.json().catch(() => null)) as { detail?: unknown; message?: string } | null;
+  if (!response.ok) throw new ApiError(response.status, typeof answer?.detail === "string" ? answer.detail : response.statusText);
+  return { message: answer?.message ?? "" };
+}
+
 /** Remove a module added on this machine; reports written with it stay. */
 export const removeOwnModule = (name: string): Promise<unknown> => request(`/api/modules/${encodeURIComponent(name)}`, { method: "DELETE" });
 
