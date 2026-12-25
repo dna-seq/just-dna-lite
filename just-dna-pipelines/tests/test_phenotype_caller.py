@@ -1721,15 +1721,30 @@ class TestOpenPositionRows:
 
     @pytest.mark.parametrize("row", [
         {"haplotype_name": "*9", "rsid": "rs1"},                              # a version nothing defines
-        {"rsid": "rs404"},                                                    # no coordinates, an rsID of no site
         {"chrom": "10", "start": 300, "ref": "A", "allowed": "A,G"},          # a position no haplotypes line names
-        {"chrom": "10", "start": 100, "ref": "CA"},                           # another event on the site's anchor
     ])
-    def test_a_row_that_cannot_be_read_leaves_the_definition_as_it_was(self, row: dict) -> None:
+    def test_a_row_about_no_position_of_the_gene_leaves_the_definition_as_it_was(self, row: dict) -> None:
         haplotypes, site_meta = self._definition()
         before = ({n: dict(s) for n, s in haplotypes.items()}, {k: dict(m) for k, m in site_meta.items()})
-        phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta)
+        assert phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta) == []
         assert (haplotypes, site_meta) == before
+
+    @pytest.mark.parametrize(("row", "said"), [
+        ({"rsid": "rs404"}, "at rs404, which the module gives no place for"),     # it may be rs1 under another id
+        ({"chrom": "10", "start": 100, "ref": "G"}, "two reference letters (C and G)"),
+    ])
+    def test_a_row_that_may_be_about_a_position_the_gene_reads_is_returned_not_only_logged(self, row: dict, said: str) -> None:
+        haplotypes, site_meta = self._definition()
+        before = {n: dict(s) for n, s in haplotypes.items()}
+        unread = phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta)
+        assert len(unread) == 1 and unread[0].startswith("*3 may carry any of C,T") and said in unread[0]
+        assert haplotypes == before
+
+    def test_a_row_on_the_anchor_of_another_event_is_left_out(self) -> None:
+        haplotypes, site_meta = self._definition()
+        site_meta[self.KEY]["ref"] = "CA"                                   # the gene's line there is a deletion
+        assert phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, site_meta) == []
+        assert haplotypes["*3"] == {}
 
     def test_a_structural_allele_on_the_anchor_is_kept(self) -> None:
         haplotypes, site_meta = self._definition()
@@ -1742,6 +1757,47 @@ class TestOpenPositionRows:
         rows = [self._row(rsid="rs1"), self._row(chrom="10", start=100, allowed="C,G")]
         with pytest.raises(phenotype_caller.OpenPositionConflict, match="C or T in another row of haplotype_open_positions and C or G in haplotype_open_positions"):
             phenotype_caller._apply_open_positions("m", "G", rows, haplotypes, site_meta)
+
+
+class TestAnOpenRowThatCannotBePlaced:
+    """An open row the compiler could not place (no coordinates) under an rsID no position of the gene carries.
+
+    The 0.14.0 compiler writes such a row when `resolution.csv` does not place its rsID
+    (`positional_rows_unjoinable`). It may be a position the gene reads under another rsID, where *2 would then
+    read as the reference letter and a carrier be ruled out: the gene is withheld, with the reason.
+    """
+
+    NAME = "cyp2c19_open_position"
+
+    def _module(self, tmp_path: Path, rsid: str) -> ModuleInfo:
+        spec = tmp_path / "spec"
+        shutil.copytree(FIXTURES_DIR / self.NAME, spec)
+        (spec / "haplotype_open_positions.csv").write_text(
+            f'haplotype_name,gene,rsid,allowed\n*2,CYP2C19,{rsid},"A,G"\n', encoding="utf-8")
+        result = compile_module(spec, tmp_path / "out", resolve_with_ensembl=True, ensembl_cache=None)
+        assert result.success, result.errors
+        opened = pl.read_parquet(tmp_path / "out" / "haplotype_open_positions.parquet")
+        assert opened.select("rsid", "chrom", "start").rows() == [(rsid, None, None)]     # as the compiler left it
+        return probe_local(tmp_path / "out", self.NAME)
+
+    def test_the_gene_is_withheld_with_the_reason(self, tmp_path: Path) -> None:
+        info = self._module(tmp_path, "rs58973490")          # no position of the panel carries this rsID
+        gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
+        assert len(gene.open_positions_unread) == 1 and "rs58973490" in gene.open_positions_unread[0]
+        vcf = _vcf([("10", 94842866, "A", "G", "1/1"), ("10", 94781859, "G", "A", "0/1")])
+        path, called = call_phenotype_module(vcf, self.NAME, info, _wgs(vcf), tmp_path / "calls.parquet")
+        row = pl.read_parquet(path).row(0, named=True)
+        assert called == 0 and (row["status"], row["phenotype"], row["candidates"], row["drug_rows"]) == (
+            "not_assessable", None, [], [])
+        assert row["definition_unread"] == gene.open_positions_unread
+        assert row["markers_seen"] == ["rs4244285 A on 1 copy, which marks *2", "rs3758581 G on 2 copies, which marks *1"]
+
+    def test_the_same_row_under_the_position_s_own_rsid_is_placed_by_it(self, tmp_path: Path) -> None:
+        info = self._module(tmp_path, "rs3758581")
+        gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
+        assert gene.open_positions_unread == [] and gene.haplotype_alleles["*2"][C19_3758581] == "[AG]"
+        call = call_gene(self.NAME, gene, _evidence(gene, {C19_3758581: ["G", "G"], C19_4244285: ["A", "G"]}))
+        assert (call.status, _pairs(call), call.definition_unread) == ("called", {("*1", "*2")}, [])
 
 
 class TestAnOpenPositionNoLineNames:

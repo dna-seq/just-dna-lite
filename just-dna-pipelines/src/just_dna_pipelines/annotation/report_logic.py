@@ -3712,6 +3712,8 @@ def build_phenotype_report_data(
                 "compiler_warnings": row["compiler_warnings"],
                 # Required sites the file left unread that would change the answer (issue 48); absent on older parquets.
                 "undecided_sites": row.get("undecided_sites") or [],
+                # An open position of the module that could not be applied (format 0.14); absent on older parquets.
+                "definition_unread": row.get("definition_unread") or [],
                 "markers_seen": row.get("markers_seen") or [],
                 "tested_change_found": row.get("tested_change_found"),
                 "readings": phenotype_readings(row["candidates"], row["gene"]),

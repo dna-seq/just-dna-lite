@@ -129,7 +129,7 @@ def _folded(text: Optional[str]) -> str:
 
 
 def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
-                          haplotype_alleles: dict[str, dict[str, str]], site_meta: dict[str, dict]) -> None:
+                          haplotype_alleles: dict[str, dict[str, str]], site_meta: dict[str, dict]) -> list[str]:
     """Write a gene's rows of `haplotype_open_positions` (format 0.14) into its definition, in place.
 
     A row says the haplotype may carry any letter of ``allowed`` at the position: the either-allele the two-line
@@ -143,9 +143,18 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
     `OpenPositionConflict` when they differ: one required letter beside a choice, or two different choices,
     give no order to follow (the compiler refuses the first as ``haplotype_position_defining_and_open``).
     A row that cannot be read is logged and leaves the definition as it was: a haplotype `haplotypes` does
-    not define, a place that cannot be found, or a position whose line is another event (an indel or a
-    symbolic allele on the same anchor), which the letter at that anchor does not contradict.
+    not define, or a position whose line is another event (an indel or a symbolic allele on the same anchor),
+    which the letter at that anchor does not contradict.
+
+    **Returned: the rows that may be about a position the gene reads and could not be applied**, one sentence
+    each. Left as a log line alone, the haplotype read as the reference letter there, which is the missed
+    carrier this table exists to prevent; `call_gene` withholds the gene over them instead. Two cases: a row
+    with no coordinates whose rsID no position of the gene carries (the 0.14 compiler writes such a row when
+    `resolution.csv` does not place the rsID, under `positional_rows_unjoinable`; the place cannot be told
+    from one the gene reads under another rsID), and a row at one of the gene's one-letter positions whose
+    reference letter differs from the gene's.
     """
+    unread: list[str] = []
     names = {_folded(name): name for name in haplotype_alleles}
     opened: set[tuple[str, str]] = set()
     by_rsid = {meta["rsid"]: key for key, meta in site_meta.items() if meta.get("rsid")}
@@ -164,14 +173,23 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
         key = _site_key(row["chrom"], row["start"]) if placed else by_rsid.get(row.get("rsid"))
         if key is None:
             skip(row, "no coordinates, and no position of this gene carries its rsID")
+            unread.append(
+                f"{name} may carry any of {row['allowed']} at {row.get('rsid') or 'a position'}, which the module "
+                f"gives no place for, so it cannot be told from the positions {gene} is read at")
             continue
         letters = frozenset(base.strip().upper() for base in row["allowed"].split(ALLOWED_SEP) if base.strip())
         meta = site_meta.get(key)
         if meta is None:
             skip(row, "no haplotypes line of this gene names the position, so it tells no haplotype apart")
             continue
-        if len(meta["ref"]) != 1 or row.get("ref") not in (None, meta["ref"]):
+        if len(meta["ref"]) != 1:
             skip(row, f"the haplotypes lines at this position describe another event (ref {meta['ref']})")
+            continue
+        if row.get("ref") not in (None, meta["ref"]):
+            skip(row, f"its reference letter {row['ref']} is not the position's ({meta['ref']})")
+            unread.append(
+                f"{name} may carry any of {row['allowed']} at {meta.get('rsid') or key}, but the module gives "
+                f"that position two reference letters ({meta['ref']} and {row['ref']})")
             continue
         held = haplotype_alleles[name].get(key)
         if held is None or either_letters(held) == letters:
@@ -187,6 +205,7 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
             )
         else:
             skip(row, f"this haplotype carries another event at the position ({held})")
+    return unread
 
 
 def _open_rows_by_gene(module: str, open_rows: Iterable[dict],
@@ -351,6 +370,9 @@ class PhenotypeCall(BaseModel):
     # the call carries no drug row. drug_response 0.1.0's *1/*1 read "Normal Metabolizer", which a five-site
     # panel cannot prove (the model reviewer, 2026-12-20).
     tested_change_found: Optional[bool] = None
+    # Why the module's own definition of this gene could not be read whole (an open position that could not be
+    # applied): the gene is `not_assessable` with no pair, label or drug row, whatever the file shows.
+    definition_unread: list[str] = []
 
 
 class GeneDefinition(BaseModel):
@@ -377,6 +399,10 @@ class GeneDefinition(BaseModel):
     # Only `<DEL:length>` alleles have a span a callset can be read against; any other symbolic
     # allele stays not assessable.
     deletion_spans: dict[str, dict] = {}
+    # Rows of `haplotype_open_positions` (format 0.14) that may be about a position this gene reads and could
+    # not be applied (`_apply_open_positions`). Any entry withholds the gene: read without the row, the
+    # haplotype would be taken as the reference letter there and a carrier ruled out.
+    open_positions_unread: list[str] = []
 
 
 class PhenotypeDefinition(BaseModel):
@@ -456,7 +482,8 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                         "allele": row["allele"],
                     }
 
-        _apply_open_positions(module_name, gene, open_by_gene[gene], haplotype_alleles, site_meta)
+        open_positions_unread = _apply_open_positions(
+            module_name, gene, open_by_gene[gene], haplotype_alleles, site_meta)
 
         # What each site can show: an either-allele stands for its letters, never for itself.
         for key, meta in site_meta.items():
@@ -475,6 +502,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                 diplotypes=[dict(r) for r in gene_diplos.iter_rows(named=True)],
                 structural_alleles=structural_alleles,
                 deletion_spans=deletion_spans,
+                open_positions_unread=open_positions_unread,
             )
         else:
             functions = allele_function.filter(pl.col("gene") == gene)
@@ -492,6 +520,7 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                 activity_bins=[dict(r) for r in bins.iter_rows(named=True)],
                 structural_alleles=structural_alleles,
                 deletion_spans=deletion_spans,
+                open_positions_unread=open_positions_unread,
             )
 
     # The compiler's warnings for these bytes were kept on ModuleInfo at discovery time (the fsspec
@@ -1067,6 +1096,15 @@ def call_gene(
     """
     structural = structural or []
     evidence_by_key = {_site_key(e.chrom, e.start): e for e in evidence}
+    if gene_def.open_positions_unread:
+        return PhenotypeCall(
+            module=module, gene=gene_def.gene, status="not_assessable", phenotype=None, candidates=[],
+            sites=evidence, phase_would_decide=False, structural_evidence=structural,
+            alleles_considered=sorted(gene_def.haplotype_alleles.keys()),
+            alleles_not_assessable=sorted(gene_def.structural_alleles), unpaired_haplotypes=[],
+            drug_rows=[], compiler_warnings=[], definition_unread=list(gene_def.open_positions_unread),
+            markers_seen=_markers_seen(gene_def, evidence_by_key),
+        )
     unread = _unread_required_keys(gene_def, evidence_by_key)
     if unread:
         choices = [list(combinations_with_replacement(
@@ -1381,6 +1419,7 @@ PHENOTYPE_CALL_SCHEMA: dict[str, pl.DataType] = {
     "drug_rows": pl.List(_DRUG_STRUCT),
     "compiler_warnings": pl.List(pl.String),
     "undecided_sites": pl.List(pl.String),
+    "definition_unread": pl.List(pl.String),
     "markers_seen": pl.List(pl.String),
     "tested_change_found": pl.Boolean,
 }
