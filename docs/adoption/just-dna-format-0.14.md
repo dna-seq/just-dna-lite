@@ -26,5 +26,5 @@ Preview probes, both `correspondence-winternewt`'s (details in `docs/seats/CORRE
 - Second, on compiler 1e5eeb3e with registry 36f1858 (reported 2026-12-25): the pair installs together with no override.
   Root suite 963 passed, 6 failed, 13 skipped, none of the six traced to upstream; the three timeouts of the first
   probe passed. Pipelines suite 1460 passed, 3 failed (they pass alone, a test-order fault of ours), 61
-  skipped, and **37 errors from network resets while fetching data: those tests are unchecked on 0.14**, to be run again
-  with the next probe.
+  skipped, and 37 errors from network resets while fetching data. Those 37 were run again with the caches filled, on the
+  same versions, and all pass (reported 2026-12-25), so nothing in either suite is traced to upstream.

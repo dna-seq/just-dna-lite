@@ -27,7 +27,7 @@ v0.1.412.
   side (654862635). The larger rows are
   `meta_rules.parquet` and matching by species and build. Upstream's estimate for the cut, as the correspondence seat
   noted it: not before about 29 December, more likely early January. The second probe is recorded in the
-  format ledger; its 37 network-reset tests must be run again in the next one, on the compiler's green tip.
+  format ledger; its 37 network-reset tests passed on a rerun. The next probe is on the compiler's green tip.
 
 ## Ledgers
 
