@@ -155,3 +155,19 @@ none is. The per-species Ensembl files are built and published for these builds 
 Rejected: publishing and matching older builds beside the newest (two sets of modules, files and tests per species).
 The cost taken: a lifted sample loses the rows the chain cannot carry (8 % of a real dog genome) and gets no
 inferred results, and a paper's position is no longer the one a reader finds in the module.
+
+## D12 — KronGenome F is no longer the platform's prediction model; another model becomes the default (2026-12-25)
+
+Anton, in `#just-dna-lite > human decisions` (Zulip 654951209): "We do not use KronGenome F anymore, talk with the
+KronGenome agent to create a HuggingFace collection and publish another model to be the default there."
+
+**What it decides.** The app's default prediction model changes from KronGenome F to a model still to be published in a
+HuggingFace collection, agreed with kron-fm's seat. For the paper: KronGenome F is named in neither the Abstract nor
+the Key features list (desk 253, closed on this), and Section 3.5 is rewritten once the new default is published and
+`predictions/models.py` names it.
+
+**Why.** His word; no reason given beyond it.
+
+**Rejected.** Naming KronGenome F in the Abstract or as a Key features entry (desk 253, options 2 and 3).
+
+Written by the writer seat, which took the paper's part; the model list and the talk with kron-fm are the lead's.
