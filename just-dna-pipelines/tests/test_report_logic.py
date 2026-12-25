@@ -833,7 +833,7 @@ def test_a_declared_weighting_reaches_the_provenance_table():
         "weighting": "scale: log odds ratio · note: not comparable with other modules",
     }
     html = _render(module_provenance=[row])
-    assert "How to read its results" in html
+    assert "How the module weighs its results" in html
     assert "scale: log odds ratio" in html
     assert "not comparable with other modules" in html
 
@@ -850,7 +850,7 @@ def test_an_undeclared_weighting_renders_not_stated_rather_than_blank():
         "weighting": "",
     }
     html = _render(module_provenance=[row])
-    assert "How to read its results" in html
+    assert "How the module weighs its results" in html
     assert "Not stated" in html
 
 
