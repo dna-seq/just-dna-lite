@@ -360,18 +360,20 @@ manifest's `species` (a name, or the NCBI taxon id as a whole number, as format 
 **`<key>` is the name discovery finds the module by**, which for a store module is its install key
 (`module_store.local_key`, `{namespace}__{name}`), never its bare name; the store listing looks up the same key, in
 `module_config.MODULES_CONFIG` as it is when asked (a refresh rebinds it; a name imported from the module goes stale).
-**Trial branch `trial/format-0.14-preview` only (format 0.14 preview, never merged):** a validated manifest is read
-through the format's `just_dna_format.manifest.module_species` where the installed format has it (a guarded import in
-`species.py`), and `species_source` is then the format's own word: `stated`, `pre_0_14_default` (human; `modules.yaml`
+**Format 0.14:** a validated manifest is read
+through the format's `just_dna_format.manifest.module_species`, and `species_source` is then the format's own word:
+`stated`, `pre_0_14_default` (compiled before 0.14: human; `modules.yaml`
 may still state a species for such a module), `genome_build` (the species of its build) or `unknown` (no species, `""`:
 it is listed under no species, fits no sample, and `modules.yaml` cannot make it one). A store card and a mapping keep
-the raw-key reading (`manifest`). **The assembly is checked** (`species.requirement_fits`, `annotation_refusal`): a
-module runs only on a sample of its species analysed on its assembly. A human sample is always analysed on GRCh38
-(`species.analysis_assembly`; a GRCh37 file is lifted at normalization, the rest are refused by `annotation.builds`), so
-a GRCh38 module runs, and a module written on GRCh37 or T2T is refused naming both references, never joined by position
-on the wrong one. Assemblies are compared through `species.our_assembly`, the one mapping between the format's spelling
-(`T2T-CHM13`, `just_dna_format.spelling.ASSEMBLIES`) and ours (`T2T-CHM13v2.0`). No other species is analysed, so none
-has an analysis assembly; a caller that knows one passes `sample_assembly`. Tests:
+the raw-key reading (`manifest`). **The assembly is checked by one rule, `builds.module_assembly_refusal`**, in the
+engine: a module on another assembly than the sample is analysed on is left out of the run with both named, and the
+other modules run; `annotation_refusal` is about species only. A human sample is always analysed on GRCh38
+(a GRCh37 file is lifted at normalization, the rest are refused by `annotation.builds`), so
+a GRCh38 module runs, and a module written on GRCh37 or T2T is skipped, never joined by position
+on the wrong reference; a sample of another species is compared on its parquet's assembly
+(`species_assemblies.analysis_build` is the one build a species is analysed on). Assemblies are compared through
+`species.our_assembly`, the one mapping between the format's spelling
+(`T2T-CHM13`) and ours (`T2T-CHM13v2.0`; the released format knows both). Tests:
 `just-dna-pipelines/tests/test_module_species.py` (a dog module compiled at test time from `fixtures/species/canine_coat`).
 **One verdict, `hf_modules.species_refusal`** (`species.annotation_refusal` over `MODULE_INFOS`), asked by the MCP's
 `start_annotation` before a job exists (so by `POST /api/annotations`, a 400), by `annotation_runner.run_annotation`
@@ -457,7 +459,7 @@ species differs from the one it was read as (`normalized_as_species` on the mate
 `normalized_parquet_is_current`), so no `NORMALIZATION_VERSION` bump was needed and no human genome is prepared again.
 **The verdict** (`builds._species_refusal`): a sample of a species that has modules is analysable on a parquet
 normalized as that species on one of its assemblies; a module on another assembly of the species is skipped with both
-named (`builds.module_assembly_refusal`; for human the module's assembly is still shown, not checked). **Human-only
+named (`builds.module_assembly_refusal`; a human module is held to GRCh38 by the same function). **Human-only
 steps are off in their own code path**, each with its reason in `species.steps_off` (the annotation manifest's
 `steps_off`, the run's metadata, the report's run manifest and its "This is a dog genome" section): restoration
 (`RestorationContext.species_refused`; the human mask is never loaded, and the "mask unavailable" rule is not used,

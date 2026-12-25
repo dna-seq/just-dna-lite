@@ -15,7 +15,7 @@ A module states the species and assembly it is for (`ModuleInfo.species`, `Modul
 `module_requirement`): from its manifest through the format's own `module_species` where the installed format has
 it (0.14), else from the manifest's raw keys, else from `modules.yaml`'s `module_metadata`, else human on GRCh38,
 which every module compiled before 0.14 is. `annotation_refusal` is the one verdict on whether a set of modules may
-run on a sample, by species **and** assembly; `capability_refusal` the one on a single capability.
+run on a sample of a species (a module on another assembly is `annotation.builds.module_assembly_refusal`'s); `capability_refusal` the one on a single capability.
 
 Besides pydantic this module imports only the format's manifest models, so the web UI, the API and the workers all
 load it cheaply.
@@ -396,15 +396,6 @@ def no_modules_refusal(sample_species: Optional[str]) -> str:
     )
 
 
-def analysis_assembly(sample_species: Optional[str]) -> str:
-    """The assembly a sample of this species is analysed on, or `""` when that is not known here.
-
-    A human sample is always analysed on GRCh38: normalization reads a GRCh38 file as written, lifts a GRCh37
-    one and refuses the rest (`annotation.builds`), so the build the file was written on never reaches a
-    module. No other species is analysed yet, so none has an answer; a caller that knows one passes it."""
-    return DEFAULT_ASSEMBLY if resolve_species(sample_species).species_id == HUMAN_ID else ""
-
-
 def requirement_fits(requirement: ModuleRequirement, species_id: Optional[str], assembly: str) -> bool:
     """Whether a module fits a sample of this species analysed on this assembly: both must agree, and a module
     whose species is unknown, or a side that states no assembly, fits nothing."""
@@ -413,15 +404,14 @@ def requirement_fits(requirement: ModuleRequirement, species_id: Optional[str], 
     return bool(assembly) and our_assembly(requirement.assembly) == our_assembly(assembly)
 
 
-def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, ModuleRequirement],
-                       sample_assembly: Optional[str] = None) -> str:
-    """Why *modules* (name to requirement) may not run on this sample, or `""` when they may.
+def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, ModuleRequirement]) -> str:
+    """Why *modules* (name to requirement) may not run on a sample of this species, or `""` when they may.
 
-    A species with no modules at all is refused first, then each module that is for another species (or whose
-    species is unknown), then each module of the sample's species whose positions are on another assembly than
-    the one the sample is analysed on (*sample_assembly*, else `analysis_assembly`: GRCh38 for a human sample,
-    whatever build its file was written on, since a GRCh37 file is lifted at normalization). The message names
-    the sample's species and the modules' species, or the two assemblies.
+    A species with no modules at all is refused first, then each module that is for another species or whose
+    species is unknown (a 0.14 module stating none on a build the format does not know fits no sample); the
+    message names the sample's species and the modules' species both. **Species only.** A module of the sample's
+    species on another assembly is not refused here: the engine leaves that one module out of the run with the
+    reason and runs the rest (`annotation.builds.module_assembly_refusal`), the one rule for assemblies.
     """
     match = resolve_species(sample_species)
     other = {name: req for name, req in modules.items()
@@ -434,22 +424,9 @@ def annotation_refusal(sample_species: Optional[str], modules: Mapping[str, Modu
     refused = no_modules_refusal(sample_species)
     if refused:
         return f"{refused} Of the modules asked for, {asked}." if asked else refused
-    if other:
-        return (f"This is a {match.label} genome, and of the modules asked for, {asked}. "
-                f"A module runs only on its own species.")
-    analysed = our_assembly(sample_assembly) or analysis_assembly(sample_species)
-    off_build = {name: req for name, req in modules.items()
-                 if not requirement_fits(req, match.species_id, analysed)}
-    if not off_build:
+    if not other:
         return ""
-    by_assembly: dict[str, list[str]] = {}
-    for name, req in sorted(off_build.items()):
-        by_assembly.setdefault(our_assembly(req.assembly) or "no stated reference", []).append(name)
-    placed = "; ".join(f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} on {assembly}"
-                       for assembly, names in by_assembly.items())
-    on = f"analysed on the {analysed} reference" if analysed else "on a reference the app cannot name"
-    return (f"This {match.label} genome is {on}, and of the modules asked for, {placed}. "
-            f"A module's positions are read only on the reference they were written for.")
+    return f"This is a {match.label} genome, and of the modules asked for, {asked}. A module runs only on its own species."
 
 
 def comparison_refusal(members: Mapping[str, Optional[str]]) -> str:
