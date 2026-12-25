@@ -26,6 +26,8 @@ from just_dna_pipelines.predictions.models import (
     DEFAULT_PREDICTION_MODEL,
     PREDICTION_MODELS,
     PredictionModel,
+    is_superseded,
+    model_refusal,
 )
 from just_dna_pipelines.predictions.run_config import (
     DEFAULT_MAX_VARIANTS,
@@ -36,7 +38,8 @@ from just_dna_pipelines.predictions.run_config import (
     parse_region,
 )
 
-#: The old panel's ceiling: a run is scored variant by variant at about 1.5 minutes each on a CPU.
+#: The old panel's ceiling: a run is scored variant by variant, about a minute each on a CPU (each model's
+#: own figure is its card's `seconds_per_variant`).
 MAX_VARIANTS_LIMIT = 200
 NORMALIZED_PARQUET = "user_vcf_normalized.parquet"
 
@@ -63,6 +66,9 @@ class ModelCard(BaseModel):
     checkpoint_step: int
     output_stem: str = Field(description="A report of this model is named <output_stem>_<timestamp>.html")
     cached: bool = Field(description="The model's files are on this machine; else the first run fetches them")
+    heads: list[str] = Field(description="The model outputs a run reads; a score exists only for a head listed here")
+    seconds_per_variant: int = Field(description="Measured CPU time to score one variant with this model")
+    superseded: bool = Field(description="Another model has replaced this one as the default; it still runs")
 
 
 class PredictionModels(BaseModel):
@@ -83,7 +89,7 @@ class PredictionStart(BaseModel):
         VARIANT_SET_ANNOTATED, description="`annotated`: the analysis matches; `region`: every variant in `region`")
     region: str | None = Field(None, max_length=200, description="chrom:start-end, at most max_region_bp bases")
     max_variants: int = Field(DEFAULT_MAX_VARIANTS, ge=1, le=MAX_VARIANTS_LIMIT,
-                              description="Score at most this many variants (about 1.5 minutes each)")
+                              description="Score at most this many variants (the model's seconds_per_variant each)")
 
 
 def model_card(model: PredictionModel) -> ModelCard:
@@ -91,7 +97,8 @@ def model_card(model: PredictionModel) -> ModelCard:
         id=model.id, title=model.title, summary=model.summary, author=model.author, licence=model.licence,
         licence_url=model.licence_url, card_url=model.model_card_url, research_note=model.research_note,
         window=model.window, checkpoint_step=model.checkpoint_step, output_stem=model.output_stem,
-        cached=model_files_present(model),
+        cached=model_files_present(model), heads=list(model.heads), seconds_per_variant=model.seconds_per_variant,
+        superseded=is_superseded(model),
     )
 
 
@@ -107,8 +114,9 @@ def is_prediction_report(name: str) -> bool:
 def start_prediction(user: str, sample: str, body: PredictionStart) -> JobRecord:
     """A prediction job for ``user/sample``, after the panel's checks; NotFound when no such sample."""
     info = listed_sample(user, sample)
-    if body.model_id not in PREDICTION_MODELS:
-        raise Invalid(f"Unknown prediction model {body.model_id!r}. Known: {', '.join(sorted(PREDICTION_MODELS))}")
+    refused_model = model_refusal(body.model_id)  # unknown, or registered but not published yet
+    if refused_model:
+        raise Invalid(refused_model)
     sample_dir = get_user_output_dir() / user / sample
     refused = prediction_refusal(info.species, info.declared_build, read_parquet_build(sample_dir))
     if refused:

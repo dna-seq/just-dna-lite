@@ -18,7 +18,13 @@ import reflex as rx
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.input_formats import sample_stem
 from just_dna_pipelines.module_config import is_immutable_mode
-from just_dna_pipelines.predictions.models import DEFAULT_PREDICTION_MODEL, PREDICTION_MODELS
+from just_dna_pipelines.predictions.models import (
+    DEFAULT_PREDICTION_MODEL,
+    HEAD_NTV3,
+    PREDICTION_MODELS,
+    PredictionModel,
+    is_superseded,
+)
 from just_dna_pipelines.predictions.run_config import (
     DEFAULT_MAX_VARIANTS,
     MAX_REGION_BP,
@@ -34,7 +40,7 @@ from webui.compute.pool import run_in_compute
 from webui.dagster_runs import create_webui_run, submit_or_discard_run
 from webui.state import AuthState, UploadState, get_dagster_web_url
 
-# A run is scored variant by variant at about 1.5 minutes each on a CPU; 200 is already hours.
+# A run is scored variant by variant, about a minute each on a CPU (`cost_text`); 200 is already hours.
 MAX_VARIANTS_LIMIT = 200
 _PLAIN_NUMBER = re.compile(r"[0-9]+(\.[0-9]*)?")
 
@@ -64,7 +70,10 @@ def clamp_max_variants(value: str | float) -> int:
 
 
 def model_option_rows() -> list[dict[str, str]]:
-    """One card per registered model, in registry order."""
+    """One card per offered model, in registry order: ``PREDICTION_MODELS``, so never an unpublished one.
+
+    ``status`` is "Superseded" for a model the default has replaced (it still runs), else "".
+    """
     return [
         {
             "id": m.id,
@@ -73,9 +82,27 @@ def model_option_rows() -> list[dict[str, str]]:
             "licence": m.licence,
             "card_url": m.model_card_url,
             "author": m.author,
+            "status": "Superseded" if is_superseded(m) else "",
         }
         for m in PREDICTION_MODELS.values()
     ]
+
+
+def cost_text(model: PredictionModel) -> str:
+    """How long one variant takes with this model, from its own measured figure."""
+    seconds = model.seconds_per_variant
+    each = "about a minute and a half" if 80 <= seconds <= 100 else f"about {seconds} seconds"
+    return f" variants. Each takes {each} on a computer without a graphics card."
+
+
+def what_it_estimates(model: PredictionModel) -> str:
+    """The panel's opening sentence, naming only what the chosen model has a head for."""
+    signals = "splicing, how open the DNA is, and other cell signals" if model.has_head(HEAD_NTV3) else "splicing and how open the DNA is"
+    return (
+        "A prediction model reads the DNA around each of your variants and estimates how the variant "
+        f"changes {signals}. These are predictions from a "
+        "research model, not measurements and not medical advice. Each run writes its own report."
+    )
 
 
 class PredictionState(rx.State):
@@ -104,6 +131,14 @@ class PredictionState(rx.State):
             "output_stem": model.output_stem,
             "research_note": model.research_note,
         }
+
+    @rx.var
+    def cost_text(self) -> str:
+        return cost_text(PREDICTION_MODELS.get(self.model_id) or PREDICTION_MODELS[DEFAULT_PREDICTION_MODEL])
+
+    @rx.var
+    def intro_text(self) -> str:
+        return what_it_estimates(PREDICTION_MODELS.get(self.model_id) or PREDICTION_MODELS[DEFAULT_PREDICTION_MODEL])
 
     @rx.var
     def region_error(self) -> str:

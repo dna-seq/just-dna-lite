@@ -23,8 +23,9 @@ export function PredictionPanel(props: {
   const maxVariants = () => cap() ?? models()?.default_max_variants ?? 1;
   const capProblem = () => !Number.isInteger(maxVariants()) || maxVariants() < 1 || maxVariants() > limit();
   const regionMissing = () => variantSet() === "region" && region().trim() === "";
-  // The API's own estimate: about a minute and a half for each variant scored.
-  const minutes = () => Math.max(1, Math.round(maxVariants() * 1.5));
+  // The chosen model's own measured time for each variant scored (the API's `seconds_per_variant`).
+  const perVariant = () => models()?.models.find((model) => model.id === modelId())?.seconds_per_variant ?? 90;
+  const minutes = () => Math.max(1, Math.round((maxVariants() * perVariant()) / 60));
   const run = async () => {
     setBusy(true);
     setError(null);
@@ -63,7 +64,7 @@ export function PredictionPanel(props: {
                   <input type="radio" name="prediction-model" checked={modelId() === model.id}
                          onChange={() => setPicked(model.id)} />
                   <span class="prediction-model-text">
-                    <b>{model.title}</b>
+                    <b>{model.title}{model.superseded ? " (superseded)" : ""}</b>
                     <span>{model.summary}</span>
                     <small class="muted">
                       By {model.author} · licence <a href={model.licence_url} target="_blank" rel="noopener">{model.licence}</a>
@@ -121,7 +122,7 @@ export function PredictionPanel(props: {
           Run the prediction
         </button>
         <span class="muted">
-          About a minute and a half for each variant, so about {minutes()} {minutes() === 1 ? "minute" : "minutes"}.
+          About {perVariant()} seconds for each variant, so about {minutes()} {minutes() === 1 ? "minute" : "minutes"}.
           The run shows on the Analysis runs tab, and its report on Reports under Prediction reports.
         </span>
       </div>

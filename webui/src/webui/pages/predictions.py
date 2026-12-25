@@ -1,10 +1,12 @@
 """The Predictions tab: run a genome prediction model on the selected sample and open its reports.
 
-One card per model in ``PREDICTION_MODELS`` (today KronGenome F), the variant set (the variants the
+One card per model in ``PREDICTION_MODELS`` (the published ones; a superseded one is labelled), the variant set (the variants the
 sample's analysis matched, or a region), a cap, and the Run button. A prediction writes its own report
 into the sample's ``reports/`` folder, so it also appears in the Reports tab; the newest ones are
 linked here too. In immutable (public demo) mode the Run control is hidden: a run holds a CPU for
-many minutes, which a shared demo server cannot offer to every visitor.
+many minutes, which a shared demo server cannot offer to every visitor. The opening sentence and the
+cost line are the chosen model's (``PredictionState.intro_text``, ``cost_text``): signals a model has
+no head for are not named, and the time per variant is its own.
 """
 
 from __future__ import annotations
@@ -24,6 +26,11 @@ def _model_card(model: rx.Var[dict]) -> rx.Component:
             rx.el.strong(model["title"].to(str), style={"fontSize": "1.1rem"}),
             rx.el.span(model["licence"].to(str), class_name="ui mini basic label"),
             rx.el.span("Research model", class_name="ui mini yellow label"),
+            rx.cond(
+                model["status"].to(str) != "",
+                rx.el.span(model["status"].to(str), class_name="ui mini grey label"),
+                rx.fragment(),
+            ),
             style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"},
         ),
         rx.el.p(model["summary"].to(str), style={"margin": "6px 0 4px", "color": "#444"}),
@@ -102,7 +109,7 @@ def _cap_input() -> rx.Component:
             class_name="ui mini input",
         ),
         rx.el.span(
-            " variants. Each takes about a minute and a half on a computer without a graphics card.",
+            PredictionState.cost_text,
             style={"color": "#666", "fontSize": "0.9rem", "marginLeft": "8px"},
         ),
         style={"display": "flex", "alignItems": "center", "flexWrap": "wrap", "marginBottom": "16px"},
@@ -207,9 +214,7 @@ def predictions_tab_content() -> rx.Component:
     """Content of the Predictions tab."""
     return rx.el.div(
         rx.el.p(
-            "A prediction model reads the DNA around each of your variants and estimates how the variant "
-            "changes splicing, how open the DNA is, and other cell signals. These are predictions from a "
-            "research model, not measurements and not medical advice. Each run writes its own report.",
+            PredictionState.intro_text,
             style={"color": "#444", "marginBottom": "14px"},
         ),
         rx.el.label("Model", style={"fontWeight": "700", "display": "block", "marginBottom": "6px"}),

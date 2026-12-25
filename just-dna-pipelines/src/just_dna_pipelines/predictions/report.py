@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.report_logic import dbsnp_url, report_environment
-from just_dna_pipelines.predictions.models import PredictionModel
+from just_dna_pipelines.predictions.models import HEAD_NTV3, PredictionModel
 from just_dna_pipelines.predictions.run_config import VARIANT_SET_REGION
 from just_dna_pipelines.predictions.variants import REASON_OVER_CAP_PREFIX, STATUS_NOT_ASSESSED, STATUS_SCORED
 
@@ -37,7 +37,7 @@ class PredictionRun(BaseModel):
     reference_fasta: str
     splice_span_bp: int
     track_bin_bp: int
-    top_tracks: int
+    top_tracks: int | None = None  # None: the model has no NTv3 head, so no tracks were ranked
     candidates: int
     scored: int
     not_assessed: int
@@ -68,6 +68,7 @@ def _signed(value: float | None, digits: int = 3) -> str:
 
 
 def _view_row(row: dict) -> dict:
+    # A model without the NTv3 head has no ``top_tracks`` column at all; the template then shows no track cell.
     tracks = row.get("top_tracks") or []
     return {
         "rsid": row["rsid"],
@@ -106,6 +107,7 @@ def build_report_context(results: pl.DataFrame, run: PredictionRun, model: Predi
         "report_title": f"Predicted variant effects: {model.title}",
         "sample_name": run.sample_name,
         "model": model,
+        "show_tracks": model.has_head(HEAD_NTV3),
         "run": run,
         "variant_set_text": variant_set_description(run),
         "scored": scored,

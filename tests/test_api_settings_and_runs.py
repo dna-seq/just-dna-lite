@@ -36,7 +36,7 @@ from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult
 from just_dna_pipelines.module_config import default_registry_store, get_registry_stores
 from just_dna_pipelines.module_registry import copy_spec_files
 from just_dna_pipelines.predictions.download import model_files_present
-from just_dna_pipelines.predictions.models import PREDICTION_MODELS
+from just_dna_pipelines.predictions.models import PREDICTION_MODELS, REGISTERED_MODELS, UNPUBLISHED_REVISION, is_superseded
 from just_dna_pipelines.predictions.run_config import MAX_REGION_BP
 from just_dna_registry.client import VersionMismatchError
 from just_dna_registry.version import VersionInfo
@@ -270,6 +270,26 @@ def test_a_sample_that_cannot_be_predicted_is_refused_with_the_reason(
     response = client.post("/api/samples/alice/s1/predictions", json=body)
     assert response.status_code == 400
     assert needle in response.json()["detail"]
+    assert job_dirs(home) == []
+
+
+def test_a_model_card_says_its_heads_and_an_unpublished_model_is_neither_listed_nor_run(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listing = client.get("/api/predictions/models").json()
+    assert [m["id"] for m in listing["models"]] == [m.id for m in REGISTERED_MODELS if m.is_published]
+    for card in listing["models"]:
+        model = PREDICTION_MODELS[card["id"]]
+        assert card["heads"] == list(model.heads) and card["seconds_per_variant"] == model.seconds_per_variant
+        assert card["superseded"] is is_superseded(model)
+    # A registered model with no pinned revision: refused by name with its reason, no job made.
+    first = REGISTERED_MODELS[0]
+    unpublished = first.model_copy(update={"id": "zz_unpublished", "title": "Zz model", "revision": UNPUBLISHED_REVISION})
+    monkeypatch.setattr("just_dna_pipelines.predictions.models.REGISTERED_MODELS", (*REGISTERED_MODELS, unpublished))
+    add_prepared_sample(home, "alice", "s1", build="GRCh38", annotated=True)
+    response = client.post("/api/samples/alice/s1/predictions", json={"model_id": unpublished.id})
+    assert response.status_code == 400
+    assert "Zz model is not published yet" in response.json()["detail"]
     assert job_dirs(home) == []
 
 

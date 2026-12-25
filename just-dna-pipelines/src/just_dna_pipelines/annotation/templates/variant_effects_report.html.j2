@@ -71,7 +71,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
                 <th>Your genotype</th>
                 <th>Splice change</th>
                 <th>DNase change</th>
-                <th>Largest track changes</th>
+                {% if show_tracks %}<th>Largest track changes</th>{% endif %}
             </tr>
         </thead>
         <tbody>
@@ -87,11 +87,13 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
                 <td>{{ v.genotype or "Not stated" }}</td>
                 <td class="num">{{ v.splice_change }}<br><span class="small">{{ v.splice_channel }}, {{ "%+d"|format(v.splice_offset_bp) }} bp</span></td>
                 <td class="num">{{ v.dnase_delta }}<br><span class="small">{{ v.dnase_biosample }}</span></td>
+                {% if show_tracks %}
                 <td>
                     <ul class="tracks">
                     {% for t in v.top_tracks %}<li><code>{{ t.track }}</code> {{ t.delta }}</li>{% endfor %}
                     </ul>
                 </td>
+                {% endif %}
             </tr>
         {% endfor %}
         </tbody>
@@ -105,8 +107,10 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
         chromosome (− is towards lower positions).
         <strong>DNase change</strong>: how much more (+) or less (−) open the DNA around the variant is predicted to be,
         in the cell type where the change is largest.
+        {% if show_tracks %}
         <strong>Largest track changes</strong>: the same kind of change for other measured signals of human cells,
         named by their ENCODE experiment.
+        {% endif %}
     </p>
     {% else %}
     <p>No variant could be scored in this run. The section below says why for each one.</p>
@@ -155,17 +159,14 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
 <section id="about">
     <h2 style="margin-top:0">How to read this</h2>
     <p>A sequence model reads a stretch of DNA and predicts what cells do with it: where a gene's RNA is cut and
-        joined (splicing), how open and accessible the DNA is, and other measured signals. To score a variant, the
+        joined (splicing){% if show_tracks %}, how open and accessible the DNA is, and other measured signals{% else %} and how open and accessible the DNA is{% endif %}. To score a variant, the
         model reads {{ "{:,}".format(model.window) }} bases around it twice, once as in the reference genome and once
         with your variant, and the report shows how much the two predictions differ near the variant.</p>
     <p>These are predictions, not measurements. Nothing here was measured in your cells. A large predicted change
         is a reason for a researcher to look more closely; it does not mean the variant causes a disease or any
         noticeable effect, and a small change does not mean the variant is harmless. The scores of one variant are
         not comparable with another module's weights or with a clinical classification.</p>
-    <p>{{ model.research_note }} Its author reports that its splice change separated disease-causing from harmless
-        ClinVar variants near splice sites with an AUROC of 0.923 on chromosomes held out from training, against 0.839
-        for distance to the splice site alone; that evaluation is small (174 disease-causing variants) and not yet
-        published. Each variant is scored alone, against the reference sequence around it, not together with your
+    <p>{{ model.research_note }}{% if model.evidence_note %} {{ model.evidence_note }}{% endif %} Each variant is scored alone, against the reference sequence around it, not together with your
         other variants nearby.</p>
     <p>This report is for research and education. It is not a diagnosis and not medical advice. Talk to a doctor or
         a genetic counsellor before acting on anything in it.</p>
@@ -183,7 +184,10 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
             <dt>Input window</dt><dd>{{ "{:,}".format(model.window) }} bases, variant at index {{ model.window // 2 }} (0-based), nuclear context</dd>
             <dt>Splice change</dt><dd>max |alt − ref| over the 4 splice-site probabilities, ±{{ run.splice_span_bp }} bp around the variant</dd>
             <dt>DNase change</dt><dd>log1p(mean over {{ run.track_bin_bp }} bp centred on the variant), alt − ref, the largest of 13 tracks</dd>
+            {% if show_tracks %}
             <dt>Track changes</dt><dd>the same binned log1p change, the {{ run.top_tracks }} largest of the NTv3 tracks of human samples</dd>
+            {% endif %}
+            <dt>Model outputs read</dt><dd>{% for head in model.heads %}<code>{{ head }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
             <dt>Reference</dt><dd><code>{{ reference_fasta_name }}</code> (GRCh38)</dd>
             <dt>Variant set</dt><dd>{{ run.variant_set }}{% if run.region %} {{ run.region }}{% endif %}, cap {{ run.max_variants }}; {{ run.candidates }} candidate{% if run.candidates != 1 %}s{% endif %}</dd>
             <dt>Results file</dt><dd><code>{{ parquet_name }}</code>, beside the sample's other results</dd>

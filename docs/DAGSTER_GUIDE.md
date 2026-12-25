@@ -224,7 +224,7 @@ What a person starts beside an annotation is an asset with a job of its own. The
 `predict_variant_effects_job` selects `grch38_reference_fasta` and `user_variant_effect_predictions`
 (`just_dna_pipelines/predictions/`). The first is the Ensembl GRCh38 FASTA in the cache: fetched and
 indexed the first time (about 900 MB download, 3.1 GB on disk), only checked afterwards. The second reads the existing `user_vcf_normalized.parquet` through the
-IO manager and scores a sample's variants with a sequence model (today one entry, KronGenome F, ONNX
+IO manager and scores a sample's variants with a sequence model (today one offered entry, KronGenome F; a second, KronGenome 64bp, is registered in `predictions/models.py` and waits for its repository; ONNX
 on ONNX Runtime). Run config names only the prediction asset (`predictions.run_config.prediction_run_config`).
 It needs a normalized sample; the default variant set also needs a finished annotation run.
 

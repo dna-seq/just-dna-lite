@@ -16,7 +16,14 @@ from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.predictions.download import ensure_model_files, model_files_present
-from just_dna_pipelines.predictions.models import DEFAULT_PREDICTION_MODEL, PREDICTION_MODELS, get_prediction_model
+from just_dna_pipelines.predictions.models import (
+    DEFAULT_PREDICTION_MODEL,
+    REGISTERED_MODELS,
+    PredictionModel,
+    get_prediction_model,
+    is_superseded,
+    model_refusal,
+)
 from just_dna_pipelines.predictions.reference import ensure_reference_fasta
 from just_dna_pipelines.predictions.run_config import (
     DEFAULT_MAX_VARIANTS,
@@ -35,14 +42,39 @@ console = Console()
 
 @app.command("models")
 def list_models() -> None:
-    """List the prediction models and whether their files are cached."""
+    """List the prediction models, their heads, and whether their files are cached."""
     load_env()
     table = Table(title="Prediction models")
-    for column in ("id", "title", "licence", "revision", "cached"):
+    for column in ("id", "title", "licence", "heads", "revision", "status", "cached"):
         table.add_column(column)
-    for model in PREDICTION_MODELS.values():
-        table.add_row(model.id, model.title, model.licence, model.revision[:12], "yes" if model_files_present(model) else "no")
+    for model in REGISTERED_MODELS:
+        table.add_row(
+            model.id,
+            model.title,
+            model.licence,
+            ", ".join(model.heads),
+            model.revision[:12],
+            model_status(model),
+            "yes" if model_files_present(model) else "no",
+        )
     console.print(table)
+
+
+def model_status(model: PredictionModel) -> str:
+    """One word per state: the default, superseded, offered, or registered but not published."""
+    if not model.is_published:
+        return "not published"
+    if model.id == DEFAULT_PREDICTION_MODEL:
+        return "default"
+    return "superseded" if is_superseded(model) else "offered"
+
+
+def _refuse_unusable(model_id: str) -> None:
+    """Exit with the reason when a run or a fetch names a model that is unknown or not published."""
+    reason = model_refusal(model_id)
+    if reason:
+        console.print(f"[red]{reason}[/red]")
+        raise typer.Exit(1)
 
 
 @app.command("fetch-model")
@@ -51,6 +83,7 @@ def fetch_model(
 ) -> None:
     """Download a model's files (pinned revision) into the pipelines cache."""
     load_env()
+    _refuse_unusable(model)
     directory = ensure_model_files(get_prediction_model(model))
     console.print(f"[green]Model files ready:[/green] {directory}")
 
@@ -84,7 +117,7 @@ def run(
     from just_dna_pipelines.annotation.definitions import defs
 
     load_env()
-    get_prediction_model(model)
+    _refuse_unusable(model)
     if region:
         parse_region(region)
     ensure_dagster_home()

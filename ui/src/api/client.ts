@@ -432,6 +432,12 @@ export interface PredictionModel {
   output_stem: string;
   /** The model's files are on this machine; else the first run fetches them. */
   cached: boolean;
+  /** The model outputs a run reads; a score exists only for a head listed here. */
+  heads: string[];
+  /** Measured CPU time to score one variant with this model. */
+  seconds_per_variant: number;
+  /** Another model has replaced this one as the default; it still runs. */
+  superseded: boolean;
 }
 
 export interface PredictionModels {

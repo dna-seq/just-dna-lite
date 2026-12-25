@@ -2227,8 +2227,36 @@ during hot reload is harmless. After PRS/Compare changes, restart: hot reload ca
 
 Genome prediction models score a sample's variants and write a **separate** report (never merged into the
 annotation report). `predictions/models.py` is the list of models, one `PredictionModel` entry each
-(HF repo pinned to a commit, files, window, licence); a second model is a second entry. Today: KronGenome F
-(`just-dna-seq/KronGenome-F-1Mb`, CC BY-NC 4.0, Anton Kulaga, intermediate checkpoint at step 96,000).
+(HF repo pinned to a commit, files, window, licence, **heads**, measured seconds per variant). Two entries
+(`REGISTERED_MODELS`), both CC BY-NC 4.0, Anton Kulaga, intermediate checkpoints:
+
+| entry | repository | step | heads | state |
+|---|---|---|---|---|
+| `KRONGENOME_F` | `just-dna-seq/KronGenome-F-1Mb` | 96,000 | `x_splice`, `x_dnase`, `ntv3` | the default, until D12's switch |
+| `KRONGENOME_64BP` | `just-dna-seq/KronGenome-64bp-10x6h` | 320,000 | `x_splice`, `x_dnase` | registered, **not published** |
+
+- **Offered means published.** `PREDICTION_MODELS` (what pickers, the API, `is_prediction_report` and a run read)
+  holds only entries whose `revision` is a full 40-character commit sha (`is_published`); `UNPUBLISHED_REVISION`,
+  a branch name or a typo is not one. An unpublished id is refused with `unpublished_reason` by
+  `get_prediction_model` (`ModelNotPublishedError`), `model_refusal` (the API's 400, the CLI's exit 1) and
+  `ensure_model_files` / `model_dir`, before HuggingFace is asked anything. Never invent a revision: KronGenome
+  64bp's is set on the `revision=` line of its entry once its repository exists.
+- **The default is one line**, `DEFAULT_PREDICTION_MODEL = KRONGENOME_F.id` in `models.py`; D12
+  (`docs/DECISIONS.md`) switches it to `KRONGENOME_64BP.id` after the revision is set. The module refuses to
+  load with an unpublished default (`require_runnable_default`). KronGenome F names its successor in
+  `superseded_by`, so after the switch `is_superseded` marks it (a *Superseded* label on its card, the API's
+  `superseded`, `predict models`) with no further edit; it stays in the list and still runs, so its old reports
+  are still recognised and named.
+- **A model declares its heads, and nothing is shown for a head it lacks.** `heads` are the graph's output
+  names. `ModelSession(path, outputs=model.heads)` asks the graph for those outputs by name and no others
+  (KronGenome 64bp's graph has 18), and a declared head the graph lacks stops the run naming both lists. The
+  parquet's columns are `scoring.result_schema(model.heads)`: without `ntv3` there is no `top_tracks` column,
+  never an empty or zero one. The report's track column, its legend and its technical line (`show_tracks`),
+  the Reflex panel's opening sentence (`predictions_state.what_it_estimates`) and both UIs' time per variant
+  (`cost_text`, the API's `seconds_per_variant`) follow the chosen model. Splice and DNase are required of
+  every model (`REQUIRED_HEADS`: the ranking reads them). Text about how well a model's scores hold is its own
+  `evidence_note` (F's ClinVar AUROC; 64bp's "trained on 1 Mb of context, run here on 131,072 bases, so its
+  scores here are somewhat lower than its benchmark figures"), never the template's.
 
 - **How**: `predict_variant_effects_job` → `user_variant_effect_predictions` reads `user_vcf_normalized`,
   takes the variants the latest annotation run matched (called rows only, never `restored_hom_ref`), or every
@@ -2236,7 +2264,8 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   ONNX Runtime (CUDA when the install offers it, else CPU; the provider is recorded). Each SNV is two calls of
   one row: reference and alternate windows of a **fixed 131,072 bases**, variant at index 65,536. Scores:
   splice delta (max |Δp| of 4 splice channels within ±50 bp), DNase delta and top NTv3 tracks (log1p of the
-  128-bp mean, alt minus ref; NTv3 restricted to human-sample tracks, the rest are other species).
+  128-bp mean, alt minus ref; NTv3 only for a model with that head, restricted to human-sample tracks, the
+  rest are other species).
 - **Not on an Intel Mac**: ONNX Runtime publishes no macOS x86_64 wheel since 1.24, so the dependency carries the
   marker `sys_platform != 'darwin' or platform_machine != 'x86_64'` (required, the Intel DMG could not install: the
   installer trial, 2026-12-25), `scoring` imports it optionally, and `builds.prediction_refusal` ends on
@@ -2259,7 +2288,8 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   `scan_fasta` yields whole contigs, no indexed windows); contigs meet through `normalize_chrom`. The parquet's polars-bio `start` is the 1-based VCF POS (tested against GRCh38).
 - **Cost**: on the 16-core desktop at nice 19 one row took 34 s quiet and 48 s under load (a batch of two:
   63 s / 86 s, but 5.7 GB peak against 3.3 GB, hence one row per call). About 1.5 minutes per SNV keeps the
-  default cap near ten minutes. Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
+  default cap near ten minutes (those are KronGenome F's figures; 64bp's builder gives 23 s a window on 4 CPU
+  threads and 18 minutes to build the session the first time, not measured here). Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
   `slow` and skips without the cached model).
 - **Web UI**: the **Run a prediction** panel, opened from the banner's *New analysis* menu (`state.RUN_PANELS`), never a tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
   model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through
