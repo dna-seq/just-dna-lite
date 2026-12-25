@@ -30,6 +30,13 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   (`just_dna_lite.inotify`: refuse below 4 free, warn below 32, naming the holders and the `sysctl` fix).
   Out of instances the stack died in watchfiles with "Too many open files (os error 24)".
   Tests: `tests/test_node_preflight.py`, `tests/test_inotify_preflight.py`.
+- **Dagster's SQLite files are created once, by one process** (`annotation_runner.create_dagster_storage_once`, called by
+  `ensure_dagster_home`, which the API, the MCP server and every worker run first): Dagster makes and migrates its
+  databases at first open, and several processes doing that at once on an empty home failed with "database is locked"
+  and could leave two heads in `alembic_version`, after which every request that opens Dagster answered 500 (the
+  writer, 2026-12-25, with the API polled on a fresh home; measured 5 of 6 processes failing). The first caller does it
+  under a file lock and leaves `.storage_ready`. A home already broken that way is deleted, not repaired: it holds no
+  sample data. Tests: `just-dna-pipelines/tests/test_dagster_first_run.py`.
 - **The launchers hold Dagster's shared SQLite files open** (`just_dna_lite.dagster_sqlite.DagsterDatabaseKeepalive`
   in `start`, `dagster` and `serve`: one idle read-only connection each to `history/runs.db` and
   `schedules/schedules.db`). Dagster connects per query (`NullPool`); when the last connection closes, SQLite
