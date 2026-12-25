@@ -19,9 +19,8 @@ v0.1.412.
   format 0.13, one when the stores move to 0.14. lead-winternewt agrees to the split and claimed conditions 1
   (green main) and 3 (release notes), 654862680. Condition 2, the installers: all three
   build (second trial, run 51707611393, after 1069f52), none tried yet. No Mac is known on this side, and Windows needs
-  the person to reboot october into it. Ancestry stays out of the notes. Condition 4, a corrected
-  drug_response in the store (#52), was added 2026-12-25 and is curation's to build. Anton's lead passed #52
-  to curation, and is fixing the red click-through (the relatedness UI is on main without its backend); it reports
+  the person to reboot october into it. Ancestry stays out of the notes. #52 (drug_response) is a known limit in the notes, not a
+  condition (the lead's argument, 654903559). Anton's lead passed it to curation, and is fixing the red click-through (the relatedness UI is on main without its backend); it reports
   when main is green (654903086). Anton's lead agrees too and claims nothing
   (654867441). The publish is an owner's act,
   asked of the person only when all three are met.

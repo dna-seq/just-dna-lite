@@ -40,10 +40,11 @@ Holds everything on main at the cut. For a reader of the release notes, that is 
 3. **Release notes in plain words.** There is no changelog, and GitHub's list of pull requests would miss nearly all of
    this work.
 
-4. **A corrected `drug_response` in the store** ([#52](https://github.com/dna-seq/just-dna-lite/issues/52), added
-   2026-12-25). It is a default module, and 0.1.2 gives most CYP2C19 *2 carriers no result, so no clopidogrel line. An
-   installed module is never replaced by itself, so people who install release 1 before the correction keep the old
-   one. If the correction cannot come soon, release anyway and say this under *Known limits*.
+**Not a condition: the `drug_response` gap** ([#52](https://github.com/dna-seq/just-dna-lite/issues/52)). It was one for an
+hour on 2026-12-25. `lead-winternewt` argued it out and is right: a corrected module reaches people through the store
+without a new app, while each day without release 1 leaves the downloaded app with no store. The notes name it under
+*Known limits*. In the usual interface, which the installers start, nothing offers the newer version: a person opens the
+module in the Module Catalog, picks the version and installs it. Only the new interface has an *Update* button.
 
 **Tested, 2026-12-25:** the registry client v0.3.26 locks (0.27.0, with format 0.7.1) lists the production store's modules
 and is refused every download ("server 0.13.1, client 0.7.1"). The draft notes' *Why update* holds.
