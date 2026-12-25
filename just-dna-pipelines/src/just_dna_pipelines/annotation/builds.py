@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.annotation.species_assemblies import analysis_build, known_builds
+from just_dna_pipelines.predictions.runtime import runtime_refusal
 from just_dna_pipelines.species import (
     HUMAN_ID,
     Species,
@@ -217,8 +218,13 @@ def module_assembly_refusal(species: str | None, parquet: ParquetBuild | None, m
 
 def prediction_refusal(species: str | None, declared: str | None, parquet: ParquetBuild | None) -> str:
     """Why a prediction model cannot score the sample, or `""` when it can: its species first, in words about
-    prediction models (`build_refusal` speaks of modules, which a prediction does not run), then its build."""
-    return capability_refusal(species, "predictions") or build_refusal(species, declared, parquet)
+    prediction models (`build_refusal` speaks of modules, which a prediction does not run), then its build, then
+    whether this machine can run a model at all (no ONNX Runtime on an Intel Mac)."""
+    return (
+        capability_refusal(species, "predictions")
+        or build_refusal(species, declared, parquet)
+        or runtime_refusal()
+    )
 
 
 def require_analysable(species: str | None, declared: str | None, sample_dir: Path) -> ParquetBuild | None:

@@ -20,6 +20,8 @@ Before any of that, a variant whose window leaves its contig, whose contig the r
 whose VCF REF differs from the reference base is ``not_assessed`` with the reason.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import time
@@ -28,13 +30,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
 import polars as pl
 from eliot import log_message, start_action
 
 from just_dna_pipelines.predictions.models import PredictionModel
 from just_dna_pipelines.predictions.reference import ReferenceGenome, encode_bases
+from just_dna_pipelines.predictions.runtime import NO_RUNTIME
 from just_dna_pipelines.predictions.variants import STATUS_NOT_ASSESSED, STATUS_SCORED, VARIANT_SCHEMA
+
+try:
+    import onnxruntime as ort
+except ImportError:  # an Intel Mac: no build exists (predictions/runtime.py), and the app loads without it
+    ort = None
 
 SPLICE_SPAN_BP = 50
 TRACK_BIN_BP = 128
@@ -114,6 +121,8 @@ class ModelSession:
         self._output_names: list[str] = []
 
     def _load(self) -> ort.InferenceSession:
+        if ort is None:
+            raise RuntimeError(NO_RUNTIME)
         available = ort.get_available_providers()
         providers = [p for p in (GPU_PROVIDER,) if p in available] + [CPU_PROVIDER]
         cached = optimized_graph_path(self.onnx_path, providers[0])

@@ -60,6 +60,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   `tenacity>=9.0` again and the override is gone. A plain `uv lock --upgrade` under the conflict silently
   kept enricher 0.7.3 beside format 0.8.4: after a relock, check the three format libs share one version.
   An override for a workspace goes in the root `pyproject.toml` `[tool.uv]`; uv ignores it in a `uv.toml`.
+- One platform marker: `onnxruntime` is left out on Intel Macs (no wheel since 1.24; see "Predictions").
 - Deliberate ceilings: `google-genai<2.0`; `requires-python >=3.13,<3.14`; `granian<2.8.6` (webui): on
   2.8.6 to 2.8.8 a Granian worker deadlocks in its own signal handler (`granian/_signals.py`
   `signal_event.set()` while the Rust `serve` runs), so `uv run serve` ignores SIGINT and SIGTERM until the
@@ -1816,6 +1817,10 @@ annotation report). `predictions/models.py` is the list of models, one `Predicti
   one row: reference and alternate windows of a **fixed 131,072 bases**, variant at index 65,536. Scores:
   splice delta (max |Δp| of 4 splice channels within ±50 bp), DNase delta and top NTv3 tracks (log1p of the
   128-bp mean, alt minus ref; NTv3 restricted to human-sample tracks, the rest are other species).
+- **Not on an Intel Mac**: ONNX Runtime publishes no macOS x86_64 wheel since 1.24, so the dependency carries the
+  marker `sys_platform != 'darwin' or platform_machine != 'x86_64'` (required, the Intel DMG could not install: the
+  installer trial, 2026-12-25), `scoring` imports it optionally, and `builds.prediction_refusal` ends on
+  `predictions.runtime.runtime_refusal()`. Tests: `just-dna-pipelines/tests/test_prediction_runtime.py`.
 - **SNV only.** Indels, mitochondrial sites (the graph fixes nuclear context), alleles the sample does not
   carry, a REF that differs from the FASTA, a window off the contig and rows past the cap stay in the output
   as `not_assessed` with a reason.
