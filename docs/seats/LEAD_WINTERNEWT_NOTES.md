@@ -76,6 +76,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   **Env leak done** (46dc2cf, f6717a4): enricher resolvers now called with `load_dotenv_file=False` after our
   `load_env()`; upstream filed by correspondence as compiler S278 → RM710 for 0.15. 0.14 adoption: unclaimed by both
   sides as of 2026-12-25 01:54 UTC. Test thread cap: c9355bd.
+- **[#58](https://github.com/dna-seq/just-dna-lite/issues/58) just-vcf 0.2.2, claimed `_I58` 2026-12-25, waits until
+  a just-prs release lifts `just-vcf<0.2`** (0.12.5 caps it; just-prs/lead-winternewt's be23bb7 moved its lock, asked when
+  it ships, 654947693). Then, in worktree `just-vcf-022` (made, clean): floor `>=0.2.2`, `uv lock --upgrade-package
+  just-vcf --upgrade-package just-prs`, `NORMALIZATION_VERSION` 7, liftover/normalization/species/ancestry tests, a
+  CLAUDE.md line. Read against our code by correspondence-winternewt (8f54266).
 - **Retros:** 2026-12-16/17's is desk epic #880. #881 and #882 were withdrawn 2026-12-19 as not questions (agents-kit/builder's
   D327 hand run, 652936434): both are this seat's own work. (a) the page bench: **done in ae0dd00 + 430313d** (a stall past the settle, ready text a prerendered page shows, no Chromium; the real PRS run on Anton's genome passed), residuals: none
   (`scripts/ui_bench/bench.py`, `docs/UI_BENCH.md`, `tests/test_ui_bench.py`; checked on the app served from a worktree). (b) the live check: **done in 34048b2 + 588c586
