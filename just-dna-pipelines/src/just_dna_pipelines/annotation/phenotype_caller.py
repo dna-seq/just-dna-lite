@@ -135,8 +135,9 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
     A row says the haplotype may carry any letter of ``allowed`` at the position: the either-allele the two-line
     form folds into, so everything downstream (`_fits_letter`, `_markers_seen`, the report's positions table)
     reads one spelling. The position is the row's coordinate, else the gene's site with the row's rsID. A
-    position no line of `haplotypes` names becomes a site of the gene, and every other haplotype carries the
-    reference letter there, the convention for a site a haplotype does not list.
+    position no line of `haplotypes` names is left out: no haplotype is told apart there, so it constrains
+    nothing. Made a site, every other haplotype would have to show the reference letter at it, and a carrier
+    with another letter there fitted no pair (the independent review, 2026-12-25).
 
     A haplotype that states the same position both ways is read once when the letters agree, and raises
     `OpenPositionConflict` when they differ: one required letter beside a choice, or two different choices,
@@ -167,13 +168,9 @@ def _apply_open_positions(module: str, gene: str, open_rows: Iterable[dict],
         letters = frozenset(base.strip().upper() for base in row["allowed"].split(ALLOWED_SEP) if base.strip())
         meta = site_meta.get(key)
         if meta is None:
-            ref = row.get("ref")
-            if ref is None or len(ref) != 1:
-                skip(row, "a position no haplotypes line names, with no one-base reference letter")
-                continue
-            meta = site_meta[key] = {"rsid": row.get("rsid"), "ref": ref, "requires_callable": None,
-                                     "alleles": {ref}}
-        elif len(meta["ref"]) != 1 or row.get("ref") not in (None, meta["ref"]):
+            skip(row, "no haplotypes line of this gene names the position, so it tells no haplotype apart")
+            continue
+        if len(meta["ref"]) != 1 or row.get("ref") not in (None, meta["ref"]):
             skip(row, f"the haplotypes lines at this position describe another event (ref {meta['ref']})")
             continue
         held = haplotype_alleles[name].get(key)
