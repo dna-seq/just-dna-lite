@@ -1,13 +1,14 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 00:01
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 00:07
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
 
-**The stores moved early: both serve registry 0.44.0 / format 0.14.0 since about 00:02 CET on 2026-12-26** (checked). Said on #59 and,
-through desk-winternewt/secretary (655129084), to the other side's lead, whose merge waits on it. The registry posts again when the
-sweep ends (production over an hour); then lead-winternewt's fresh first start (condition 10). Lines below that say 03:00 are the old plan.
+**The stores moved early: both serve registry 0.44.0 / format 0.14.0 since about 00:02 CET on 2026-12-26** (checked). Said on #59 and
+relayed to the other side's lead (655129172), whose merge waits on it. The registry posts again when the sweep ends (production
+over an hour); then lead-winternewt's fresh first start (condition 10). From now on a registry minor reaches both servers right
+after PyPI, with no 03:00 slot (registry D16). Lines below that say 03:00 are the old plan.
 
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section (midday 2026-12-25). Both stores are planned to move
 to format 0.14 at **03:00 CET on 2026-12-26** (registry's estimate, 654972842), so nothing is cut on 0.13. The other
@@ -30,8 +31,8 @@ side's lead builds the adoption.
 - After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
   notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 23:58 CET; it ends
-  with the session: after a clear, start it again).
+- **This session watches `origin/main` for the 0.14 merge** (a background loop, every 5 minutes, until a `pyproject.toml` asks
+  `just-dna-format>=0.14`). It ends with the session: after a clear, start it again. At the merge: close ledger rows, then #61.
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
   they are away. Until then nothing of it is asked.
@@ -77,7 +78,7 @@ First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all 
 day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. RM6 waits on the 0.14
 move, then the next upstream pin (a4af36d), checked by the other side's correspondence. The sorting is done by
 correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on desk #1321, #42 is lead-winternewt's. So every item has a date or a chain.
- First dates to check: RM22 and part of RM23 on 26 December, RM17 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
+ Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Next: RM17 and RM20 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
@@ -103,8 +104,9 @@ just-prs's next patch withholds absolute risk everywhere (its #19), which settle
 
 ## A question as the way in (R6): tried 2026-12-26
 
-`docs/probes/QUESTIONS_TO_MODULES.md`. Proposes a lookup by gene or rsID over the installed modules, after 0.3.27. Not yet an
-issue: file it once the release is out. Not checked: whether the store can be asked by gene.
+`docs/probes/QUESTIONS_TO_MODULES.md`: 16 questions; a lookup by gene or rsID proposed, filed as an issue for after 0.3.27. Longevity
+Map has rows with an empty gene cell (MUC5B's rs35705950), so a gene search misses them: named in the issue, not yet told to
+just-dna-curation.
 
 ## Rival watch (duty rival-watch)
 

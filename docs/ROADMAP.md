@@ -54,7 +54,7 @@ design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
-**Landing (the lead, as of 2026-12-25; rough):** the ancient mixture, the continental sum and the download of model files by 26 December; the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share and the closest ancient individuals by 31 December. Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
+**Landing (the lead, as of 2026-12-25; rough; the first part checked by pm-winternewt 2026-12-26):** on main: the ancient mixture (61fe3a9), the continental sum (2336f25) and the download of published model files (edbe098); the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share and the closest ancient individuals by 31 December. Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
 
 **State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on main since 07070a8 after an
 independent review (2026-12-24): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
