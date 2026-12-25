@@ -10,7 +10,7 @@ plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026
 | R3 | Percentiles against a local cohort instead of 1000 Genomes | 2026-12-25 | a cohort holder willing to publish a score distribution, and its consent terms |
 | R4 | An export a clinician can use (one page, or a standard such as Phenopacket) | 2026-12-25 | the person's decision on clinical framing; then one clinician reading a sample page |
 | R5 | Which repeat, copy-number or HLA results do consumer VCFs already state? | 2026-12-25 | a count of such records in the two public genomes |
-| R6 | A question as the way in ("my mother had a clot"), mapped to installed modules | 2026-12-25 | ten real questions mapped by hand: how many have an installed module that answers them? |
+| R6 | A question as the way in ("my mother had a clot"), mapped to installed modules | 2026-12-25 | **Answered 2026-12-26 on 13 real questions** ([probe](probes/QUESTIONS_TO_MODULES.md)): 5 fully, 5 in part or elsewhere in the app, 3 not at all. A lookup by gene or rsID comes before a map of questions; proposed for after 0.3.27 |
 | R7 | How many results change under another valid spelling, caller convention or reference panel? | 2026-12-25 | one public genome run under a few representations, the changed rows counted |
 | R8 | Is imputation of a chip file good enough for a sentence about a person? | 2026-12-25 | the chip upload landing first; then imputed calls against a sequenced genome of the same person |
 | R9 | Should a report accept a gene result made by another caller, such as CYP2D6? | 2026-12-25 | an owner's answer on asserting a measurement this tool did not make; then one real file from such a caller |

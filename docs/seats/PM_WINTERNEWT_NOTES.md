@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-25, 23:30
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 00:01
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, now on format 0.14: what it waits on
@@ -26,7 +26,7 @@ side's lead builds the adoption.
 - After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
   notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
-- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 23:15 CET; it ends
+- **This session watches both stores' `/api/v1/version`** every 10 minutes and is woken when both serve 0.14 (started again 23:58 CET; it ends
   with the session: after a clear, start it again).
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
@@ -81,7 +81,9 @@ october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan th
 
 Trial done and run again 2026-12-25: `docs/probes/BUILD_FROM_DATA.md`. lead-winternewt landed the harder
 known-limit sentence and a red warning that opens the report (dd99945, cd76456). The other side's paper cites the probe rightly (5.4). The
-real fix (a shipped table of common variants) is unclaimed. Before its limits are set it needs real public genomes, which
+real fix (a shipped table of common variants) is taken by the other side's lead (#57, 2026-12-25), after the 0.14 move:
+the table, and a file it cannot decide refused. That last part is the open owner question desk #710 (its default is to read such a
+file as GRCh38); said on #57 and to lead-winternewt, who asked it. Before its limits are set it needs real public genomes, which
 this seat's rule keeps it from reading: the builder's to run. Files: `/data/just-dna-cache/pm-trials/build-from-data` (4.4 GB, this
 seat's); its scripts and results are also on the private surveys branch.
 
@@ -94,6 +96,11 @@ inferred from a file that cannot show deletions; latent, no published module has
 `/data/just-dna-cache/pm-trials/format-015` (this seat's): re-run the scan there after the 0.14 sweep.
 
 just-prs's next patch withholds absolute risk everywhere (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
+
+## A question as the way in (R6): tried 2026-12-26
+
+`docs/probes/QUESTIONS_TO_MODULES.md`. Proposes a lookup by gene or rsID over the installed modules, after 0.3.27. Not yet an
+issue: file it once the release is out. Not checked: whether the store can be asked by gene.
 
 ## Rival watch (duty rival-watch)
 
