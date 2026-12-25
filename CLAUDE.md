@@ -2127,7 +2127,9 @@ carry `short_name`. A point (`lat`, `lon`) is where the reference people were sa
 and ACB and ASW have none, as the samples collected abroad have none (a diaspora's sampling place reads as an
 origin on a map). **`coarse_shares`** on a gnomAD result is the continental view (`compute.coarse_shares`): the
 groups sharing a `region` in the registry (nfe, fin, asj are `EUR`) added into one entry, the others each their
-own, the interval from the bootstrap draws summed per draw (`mixture.Estimate.bootstrap_draws`), never from the
+own, the interval from the bootstrap draws summed per draw (`mixture.Estimate.bootstrap_draws`; **the one source of
+the European sum**: the report's `merged_shares` reads it and adds the three up itself only for a result stored
+without the field; the tab's `mergedShares` still sums and should read it too), never from the
 ends added. `ModelState.stale_reason` is `file` or `model`, and the report words the two apart.
 
 - **A published file is downloaded on a model's first run, never by the API's process.** `Artefact.published`

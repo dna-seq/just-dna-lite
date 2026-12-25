@@ -84,6 +84,14 @@ from the members' interval ends added: within Europe a draw that gives one group
 sum moves far less than its parts. The two public genomes: European 0.972 and 0.912. A result stored before
 2026-12-25 has no `coarse_shares` and is served without it.
 
+**The sum has one source.** The HTML report shows the European row from `coarse_shares`, share and range
+(`ancestry_report.merged_shares`), with the three groups folded under "How the European share was fitted". It adds
+the three up by itself, without a range, only for a result stored before the field existed, and takes which groups
+are European from the same registry field. The new UI still adds them up itself (`AncestryTab.tsx`, `mergedShares`);
+it should read the entry of `coarse_shares` that has several `members` for the row's `share`, `low`, `high` and
+`short_name`, the rows of `shares` named in `members` for the fold, and fall back to its own sum only when the
+field is absent.
+
 The reasons a share is no more than "like the group":
 
 - gnomAD has eight coarse groups and no finer ones. Ukrainians and Romanians are both inside its non-Finnish
@@ -508,7 +516,8 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 - The European gate lets through most grandchildren of a Middle Eastern or Caucasian person and some of a Latin
   American person (see "The European gate"); its limits were measured on a sixth of the markers a genome reads,
   and on simulated children, not real ones.
-- The new UI shows neither `coarse_shares` nor `stale_reason`, and still hides a `reading` equal to the headline.
+- The new UI does not read `coarse_shares` (it sums the European groups itself, with no range) nor `stale_reason`,
+  and still hides a `reading` equal to the headline.
 - The ancient panel is not published; an install has it only after `install-artefact`. The new UI does not read
   `downloadable` yet, so it offers no run for a model whose file is still to be downloaded.
 - The fine model on a file made unlike the panel's (another caller, an exome, a chip) is not measured, nor is the
