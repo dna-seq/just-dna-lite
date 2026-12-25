@@ -221,3 +221,23 @@ shipping anything. Both stay open work; neither blocks this.
 
 **This amends D13**, which allowed a class named Ukrainian: the class is the same people, under the
 label the validation supports.
+
+## D15 — Publicly downloadable reference data is used as it is, the Estonian Biocentre's files included; no permission letter (2026-12-25)
+
+**Decided:** the Estonian Biocentre's public genotype files (Slovaks, Belarusians, Russians by region,
+Gagauz and others) are used for the ancestry models like any other publicly downloadable data: for
+measuring and for a shipped model, with the source and its papers cited. No letter asking permission
+is sent. The same holds for other reference data a source offers for open download.
+
+**His words** (Anton Kulaga, `#just-dna-lite > population detection`): "why do you want me to ask for
+any permissions, their data is downloadable, I checked the website, why do you not just download".
+
+**Why:** a go request had been put to him for a letter, because the files' page says "for academic
+research, please cite the papers" and states no licence. He holds that data offered for open download
+is used as offered, with its citation, as his standing correction of 21 December on public data says.
+
+**The alternative rejected:** keeping those files for measuring only until the Biocentre answered a
+letter, which would have left the border-region Russians and Slovaks out of the shipped model.
+
+**What still holds:** every source is named with its date and its papers where the model's details are
+shown; data under controlled access is said to be so, since that decides whether we can get it.
