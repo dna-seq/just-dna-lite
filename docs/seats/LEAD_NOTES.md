@@ -22,28 +22,40 @@ this file, and the kit's role. Rewritten to the present on 2026-12-25, about 05:
 
 ## Agents of mine that were running when this was written
 
-Each works in its own agent worktree on a local branch, never pushed. They were stopped once by a
-session restart and resumed with "commit first". None had given its final report.
+Each works in its own agent worktree on a local branch, never pushed. State on 25 December, midday:
 
-- **`ancient-model`**: the ancient-ancestry mixture as a fourth model, the download of published model
-  files on first run, `short_name` / `lat` / `lon` per group and `headline` per model for the UI.
-- **`regional-ancestry`**: a regional model from the present-day people of the ancient-DNA dataset;
-  two tests decide what may be shown (a population left out; array against whole genome).
-- **`species-ensembl`** (in the prepare-annotations clone): per-species Ensembl variation files for the
-  newest build of dog, cat, cattle, horse and mouse, in the human snapshot's layout; publishing them
-  is approved, pushing that branch is not.
-- **`exomes-kinship`**: relatedness between samples with family labels (the maintainer was angry it
-  was never built; the UI is already on main against its contract), and the nine public exomes.
-- **`validation-phenotypes`**: validation against what people report about themselves, and one person
-  as genome, exome and chip; new cohorts added tonight (below).
-- **`indel-respelling`**: the engine misses an indel written at an equivalent position; only added
-  matches at indel sites may change in the regression comparison.
-- **`chip-input`**: 23andMe and AncestryDNA exports as samples, and filters on the paged table routes
-  (commit 2ae6996, which the UI seat waits for).
-- **`job-limits`**: one queue for heavy jobs and scoring in bounded batches, memory measured first.
+- **`ancient-model`**: reported. The ancient mixture as a third model, hard-region markers left out of
+  both mixtures (`gnomad_mixture` becomes version 3), download of the published model files on a first
+  run, and `headline` / `downloadable` / `short_name` / `lat` / `lon` for the UI. It shortened the
+  gnomAD mixture's `reading` sentence, which was the maintainer's condition for showing a mixture: the
+  review is asked whether meaning was lost. Under independent review.
+- **`regional-ancestry`**: reported, and the answer is no. The model places a genome on its continent
+  and cannot tell neighbouring European regions apart (9 of 37 regions pass, one European). Told to
+  the maintainer in the population detection topic. The write-up is `docs/ancestry/regional_mixture.md`
+  on the branch; whether to land a negative result's write-up is open.
+- **`species-ensembl`** (in the prepare-annotations clone): done. Five datasets are published, one per
+  species on its newest build, and announced in the other-species topic. The branch is local, for the
+  maintainer to land.
+- **`exomes-kinship`**: relatedness. An independent review found it not safe to land (nine findings:
+  false alarms for correct families, low coverage read as unrelated). The fixes are committed and not
+  tested yet. The rule given: a red disagreement must be one a correct family cannot produce.
+- **`validation-phenotypes`**: still running; its jobs wait in the queue.
+- **`indel-respelling`**: reported, 22 tests, regression identical on two genomes. Under independent
+  review, which looks hardest for a false match. The phenotype caller keeps a looser letters-only match
+  (`letters_suffice`) because the ABO reading relies on it: an open fault, named in the docs.
+- **`chip-input`** and **`job-limits`**: written, waiting on their own test jobs.
+- **Open star-allele positions** (format 0.14, ledger row 11), on the local trial branch
+  `trial/format-0.14-preview`, never pushed: started when the compiler named its tested commit.
 
 When one reports: have an independent agent review it, rebase, run the touched suites, land, and say
 so where it was asked for.
+
+**A restart kills these agents, and a message to a dead one is only queued.** After the restart of
+25 December I messaged the dead agents and told the maintainer for two and a half hours that they
+were running. I then started fresh ones, and the old ones woke hours later from the queued messages
+and worked beside the new ones in the same worktrees. After a restart: check each worktree's file
+times before saying anything runs, start fresh agents from the briefs, and never message the old ids.
+The briefs are kept outside the repository, in the module-review folder's `briefs/`.
 
 ## Open with the maintainer
 
