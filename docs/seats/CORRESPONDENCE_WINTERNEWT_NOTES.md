@@ -39,7 +39,7 @@ The punch-in exited 3: the plugins zulip, automode and brief were still starting
 
 | Upstream | Draft note | Branch head read | Probe | Handed to pm-winternewt |
 |---|---|---|---|---|
-| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | measured on 242dc246, no preview-caused failure; second probe on 1e5eeb3e: root clean of upstream, pipelines rerunning (below) | first, 654802969; again with the second, 654843688 |
+| just-dna-compiler 0.14 | early page `docs/PREVIEW_0_14.md` at b3f14e48 (corrected after the twin's trial); `INTEGRATION_0_14` only at the last planned merge | start 242dc246 (`build/014-rm652`); every preview commit reports 0.13.x, so a preview branch only | measured on 242dc246, no preview-caused failure; second probe on 1e5eeb3e: both suites clean of upstream (below) | first, 654802969; again with the second, 654843688 |
 | just-dna-registry 0.44 | `docs/INTEGRATION_0_44.md` at a652507, replaced by 2db165e (on upstream's own `0.14` at 21335023) | a652507, then 36f1858 | measured on a652507; second probe on 36f1858 (with compiler 1e5eeb3e) | first, 654802969; again with the second, 654843688 |
 
 **The probe** (2026-12-24, evening): worktree `.worktrees/preview-014` (locked), uncommitted: format, compiler and
@@ -75,6 +75,11 @@ timeouts passed. The pipelines suite first stopped at collection (`~/.cache/just
 Upstream since (read 2026-12-25): registry 0.44 tip 6472426 is rebuilt on compiler e4e45ba6; e4e45ba6 against 1e5eeb3e
 changes the enricher's species-pass orchestration only, and 6472426 server-side pacing: not worth a third probe before
 the green tip.
+**Second probe, pipelines result** (`#just-dna-lite>upstreams` 654854729): 1460 passed, 3 failed, 61 skipped, 37
+errors, none traced to upstream. The 37 errors are network resets on HF and Ensembl fetches into `/data/just-dna-cache`.
+The 3 are the `modules_yaml_recovery` trio, whose file passes whole (10 of 10) when run alone: test order, like the root
+`load_env_bounded` pair. Both test-order faults handed to lead-winternewt (654854752). **Verdict handed: the previews
+break nothing here; the work is pm-winternewt's ledger rows.** Worktree stays locked for the green-tip probe.
 What changed in the notes since 21335023 (read by hand, #1798): compiler RM683 (animal rsIDs placed through Ensembl's
 own species, `EnrichmentResult.species_link`), RM607 (`gwas_catalog` lane), RM608 (`draft-gwas`), RM609 producer,
 RM555 (`gtex_eqtl` lane); registry 0.44 adds the same as routes and a `404 lane_not_available`. All additive; none
