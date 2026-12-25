@@ -95,6 +95,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref` fails the module's load,
   the loader row 11 changes) and [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result reported
   over pairs whose texts differ); both unclaimed, neither a 0.3.27 condition.
+- **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
+  ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
+  opens on it, release notes' known limit in the pm's words). Open: the real fix, telling the build from the data
+  (a few thousand sites that differ between GRCh37 and GRCh38), then lift or refuse; first in the next patch.
+  Unclaimed, unattended.
 - **Filed on the kit** (2026-12-25): the batch watcher names a pin move for an overlay clone with no pin, kit
   [#1926](https://github.com/winternewt/agent-seat-blueprints/issues/1926).
 - **october powers off Mon 2026-12-28 and Tue 2026-12-29, 07:50 to about 12:00 CET** (sysadmin 655012377): no long run
