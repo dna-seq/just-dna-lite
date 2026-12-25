@@ -23,6 +23,8 @@ side's lead builds the adoption.
 - 8 is met: [#58](https://github.com/dna-seq/just-dna-lite/issues/58) landed in c81079a. **The 0.13 fallback is the last commit of
   main with green tests before the 0.14 merge** (look it up when needed; main moves many times a day). The installers were
   last tried at 46dc2cf, before #58, so either release needs them built and tried again.
+- After the 0.14 merge lead-winternewt runs `release.yml` on that commit and posts the run (655037049), and adds to the release
+  notes: chip files, relatedness, every sample prepared again once. This seat reads the notes again at the cut.
 - 9, the ledger rows needed on the day; 10, a first start against the moved stores and the installers tried again.
 - **Asked of the registry** (654975698) and promised (654976076): a post when both servers have switched, when the sweep is done, or if it slips.
 - **The person's part comes once, when 8 to 10 are met**: publish or not, the Windows try, who has a Mac. On the desk if
