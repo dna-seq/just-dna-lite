@@ -11,7 +11,8 @@ distribution), since a score without one is scored with a match rate and a cavea
 from __future__ import annotations
 
 import threading
-from typing import Literal, Optional
+from collections.abc import Callable
+from typing import Literal, Optional, get_args
 
 import polars as pl
 from just_prs import resolve_cache_dir
@@ -72,6 +73,8 @@ def _text(value: object) -> str:
     return "" if value is None else str(value)
 
 
+# What the table filters (`just_dna_lite.api.table_filters`) become once they know the columns: a predicate, or None.
+RowFilter = Callable[[pl.Schema], Optional[pl.Expr]]
 ScoreSort = Literal["concept", "pgs_id", "n_variants", "quality_label", "higher_percentile_means"]
 TraitSort = Literal["trait", "also_known_as", "n_scores", "n_with_percentile"]
 # Best last, so descending puts the best first; a label not listed here sorts last either way.
@@ -96,11 +99,33 @@ def _score_sort_key(sort: ScoreSort) -> pl.Expr:
     return pl.col(sort)
 
 
+def _filled(name: str) -> pl.Expr:
+    """A text column with its empty cells as null, so "is empty" finds them."""
+    text = pl.col(name).cast(pl.String)
+    return pl.when(text.str.strip_chars() != "").then(text)
+
+
+def _kept(shown: pl.DataFrame, where: Optional[RowFilter]) -> pl.Series:
+    """Which rows of *shown*, a frame of the columns a reader sees, the filters keep."""
+    keep = where(shown.schema) if where else None
+    return shown.select((pl.lit(True) if keep is None else keep).alias("keep"))["keep"]
+
+
+def _shown_scores(frame: pl.DataFrame) -> pl.DataFrame:
+    """The score picker's columns as its cells read; the trait cell holds the concept and the reported trait."""
+    return frame.select(
+        pl.concat_str([_filled("concept_label"), _filled("trait_reported"), _filled("name")], separator=" · ",
+                      ignore_nulls=True).alias("concept"),
+        "pgs_id", "n_variants", _filled("quality_label").alias("quality_label"),
+        pl.when(pl.col("curation_status") == "resolved").then(_filled("higher_percentile_means"))
+        .alias("higher_percentile_means"))
+
+
 def search_scores(query: str, limit: int, offset: int, sort: Optional[ScoreSort] = None,
-                  descending: bool = False) -> PrsScorePage:
+                  descending: bool = False, where: Optional[RowFilter] = None) -> PrsScorePage:
     """Scores matching *query* (all when empty), one page of them: those whose reported trait or curated concept
     names the query first (a "height" search once opened on BMI scores matched through other terms), then curated
-    ones, then by id. *sort* orders the whole list by a column instead, empty cells last."""
+    ones, then by id. *sort* orders the whole list by a column instead, empty cells last; *where* keeps the rows whose shown cells it allows."""
     prs, with_reference = catalog()
     term = query.strip().lower()
     named = (pl.col("trait_reported").str.to_lowercase().str.contains(term, literal=True).fill_null(False)
@@ -110,6 +135,8 @@ def search_scores(query: str, limit: int, offset: int, sort: Optional[ScoreSort]
                            pl.col("curation_status").eq("resolved").fill_null(False).alias("_resolved"))
              .sort(["_named", "_resolved", "pgs_id"], descending=[True, True, False])
              .collect())
+    if where:
+        frame = frame.filter(_kept(_shown_scores(frame), where))
     if sort:
         frame = frame.sort(_score_sort_key(sort), descending=descending, nulls_last=True, maintain_order=True)
     page = frame.slice(offset, limit)
@@ -176,10 +203,10 @@ def _trait_groups(group_by: TraitGroupBy) -> pl.DataFrame:
 
 
 def search_traits(query: str, group_by: TraitGroupBy, limit: int, offset: int, sort: Optional[TraitSort] = None,
-                  descending: bool = False) -> PrsTraitPage:
+                  descending: bool = False, where: Optional[RowFilter] = None) -> PrsTraitPage:
     """Trait groups as the PRS tab's By trait table lists them: a group is kept whole when its label or any of its
     scores matches the query (the score search, synonyms included). *sort* orders the whole list by a column, empty
-    cells last, instead of largest first."""
+    cells last, instead of largest first; *where* keeps the rows whose shown cells it allows."""
     groups = _trait_groups(group_by)
     term = query.strip()
     if term:
@@ -187,6 +214,9 @@ def search_traits(query: str, group_by: TraitGroupBy, limit: int, offset: int, s
         ids = prs.search(term, genome_build=GENOME_BUILD).select("pgs_id").collect()["pgs_id"]
         groups = groups.filter(pl.col("trait").str.to_lowercase().str.contains(term.lower(), literal=True)
                                | pl.col("pgs_ids").list.eval(pl.element().is_in(ids.implode())).list.any())
+    if where:
+        shown = groups.select(_filled(c).alias(c) if groups.schema[c] == pl.String else c for c in get_args(TraitSort))
+        groups = groups.filter(_kept(shown, where))
     if sort:
         key = _blank_last(pl.col(sort)) if sort in ("trait", "also_known_as") else pl.col(sort)
         groups = groups.sort(key, descending=descending, nulls_last=True, maintain_order=True)

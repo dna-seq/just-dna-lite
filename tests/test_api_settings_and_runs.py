@@ -9,11 +9,16 @@ server on localhost (`fake_openai`). Every route that takes a secret is checked 
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
+import os
 import shutil
 import socket
 import stat
+import subprocess
+import sys
+import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -37,7 +42,7 @@ from just_dna_registry.client import VersionMismatchError
 from just_dna_registry.version import VersionInfo
 from webui.registry_errors import describe_contract_mismatch
 
-from just_dna_lite.api import local_model, own_modules, registry
+from just_dna_lite.api import local_model, own_modules, registry, registry_account
 from just_dna_lite.api.app import create_app
 from webui import local_llm, registry_identity
 
@@ -106,6 +111,7 @@ def env_writes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
         monkeypatch.setenv(name, value)
 
     monkeypatch.setattr(local_model, "set_env_var", record)
+    monkeypatch.setattr(registry_account, "set_env_var", record)
     monkeypatch.setattr(registry, "set_env_var", record)
     return written
 
@@ -161,6 +167,12 @@ def test_the_schema_lists_the_new_routes_once_each(client: TestClient) -> None:
         ("PUT", "/api/registry/stores/prod/token", {"token": SECRET}),
         ("DELETE", "/api/registry/stores/prod/token", None),
         ("POST", "/api/registry/stores/prod/check", {"module": MODULE, "namespace": "ns"}),
+        ("POST", "/api/registry/stores/prod/account", {"display_name": "Alice"}),
+        ("POST", "/api/registry/stores/prod/namespaces", {"namespace": "ns"}),
+        ("GET", "/api/registry/stores/prod/published/ns", None),
+        ("GET", "/api/registry/stores/prod/published/ns/m/versions", None),
+        ("PATCH", "/api/registry/stores/prod/published/ns/m/versions/1.0.0", {"withdrawn": True}),
+        ("PUT", "/api/registry/stores/prod/published/ns/m/versions/1.0.0/logo", None),
         ("POST", "/api/registry/stores/prod/publish", {"module": MODULE, "namespace": "ns"}),
     ],
 )
@@ -837,6 +849,127 @@ def test_a_module_without_a_spec_cannot_be_published(
     assert client.post(f"/api/registry/stores/{store.key}/publish",
                        json={"module": "missing", "namespace": "alice"}).status_code == 404
     assert [c for c, _ in fake_registry.calls if c == "publish"] == []
+
+
+# --- An account made here, and what it has published: against the real store server, on this machine alone ---
+
+
+REAL_STORE = """
+import sys
+from pathlib import Path
+import uvicorn
+from just_dna_registry.api.app import create_app
+from just_dna_registry.config import Settings
+here, port = Path(sys.argv[1]), int(sys.argv[2])
+uvicorn.run(create_app(Settings(_env_file=None, mode="prod", db_path=here / "registry.db", storage_backend="local",
+    local_storage_dir=here / "artifacts", enrich_enabled=False, auto_backup=False, run_dir=here / "runs",
+    held_dir=here / "held", install_id_difficulty=20)), host="127.0.0.1", port=port, log_level="warning")
+"""
+
+
+@pytest.fixture(scope="module")
+def real_store_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    here = tmp_path_factory.mktemp("store")
+    (here / ".env").write_text("", encoding="utf-8")      # else the server reads the one above its package
+    port = free_port()
+    kept = {k: v for k, v in os.environ.items() if not k.startswith(("REGISTRY_", "HF_TOKEN"))}
+    with (here / "log").open("w") as log:
+        process = subprocess.Popen([sys.executable, "-c", REAL_STORE, str(here), str(port)], cwd=here, env=kept,
+                                   stdout=log, stderr=log)
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(240):
+            with httpx.Client(trust_env=False) as probe, contextlib.suppress(httpx.HTTPError):
+                if probe.get(f"{url}/api/v1/version").status_code == 200:
+                    break
+            assert process.poll() is None, (here / "log").read_text(encoding="utf-8")
+            time.sleep(0.25)
+        yield url
+    finally:
+        process.terminate()
+        process.wait(20)
+
+
+@pytest.fixture
+def real_store(real_store_url: str, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Every client the API makes talks to the local server, whatever store was asked for."""
+    for name in PROXY_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(registry, "registry_client",
+                        lambda url, token, timeout=600.0: registry.RegistryClient(real_store_url, token, timeout=timeout))
+    return f"/api/registry/stores/{default_registry_store().key}"
+
+
+def test_an_account_its_namespace_and_a_published_version_from_first_to_last(
+    client: TestClient, local_modules: Path, real_store: str, env_writes: list
+) -> None:
+    store = default_registry_store()
+    assert client.post(f"{real_store}/namespaces", json={"namespace": "alice-lab"}).status_code == 400   # not signed in
+    assert client.post(f"{real_store}/account", json={"display_name": "a b"}).status_code == 422
+    made = client.post(f"{real_store}/account", json={"display_name": "Alice_L"})
+    assert made.status_code == 201, made.text
+    account = made.json()["store"]["account"]
+    token = registry_identity.load_store_identity(store.key)["token"]
+    assert account.startswith("alice-l-") and made.json()["store"]["token_set"] is True
+    assert token not in made.text and env_writes == [(store.token_env, token)]
+    assert client.post(f"{real_store}/account", json={"display_name": "Bob"}).status_code == 409
+
+    # Signed out and asking again: the store keeps one account per installation and gives it back.
+    client.delete(f"{real_store}/token")
+    back = client.post(f"{real_store}/account", json={"display_name": "Other"}).json()
+    assert back["store"]["account"] == account and "already had an account" in back["message"]
+
+    claimed = client.post(f"{real_store}/namespaces", json={"namespace": " Alice-Lab "})
+    assert claimed.status_code == 201 and claimed.json()["store"]["namespaces"] == ["alice-lab"]
+    assert client.post(f"{real_store}/namespaces", json={"namespace": "alice-lab"}).status_code == 409
+    for refused in ("test-alice", "under_score", "a/b", "a?b"):
+        assert client.post(f"{real_store}/namespaces", json={"namespace": refused}).status_code == 400, refused
+    assert registry_identity.load_store_identity(store.key)["namespaces"] == ["alice-lab"]
+
+    published = f"{real_store}/published/alice-lab"
+    assert client.get(published).json() == []
+    sent = client.post(f"{real_store}/publish", json={"module": MODULE, "namespace": "alice-lab", "changelog": "first"})
+    assert sent.status_code == 200, sent.text
+    assert [m["name"] for m in client.get(published).json()] == [MODULE]
+    versions, one = f"{published}/{MODULE}/versions", f"{published}/{MODULE}/versions/1.1.0"
+    [version] = client.get(versions).json()
+    assert (version["version"], version["withdrawn"], version["notes"]) == ("1.1.0", False, "first")
+
+    assert client.patch(one, json={}).status_code == 422
+    assert client.patch(one, json={"notes": "second, ünïcode"}).status_code == 200
+    assert client.patch(one, json={"withdrawn": True}).status_code == 200
+    [version] = client.get(versions).json()
+    assert version["withdrawn"] is True and version["notes"] == "second, ünïcode"
+    # The store lists no module with every version withdrawn; it must still be found here, or it could not come back.
+    assert [m["name"] for m in client.get(published).json()] == [MODULE]
+    assert client.patch(one, json={"withdrawn": False}).status_code == 200
+    assert client.get(versions).json()[0]["withdrawn"] is False
+    assert client.patch(f"{versions}/9.9.9", json={"withdrawn": True}).status_code == 404
+    assert client.get(f"{published}/nothing/versions").status_code == 404
+
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+    assert client.put(f"{one}/logo", files={"file": ("a.gif", png, "image/gif")}).status_code == 200   # by its bytes
+    assert client.put(f"{one}/logo", files={"file": ("a.png", b"<svg/>", "image/png")}).status_code == 400
+    too_large = png + b"0" * registry_account.MAX_LOGO_BYTES
+    assert client.put(f"{one}/logo", files={"file": ("a.png", too_large, "image/png")}).status_code == 413
+
+
+def test_another_account_s_module_is_refused_with_the_store_s_reason(
+    client: TestClient, local_modules: Path, real_store: str, real_store_url: str, env_writes: list
+) -> None:
+    client.post(f"{real_store}/account", json={"display_name": "Carol"})
+    client.post(f"{real_store}/namespaces", json={"namespace": "carol-lab"})
+    client.post(f"{real_store}/publish", json={"module": MODULE, "namespace": "carol-lab"})
+    with registry.RegistryClient(real_store_url, None) as c:
+        stranger = c.register(registry_identity.generate_install_id(20), "stranger-1")["token"]
+    slot = registry_identity.load_store_identity(default_registry_store().key)
+    registry_identity.save_store_identity(default_registry_store().key, slot | {"token": stranger})
+    one = f"{real_store}/published/carol-lab/{MODULE}/versions/1.1.0"
+    refused = client.patch(one, json={"withdrawn": True})
+    assert refused.status_code == 502 and "does not allow your account" in refused.json()["detail"]
+    registry_identity.save_store_identity(default_registry_store().key, slot | {"token": "not-a-key"})
+    stale = client.patch(one, json={"withdrawn": True})
+    assert stale.status_code == 502 and "no longer accepts the saved token" in stale.json()["detail"]
 
 
 # --- Your own module --------------------------------------------------------------------------------------

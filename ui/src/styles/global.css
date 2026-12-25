@@ -883,6 +883,20 @@ body:has(.faq-page) { background: #f9fafb; }
 .store-publish .ui.form .field { max-width: 640px; }
 .store-publish .account-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
 .publish-question.ui.message { display: block; }
+.store-publish .new-account, .store-published { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(34, 36, 38, 0.15); }
+.store-publish .new-namespace.ui.button { margin-top: 8px; }
+.store-publish .claim-line { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.store-publish .claim-line input[type="text"] { flex: 1 1 200px; width: auto; }
+.published-versions { list-style: none; margin: 10px 0 0; padding: 0; }
+.published-versions > li { padding: 10px 0; border-top: 1px solid rgba(34, 36, 38, 0.1); }
+.published-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.published-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.published-actions .ui.button { margin: 0; }
+.published-actions label { position: relative; }
+.published-actions input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.published-actions label:focus-within { outline: 2px solid #00b5ad; outline-offset: 2px; }
+.published-notes { margin: 6px 0 0; white-space: pre-line; overflow-wrap: anywhere; max-width: 80ch; }
+.store-published textarea { margin: 8px 0; }
 .publish-question .ui.button { margin: 10px 8px 0 0; }
 
 /* Explain a score with the local model, under its distribution chart. */

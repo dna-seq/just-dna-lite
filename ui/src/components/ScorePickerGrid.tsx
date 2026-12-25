@@ -2,7 +2,7 @@ import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type RowComponent } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator_simple.min.css";
 import { searchPrsScores, type ListSort, type PrsScoreRow } from "../api/client";
-import { FilterBar, GridFilters } from "./gridFilter";
+import { FilterBar, GridFilters, type FilterKind } from "./gridFilter";
 import { headerSortElement } from "./gridSort";
 
 const escape = (text: string): string =>
@@ -71,8 +71,9 @@ export function ScorePickerGrid(props: {
         formatter: (cell) => cell.getValue() ? `<small>${escape(String(cell.getValue()))}</small>` : `<small class="muted">Not reviewed yet</small>`,
       },
     ];
+    const KINDS: Record<string, FilterKind> = { concept: "text", pgs_id: "text", n_variants: "integer", quality_label: { choices: ["High", "Moderate", "Low"] }, higher_percentile_means: "text" };
     grid = new Tabulator(holder, {
-      columns,
+      columns: columns.map((c) => { const kind = KINDS[String(c.field)]; return kind ? filters.column(c, kind) : c; }),
       index: "pgs_id",
       layout: "fitColumns",
       height: "480px",

@@ -1,8 +1,9 @@
 import { createEffect, createResource, createSignal, For, on, Show } from "solid-js";
 import {
-  checkBeforePublishing, forgetStoreToken, listPublishable, listStoreAccounts, publishModule, saveStoreToken,
+  checkBeforePublishing, claimNamespace, createStoreAccount, forgetStoreToken, listPublishable, listStoreAccounts, publishModule, saveStoreToken,
   type PublishCheck,
 } from "../api/client";
+import { StorePublished } from "./StorePublished";
 
 const words = (problem: unknown): string => (problem instanceof Error ? problem.message : String(problem));
 
@@ -17,7 +18,10 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
   const [module, setModule] = createSignal("");
   const [namespace, setNamespace] = createSignal("");
   const [changes, setChanges] = createSignal("");
-  const [busy, setBusy] = createSignal<"token" | "check" | "publish" | null>(null);
+  const [person, setPerson] = createSignal("");
+  const [claiming, setClaiming] = createSignal<string | null>(null);
+  const [busy, setBusy] = createSignal<"token" | "account" | "namespace" | "check" | "publish" | null>(null);
+  const [published, setPublished] = createSignal(0);
   const [asking, setAsking] = createSignal(false);
   const [checked, setChecked] = createSignal<PublishCheck | null>(null);
   const [note, setNote] = createSignal<{ kind: "positive" | "negative" | "warning"; text: string } | null>(null);
@@ -32,8 +36,8 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
   const ready = () => chosen() !== undefined && target() !== "" && busy() === null;
   // An answer is about one store, module and namespace: a change of any drops it, and a question left open.
   const forget = () => { setAsking(false); setChecked(null); setNote(null); };
-  createEffect(on(() => props.store, () => { forget(); setToken(""); setNamespace(""); }, { defer: true }));
-  const run = async (what: "token" | "check" | "publish", work: () => Promise<void>) => {
+  createEffect(on(() => props.store, () => { forget(); setToken(""); setNamespace(""); setClaiming(null); }, { defer: true }));
+  const run = async (what: "token" | "account" | "namespace" | "check" | "publish", work: () => Promise<void>) => {
     forget();
     setBusy(what);
     try {
@@ -49,6 +53,20 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
     setToken("");
     setNote({ kind: saved.verified ? "positive" : "warning", text: saved.message });
     await refetch();
+  });
+  const makeAccount = (key: string) => run("account", async () => {
+    const made = await createStoreAccount(key, person().trim());
+    setPerson("");
+    setNote({ kind: "positive", text: made.message });
+    await refetch();
+  });
+  const claim = (key: string) => run("namespace", async () => {
+    const name = (claiming() ?? "").trim().toLowerCase();
+    const made = await claimNamespace(key, name);
+    setClaiming(null);
+    await refetch();
+    setNamespace(name);
+    setNote({ kind: "positive", text: made.message });
   });
   const signOut = (key: string, label: string) => run("token", async () => {
     await forgetStoreToken(key);
@@ -70,7 +88,7 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
               {s().mode === "test" ? "A testing ground: publish here first to rehearse." : "The public catalog: what you publish is visible to everyone."}
               {" "}The store is chosen in the left panel.
             </p>
-            <Show when={s().token_set} fallback={
+            <Show when={s().token_set} fallback={<>
               <form class="ui form" onSubmit={(event) => { event.preventDefault(); void signIn(s().key); }}>
                 <div class="field">
                   <label for="store-token">Token for {s().label}</label>
@@ -80,7 +98,20 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
                 </div>
                 <button type="submit" class="ui teal button" classList={{ loading: busy() === "token" }} disabled={busy() !== null || token().trim() === ""}>Sign in</button>
               </form>
-            }>
+              <form class="ui form new-account" onSubmit={(event) => { event.preventDefault(); void makeAccount(s().key); }}>
+                <h4>No account yet?</h4>
+                <div class="field">
+                  <label for="store-person">Your name at {s().label}</label>
+                  <input id="store-person" type="text" autocomplete="off" maxLength={32} value={person()} disabled={busy() !== null}
+                         onInput={(event) => setPerson(event.currentTarget.value)} />
+                  <small class="muted">
+                    2 to 32 letters, digits or _. Everyone can see the account name made from it. No email is asked for. If this machine
+                    had an account here before, you get that one back.
+                  </small>
+                </div>
+                <button type="submit" class="ui basic teal button" classList={{ loading: busy() === "account" }} disabled={busy() !== null || !/^[A-Za-z0-9_]{2,32}$/.test(person().trim())}>Create an account</button>
+              </form>
+            </>}>
               <div class="account-line">
                 <i class="user circle icon" aria-hidden="true" />
                 <span>{s().account ? <>Signed in as <b>{s().display_name || s().account}</b></> : "A token is saved; the store has not said whose it is"}</span>
@@ -100,12 +131,23 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
                 <div class="field">
                   <label for="publish-namespace">Namespace</label>
                   <Show when={s().namespaces.length > 0} fallback={
-                    <input id="publish-namespace" type="text" value={namespace()} disabled={busy() !== null} placeholder="A namespace your account owns"
-                           onInput={(event) => { forget(); setNamespace(event.currentTarget.value); }} />
+                    <p id="publish-namespace" class="muted">Your account has no namespace yet. Modules are published under one, as namespace/module.</p>
                   }>
                     <select id="publish-namespace" value={target()} disabled={busy() !== null} onChange={(event) => { forget(); setNamespace(event.currentTarget.value); }}>
                       <For each={s().namespaces}>{(ns) => <option value={ns}>{ns}</option>}</For>
                     </select>
+                  </Show>
+                  <Show when={claiming() !== null} fallback={
+                    <button type="button" class="ui mini basic button new-namespace" disabled={busy() !== null} onClick={() => { forget(); setClaiming(""); }}>New namespace</button>
+                  }>
+                    <div class="claim-line">
+                      <input type="text" aria-label="Name of the new namespace" placeholder="small letters, digits, hyphens" maxLength={100} value={claiming() ?? ""} disabled={busy() !== null}
+                             onInput={(event) => setClaiming(event.currentTarget.value)}
+                             onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if ((claiming() ?? "").trim()) void claim(s().key); } }} />
+                      <button type="button" class="ui small teal button" classList={{ loading: busy() === "namespace" }} disabled={busy() !== null || (claiming() ?? "").trim() === ""} onClick={() => void claim(s().key)}>Claim it</button>
+                      <button type="button" class="ui small basic button" disabled={busy() !== null} onClick={() => setClaiming(null)}>Cancel</button>
+                    </div>
+                    <small class="muted">It is public, and it stays with your account.</small>
                   </Show>
                 </div>
                 <div class="field">
@@ -148,6 +190,7 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
                   const done = await publishModule(s().key, module(), target(), changes().trim());
                   setChanges("");
                   setNote({ kind: "positive", text: done.message });
+                  setPublished(published() + 1);
                   props.onPublished();
                 })}>Yes, publish it</button>
                 <button type="button" class="ui basic button" onClick={() => setAsking(false)}>Not now</button>
@@ -157,6 +200,9 @@ export function StorePublish(props: { store: string | null; onPublished: () => v
         )}
       </Show>
       <Show when={note()}>{(n) => <div class={`ui ${n().kind} message visible`} role="status">{n().text}</div>}</Show>
+      <Show when={store()?.token_set && store()?.namespaces.length ? `${store()?.key} ${store()?.namespaces.join(" ")} ${published()}` : null} keyed>
+        {(_) => <StorePublished store={store()!} onChanged={() => props.onPublished()} />}
+      </Show>
     </section>
   );
 }
