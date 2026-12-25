@@ -338,7 +338,8 @@ def merge_module(mods: list[dict], labels: list[str],
         record["chart"] = charts.get(record["pgs_id"])
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
             "unread": listed, "unread_count": len(absent),
-            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "risk_rows": [v for v in merged if v.get("higher_risk")]}
+            "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "score_summaries": report_logic.score_summaries([m.get("pgs_scores") or [] for m in mods], labels),
+            "risk_rows": [v for v in merged if v.get("higher_risk")]}
 
 
 def _first_sentence(text: object) -> str:

@@ -10,6 +10,7 @@ import csv
 import json
 import math
 import re
+import statistics
 import urllib.parse
 from pathlib import Path
 from typing import Optional
@@ -5764,6 +5765,50 @@ def build_report_context(
         }
 
 
+_FEWER_MEANING = re.compile(r"^A higher score means (?:an? )?(?:less|lower|fewer|reduced|smaller)\b", re.IGNORECASE)
+
+
+def score_summaries(scores_each: list[list[dict]], labels: list[str]) -> list[dict]:
+    """For each trait with two or more scores, one line per person across them: the lowest, highest and middle
+    percentile, and each score's place on the 0 to 100 line.
+
+    Anton opened the first of five intelligence charts and took it for the answer ("I am confused why figures change
+    so much from previous results where Livia was the smartest", 2026-12-25). Only scores whose direction is curated
+    are read together, those where a higher score means less of the trait apart from the rest; the others are counted
+    in ``left_out``. People keep the page's order: this ranks nobody."""
+    traits: dict[tuple[str, bool], dict] = {}
+    left_out: dict[str, set[str]] = {}
+    for slot, rows in enumerate(scores_each):
+        for row in rows:
+            title = str(row.get("section_title") or row.get("trait") or "").strip()
+            if not title:
+                continue
+            if not row.get("curated"):
+                left_out.setdefault(title.casefold(), set()).add(row["pgs_id"])
+                continue
+            fewer = bool(_FEWER_MEANING.match(str(row.get("higher_means") or "")))
+            trait = traits.setdefault((title.casefold(), fewer), {"title": title, "fewer": fewer, "ids": [],
+                                                                "each": [[] for _ in labels]})
+            if row["pgs_id"] not in trait["ids"]:
+                trait["ids"].append(row["pgs_id"])
+            percentile = (row.get("scored") or {}).get("percentile")
+            if row.get("status") == "assessed" and percentile not in (None, ""):
+                trait["each"][slot].append({"pgs_id": row["pgs_id"], "percentile": float(percentile)})
+    summaries = []
+    for (key, _), trait in traits.items():
+        if max(len(points) for points in trait["each"]) < 2:
+            continue
+        people = []
+        for label, points in zip(labels, trait["each"]):
+            values = sorted(p["percentile"] for p in points)
+            people.append({"label": label, "points": sorted(points, key=lambda p: p["percentile"]), "count": len(values),
+                           "low": round(values[0]) if values else None, "high": round(values[-1]) if values else None,
+                           "middle": round(statistics.median(values)) if values else None})
+        summaries.append({"title": trait["title"], "fewer": trait["fewer"], "count": len(trait["ids"]), "people": people,
+                          "left_out": len(left_out.get(key, ()))})
+    return summaries
+
+
 def draw_score_charts(sections: list[dict]) -> bool:
     """Give each assessed score of one person's module sections its distribution chart, in place (``chart``); whether any
     was drawn. A comparison draws its own, everyone in one chart (`compare_report.merge_module`)."""
@@ -5789,6 +5834,8 @@ def generate_longevity_report(
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
         built["context"]["has_score_charts"] = draw_score_charts(built["sections"])
+        for section in built["sections"]:
+            section["score_summaries"] = score_summaries([section.get("pgs_scores") or []], ["You"])
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")
