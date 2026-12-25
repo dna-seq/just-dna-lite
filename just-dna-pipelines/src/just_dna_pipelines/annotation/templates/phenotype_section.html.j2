@@ -56,6 +56,8 @@
         Not in {{ who.file }}, and nothing is assumed: the module asks for proof that this position was read.
         {%- elif site.unread_reason == "no_nearby_call" -%}
         Not in {{ who.file }}, and nothing is assumed: no DNA close enough to it was read.
+        {%- elif site.unread_reason == "not_on_chip" -%}
+        Not in {{ who.file }}, and nothing is assumed: the genotyping chip did not test this place or gave no result there.
         {%- elif site.unread_reason == "restoration_off" -%}
         Not in {{ who.file }}, and nothing is assumed: with this kind of file a missing entry cannot be taken to mean the usual letters.
         {%- else -%}

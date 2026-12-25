@@ -428,6 +428,14 @@ def _unread_reasons(sites: pl.DataFrame, context: RestorationContext) -> dict[st
     first of `restorable_sites`' own gates that withheld it, in its order."""
     if sites.is_empty():
         return {}
+    if context.chip_refused:
+        # A genotyping chip: a position its probes disagreed at was read and set aside; any other was not
+        # tested or gave no result (`restoration.site_coverage`'s own two reasons for a chip).
+        set_aside: set[str] = set()
+        if context.filtered_out_sites is not None and context.filtered_out_sites.height:
+            kept = _absent_sites(sites.lazy(), context.filtered_out_sites.select("chrom", "start")).collect()
+            set_aside = set(sites["_key"]) - set(kept["_key"])
+        return {key: "quality_filtered" if key in set_aside else "not_on_chip" for key in sites["_key"]}
     if not context.enabled:
         return {key: "restoration_off" for key in sites["_key"]}
     reasons: dict[str, str] = {}

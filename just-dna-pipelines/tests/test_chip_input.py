@@ -819,9 +819,13 @@ def _rendered_with_summary(sample_dir: Path, calls: list) -> tuple[str, dict]:
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[], opening_summary=summary,
         module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+    # The page's own text: its style sheet and script name the marks whether or not any result carries one.
+    html = re.sub(r"<(style|script)\b.*?</\1>", " ", html, flags=re.S)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)), summary
 
 
+#: The mark of a result resting on assumed positions, as the page words it (`assumed_badge`, At a glance).
+ASSUMED_MARK = re.compile(r"partly inferred: \d+ of \d+ positions assumed|read as the usual letters")
 CHIP_PAIR_CAVEAT = "A chip reads each position with one probe"
 
 
@@ -834,6 +838,7 @@ def test_a_gene_pair_read_from_a_chip_keeps_its_call_and_ends_with_what_a_chip_i
     text, summary = _rendered_with_summary(result.output_path.parent, [call])
     assert "No tested change found in CYPX" in text
     assert CHIP_PAIR_CAVEAT in text and "A lab test confirms it" in text
+    assert not ASSUMED_MARK.search(text)                                    # nothing is inferred on a chip
     assert [c["from_chip"] for c in summary["phenotype_calls"]] == [True]                 # At a glance tags it
     assert "gave no result at" not in text
     # The same call in a sequenced genome's report carries no chip sentence.
@@ -848,11 +853,16 @@ def test_no_tested_change_is_not_said_from_a_chip_that_lacks_one_of_the_gene_s_p
     result, gene, evidence, call = _chip_call(tmp_path, inputs, monkeypatch,
                                               {"rsA": cf.REF_POS, "rsB": cf.NOT_LISTED_POS, "rsC": cf.NO_CALL_POS})
     assert [e.evidence for e in evidence] == ["called", "no_call", "no_call"]  # not on the chip: never restored
+    assert [e.unread_reason for e in evidence] == [None, "not_on_chip", "not_on_chip"]   # and the reason is the chip
     assert call.status == "called" and call.phenotype == "Normal Metabolizer"   # the call is kept
     assert call.tested_change_found is None
     text = _rendered(result.output_path.parent, [call])
     assert "No tested change found" not in text and "None of the changes this test uses" not in text
     assert CHIP_PAIR_CAVEAT in text and "gave no result at 2 of the 3 positions" in text
+    # On a chip nothing is inferred: the chip note stands alone, never beside the mark of an assumed position.
+    assert not ASSUMED_MARK.search(text)
+    assert "the genotyping chip did not test this place or gave no result there" in text
+    assert "a missing entry cannot be taken to mean the usual letters" not in text
     # A file that is no chip says it as before with the same evidence (the unread sites stay wildcards there).
     assert phenotype_caller.call_gene("m", gene, evidence).tested_change_found is False
 
@@ -917,3 +927,26 @@ def test_a_chip_export_never_yields_a_respelled_indel_or_an_unresolved_one(
     coverage = module["coverage"]
     assert (coverage["sites"], coverage["read"], coverage["not_on_chip"]) == (2, 0, 2)
     assert (coverage["nearby_indel_unresolved"], coverage["other_genotype"], coverage["restoration_off"]) == (0, 0, 0)
+
+
+def test_a_sequenced_genome_s_partly_assumed_pair_keeps_its_mark_and_gets_no_chip_note(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: LiftoverInputs) -> None:
+    """The other side of the same rule: the chip's parquet under a record that says whole genome has its absent
+    positions assumed, the result is marked partly inferred, and no chip sentence is said."""
+    result = _normalize(tmp_path, inputs, "ancestrydna")
+    record = json.loads(result.facet_path.read_text())
+    record.update(input_kind="sequencing", callset_type="wgs", absence_means="weak_reference", lifted_from=None)
+    result.facet_path.write_text(json.dumps(record))
+    monkeypatch.setattr(restoration, "detect_callset_scope", lambda sites, flank: (CallsetScope.WGS, "forced"))
+    monkeypatch.setattr(restoration, "load_hard_regions", lambda: (None, "not loaded in this test"))
+    vcf_lf = pl.scan_parquet(result.output_path)
+    context = restoration.build_restoration_context(
+        vcf_lf, 10_000, pl.scan_parquet(result.filtered_out_path), "", restoration.absence_refusal(result.facet_path),
+        "", chip_refusal(result.facet_path))
+    assert context.enabled and not context.chip_refused
+    gene = _chip_gene({"rsA": cf.REF_POS, "rsB": cf.NOT_LISTED_POS})
+    evidence = phenotype_caller.gather_site_evidence(vcf_lf, gene, context)
+    assert [e.evidence for e in evidence] == ["called", EVIDENCE_RESTORED]
+    text = _rendered(result.output_path.parent, [phenotype_caller.call_gene("m", gene, evidence)])
+    assert "partly inferred: 1 of 2 positions assumed" in text and ASSUMED_MARK.search(text)
+    assert CHIP_PAIR_CAVEAT not in text

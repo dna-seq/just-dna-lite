@@ -1723,7 +1723,9 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   the person's genome and 23andMe file read C/T, and its report said the reference APOE pair with no caveat.
   **"No tested change found" is never said from a chip that lacks one of the gene's positions**
   (`call_gene(absent_untested=True)`, from `context.chip_refused`: `tested_change_found` is then None, the call
-  stands, and the note says how many positions gave no result).
+  stands, and the note says how many positions gave no result). On a chip nothing is assumed, so a chip-read pair
+  carries the chip note and never the *partly inferred* mark; a position it lacks reads `not_on_chip` in the
+  caller's own evidence (`phenotype_caller._unread_reasons`), worded in `site_reading`.
 - **Ancestry**: just-prs's superpopulation call and the fine-population placement answer `not_assessed` for a chip
   (10 to 14 % of their panel's sites), with the reason; the fine placement asks `chip_refusal` itself
   (`fine.read_panel_dosage`), so a chip listing 40 % of a panel's sites is still no whole genome; the gnomAD mixture is computed from the markers the file
