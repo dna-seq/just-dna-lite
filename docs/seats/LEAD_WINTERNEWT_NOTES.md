@@ -76,15 +76,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   **Env leak done** (46dc2cf, f6717a4): enricher resolvers now called with `load_dotenv_file=False` after our
   `load_env()`; upstream filed by correspondence as compiler S278 → RM710 for 0.15. 0.14 adoption: unclaimed by both
   sides as of 2026-12-25 01:54 UTC. Test thread cap: c9355bd.
-- **[#58](https://github.com/dna-seq/just-dna-lite/issues/58) just-vcf 0.2.2, claimed `_I58` 2026-12-25, waits until
-  a just-prs release lifts `just-vcf<0.2`** (0.12.5 caps it; just-prs/lead-winternewt's be23bb7 moved its lock, asked when
-  it ships, 654947693; answer 654948257: just-prs 0.12.6, `just-vcf>=0.2.1,<0.3`, expected 2026-12-25 12:30-13:30 CET, posted in `#agent-chat>upstream` when on PyPI).
-  **Condition 8 of 0.3.27** (pm, 654967158): limit 20:00 CET 2026-12-25; not landed by then, the release goes
-  without it and Known limits says a converted file's indels can be wrong (write that line then). After #58 (or at
-  20:00), one more trial build with the try jobs (`gh workflow run release.yml -r main -f version=0.3.27`: a dispatch, so the tag-only `release` job is skipped, as in run 51739099180),
-  and its run to the pm in the releases thread; the pm then asks the owner to publish. 0.12.6's upload waited on kit #1893. Then, in worktree `just-vcf-022` (made, clean): floor `>=0.2.2`, `uv lock --upgrade-package
-  just-vcf --upgrade-package just-prs`, `NORMALIZATION_VERSION` 7, liftover/normalization/species/ancestry tests, a
-  CLAUDE.md line. Read against our code by correspondence-winternewt (8f54266).
+- **[#58](https://github.com/dna-seq/just-dna-lite/issues/58) just-vcf 0.2.2: done in c81079a** (release condition 8,
+  told the pm 655009122): just-prs 0.12.6, normalization 7, sample ancestry 4; 0.12.6 reviewed against 0.12.5 on 103
+  rows (`/data/just-dna-lite/prs-review-0126b/`), all scores and percentiles equal. Residuals: none.
 - **[#59](https://github.com/dna-seq/just-dna-lite/issues/59) format 0.14 + registry 0.44, claimed `_I59`, narrowed**:
   the twin's lead lands rows 1-4, 11 and registry 1, 2, 4 on main before 03:00 CET 2026-12-26 (stores move then).
   This side: format row 14 (`species._ASSEMBLY_SPELLINGS` → format's `Assembly.same_as`) and 17 (`prepare-caches`
