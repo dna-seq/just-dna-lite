@@ -43,7 +43,7 @@ from pydantic import BaseModel, ValidationError, field_validator, model_validato
 
 
 # Default values for modules not listed in the YAML
-_DEFAULT_ICON = "database"
+DEFAULT_ICON = "database"
 _DEFAULT_COLOR = "#6435c9"
 
 
@@ -180,7 +180,7 @@ class ModuleMetadata(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     report_title: Optional[str] = None
-    icon: str = _DEFAULT_ICON
+    icon: str = DEFAULT_ICON
     color: str = _DEFAULT_COLOR
     # The species and assembly the module is for (RM22), until its manifest states them: a name
     # `species.resolve_species` knows, and an assembly label. Absent means human on GRCh38.
@@ -773,7 +773,7 @@ def save_config(config: ModulesConfig, path: Optional[Path] = None) -> None:
             entry["description"] = meta.description
         if meta.report_title is not None:
             entry["report_title"] = meta.report_title
-        if meta.icon != _DEFAULT_ICON:
+        if meta.icon != DEFAULT_ICON:
             entry["icon"] = meta.icon
         if meta.color != _DEFAULT_COLOR:
             entry["color"] = meta.color
@@ -972,7 +972,7 @@ def get_module_meta(name: str) -> ModuleMetadata:
         title=title,
         description=f"Annotation module: {name}",
         report_title=title,
-        icon=_DEFAULT_ICON,
+        icon=DEFAULT_ICON,
         color=_DEFAULT_COLOR,
     )
 

@@ -43,6 +43,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
+from just_dna_pipelines.annotation.module_icons import module_icon
 from just_dna_pipelines.annotation.module_prs import (
     ancestry_people,
     chip_rows,
@@ -4161,6 +4162,8 @@ class OwnDisplay(BaseModel):
     title: Optional[str] = None
     report_title: Optional[str] = None
     description: Optional[str] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
 
 
 def _own_display(manifest_path: Path) -> Optional[OwnDisplay]:
@@ -4199,6 +4202,14 @@ def plain_module_title(report_title: str, title: str) -> str:
     shown = title if title and _YOUR_GENES.match(report_title) else report_title or title
     plain = _YOUR_GENES.sub("", shown)
     return plain[:1].upper() + plain[1:] if plain != shown else shown
+
+
+def section_icon(module_name: str, info: Optional[ModuleInfo]) -> Optional[dict]:
+    """The icon beside a module's heading and in its tab (`module_icons.module_icon`); None when it has none."""
+    module_dir = local_module_dir(info)
+    display = (_own_display(module_dir / "manifest.json")
+               if module_dir is not None and (module_dir / "manifest.json").exists() else None)
+    return module_icon(module_name, display.icon if display else None, display.color if display else None)
 
 
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
@@ -5655,6 +5666,8 @@ def build_report_context(
                 other_modules_data.append(mod_data)
 
         other_modules_data = medical_sections_first(other_modules_data)
+        for section in ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data:
+            section["icon"] = section_icon(section["module_name"], module_infos.get(section["module_name"]))
         # Two one-copy findings in one recessive gene, across every section of this person (issue 55).
         apply_two_variant_genes(
             [v for c in (longevity_data or {}).get("categories", {}).values() for v in c["variants"]]

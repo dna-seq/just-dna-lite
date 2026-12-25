@@ -4138,6 +4138,7 @@ function el(tag, attrs) {
         setAttribute(n, v) { this.attrs[n] = String(v); }, addEventListener(k, f) { this.listeners[k] = f; },
         appendChild(c) { c.parent = this; this.children.push(c); }, insertBefore(c) { c.parent = this; this.children.unshift(c); },
         contains(x) { while (x) { if (x === this) return true; x = x.parent; } return false; },
+        querySelector() { return null; },
         querySelectorAll(sel) { const out = []; const walk = n => n.children.forEach(c => { if (c.className === "report-tab") out.push(c); walk(c); }); walk(this); return out; },
         offsetTop: 0, offsetHeight: 40, style: {setProperty() {}}};
     return e;

@@ -1,0 +1,37 @@
+"""A module's own icon in the report (Anton, 2026-12-25)."""
+
+import re
+
+import pytest
+
+from just_dna_pipelines.annotation import module_icons
+from just_dna_pipelines.annotation.report_logic import report_environment
+from just_dna_pipelines.module_config import DEFAULT_ICON, ModuleMetadata
+
+
+@pytest.fixture
+def unconfigured(monkeypatch):
+    monkeypatch.setattr(module_icons, "get_module_meta", lambda name: ModuleMetadata(icon=DEFAULT_ICON, color="#123456"))
+
+
+def test_the_manifest_s_icon_is_drawn_in_its_colour(unconfigured) -> None:
+    icon = module_icons.module_icon("m", "heart", "#db2828")
+    assert (icon["name"], icon["colour"]) == ("heart", "#db2828") and icon["path"].startswith("M")
+    assert module_icons.module_icon("m", "droplets", "#fbbd08")["name"] == "tint"          # another spelling
+
+
+@pytest.mark.parametrize("name", [None, "", DEFAULT_ICON, "no-such-icon", "<script>"])
+def test_no_icon_is_invented_for_a_module_that_chose_none(unconfigured, name) -> None:
+    assert module_icons.module_icon("m", name, "#db2828") is None
+
+
+def test_modules_yaml_s_icon_stands_in_for_a_manifest_without_one(monkeypatch) -> None:
+    monkeypatch.setattr(module_icons, "get_module_meta", lambda name: ModuleMetadata(icon="heart-pulse", color="red;x:1"))
+    icon = module_icons.module_icon("m", DEFAULT_ICON, "#db2828")
+    assert icon["name"] == "heartbeat" and re.fullmatch(r"#[0-9a-f]{6}", icon["colour"])   # an odd colour never reaches the style
+
+
+def test_the_heading_macro_draws_it_as_decoration(unconfigured) -> None:
+    macro = report_environment().get_template("longevity_report.html.j2").module.module_icon_svg
+    html = macro(module_icons.module_icon("m", "brain", "#a333c8"))
+    assert 'aria-hidden="true"' in html and 'data-icon="brain"' in html and macro(None).strip() == ""
