@@ -3,6 +3,7 @@ Anton, 2026-12-24: "Do you also add ancestry to the report html?"). Answers are 
 `write_record`, keyed on a normalized file made for the test, and read back through the API's reader."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -101,14 +102,21 @@ def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(t
     assert shared and all(by_label[0][x] == by_label[1][x] for x in shared)
 
 
-def test_a_population_answer_not_close_gives_the_broad_group_and_names_no_population(two_people) -> None:
+def test_a_fine_answer_leads_with_the_broad_group_and_says_when_a_genome_is_not_close(two_people) -> None:
     fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)["people"]
     anton, livia = fine[0]["answer"], fine[1]["answer"]
     assert (anton["lead"], anton["muted"]) == ("not_close", True)
     assert (livia["lead"], livia["muted"]) == ("closest", False)
     assert anton["broad"] == "European" and anton["note"] == NOT_CLOSE_NOTE
-    assert (anton["regions"], anton["closest"], anton["show_list"]) == ([], "", False)
+    assert anton["fine"] and livia["fine"] and anton["panel_size"] == len(FINE_POPULATION.groups)
     assert [g["name"] for g in livia["regions"]] == ["European"] and livia["regions"][0]["words"] == "95 %"
+
+
+def test_a_close_genome_with_one_listed_population_still_has_it_in_the_details(two_people) -> None:
+    only = next(g.id for g in FINE_POPULATION.groups if g.region == "EUR")
+    _store(two_people[1][1], FINE_POPULATION.id, _fine([(only, 0.97)], close=True))
+    fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)["people"]
+    assert fine[1]["answer"]["show_list"] and [r["label"] for g in fine[1]["answer"]["regions"] for r in g["rows"]] == [only]
 
 
 def test_a_share_under_one_percent_is_set_apart_and_every_share_is_kept(two_people) -> None:
@@ -205,9 +213,12 @@ def test_the_page_shows_each_person_s_answer_in_its_colours(two_people) -> None:
     text = " ".join(" ".join(parser.text).split())
     assert 'data-tab-label="Ancestry"' in html
     assert "Broad group: European . This model cannot say more" in text.replace("European.", "European .")
-    # Anton's genome is not close to the panel: his nearest population, 92 %, is named nowhere on the page.
-    assert percent_words(0.92) not in text and percent_words(0.89) in text
-    assert "Closest in the panel:" in text
+    # No population stands outside the closed Technical details, for the close genome as for the other.
+    outside = re.sub(r"<summary>Technical details</summary>.*?Positions read", "", html, flags=re.S)
+    assert html.count("<summary>Technical details</summary>") == 2
+    for share in (0.92, 0.89):
+        assert percent_words(share) in html and percent_words(share) not in outside
+    assert "Closest in the panel:" not in text and f"Nearest of the panel's {len(FINE_POPULATION.groups)} populations" in text.replace("&#39;", "'")
     assert text.count("A share is like a group, never evidence of that ancestry.") == 2
     assert percent_words(0.78) in text and percent_words(0.24) in text
     assert f"background: {PALETTE[0]}" in html and 'class="anc-stack"' in html

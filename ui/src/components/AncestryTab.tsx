@@ -115,14 +115,18 @@ const Swatch = (props: { colour: string }) => (
   <span class="ancestry-swatch" style={{ background: props.colour }} aria-hidden="true" />
 );
 
+/** Whether a population model is finer than continents: its groups belong to a region that is not themselves. */
+const isFine = (model: AncestryModel): boolean => model.groups.some((g) => g.region && g.region !== g.id);
+
 /** What a genome outside the panel is told in place of a population; the HTML report says the same (`ancestry_report.NOT_CLOSE_NOTE`). */
 const NOT_CLOSE_NOTE = "Most of the world's peoples are not in the panel. This genome lies too far from every population that is, "
   + "so naming the nearest one would point to the wrong people.";
 
 /** A population model's answer, read three ways (the lead's 654709595, from both public genomes' real results):
- * - `close_to_panel: false`: the genome lies outside every panel population. Only its broad group is said, with no
- *   population, probability or map: the panel lacks most peoples, so a Ukrainian read "North-western European 92 %" and
- *   a Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular shows users some shit").
+ * - a model finer than continents: the broad group alone leads, for everyone, and the nearest populations are folded
+ *   under Technical details; `close_to_panel: false` also takes the person off the map. The panel lacks most peoples, so
+ *   a Ukrainian read "North-western European 92 %" and a Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular
+ *   shows users some shit"; the lead's plan, 654954972).
  * - `close_to_panel: true`: the first population is the answer.
  * - `close_to_panel: null` (the superpopulation model measures no distance): `confident` decides. */
 function PopulationAnswer(props: { result: PopulationResult; model: AncestryModel; colours: Colours; regionOf: (label: string) => string | null }) {
@@ -148,32 +152,17 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
     })).sort((a, b) => b.share - a.share);
   };
   const showRegions = () => regions().some((g) => g.region) && r().ranked.length > 1;
-  return (
-    <div class={`ancestry-population${muted() ? " ancestry-muted" : ""}`}>
-      <Switch>
-        <Match when={notClose()}>
-          <p class="ancestry-lead">Broad group: <strong>{broad() || "not known"}</strong>. This model cannot say more about this genome.</p>
-          <details class="ancestry-small"><summary>What this means</summary><p class="ancestry-note">{NOT_CLOSE_NOTE}</p></details>
-        </Match>
-        <Match when={unsure()}>
-          <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
-            <strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
-          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
-        </Match>
-        <Match when={true}>
-          <p class="ancestry-lead">Closest in the panel: <strong title={top()[0]?.name}>{top()[0] ? top()[0].short_name || shortName(props.model, top()[0].label, top()[0].name) : "none"}</strong>
-            {top()[0] ? ` (${percent(top()[0].probability)})` : ""}.</p>
-          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
-        </Match>
-      </Switch>
+  /** The distance, the ranked populations and the positions read; folded for a model finer than continents. */
+  const details = () => (
+    <>
       <Show when={r().distance != null && r().distance_threshold}>
         <DistanceGauge distance={r().distance!} threshold={r().distance_threshold!} />
       </Show>
-      <Show when={broad() && !notClose() && r().ranked.length > 1}>
+      <Show when={broad() && !isFine(props.model) && r().ranked.length > 1}>
         <p class="ancestry-broad">{muted() ? "Broad group of the nearest populations" : "Broad group"}: {broad()}</p>
       </Show>
-      <Show when={!notClose() && (r().ranked.length > 1 || muted())}>
-        <h6 class="ancestry-list-head">{muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
+      <Show when={r().ranked.length > 1 || muted() || isFine(props.model)}>
+        <h6 class="ancestry-list-head">{isFine(props.model) ? `Nearest of the panel's ${props.model.groups.length} populations` : muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
         <For each={regions()}>
           {(group) => (
             <>
@@ -202,6 +191,31 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
         <p class="muted ancestry-markers">Positions: {count(r().sites!.used)} of the panel's {count(r().sites!.panel)} used,
           {" "}{count(r().sites!.observed)} read from the file and {count(r().sites!.absent_read_as_reference)} taken as the
           reference where the file is silent.</p></details>
+      </Show>
+    </>
+  );
+  return (
+    <div class={`ancestry-population${muted() ? " ancestry-muted" : ""}`}>
+      <Switch>
+        <Match when={isFine(props.model)}>
+          <p class="ancestry-lead">Broad group: <strong>{broad() || "not known"}</strong>.{notClose() ? " This model cannot say more about this genome." : ""}</p>
+          <Show when={notClose()}>
+            <details class="ancestry-small"><summary>What this means</summary><p class="ancestry-note">{NOT_CLOSE_NOTE}</p></details>
+          </Show>
+        </Match>
+        <Match when={unsure()}>
+          <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
+            <strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
+          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
+        </Match>
+        <Match when={true}>
+          <p class="ancestry-lead">Closest in the panel: <strong title={top()[0]?.name}>{top()[0] ? top()[0].short_name || shortName(props.model, top()[0].label, top()[0].name) : "none"}</strong>
+            {top()[0] ? ` (${percent(top()[0].probability)})` : ""}.</p>
+          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
+        </Match>
+      </Switch>
+      <Show when={isFine(props.model)} fallback={details()}>
+        <details class="ancestry-small"><summary>Technical details</summary>{details()}</details>
       </Show>
     </div>
   );
@@ -366,16 +380,13 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
       <Match when={props.refusal}><p class="muted">{props.refusal}</p></Match>
       <Match when={a()?.status === "computed" && a()?.result && props.model.kind === "population"}>
         <p class="ancestry-summary">
-          <Show when={pop().close_to_panel !== false} fallback={<>Broad group: <strong>{pop().broad_group_name || pop().broad_group || "not known"}</strong></>}>
+          <Show when={!isFine(props.model)} fallback={<>Broad group: <strong>{pop().broad_group_name || pop().broad_group || "not known"}</strong></>}>
           <Show when={top()}><Swatch colour={props.colours(top().label)} /></Show>
           {pop().close_to_panel === null && pop().confident === false ? "No confident answer; most likely: " : ""}
           <strong title={top()?.name}>{top() ? top().short_name || shortName(props.model, top().label, top().name) : "none"}</strong>
           {top() ? ` (${percent(top().probability)})` : ""}
           </Show>
         </p>
-        <Show when={pop().distance != null && pop().distance_threshold}>
-          <DistanceGauge distance={pop().distance!} threshold={pop().distance_threshold!} />
-        </Show>
       </Match>
       <Match when={a()?.status === "computed" && a()?.result}>
         <div class="ancestry-stack ancestry-stack-small" role="img" aria-label={shares().map((row) => `${row.name} ${percent(row.share)}`).join(", ")}>

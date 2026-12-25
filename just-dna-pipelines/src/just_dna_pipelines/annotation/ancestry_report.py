@@ -109,12 +109,12 @@ NOT_CLOSE_NOTE = ("Most of the world's peoples are not in the panel. This genome
 def _population_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
     """The lead line, the note and the nearest populations under their region.
 
-    A genome not close to the panel gets its broad group and no population at all: the panel lacks most peoples, so a
-    Ukrainian read "North-western European 92 %" and a Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular
-    shows users some shit"). The stored answer keeps the ranking.
+    A model finer than continents (`fine`) leads with the broad group alone for everyone, its nearest populations
+    folded under Technical details: the panel lacks most peoples, so a Ukrainian read "North-western European 92 %" and a
+    Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular shows users some shit"; the lead's plan, 654954972).
     """
     not_close = result.get("close_to_panel") is False
-    top = [] if not_close else result.get("ranked", [])[:TOP_POPULATIONS]
+    top = result.get("ranked", [])[:TOP_POPULATIONS]
     unsure = result.get("close_to_panel") is None and result.get("confident") is False
     region_of = {g.id: g.region for g in model.groups}
     stated = {g["group"]: g for g in result.get("broad_groups") or []}
@@ -134,15 +134,17 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
         key=lambda g: -g["share"])
     for g in grouped:
         g["words"] = percent_words(g["share"])
+    fine = any(g.region and g.region != g.id for g in model.groups)
     lead = ("not_close" if not_close else "unsure" if unsure else "closest")
     return {
-        "kind": "population", "lead": lead, "muted": not_close or unsure,
+        "kind": "population", "fine": fine,
+        "panel_size": len(model.groups), "lead": lead, "muted": not_close or unsure,
         "closest": short_name(model, top[0]["label"], top[0]["name"]) if top else "",
         "closest_full": top[0]["name"] if top else "",
         "gauge": distance_gauge(result.get("distance"), result.get("distance_threshold")), "closest_words": percent_words(top[0]["probability"]) if top else "",
         "note": NOT_CLOSE_NOTE if not_close else (result.get("note") or ""),
         "broad": result.get("broad_group_name") or result.get("broad_group") or "",
-        "show_list": not not_close and (len(result.get("ranked", [])) > 1 or unsure),
+        "show_list": fine or len(result.get("ranked", [])) > 1 or unsure,
         "show_regions": any(g["region"] for g in grouped) and len(result.get("ranked", [])) > 1,
         "regions": grouped,
         "sites": result.get("sites"),

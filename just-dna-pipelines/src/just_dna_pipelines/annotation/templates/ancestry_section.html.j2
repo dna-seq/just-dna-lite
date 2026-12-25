@@ -28,13 +28,14 @@
                     {% if pp.stale %}<p class="anc-stale">&#9888; Computed before this file last changed: run it again for an answer about the file as it is.</p>{% endif %}
                     {% if a.kind == "population" %}
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
-                        {% if a.lead == "not_close" %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>. This model cannot say more about this genome.</p>
+                        {% if a.fine %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>.{% if a.lead == "not_close" %} This model cannot say more about this genome.{% endif %}</p>
                         {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
                         {% else %}<p class="anc-lead">Closest in the panel: <strong title="{{ a.closest_full }}">{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
-                        {% if a.note %}{% if a.muted %}<details class="anc-fold"><summary>What this means</summary><p class="anc-note">{{ a.note }}</p></details>{% else %}<p class="anc-note">{{ a.note }}</p>{% endif %}{% endif %}
+                        {% if a.note %}{% if a.lead == "not_close" %}<details class="anc-fold"><summary>What this means</summary><p class="anc-note">{{ a.note }}</p></details>{% else %}<p class="anc-note">{{ a.note }}</p>{% endif %}{% endif %}
+                        {% if a.fine %}<details class="anc-fold"><summary>Technical details</summary>{% endif %}
                         {% if a.gauge %}{% set gg = a.gauge %}<div class="anc-gauge" title="Distance {{ '%.2f' % gg.distance }}; close up to {{ '%.2f' % gg.threshold }}"><span class="anc-gauge-track" role="img" aria-label="Distance to the panel {{ '%.2f' % gg.distance }}, {{ gg.words }}"><span class="anc-gauge-near" style="width: {{ gg.limit_at }}%"></span><span class="anc-gauge-limit" style="left: {{ gg.limit_at }}%"></span><span class="anc-gauge-dot{% if gg.beyond %} beyond{% endif %}" style="left: {{ gg.dot_at }}%"></span></span><span class="anc-gauge-words">Distance {{ '%.1f' % gg.distance }} of {{ '%.1f' % gg.threshold }}: {{ gg.words }}</span></div>{% endif %}
                         {% if a.show_list %}
-                        <p class="anc-list-head">{% if a.muted %}Nearest populations{% else %}Populations in the panel, most likely first{% endif %}</p>
+                        <p class="anc-list-head">{% if a.fine %}Nearest of the panel's {{ a.panel_size }} populations{% elif a.muted %}Nearest populations{% else %}Populations in the panel, most likely first{% endif %}</p>
                         {% for g in a.regions %}
                             {% if a.show_regions %}<div class="anc-region"><span>{{ g.name }}</span><span>{{ g.words }}</span></div>{% endif %}
                             <ol class="anc-rows">
@@ -45,6 +46,7 @@
                         {% endfor %}
                         {% endif %}
                         {% if a.sites %}<details class="anc-fold"><summary>Positions read</summary><p class="anc-markers">Positions: {{ "{:,}".format(a.sites.used) }} of the panel's {{ "{:,}".format(a.sites.panel) }} used, {{ "{:,}".format(a.sites.observed) }} read from the file and {{ "{:,}".format(a.sites.absent_read_as_reference) }} taken as the reference where the file is silent.</p></details>{% endif %}
+                        {% if a.fine %}</details>{% endif %}
                     </div>
                     {% else %}
                     <div class="anc-answer">
