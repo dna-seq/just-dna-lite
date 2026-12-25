@@ -11,6 +11,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import requests
 from huggingface_hub import hf_hub_download
 
 from just_dna_format.integrity import build_artifact
@@ -39,7 +40,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     validate_modules,
 )
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
-from just_dna_pipelines.annotation.resources import get_cache_dir
+from just_dna_pipelines.annotation.resources import download_vcf_from_zenodo
 pytestmark = pytest.mark.usefixtures("store_modules")
 
 from just_dna_pipelines.annotation.hf_logic import (
@@ -52,7 +53,9 @@ from just_dna_pipelines.annotation.hf_logic import (
 # TEST VCF FROM ZENODO
 # ============================================================================
 
-ZENODO_VCF_URL = "https://zenodo.org/api/records/18370498/files/antonkulaga.vcf/content"
+ZENODO_RECORD_URL = "https://zenodo.org/records/18370498"
+ZENODO_RECORD_API = "https://zenodo.org/api/records/18370498"
+ZENODO_VCF_NAME = "antonkulaga.vcf"
 
 
 @functools.cache
@@ -66,26 +69,23 @@ def _normalized_scan(vcf_path: Path) -> pl.LazyFrame:
 def real_vcf_path(tmp_path_factory) -> Path:
     """
     Download the real VCF from Zenodo for testing.
-    
-    This VCF is from Zenodo (https://zenodo.org/records/18370498) and contains 
+
+    This VCF is from Zenodo (https://zenodo.org/records/18370498) and contains
     real genomic data with proper FORMAT fields (GT, GQ, DP, AD, VAF, PL).
+
+    Fetched through the app's own `download_vcf_from_zenodo` (written beside its name, renamed when complete) and
+    held to the size the record states: this fixture once streamed straight to its final name and reused any file
+    there, so a download cut short at 7.2 MB of 483 MB was read as the whole genome by every later run (relayed from
+    just-vcf's data check, 2026-12-25). A cached file of another size is fetched again, once.
     """
-    import requests
-    
-    # Cached under the configured cache root (JUST_DNA_PIPELINES_CACHE_DIR, loaded from .env when the
-    # resources module imports), never a hardcoded ~/.cache: large data belongs on the data disk.
-    cache_dir = get_cache_dir() / "test_data"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    vcf_path = cache_dir / "antonkulaga.vcf"
-    
-    if not vcf_path.exists():
-        print(f"\nDownloading test VCF from Zenodo to {vcf_path}...")
-        response = requests.get(ZENODO_VCF_URL, stream=True)
-        response.raise_for_status()
-        with open(vcf_path, "wb") as f:
-            for chunk in response.iter_content(chunk_size=8192):
-                f.write(chunk)
-    
+    stated = next(f["size"] for f in requests.get(ZENODO_RECORD_API, timeout=30).json()["files"]
+                  if f["key"] == ZENODO_VCF_NAME)
+    vcf_path = download_vcf_from_zenodo(ZENODO_RECORD_URL, filename=ZENODO_VCF_NAME)
+    if vcf_path.stat().st_size != stated:
+        vcf_path.unlink()
+        vcf_path = download_vcf_from_zenodo(ZENODO_RECORD_URL, filename=ZENODO_VCF_NAME)
+    assert vcf_path.stat().st_size == stated, (
+        f"{vcf_path} is {vcf_path.stat().st_size} bytes; Zenodo states {stated}: the download was cut short")
     return vcf_path
 
 
