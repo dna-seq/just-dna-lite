@@ -4,12 +4,15 @@ The master embeds these files. Standalone copies for submission (`Figure_1.png` 
 
 | Figure | File | Source | Status |
 |---|---|---|---|
-| 1 | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/registry/ on 2026-12-13; (b) captured on 2026-12-13 from a local report (see below); `scripts/manuscript_figure1.py` | (a) Module Catalog searched for "Longevity", Details opened on Longevity Map 1.2.2; (b) Longevity Variants section of `longevity_variants_20261213_005008.html` (Longevity Map 2.1.0) for Anton Kulaga's public genome, rs2802292 row open, four of its twelve detail lines |
+| 1 | figure-1-cohort-interface.png | Drawn by `scripts/manuscript_ui_figures.py` from the running app at c1809b6 on 2026-12-25; see `figure-1-cohort-interface.capture.json` | (a) the cohort Anton & Livia on About cohort; (b) two rows of the Coronary Artery Disease table of their comparison report. Numbered marks and legends added by the script |
 | 2 | figure-system-overview.svg, .png and .pdf | Drawn by `uv run --script scripts/manuscript_system_figure.py` from the code and package metadata at c1809b6 | How the components work together: making a module, reading a genome, starting a run. 178 by 162 mm, text 6.5 pt or larger, set as outlines. Redrawn 2026-12-25; the Graphviz source it replaces is in the history |
 | 3 | figure-module-lifecycle.png, .svg and .dot | Graphviz, drawn from the text | Life of a module |
 | 4 | figure-2-worked-annotation.png and .svg | S13 report extract (Longevity Map 2.1.0 report of 2026-12-13); `scripts/manuscript_report_figure.py` | One-column drawing: called genotype at rs2802292, recorded annotation (general ageing, Neutral, tier B) and six study rows |
 | 5 | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | PRS trait report for LDL cholesterol on Anton Kulaga's public genome |
 | S1 | figure-2-module-domains.jpg | images/longevity_risks.jpg | Historical Generation I overview, retained in Supplementary S1 |
+| S2 | figure-s-module-catalog.png | Drawn by `scripts/manuscript_ui_figures.py` from the running app; see the capture record | The Module Catalog, 35 modules in the public registry on 2026-12-25 |
+| S3 | figure-s-ancestry.png | Drawn by `scripts/manuscript_ui_figures.py` from the running app; see the capture record | The Ancestry tab for the two public genomes, three models |
+| retired | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/registry/ on 2026-12-13; (b) captured on 2026-12-13 from a local report (see below); `scripts/manuscript_figure1.py` | Figure 1 until 2026-12-25; kept for Supplementary S13. The section "How Figure 1 is captured" below describes this retired picture |
 
 The author's separate PRS reports summarize a computational run of approximately 4,000 scores followed by selection and summary of interesting findings. They are not evidence that PRS calculation was manual. Their provenance is described in Supplementary S13; they do not supply the model-level metadata needed to reproduce every percentile.
 

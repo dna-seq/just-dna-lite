@@ -1105,7 +1105,7 @@ items:
   where: 2.3 Web Interface and Self-Exploration
   line: 155
   status: addressed
-  now: 'The interface is organised around samples and cohorts. A sample is one person''s genome file, and a cohort is a named group of samples, a family for example. The left side lists the user''s cohorts and an example cohort made of the two public genomes analysed in this paper. Its Sample editor is where files arrive, uploaded from the computer or imported from a Zenodo record. A sample and a cohort open on the same tabs, for reports, polygenic scores, ancestry and the runs made so far, and a sample also lists its files. A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring, for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with a section for each selected module. Each report section opens with summary counts, and each matched variant opens to the module''s conclusion, its text about that genotype (Figure 1b) and its sources (Figure 4). Registry modules are installed from a Module Catalog (Figure 1a). Users can browse the full variant table with sorting, filtering and search, including the columns the optional Ensembl annotation adds. All data can be exported as Parquet for downstream analysis in Python, R, DuckDB or any Arrow-compatible tool. The interface is built with the Astro and Solid web frameworks and is served by the application''s own HTTP API. An earlier interface, written in Python with Reflex (Reflex, 2026), is still shipped.'
+  now: 'The interface is organised around samples and cohorts (Figure 1a). A sample is one person''s genome file, and a cohort is a named group of samples, a family for example. The left side lists the user''s cohorts and an example cohort made of the two public genomes analysed in this paper. Its Sample editor is where files arrive, uploaded from the computer or imported from a Zenodo record. A sample and a cohort open on the same tabs, for reports, polygenic scores, ancestry and the runs made so far, and a sample also lists its files. A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring, for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with a section for each selected module. Each report section opens with summary counts, and each matched variant opens to the module''s conclusion, its text about that genotype and its sources (Figure 4). Registry modules are installed from a Module Catalog (Supplementary Figure S2). Users can browse the full variant table with sorting, filtering and search, including the columns the optional Ensembl annotation adds. All data can be exported as Parquet for downstream analysis in Python, R, DuckDB or any Arrow-compatible tool. The interface is built with the Astro and Solid web frameworks and is served by the application''s own HTTP API. An earlier interface, written in Python with Reflex (Reflex, 2026), is still shipped.'
   why: The interface has no feature called self-exploration; the word is dropped from Section 2.3's heading and
     its list.
   category: Writing and clarity
@@ -1307,9 +1307,9 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 211
   status: addressed
-  now: '**A report in use.** Figure 1b shows a row of a stored Longevity Variants report for Anton Kulaga''s public
-    genome, made with version 2.1.0, as the report renders it: rs2802292, in the FOXO3 region, is called G/T and
-    appears in the general-ageing category in tier B.'
+  now: '**A report in use.** In a stored Longevity Variants report for Anton Kulaga''s public genome, made with
+    version 2.1.0, rs2802292, in the FOXO3 region, is called G/T and appears in the general-ageing category in
+    tier B.'
   why: '''A report in use'' now opens with the figure it describes.'
   category: Story and structure
   severity: minor
@@ -3781,8 +3781,7 @@ items:
   where: 2.3 Web Interface and Self-Exploration
   line: 165
   status: addressed
-  now: '**Figure 1. Screenshots of the Just-DNA-Lite web interface.** (**a**) The Module Catalog, which lists the
-    modules published in just-dna-registry, here searched for "Longevity".'
+  now: '**Figure 1. The cohort interface and a comparison report.**'
   why: Figure 1's title edited in the Doc to 'The Just-DNA-Lite web interface elements.'; carried into the master
     on 2026-11-19 (0eb68c5).
   category: Figures and tables

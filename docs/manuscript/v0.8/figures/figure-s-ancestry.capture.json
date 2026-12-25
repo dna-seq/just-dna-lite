@@ -1,0 +1,51 @@
+{
+ "figure": "figure-s-ancestry.png",
+ "captured": "2026-12-25T04:44:04+00:00",
+ "commit": "c1809b6edeffa14c850d2493462ab869c62bf6f5",
+ "samples": {
+  "antonkulaga": "Anton Kulaga, Zenodo 18370498, CC0",
+  "SIMHIFQTILQ.hard-filtered": "Livia Zaharia, Zenodo 19487816, CC-BY-4.0"
+ },
+ "modules": {
+  "just_dna_seq/big_five_personality_snps": "3.2.10",
+  "just_dna_seq/bodybuilding": "2.0.3",
+  "just_dna_seq/cancer": "2.1.2",
+  "just_dna_seq/cardio": "2.1.2",
+  "just_dna_seq/coronary": "2.4.4",
+  "just_dna_seq/drug_response": "0.1.2",
+  "just_dna_seq/eyes_ears": "0.3.2",
+  "just_dna_seq/gut_liver_teeth": "0.3.5",
+  "just_dna_seq/lactose_tolerance": "2.0.3",
+  "just_dna_seq/lipidmetabolism": "3.0.8",
+  "just_dna_seq/longevitymap": "3.0.3",
+  "just_dna_seq/pathogenic": "2.0.2",
+  "just_dna_seq/pharmgkb": "1.0.5",
+  "just_dna_seq/skin_looks": "0.4.6",
+  "just_dna_seq/sleep_rhythm_quirks": "1.0.11",
+  "just_dna_seq/statin_response": "0.3.0",
+  "just_dna_seq/superhuman": "2.4.5",
+  "just_dna_seq/thrombophilia": "3.0.4",
+  "just_dna_seq/vo2max": "3.0.3"
+ },
+ "comparison_report": "comparison_Anton Kulaga_Livia Zaharia_20261225_042649.html",
+ "print_width_mm": 178.0,
+ "dpi_at_print_width": 450,
+ "panels": [
+  {
+   "panel": "",
+   "title": "",
+   "clip_css_px": [
+    973,
+    1098.765625
+   ],
+   "pt_per_css_px": 0.519,
+   "marks": [
+    "Continental group. The nearest of five reference groups",
+    "Nearest populations. Among 68 reference populations",
+    "Limit, said first. Both genomes lie outside the panel's usual range",
+    "Mixture. Shares that resemble gnomAD's groups; not evidence of that ancestry"
+   ]
+  }
+ ],
+ "page_errors": []
+}

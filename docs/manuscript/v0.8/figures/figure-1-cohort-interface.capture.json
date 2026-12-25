@@ -1,0 +1,67 @@
+{
+ "figure": "figure-1-cohort-interface.png",
+ "captured": "2026-12-25T04:44:04+00:00",
+ "commit": "c1809b6edeffa14c850d2493462ab869c62bf6f5",
+ "samples": {
+  "antonkulaga": "Anton Kulaga, Zenodo 18370498, CC0",
+  "SIMHIFQTILQ.hard-filtered": "Livia Zaharia, Zenodo 19487816, CC-BY-4.0"
+ },
+ "modules": {
+  "just_dna_seq/big_five_personality_snps": "3.2.10",
+  "just_dna_seq/bodybuilding": "2.0.3",
+  "just_dna_seq/cancer": "2.1.2",
+  "just_dna_seq/cardio": "2.1.2",
+  "just_dna_seq/coronary": "2.4.4",
+  "just_dna_seq/drug_response": "0.1.2",
+  "just_dna_seq/eyes_ears": "0.3.2",
+  "just_dna_seq/gut_liver_teeth": "0.3.5",
+  "just_dna_seq/lactose_tolerance": "2.0.3",
+  "just_dna_seq/lipidmetabolism": "3.0.8",
+  "just_dna_seq/longevitymap": "3.0.3",
+  "just_dna_seq/pathogenic": "2.0.2",
+  "just_dna_seq/pharmgkb": "1.0.5",
+  "just_dna_seq/skin_looks": "0.4.6",
+  "just_dna_seq/sleep_rhythm_quirks": "1.0.11",
+  "just_dna_seq/statin_response": "0.3.0",
+  "just_dna_seq/superhuman": "2.4.5",
+  "just_dna_seq/thrombophilia": "3.0.4",
+  "just_dna_seq/vo2max": "3.0.3"
+ },
+ "comparison_report": "comparison_Anton Kulaga_Livia Zaharia_20261225_042649.html",
+ "print_width_mm": 178.0,
+ "dpi_at_print_width": 450,
+ "panels": [
+  {
+   "panel": "a",
+   "title": "A cohort open in the web interface",
+   "clip_css_px": [
+    1400,
+    841
+   ],
+   "pt_per_css_px": 0.36,
+   "marks": [
+    "Cohorts. Genomes grouped under a name, with an example built in",
+    "New analysis. Annotates, scores or compares every member",
+    "Results by kind. Reports, scores, ancestry, tables and past runs",
+    "Members. Each file's genome build, licence and modules run"
+   ]
+  },
+  {
+   "panel": "b",
+   "title": "The same cohort compared: Coronary Artery Disease",
+   "clip_css_px": [
+    1206,
+    435.8125
+   ],
+   "pt_per_css_px": 0.418,
+   "marks": [
+    "One row per position. The badge says whether the genomes differ there",
+    "Evidence tier. The module's own grade of the evidence",
+    "Sources. The studies, their populations, and whether they include each person's ancestry",
+    "A column per person. The genotype, read from the file or inferred, and the finding",
+    "Effect. The study's effect per copy times this person's copies; the middle line is no effect"
+   ]
+  }
+ ],
+ "page_errors": []
+}
