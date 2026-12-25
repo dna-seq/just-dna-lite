@@ -2257,8 +2257,12 @@ _MIRROR_PAIRS = ({"A", "T"}, {"C", "G"})
 
 
 def _is_mirror_site(variant: dict) -> bool:
-    """Whether the row's two alleles are complements (A/T, C/G), which no strand flip can tell apart."""
+    """Whether the position's two alleles are complements (A/T, C/G), which no strand flip can tell apart.
+
+    Asked of the position (`ref`, `alt`), not of the reader's letters alone: a reader with two equal letters got the
+    other explanation of the same row (sleep 1.0.12's review, 2026-12-25)."""
     alleles = {a.upper() for a in _genotype_alleles(variant.get("genotype") or variant.get("genotype_str")) if a}
+    alleles |= {a.upper() for f in ("ref", "alt") for a in re.split(r"[^A-Za-z]+", str(variant.get(f) or "")) if a}
     alleles |= {str(variant.get("effect_allele") or "").upper()} - {""}
     return any(alleles == pair for pair in _MIRROR_PAIRS)
 
@@ -2287,15 +2291,30 @@ def _scale_ends(unit: str) -> Optional[tuple[str, str]]:
 
 
 def apply_study_estimates(variants: list[dict]) -> None:
-    """`_study_estimate` for each row drawn without a bar; dots share one axis per table, the largest |ln| at
-    its edge (at least ln 1.5, so a table of tiny ratios does not fill the axis)."""
+    """`_study_estimate` for each row drawn without a bar; dots share one axis per table (a module has one per
+    category, `group_by_category`), the largest |ln| at its edge (at least ln 1.25, so a table of tiny ratios does not
+    fill the axis). One axis for the whole module put every insomnia dot at the centre of a scale set by one restless
+    legs row, under a note naming "this table's largest study dot" (sleep 1.0.12's review, 2026-12-25)."""
     for v in variants:
         v["effect_study"] = _study_estimate(v) if v.get("effect_missing") else None
-    dots = [v["effect_study"] for v in variants if v.get("effect_study") and v["effect_study"]["kind"] == "dot"]
-    span = max([abs(d["log"]) for d in dots] + [math.log(1.25)])
-    for d in dots:
-        d["left"] = round(50 + 50 * max(-1.0, min(1.0, d["log"] / span)), 2)
-        d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
+    tables: dict[str, list[dict]] = {}
+    for v in variants:
+        if v.get("effect_study") and v["effect_study"]["kind"] == "dot":
+            tables.setdefault(str(v.get("category") or ""), []).append(v["effect_study"])
+    for dots in tables.values():
+        span = max([abs(d["log"]) for d in dots] + [math.log(1.25)])
+        for d in dots:
+            d["left"] = round(50 + 50 * max(-1.0, min(1.0, d["log"] / span)), 2)
+            d["ends"] = (f"{math.exp(-span):.2f}", f"{math.exp(span):.2f}")
+
+
+_FIELD_NAME = re.compile(r" \([a-z]+(?:_[a-z]+)+\)")
+
+
+def without_field_names(text: Optional[str]) -> str:
+    """A reason without the data field it names in brackets, "(effect_unit)": the run manifest keeps it, a reader's
+    hover text does not (sleep 1.0.12's review, 2026-12-25)."""
+    return _FIELD_NAME.sub("", text or "")
 
 
 _DOSE_CLAUSE = re.compile(
@@ -4105,6 +4124,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["capitalize_first"] = lambda text: text[:1].upper() + text[1:]
     env.filters["pgx_evidence_hint"] = pgx_evidence_hint
     env.filters["genotype_str"] = _genotype_str
+    env.filters["without_field_names"] = without_field_names
     env.filters["dbsnp_url"] = dbsnp_url if human_links else _no_link
     env.filters["hgnc_url"] = hgnc_url if human_links else _no_link
     env.filters["ensembl_gene_url"] = ensembl_gene_url if human_links else _no_link

@@ -3550,6 +3550,25 @@ def test_one_copy_of_each_mirror_letter_is_one_copy_whichever_strand(genotype: l
     assert "cannot be matched to yours" not in html
 
 
+def test_study_dots_are_scaled_by_their_own_table_and_hover_texts_name_no_field() -> None:
+    """Sleep 1.0.12's review, 2026-12-25: one restless legs row set the scale of the insomnia and handedness tables."""
+    legs = _build_variant({**_effect_row("rs1", ["T", "T"], 4.72, "OR", unit=None), "category": "Restless legs"}, {})
+    small = _build_variant({**_effect_row("rs2", ["T", "T"], 1.30, "OR", unit=None), "category": "Insomnia"}, {})
+    apply_effect_bars([legs, small])
+    assert legs["effect_study"]["ends"][1] == "4.72" and small["effect_study"]["ends"][1] == "1.30"
+    assert legs["effect_study"]["left"] == small["effect_study"]["left"] == 100
+    assert "(effect_unit)" in small["effect_missing"]                      # the run manifest keeps the field's name
+    assert "(effect_unit)" not in _render(other_modules=[_module_data([legs, small])])
+
+
+def test_every_reader_of_a_mirror_position_gets_the_same_explanation() -> None:
+    """Sleep 1.0.12's review, 2026-12-25: A/A read "could not confirm which strand", A/T beside it "mirror letters"."""
+    row = {**_effect_row("rs9", ["A", "A"], 1.2, "OR", allele="A", flags=["strand_unconfirmed"]), "ref": "A", "alts": ["T"]}
+    v = _build_variant(row, {})
+    apply_effect_bars([v])
+    assert "mirror letters" in v["effect_study"]["text"]
+
+
 @pytest.mark.parametrize("genotype", [["C", "G"], ["G", "C"]])
 def test_a_protective_beta_on_a_one_of_each_site_is_drawn_once_with_its_unit(genotype: list[str]) -> None:
     """Bones rs10888692 (the model reviewer, 2026-12-23): C/G read, the study's C, beta -0.0143 per copy, protective."""
