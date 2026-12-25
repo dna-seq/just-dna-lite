@@ -81,6 +81,7 @@ whether its reading is clean or a **lower bound** (`lower_bound`, with the reaso
 | two files that are not whole genomes, no regions given | lower bound: two kits may differ |
 | a file that is not a whole genome beside a whole genome, no regions | lower bound: read from one side |
 | a lifted file, the mask not available | lower bound |
+| a genotyping-chip export (23andMe, AncestryDNA) | lower bound: read only at the positions it tested, where it states every genotype; it states no depth or quality to judge it by |
 | a file with a reason to doubt it: typical depth under 15, no depth stated at all (unless it states its reference genotypes, as an array does), or fewer heterozygous calls than homozygous ones | lower bound, and see below |
 
 Three rules follow.

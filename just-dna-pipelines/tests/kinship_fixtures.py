@@ -96,7 +96,7 @@ def realised_sibling_kinship(a: Person, b: Person) -> float:
 def write_sample(folder: Path, genome: Genome, person: Person, *, all_sites: bool = False,
                  keep: Optional[np.ndarray] = None, filtered_out: Optional[np.ndarray] = None,
                  build: Optional[str] = "GRCh38", facet: bool = True, depth: Optional[int] = 30,
-                 lifted_from: Optional[str] = None) -> Path:
+                 lifted_from: Optional[str] = None, input_kind: Optional[str] = None) -> Path:
     """A sample folder as normalization leaves it: the normalized parquet, the positions the quality filter set
     aside, and just-vcf's record of the build.
 
@@ -124,6 +124,7 @@ def write_sample(folder: Path, genome: Genome, person: Person, *, all_sites: boo
     frame(written).write_parquet(folder / NORMALIZED_PARQUET_NAME)
     frame(dropped).select("chrom", "start").write_parquet(folder / FILTERED_OUT_SITES_NAME)
     if facet:
-        record = {"assembly_label": build, **({"lifted_from": lifted_from} if lifted_from else {})}
+        record = {"assembly_label": build, **({"lifted_from": lifted_from} if lifted_from else {}),
+                  **({"input_kind": input_kind} if input_kind else {})}
         (folder / VCF_FACET_NAME).write_text(json.dumps(record), encoding="utf-8")
     return folder

@@ -94,6 +94,8 @@ from just_dna_pipelines.annotation.hard_regions import (
 )
 from just_dna_pipelines.annotation.restoration import (
     FILTERED_OUT_SITES_NAME,
+    VCF_FACET_NAME,
+    chip_refusal,
     CallsetScope,
     detect_callset_scope,
 )
@@ -214,6 +216,9 @@ class SampleSites:
     median_depth: Optional[float] = None
     het_hom_ratio: Optional[float] = None
     lifted_from: str = ""
+    #: A genotyping-chip export (`restoration.chip_refusal`): it states its reference genotypes, so it is read
+    #: only at the positions it tested, and a pair with it is a lower bound.
+    chip: bool = False
     #: Reasons to doubt the file itself (`MIN_MEDIAN_DEPTH`, `MIN_HET_HOM_RATIO`), each with ``{name}`` for the
     #: sample's name: with one, a low estimate is not assessed.
     doubts: tuple[str, ...] = ()
@@ -334,6 +339,7 @@ def prepare_sample(sample_dir: Path, name: Optional[str] = None, species: Option
     return SampleSites(
         median_depth=None if median_depth is None else float(median_depth), het_hom_ratio=het_hom_ratio,
         lifted_from=build.lifted_from or "", doubts=tuple(doubts),
+        chip=bool(chip_refusal(sample_dir / VCF_FACET_NAME)),
         name=name, sample_dir=sample_dir, source=source, build=build.assembly_label, scope=scope,
         scope_reason=scope_reason, states_reference=states_reference, masked=mask is not None,
         in_regions=regions is not None, keys=keys, dosage=dosage, ref=good.get_column("ref").to_numpy(),
@@ -403,7 +409,10 @@ def _understated(a: SampleSites, b: SampleSites) -> list[str]:
     itself was read (`pair_kinship` adds that); empty for a clean reading."""
     why = [d.format(name=s.name) for s in (a, b) for d in s.doubts]
     for s in (a, b):
-        if s.lifted_from:
+        if s.chip:
+            why.append(f"{s.name} is a genotyping-chip export, read only at the positions it tested; a chip states "
+                       "no depth or quality, so its miscalls cannot be judged from the file")
+        if s.lifted_from and not s.states_reference:      # a file that states its reference is silent where a row is lost
             why.append(f"{s.name} was lifted from {s.lifted_from}: positions the lift could not carry are missing "
                        "from it and are read as matching the reference")
     if not (a.masked and b.masked):

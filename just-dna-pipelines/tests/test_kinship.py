@@ -446,6 +446,35 @@ def test_siblings_are_named_only_on_a_clean_reading(family: Family, how: str) ->
         assert estimate(holed, kid1).relation in ("parent_child", "first_degree")
 
 
+def test_a_genotyping_chip_is_read_where_it_tested_and_its_pairs_are_a_lower_bound(family: Family) -> None:
+    """A chip export as normalization leaves one: a row per tested position, reference genotypes among them, no
+    depth, lifted from GRCh37, marked a chip. It is read only where it has a row (a third of the sites here),
+    names the close relations, and never contradicts a label by reading low."""
+    typed = np.arange(SITES) % 3 == 0
+    how = {"all_sites": True, "keep": typed, "depth": None, "lifted_from": "GRCh37", "input_kind": "chip"}
+    chips = {name: family.write("chips", name, **how) for name in ("kid1", "father", "stranger")}
+    prepared = prepare_sample(chips["kid1"])
+    assert prepared.chip and prepared.states_reference and not prepared.doubts and prepared.median_depth is None
+    for beside, relation, expected in ((family.folder("kid1"), "duplicate_or_identical_twin", 0.5),
+                                       (family.folder("father"), "parent_child", 0.25),
+                                       (chips["father"], "parent_child", 0.25),
+                                       (chips["stranger"], "unrelated", 0.0)):
+        pair = estimate(chips["kid1"], beside)
+        assert pair.status == "computed" and pair.relation == relation, pair
+        assert pair.kinship == pytest.approx(expected, abs=0.03) and pair.lower_bound
+        assert any("genotyping-chip export" in n for n in pair.notes)
+        assert not any("lift could not carry" in n for n in pair.notes)       # nothing is assumed where a row is lost
+        assert "states its reference genotypes" in pair.region
+    # Every pair was read at the chip's positions alone: fewer sites than two genomes give.
+    assert estimate(chips["kid1"], family.folder("father")).sites < estimate(
+        family.folder("kid1"), family.folder("father")).sites / 2
+    labels = {"f/kid": FamilyLabels(father="f/dad")}
+    wrong = with_labels([estimate(chips["father"], chips["stranger"])], ["f/dad", "f/kid"], labels)[0]
+    assert wrong.estimated_relation == "unrelated" and wrong.agreement == "not_assessed"
+    siblings = estimate(chips["kid1"], family.write("chips", "kid2", **how))
+    assert siblings.relation == "first_degree"                    # a lower bound never names siblings
+
+
 # --- what cannot be assessed ----------------------------------------------------------------------------------
 
 
