@@ -63,7 +63,7 @@ export function ModulePicker(props: {
               {(m) => (
                 <label class="module-choice" classList={{ chosen: !off().has(m.name) }} title={m.name}>
                   <input type="checkbox" checked={!off().has(m.name)} onChange={() => toggle(m.name)} />
-                  <span>{m.title ?? m.name}</span>
+                  <span><i class={`${m.icon ?? "dna"} icon`} style={{ color: m.color ?? undefined }} aria-hidden="true" />{m.title ?? m.name}</span>
                   <Show when={m.version}><small class="muted">{m.version}</small></Show>
                 </label>
               )}

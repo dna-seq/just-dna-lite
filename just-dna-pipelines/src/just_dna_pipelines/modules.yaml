@@ -102,6 +102,19 @@ sources: []
 # Optional per-module display metadata overrides.
 # Keys must match the folder name (or source name for single-module sources).
 module_metadata:
+  # Icons for store modules whose own manifest names none, under the name each is found by (its install key).
+  just_dna_seq__pathogenic:
+    icon: microscope
+    color: '#b21e1e'
+  just_dna_seq__bones_joints_pain:
+    icon: bone
+    color: '#6435c9'
+  winternewt__adhd_gwas_loci:
+    icon: bullseye
+    color: '#5468a8'
+  ksuha_dna__placebo_response_claude:
+    icon: capsules
+    color: '#6435c9'
   longevitymap:
     title: Longevity Map
     description: Longevity-associated variants, re-curated from the published evidence and graded by tier
@@ -155,5 +168,5 @@ module_metadata:
   #   title: "Methylation & NAD+"
   #   description: "MTHFR methylation cycle and NAD+ biosynthesis variants"
   #   report_title: "Methylation & NAD+ Metabolism"
-  #   icon: dna
+  #   icon: microscope
   #   color: "#6435c9"

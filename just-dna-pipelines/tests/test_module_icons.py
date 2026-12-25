@@ -1,12 +1,15 @@
 """A module's own icon in the report (Anton, 2026-12-25)."""
 
 import re
+from pathlib import Path
 
 import pytest
+import yaml
 
+from just_dna_pipelines import module_config
 from just_dna_pipelines.annotation import module_icons
 from just_dna_pipelines.annotation.report_logic import report_environment
-from just_dna_pipelines.module_config import DEFAULT_ICON, ModuleMetadata
+from just_dna_pipelines.module_config import DEFAULT_ICON, MODULES_CONFIG, ModuleMetadata
 
 
 @pytest.fixture
@@ -21,8 +24,23 @@ def test_the_manifest_s_icon_is_drawn_in_its_colour(unconfigured) -> None:
 
 
 @pytest.mark.parametrize("name", [None, "", DEFAULT_ICON, "no-such-icon", "<script>"])
-def test_no_icon_is_invented_for_a_module_that_chose_none(unconfigured, name) -> None:
-    assert module_icons.module_icon("m", name, "#db2828") is None
+def test_a_module_that_chose_none_gets_the_plain_helix(unconfigured, name) -> None:
+    icon = module_icons.module_icon("m", name, "#db2828")
+    assert (icon["name"], icon["colour"]) == ("dna", "#486581")          # never the format's database cylinder
+
+
+def test_every_icon_modules_yaml_and_the_report_s_own_tabs_name_can_be_drawn() -> None:
+    for key, meta in MODULES_CONFIG.module_metadata.items():
+        assert module_icons.draw_icon(meta.icon, meta.color), f"{key}: {meta.icon}"
+        assert meta.icon != DEFAULT_ICON, key
+    assert all(module_icons.section_icons().values())
+
+
+def test_both_shipped_modules_yaml_give_the_same_icons() -> None:
+    root = Path(__file__).parents[2] / "modules.yaml"
+    packaged = Path(module_config.__file__).parent / "modules.yaml"
+    icons = [{k: m["icon"] for k, m in yaml.safe_load(f.read_text())["module_metadata"].items() if "__" in k} for f in (root, packaged)]
+    assert icons[0] and icons[0] == icons[1]
 
 
 def test_modules_yaml_s_icon_stands_in_for_a_manifest_without_one(monkeypatch) -> None:

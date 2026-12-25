@@ -43,11 +43,45 @@ def draw_icon(name: Optional[str], colour: Optional[str]) -> Optional[dict]:
             "colour": colour if _COLOUR.fullmatch(str(colour or "")) else _PLAIN_COLOUR}
 
 
-def module_icon(module_name: str, icon: Optional[str], colour: Optional[str]) -> Optional[dict]:
-    """The module's icon: its manifest's own, else the one modules.yaml gives it, else none.
+def chosen_icon(module_name: str, icon: Optional[str], colour: Optional[str]) -> tuple[str, str]:
+    """A module's icon, by Fomantic's name, and its colour: its manifest's own, else the one modules.yaml gives it (by
+    the name the module is found by, which for a store module is its install key), else a plain grey helix, so that no
+    module stands without one (Anton, 2026-12-25: "some modules lack icons").
 
-    The format's default (a database cylinder) says nothing about a module that chose no icon, so it is not drawn."""
-    if icon and icon != DEFAULT_ICON and (own := draw_icon(icon, colour)):
-        return own
+    The format's default (a database cylinder) says nothing about a module that chose no icon, so it is not shown."""
     meta = get_module_meta(module_name)
-    return draw_icon(meta.icon, meta.color) if meta.icon and meta.icon != DEFAULT_ICON else None
+    for name, of in ((icon, colour), (meta.icon, meta.color)):
+        if name and name != DEFAULT_ICON and (drawn := draw_icon(name, of)):
+            return drawn["name"], drawn["colour"]
+    return "dna", _PLAIN_COLOUR
+
+
+def module_icon(module_name: str, icon: Optional[str], colour: Optional[str]) -> dict:
+    """The drawing of a module's icon (`chosen_icon`)."""
+    return draw_icon(*chosen_icon(module_name, icon, colour))
+
+
+def manifest_display(module_dir: Optional[Path]) -> dict:
+    """What a module's own manifest says of its looks (title, icon, colour), as written; empty without a manifest."""
+    manifest = module_dir / "manifest.json" if module_dir is not None else None
+    if manifest is None or not manifest.exists():
+        return {}
+    return json.loads(manifest.read_text(encoding="utf-8")).get("display") or {}
+
+
+def manifest_icon(module_dir: Optional[Path]) -> tuple[Optional[str], Optional[str]]:
+    """The icon and colour a module's own manifest names."""
+    display = manifest_display(module_dir)
+    return display.get("icon"), display.get("color")
+
+
+# The tabs that are no module's.
+SECTION_ICONS: dict[str, tuple[str, str]] = {
+    "overview": ("clipboard list", "#0a6e69"), "gene_types": ("puzzle piece", "#0a6e69"),
+    "ancestry": ("globe", "#0a6e69"), "scores": ("chart bar", "#0a6e69"),
+}
+
+
+def section_icons() -> dict[str, dict]:
+    """The drawings beside the headings, and in the tabs, of the report's own sections."""
+    return {key: draw_icon(*of) for key, of in SECTION_ICONS.items()}

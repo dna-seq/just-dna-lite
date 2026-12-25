@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.annotation import hf_modules
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
 from just_dna_pipelines.annotation.builds import read_parquet_build
+from just_dna_pipelines.annotation.module_icons import chosen_icon, manifest_display
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.input_formats import (
     INPUT_FORMAT_KEY,
@@ -320,6 +321,8 @@ def requested_species(requested: str, default_user: str = "local") -> Optional[s
 class ModuleSummary(BaseModel):
     name: str
     title: Optional[str] = None
+    icon: Optional[str] = Field(None, description="Its icon, by Fomantic UI's name (`module_icons.chosen_icon`)")
+    color: Optional[str] = None
     lead_table: str
     source: str = Field(description="The configured source this module was discovered from")
     local_dir: Optional[str] = Field(None, description="Set when the module's bytes are on this machine")
@@ -369,9 +372,14 @@ def summarize_module(info: ModuleInfo, trial: bool) -> ModuleSummary:
     version, digest, weighting = read_module_provenance(info)
     local = local_module_dir(info)
     meta = module_config.MODULES_CONFIG.module_metadata.get(info.name)
+    own = manifest_display(local)
+    icon, colour = chosen_icon(info.name, own.get("icon"), own.get("color"))
     return ModuleSummary(
         name=info.name,
-        title=meta.title if meta is not None and meta.title else None,
+        # A store module is found by its install key, so without its own title a list shows `just_dna_seq__cardio`.
+        title=own.get("title") or (meta.title if meta is not None else None) or None,
+        icon=icon,
+        color=colour,
         lead_table=info.lead_table,
         source=info.source_url or info.repo_id,
         local_dir=str(local) if local else None,

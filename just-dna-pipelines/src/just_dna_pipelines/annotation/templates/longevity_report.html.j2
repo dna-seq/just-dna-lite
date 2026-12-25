@@ -1876,7 +1876,8 @@ function setupReportTabs() {
         button.setAttribute("role", "tab");
         button.setAttribute("data-key", tab.key);
         button.textContent = tab.label;
-        const icon = tab.section && tab.section.querySelector(":scope > h2 > .module-icon");
+        const icon = tab.section ? tab.section.querySelector(":scope > h2 > .module-icon")
+            : main.querySelector(":scope > .overview-icon > .module-icon");
         if (icon) button.insertBefore(icon.cloneNode(true), button.firstChild);
         button.addEventListener("click", function() {
             activateReportTab(tab.key);
@@ -3042,6 +3043,7 @@ window.addEventListener("scroll", function() {
         </aside>
 {% endset %}
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
+    {% if multi_section %}<span class="overview-icon" hidden>{{ module_icon_svg(section_icons.overview) }}</span>{% endif %}
     {% if multi_section %}
     <section class="report-section about-first" id="about" data-tab="overview">
         <details class="about-fold">

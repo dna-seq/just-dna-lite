@@ -43,7 +43,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_icons import module_icon
+from just_dna_pipelines.annotation.module_icons import manifest_icon, module_icon, section_icons
 from just_dna_pipelines.annotation.module_prs import (
     ancestry_people,
     chip_rows,
@@ -4009,6 +4009,7 @@ def build_model_report_data(
             "display_name": display_name,
             "tab_label": f"{display_name} (prediction)" if with_variants else display_name,
             "description": description,
+            "icon": section_icon(output.module, info),
             "accuracy": model_accuracy_paragraphs(local_module_dir(info)),
             "calling_threshold": threshold,
             "how_it_works": readme_section(local_module_dir(info), "How this works"),
@@ -4110,6 +4111,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         loader=jinja2.FileSystemLoader(str(Path(__file__).parent / "templates")),
         autoescape=True,
     )
+    env.globals["section_icons"] = section_icons()
     env.globals["gene_results_title"] = GENE_RESULTS_TITLE
     env.globals["weak_share"] = round(WEAK_HET_SHARE * 100)
     env.globals["weak_depth"] = WEAK_DEPTH
@@ -4204,12 +4206,9 @@ def plain_module_title(report_title: str, title: str) -> str:
     return plain[:1].upper() + plain[1:] if plain != shown else shown
 
 
-def section_icon(module_name: str, info: Optional[ModuleInfo]) -> Optional[dict]:
-    """The icon beside a module's heading and in its tab (`module_icons.module_icon`); None when it has none."""
-    module_dir = local_module_dir(info)
-    display = (_own_display(module_dir / "manifest.json")
-               if module_dir is not None and (module_dir / "manifest.json").exists() else None)
-    return module_icon(module_name, display.icon if display else None, display.color if display else None)
+def section_icon(module_name: str, info: Optional[ModuleInfo]) -> dict:
+    """The icon beside a module's heading and in its tab (`module_icons.module_icon`)."""
+    return module_icon(module_name, *manifest_icon(local_module_dir(info)))
 
 
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:
