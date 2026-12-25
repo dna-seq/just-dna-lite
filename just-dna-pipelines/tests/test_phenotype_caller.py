@@ -1652,6 +1652,33 @@ class TestOpenPositionsTable:
         members = report_logic.phenotype_members([{"gene": "CYP2C19", "rules": rules, "sites": sites}])
         marks = {m["rsid"]: m["marks"] for m in members}
         assert marks == {"rs3758581": ["*1 (G)"], "rs4244285": ["*2 (A)"]}
+        assert {m["rsid"]: m["either"] for m in members} == {"rs3758581": ["*2 (A or G)"], "rs4244285": []}
+
+    @pytest.mark.parametrize("form", ["table", "two_lines"])
+    def test_the_marks_column_says_either_letter_and_never_reference_in_every_version(
+        self, c19_open_info: ModuleInfo, tmp_path: Path, form: str
+    ) -> None:
+        """A panel where only *2 has anything at rs3758581, and that is "A or G": the page said of such a
+        position "reference in every version" (a real drug_response page, 2026-12-25). Both forms."""
+        info = c19_open_info if form == "table" else probe_local(self._two_line_module(tmp_path), self.NAME)
+        rules = report_logic.phenotype_rules(self.NAME, info)["CYP2C19"]
+        rules["alleles"] = [a for a in rules["alleles"] if a["name"] == "*2"]        # no other version at rs3758581
+        gene = self._gene(info)
+        sites = [{"chrom": k.split(":")[0], "start": int(k.split(":")[1]), "ref": m["ref"], "rsid": m["rsid"]}
+                 for k, m in gene.site_meta.items()]
+        members = report_logic.phenotype_members([{"gene": "CYP2C19", "rules": rules, "sites": sites}])
+        at_open = next(m for m in members if m["rsid"] == "rs3758581")
+        assert (at_open["marks"], at_open["either"]) == ([], ["*2 (A or G)"])
+        # The template's own cell, taken from the file so the test cannot drift from the page.
+        template = (Path(report_logic.__file__).parent / "templates" / "phenotype_section.html.j2").read_text(encoding="utf-8")
+        cell = template[template.index('{% if site.marks %}{{ site.marks|join(", ") }}'):]
+        cell = cell[:cell.index("</td>")]
+        env = report_logic.report_environment()
+        shown = {m["rsid"]: env.from_string(cell).render(site=m) for m in members}
+        assert shown == {"rs3758581": "either letter in *2 (A or G)", "rs4244285": "*2 (A)"}
+        both = env.from_string(cell).render(site={"marks": ["*1 (G)"], "either": ["*2 (A or G)"]})
+        assert both == "*1 (G); either letter in *2 (A or G)"
+        assert env.from_string(cell).render(site={"marks": [], "either": []}) == "reference in every version"
 
 
 class TestOpenPositionRows:
