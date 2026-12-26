@@ -143,15 +143,17 @@ then `--no-run --json --md`. About five minutes per whole genome on eight cores,
 
 Tables, each with a JSON beside it, one per cohort: [Harvard](validation/v8_pgp_hms_2026-12-25.md),
 [UK](validation/v8_pgp_uk_2026-12-25.md), [Genome in a Bottle benchmark files](validation/v8_giab_benchmark_2026-12-25.md),
-[Austria](validation/v8_genom_austria_2026-12-25.md). The Harvard JSON holds each participant's row (public CC0
-codes); the others hold counts and disagreements only until their terms are checked.
+[the realigned trio](validation/v8_giab_realigned_trio_2026-12-25.md), [Austria](validation/v8_genom_austria_2026-12-25.md).
+A participant's row is written only when asked for (`--with-people`): the Harvard JSON has them (public CC0
+codes); the others hold counts, reasons and disagreements without codes until their terms are checked.
 
-**Harvard, 43 lifted hg19 genomes.** Of those who answered, got a result, and of those matched:
+**Harvard, 43 lifted hg19 genomes**, on the code of 2026-12-25 evening (after the indel respelling and the
+two-caller rules). Of those who answered, got a result, and of those matched:
 
 | trait | answered | got a result | matched | if absent positions were reference |
 |---|---|---|---|---|
 | lactase persistence | 43 | 31 | 29 of 31 | 31 of 42 |
-| blood group O | 35 | 0 | none to count | 13 of 14 |
+| blood group O | 35 | 18 | 17 of 18 | 30 of 32 |
 | blue or brown eyes | 21 | 7 | 7 of 7 | 9 of 9 |
 | red hair | 37 | 2 | 1 of 2 | 35 of 36 |
 | sex | 31 | 15 | 15 of 15 | 15 of 15 |
@@ -160,29 +162,63 @@ codes); the others hold counts and disagreements only until their terms are chec
   lactase result is a carrier's (all 31 are A/A or A/G), and the 29 of 31 says only that carriers seldom report
   intolerance. The 11 people with no record there are the non-carriers; read as reference, 9 of them did not tick
   intolerance and so "disagree" with the rule, as its limits predict (most G/G adults never call it a condition).
-- **Blood group O cannot be read in these files at all.** freeBayes writes the ABO insertion as `TA>TCA`, the
-  module as `T>TC`: 18 people have a call there that matches no module row, 2 more a call the quality filter
-  dropped, and the 14 with no record are the O/O people (13 of the 14 say O). An indel spelled with another anchor
-  is not matched at this position; that is a property of the join worth its own issue, not of these people.
-- **The two lactase disagreements** are A/A people who ticked lactose intolerance (the module's own figure: 7% of
-  carriers test intolerant). **The red-hair one** is a blond person with one copy each of R151C and R160W: two
-  strong MC1R variants without red hair, which the rule's limits name.
-- **Sex**: 15 of 15 where the share decides; 15 more fall between the thresholds (14 men at 0.256 to 0.369, one
-  woman at 0.258), so on these callers' chrX the app's number separates the sexes less cleanly than on others.
-- One file has no header, is on hg19, and was read by the app as GRCh38 without a word: it is not compared. That
-  the app accepts such a file is a fault of its own (the unlabelled-build rule), reported to the lead.
+- **Blood group O reads since the indel respelling landed** (543c7ac). freeBayes writes the ABO insertion as
+  `TA>TCA`, the module as `T>TC`; before, 18 people's call there matched no module row and nobody got a result.
+  Now those 18 are read and 17 match (12 A+, 3 A-, 1 AB+ and 1 B+, each with one or two inserted copies). The 14 with no record
+  are the O/O people (13 say O, one B+), and 2 more have a call the depth filter dropped. Again the people who got
+  a result are the carriers only.
+- **The four disagreements, read**: two A/A people who ticked lactose intolerance (the module's own figure: 7% of
+  carriers test intolerant); an O+ person with one inserted copy (T/TC), which is a non-O allele by this marker (an
+  O allele of another kind, O03 and rarer, carries the inserted base: the rule's limits name it; or a wrong
+  record); a blond person with one copy each of R151C and R160W, two strong MC1R variants without red hair.
+- **Sex: 15 of 15 outside the undecided band, and the band holds 15 more people.** 14 reported men at 0.255 to
+  0.368 and one reported woman at 0.257 fall between the thresholds and are not compared. Under any single cut at
+  0.26 or above that woman would be the one disagreement, and the two thresholds were first committed after this
+  cohort had been run, so "15 of 15" is the agreement outside a band not fixed blind, and nothing more.
+- **Two callers in one file**: 37 of the 42 hold one genotype per record and are one person's by layout. Five fill
+  both callers' columns; there the callers state the same record and genotype at 92.1 to 92.6% of 4.45 to 4.62
+  million shared positions (one person's, by the measured floor of 85%: two different people merged the same way
+  read 62.6% unrelated and 72.3% parent and child, and are refused). The 325,758 to 344,238 positions per file
+  where the two callers disagree are set aside, not decided for one caller.
+- One file has no header, is on hg19, and was read by the app as GRCh38: it is not compared. See "Open faults".
 
-**UK, 11 of the project's own b37 genomes, lifted.** Sex 11 of 11; blood group O 5 of 5 (7 answered; GATK spells
-the insertion as the module does); eyes 2 of 2 (4 answered); red hair 0 of 7 got a result, since "not red" needs
-four reference positions read. No disagreement. Thirteen people answered at all, two of them without a genome.
+**UK, 11 of the project's own b37 genomes, lifted.** Sex 11 of 11; blood group O 5 of 5 (7 answered); eyes 2 of 2
+(4 answered); red hair 0 of 7 got a result, since "not red" needs four reference positions read. No
+disagreement. Thirteen people answered at all, two of them without a genome.
 
 **Genome in a Bottle, six benchmark VCFs** (not full call sets): blood group 3 of 3 read and 2 of 3 inferred;
-lactase 1 of 1 read and 1 of 3 inferred. The inferred disagreement on blood group is HG002 (B+ by the survey):
-the app inferred T/T because the benchmark VCF has no record there, which for a benchmark file means "outside the
-confident regions or reference", not "reference". The app reads these files as whole genomes whose absent positions
-are weakly reference; it cannot know they are benchmark files. This cohort is to be rerun on real call sets.
+lactase 1 of 1 read and 1 of 3 inferred. The inferred blood-group disagreement is one person who reports B+ and
+reads T/T; the realigned trio below shows that reading is the genome's, not the benchmark file's.
 
 **Austria**: no genome is here yet. The survey side gives sex for 23, hair colour for 2 and eye colour for 1.
+
+### The first realigned trio (HG002 with his parents HG003 and HG004), 2026-12-25
+
+The first full call sets on GRCh38 (reads realigned to Ensembl's reference, DeepVariant 1.10; depth 44.7, 33.6 and
+38.2), run on this branch's code over main of that evening. Three people: a first look, not a cohort.
+
+- **Normalization**: 4.44, 4.41 and 4.50 million rows. just-vcf names GRCh38 as stated, a whole genome, an absent
+  position "weak_reference", so restoration is on. On the two men a one-allele genotype outside the shared
+  regions of X and Y is read as one allele (`GT` `1`, genotype one letter): X 99,916 and 94,488 one-allele rows
+  beside 8,323 and 8,886 two-allele ones, every Y row one allele; the mother's X rows all have two.
+- **V8** (blood group and the lactose question; the three answered neither hair nor eye colour, and no sex at
+  birth): blood group 1 of 1 read (the mother, T/TC, reports B+) and 1 of 2 inferred (the father, T/T, reports O+).
+  **The son reads T/T, inferred, against a reported B+, as he did from the benchmark file**, and here the reading can
+  be checked: his g.VCF has a reference block over the position at depth 42 or more and genotype quality 50, and
+  neither this call set nor GIAB's benchmark has a variant there. With an O/O father and a B/O mother, O/O is one
+  of his two possible genotypes. So the disagreement is between a confident genotype and a recorded blood type,
+  not a file artefact; what was written of the benchmark run ("an absent position there is not reference") was
+  the wrong explanation for this row. Lactase: the father A/G read, agreeing; the son and the mother G/G inferred
+  with the question not ticked, the direction the rule's limits predict.
+- **Relatedness** (`pipelines kinship pairs`): son and father kinship 0.2414 (IBS0 0.0013), son and mother 0.2464
+  (0.0015), both read "parent and child"; father and mother -0.0204 (IBS0 0.0828), "unrelated". About 3.9 to 4.4
+  million sites per pair.
+- **The son's g.VCF**: read (4,443,190 variant rows; 54,788,877 reference blocks moved out of the calls, an absent
+  position means "blocks"), and restoration is off, as intended: nothing is inferred. The cost is visible: at the
+  lactase position the module's six positions are all unread ("restoration off") and the ABO position has no
+  row, although the file's own blocks state a confident reference genotype at both. The same person's plain VCF
+  gets those two results by inference; his g.VCF, which holds the evidence, gets none. Reading reference blocks
+  as reference calls is the missing piece (the `requires_callable` seam).
 
 ## V9: the same person as a genome, an exome and a chip
 
@@ -224,7 +260,8 @@ name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--peo
 
 ### Results, 2026-12-25
 
-[The tables](validation/v9_giab_2026-12-25.md), seven people (HG001 to HG007), 19 modules.
+[The tables](validation/v9_giab_2026-12-25.md), seven people (HG001 to HG007), 19 modules, on the code of
+2026-12-25 evening (indel respelling, chip input and the score rule for partial files included).
 
 - **No position two files of one person both read states another genotype**: 0 differing over every module and pair
   (for example lipid metabolism: 177 positions read in both genome and exome, 1,106 in both genome and chip).
@@ -235,15 +272,38 @@ name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--peo
   records, 440,862 of them 0/0); the quality filter drops none (no depth or quality is stated); just-vcf names no
   call set type and says an absent position is "unknown", so restoration is off, as it should be for a file that is
   not variant-only. Of 11,738 module positions with a record, 838 are read: at the others the record's genotype
-  (mostly 0/0) is one the module has no row for.
+  (mostly 0/0) is one the module has no row for. It is not recognised as a chip (it is a VCF with no array
+  header); the score rule treats it as a file that is not a whole genome, which is the right outcome.
 - **CYP2C19 (drug response)** is called from the genome for five people (no pair fits for the other two) and is
   never called from the exome or the chip: "not assessable" in 13 of those 14 runs, no fitting pair in one. A
   withheld call, never a different one.
-- **Polygenic scores are the open problem.** The match rate stays near 1.000 in the exome and the chip (a position
-  the file lacks is counted as reference), and a percentile is shown, but it is not the genome's: over 231 person
-  and score pairs the percentile moves by a median of 26 points between genome and exome and 19 between genome and
-  chip, and by more than 10 points in 168 and 149 of them. A score from an exome or a chip-like file should not show
-  a percentile on this evidence. Reported to the lead; nothing is changed here.
+- **Polygenic scores, before and after the rule for partial files** (`module_prs.partial_file`, landed on main
+  2026-12-25). Over the person-and-score pairs whose genome shows a percentile:
+
+  | | before | after |
+  |---|---|---|
+  | pairs with a genome percentile | 231 | 238 |
+  | exome also shows a percentile | 231, at a median match rate of 0.999 | 0 (median match rate 0.008) |
+  | exome percentile more than 10 points from the genome's | 167 (median move 25, largest 93) | none shown |
+  | chip-like file also shows a percentile | 231, at a median match rate of 0.999 | 31, each at a match rate of 0.9 or more (median 0.154 over all) |
+  | chip percentile more than 10 points from the genome's | 148 (median move 19, largest 95) | 8 of the 31 (median move 3, largest 37) |
+
+  Before, a position the file lacked was counted as reference, so the match rate read near 1 and a percentile was
+  shown that was not the person's (PGS000010 for HG002: 61 from the genome, 4 from the exome, both "match rate
+  1.000"). After, the exome's match rate is what it holds (2 of that score's 27 positions) and no percentile is
+  given under 90%. The chip-like file's explicit 0/0 rows make its match rate honest by themselves, so it is
+  covered by the same rule. **Left open**: 8 chip percentiles at 90% coverage or more still sit more than 10 points
+  from the genome's, the largest 37.
+- **A lifted whole genome is still restored for scoring.** `partial_file` asks only whether the file is a whole
+  genome, not `restoration.absence_refusal`. HG002's GRCh37 benchmark file, lifted by the app (6,960 of 4,033,796
+  rows left behind), is scored with missing positions read as reference: every match rate equals the GRCh38
+  file's to three decimals, and of the 12 scores with a percentile in both, the percentile moves by a median of 5.6
+  points, by more than 10 in 3, at most 15.7 (PGS000062: 32 against 47). The two files are GIAB's GRCh37 and
+  GRCh38 benchmark sets, whose confident regions differ, so not all of that is the lift; what is certain is that a
+  row the chain could not carry is absent without being reference, and the app's own restoration refuses such a
+  file while its scoring does not. Not changed here: with restoration off a variant-only genome matches only the
+  positions it carries a variant at, so under the 90% rule a lifted genome would show no percentile at all. That
+  is a decision, not a correction.
 - **Synthetic exome against the real exome** (DeepVariant, same kit): of about 21,700 synthetic calls 20,100 to
   20,800 are in the real one, with the same genotype in 99.7 to 99.9% of those; 850 to 930 are in the truth set only
   and 2,800 to 3,400 in the real exome only (calls outside the benchmark's confident regions among them).

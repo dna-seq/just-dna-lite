@@ -529,29 +529,36 @@
   {
    "check": "V8 results against self-reported traits",
    "module": "abo_o_blood_group",
-   "n": 0,
-   "agreeing": 0,
-   "disagreeing": 0,
-   "unknown": 43,
+   "n": 18,
+   "agreeing": 17,
+   "disagreeing": 1,
+   "unknown": 25,
    "not_assessed": {
-    "position not read: other_genotype": 18,
     "position not read: quality_filtered": 2,
     "no survey answer": 8,
     "position not read: restoration_off": 14,
     "the file names no assembly (the app read it as GRCh38 unchecked)": 1
    },
    "wilson_95": [
-    null,
-    null
+    0.7424,
+    0.9901
    ],
-   "disagreements": [],
+   "disagreements": [
+    {
+     "participant": "hu30888B",
+     "survey": "O+",
+     "genotype": "T/TC",
+     "evidence": "read",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis."
+    }
+   ],
    "title": "ABO blood group O against non-O (rs8176719) against self-reported blood type",
    "rule": "A stated collapse: A, B and AB are read as non-O, and the rhesus sign is ignored. No copy of the inserted base (T/T, the reference genome's own spelling, which is the common O deletion) is compared with group O; one or two copies with a group other than O.",
    "limits": "The production modules read this position for clotting risk, not for blood group: no module calls A, B or AB, so only O against non-O can be compared. An O allele of another kind (O03 and rarer ones, which carry the inserted base and lose function elsewhere) reads as non-O here. O/O is the reference genotype, so a variant-only file lists nothing there.",
    "people_with_file": 43,
    "answered": 35,
    "asked": 35,
-   "with_result": 0,
+   "with_result": 18,
    "inferred": {
     "n": 0,
     "agreeing": 0,
@@ -564,12 +571,12 @@
    "sensitivity": {
     "name": "absent positions read as reference",
     "added": 14,
-    "n": 14,
-    "agreeing": 13,
-    "disagreeing": 1,
+    "n": 32,
+    "agreeing": 30,
+    "disagreeing": 2,
     "wilson_95": [
-     0.6853,
-     0.9873
+     0.7985,
+     0.9827
     ]
    },
    "people": [
@@ -577,11 +584,11 @@
      "participant": "hu0878AF",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu094BE5",
@@ -615,11 +622,11 @@
      "participant": "hu27340D",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu297A5D",
@@ -639,11 +646,11 @@
      "participant": "hu30888B",
      "survey": "O+",
      "survey_category": "O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "disagrees",
+     "evidence": "read"
     },
     {
      "participant": "hu35389E",
@@ -689,21 +696,21 @@
      "participant": "hu4DB380",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu5268AD",
      "survey": "A-",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu5E164C",
@@ -742,21 +749,21 @@
      "participant": "hu715C3F",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu76380E",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu77CC58",
@@ -783,11 +790,11 @@
      "participant": "hu7ECB9C",
      "survey": "A-",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu816A0B",
@@ -800,21 +807,21 @@
      "participant": "hu8A71D6",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu9532BC",
      "survey": "A-",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "hu9F7183",
@@ -831,21 +838,21 @@
      "participant": "huA38896",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huA939D6",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huAF3C63",
@@ -873,11 +880,11 @@
      "participant": "huB4DBD7",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huB74692",
@@ -901,21 +908,21 @@
      "participant": "huC3C30D",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huCDD5EE",
      "survey": "AB+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huCE6228",
@@ -946,21 +953,21 @@
      "participant": "huE18D82",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huE5A9A3",
      "survey": "A+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huE9E777",
@@ -977,11 +984,11 @@
      "participant": "huF5F075",
      "survey": "B+",
      "survey_category": "non_O",
-     "genotype": "",
-     "report_text": "",
-     "result_category": null,
-     "outcome": "not_assessed",
-     "reason": "position not read: other_genotype"
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
     },
     {
      "participant": "huFE0257",
@@ -1911,21 +1918,20 @@
    "disagreeing": 0,
    "unknown": 28,
    "not_assessed": {
-    "chrx_het_share 0.258 is between the thresholds": 2,
+    "chrx_het_share 0.257 is between the thresholds": 3,
     "no survey answer": 12,
-    "chrx_het_share 0.337 is between the thresholds": 1,
-    "chrx_het_share 0.296 is between the thresholds": 1,
-    "chrx_het_share 0.279 is between the thresholds": 1,
-    "chrx_het_share 0.369 is between the thresholds": 1,
+    "chrx_het_share 0.336 is between the thresholds": 1,
+    "chrx_het_share 0.295 is between the thresholds": 1,
+    "chrx_het_share 0.278 is between the thresholds": 1,
+    "chrx_het_share 0.368 is between the thresholds": 1,
     "chrx_het_share 0.285 is between the thresholds": 1,
-    "chrx_het_share 0.275 is between the thresholds": 1,
-    "chrx_het_share 0.263 is between the thresholds": 1,
-    "chrx_het_share 0.259 is between the thresholds": 2,
-    "chrx_het_share 0.267 is between the thresholds": 1,
-    "the file names no assembly (the app read it as GRCh38 unchecked)": 1,
-    "chrx_het_share 0.274 is between the thresholds": 1,
+    "chrx_het_share 0.274 is between the thresholds": 2,
+    "chrx_het_share 0.262 is between the thresholds": 1,
+    "chrx_het_share 0.258 is between the thresholds": 1,
     "chrx_het_share 0.266 is between the thresholds": 1,
-    "chrx_het_share 0.256 is between the thresholds": 1
+    "the file names no assembly (the app read it as GRCh38 unchecked)": 1,
+    "chrx_het_share 0.265 is between the thresholds": 1,
+    "chrx_het_share 0.255 is between the thresholds": 1
    },
    "wilson_95": [
     0.7961,
@@ -1934,7 +1940,7 @@
    "disagreements": [],
    "title": "Sex from the share of heterozygous chrX calls against self-reported sex",
    "rule": "Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.",
-   "limits": "The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share.",
+   "limits": "The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share. The two thresholds were first committed after the first cohort (Harvard's 43) had been run, so they were not fixed blind to it and the band between them is not a prediction. On that cohort 15 of 31 people fall in the band and are not compared: 14 reported men at 0.256 to 0.369 and one reported woman at 0.258. Under any single cut at 0.26 or above that woman would be the one disagreement (and a cut that low would misread men up to 0.369). \"15 of 15\" is the agreement outside the band and nothing more.",
    "people_with_file": 43,
    "answered": 31,
    "asked": 31,
@@ -1964,11 +1970,11 @@
      "participant": "hu0878AF",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.258",
-     "report_text": "chrx_het_share = 0.258",
+     "genotype": "chrx_het_share 0.257",
+     "report_text": "chrx_het_share = 0.257",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.258 is between the thresholds"
+     "reason": "chrx_het_share 0.257 is between the thresholds"
     },
     {
      "participant": "hu094BE5",
@@ -1981,11 +1987,11 @@
      "participant": "hu15CCF3",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.337",
-     "report_text": "chrx_het_share = 0.337",
+     "genotype": "chrx_het_share 0.336",
+     "report_text": "chrx_het_share = 0.336",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.337 is between the thresholds"
+     "reason": "chrx_het_share 0.336 is between the thresholds"
     },
     {
      "participant": "hu1EE386",
@@ -1998,18 +2004,18 @@
      "participant": "hu27340D",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.296",
-     "report_text": "chrx_het_share = 0.296",
+     "genotype": "chrx_het_share 0.295",
+     "report_text": "chrx_het_share = 0.295",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.296 is between the thresholds"
+     "reason": "chrx_het_share 0.295 is between the thresholds"
     },
     {
      "participant": "hu297A5D",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.191",
-     "report_text": "chrx_het_share = 0.191",
+     "genotype": "chrx_het_share 0.190",
+     "report_text": "chrx_het_share = 0.190",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2018,11 +2024,11 @@
      "participant": "hu2FBC1E",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.279",
-     "report_text": "chrx_het_share = 0.279",
+     "genotype": "chrx_het_share 0.278",
+     "report_text": "chrx_het_share = 0.278",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.279 is between the thresholds"
+     "reason": "chrx_het_share 0.278 is between the thresholds"
     },
     {
      "participant": "hu30888B",
@@ -2042,8 +2048,8 @@
      "participant": "hu365511",
      "survey": "Female",
      "survey_category": "female",
-     "genotype": "chrx_het_share 0.669",
-     "report_text": "chrx_het_share = 0.669",
+     "genotype": "chrx_het_share 0.667",
+     "report_text": "chrx_het_share = 0.667",
      "result_category": "female",
      "outcome": "agrees",
      "evidence": "read"
@@ -2052,11 +2058,11 @@
      "participant": "hu474D66",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.369",
-     "report_text": "chrx_het_share = 0.369",
+     "genotype": "chrx_het_share 0.368",
+     "report_text": "chrx_het_share = 0.368",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.369 is between the thresholds"
+     "reason": "chrx_het_share 0.368 is between the thresholds"
     },
     {
      "participant": "hu4A9989",
@@ -2072,18 +2078,18 @@
      "participant": "hu4DB380",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.275",
-     "report_text": "chrx_het_share = 0.275",
+     "genotype": "chrx_het_share 0.274",
+     "report_text": "chrx_het_share = 0.274",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.275 is between the thresholds"
+     "reason": "chrx_het_share 0.274 is between the thresholds"
     },
     {
      "participant": "hu5268AD",
      "survey": "Female",
      "survey_category": "female",
-     "genotype": "chrx_het_share 0.659",
-     "report_text": "chrx_het_share = 0.659",
+     "genotype": "chrx_het_share 0.658",
+     "report_text": "chrx_het_share = 0.658",
      "result_category": "female",
      "outcome": "agrees",
      "evidence": "read"
@@ -2092,11 +2098,11 @@
      "participant": "hu5E164C",
      "survey": "Female",
      "survey_category": "female",
-     "genotype": "chrx_het_share 0.258",
-     "report_text": "chrx_het_share = 0.258",
+     "genotype": "chrx_het_share 0.257",
+     "report_text": "chrx_het_share = 0.257",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.258 is between the thresholds"
+     "reason": "chrx_het_share 0.257 is between the thresholds"
     },
     {
      "participant": "hu63165B",
@@ -2109,8 +2115,8 @@
      "participant": "hu694A23",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.179",
-     "report_text": "chrx_het_share = 0.179",
+     "genotype": "chrx_het_share 0.172",
+     "report_text": "chrx_het_share = 0.172",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2119,8 +2125,8 @@
      "participant": "hu715C3F",
      "survey": "Female",
      "survey_category": "female",
-     "genotype": "chrx_het_share 0.613",
-     "report_text": "chrx_het_share = 0.613",
+     "genotype": "chrx_het_share 0.623",
+     "report_text": "chrx_het_share = 0.623",
      "result_category": "female",
      "outcome": "agrees",
      "evidence": "read"
@@ -2129,11 +2135,11 @@
      "participant": "hu76380E",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.263",
-     "report_text": "chrx_het_share = 0.263",
+     "genotype": "chrx_het_share 0.262",
+     "report_text": "chrx_het_share = 0.262",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.263 is between the thresholds"
+     "reason": "chrx_het_share 0.262 is between the thresholds"
     },
     {
      "participant": "hu77CC58",
@@ -2153,18 +2159,18 @@
      "participant": "hu7ECB9C",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.259",
-     "report_text": "chrx_het_share = 0.259",
+     "genotype": "chrx_het_share 0.257",
+     "report_text": "chrx_het_share = 0.257",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.259 is between the thresholds"
+     "reason": "chrx_het_share 0.257 is between the thresholds"
     },
     {
      "participant": "hu816A0B",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.247",
-     "report_text": "chrx_het_share = 0.247",
+     "genotype": "chrx_het_share 0.246",
+     "report_text": "chrx_het_share = 0.246",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2173,8 +2179,8 @@
      "participant": "hu8A71D6",
      "survey": "Female",
      "survey_category": "female",
-     "genotype": "chrx_het_share 0.637",
-     "report_text": "chrx_het_share = 0.637",
+     "genotype": "chrx_het_share 0.636",
+     "report_text": "chrx_het_share = 0.636",
      "result_category": "female",
      "outcome": "agrees",
      "evidence": "read"
@@ -2183,8 +2189,8 @@
      "participant": "hu9532BC",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.199",
-     "report_text": "chrx_het_share = 0.199",
+     "genotype": "chrx_het_share 0.181",
+     "report_text": "chrx_het_share = 0.181",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2200,11 +2206,11 @@
      "participant": "huA38896",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.259",
-     "report_text": "chrx_het_share = 0.259",
+     "genotype": "chrx_het_share 0.258",
+     "report_text": "chrx_het_share = 0.258",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.259 is between the thresholds"
+     "reason": "chrx_het_share 0.258 is between the thresholds"
     },
     {
      "participant": "huA939D6",
@@ -2234,8 +2240,8 @@
      "participant": "huB4DBD7",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.169",
-     "report_text": "chrx_het_share = 0.169",
+     "genotype": "chrx_het_share 0.168",
+     "report_text": "chrx_het_share = 0.168",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2244,8 +2250,8 @@
      "participant": "huB74692",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.177",
-     "report_text": "chrx_het_share = 0.177",
+     "genotype": "chrx_het_share 0.160",
+     "report_text": "chrx_het_share = 0.160",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2254,8 +2260,8 @@
      "participant": "huC101E5",
      "survey": "Female",
      "survey_category": "female",
-     "genotype": "chrx_het_share 0.628",
-     "report_text": "chrx_het_share = 0.628",
+     "genotype": "chrx_het_share 0.627",
+     "report_text": "chrx_het_share = 0.627",
      "result_category": "female",
      "outcome": "agrees",
      "evidence": "read"
@@ -2264,18 +2270,18 @@
      "participant": "huC3C30D",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.267",
-     "report_text": "chrx_het_share = 0.267",
+     "genotype": "chrx_het_share 0.266",
+     "report_text": "chrx_het_share = 0.266",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.267 is between the thresholds"
+     "reason": "chrx_het_share 0.266 is between the thresholds"
     },
     {
      "participant": "huCDD5EE",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.207",
-     "report_text": "chrx_het_share = 0.207",
+     "genotype": "chrx_het_share 0.206",
+     "report_text": "chrx_het_share = 0.206",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2291,8 +2297,8 @@
      "participant": "huD4E03B",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.192",
-     "report_text": "chrx_het_share = 0.192",
+     "genotype": "chrx_het_share 0.191",
+     "report_text": "chrx_het_share = 0.191",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"
@@ -2325,28 +2331,28 @@
      "participant": "huE9E777",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.266",
-     "report_text": "chrx_het_share = 0.266",
+     "genotype": "chrx_het_share 0.265",
+     "report_text": "chrx_het_share = 0.265",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.266 is between the thresholds"
+     "reason": "chrx_het_share 0.265 is between the thresholds"
     },
     {
      "participant": "huF5F075",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.256",
-     "report_text": "chrx_het_share = 0.256",
+     "genotype": "chrx_het_share 0.255",
+     "report_text": "chrx_het_share = 0.255",
      "result_category": null,
      "outcome": "not_assessed",
-     "reason": "chrx_het_share 0.256 is between the thresholds"
+     "reason": "chrx_het_share 0.255 is between the thresholds"
     },
     {
      "participant": "huFE0257",
      "survey": "Male",
      "survey_category": "male",
-     "genotype": "chrx_het_share 0.168",
-     "report_text": "chrx_het_share = 0.168",
+     "genotype": "chrx_het_share 0.161",
+     "report_text": "chrx_het_share = 0.161",
      "result_category": "male",
      "outcome": "agrees",
      "evidence": "read"

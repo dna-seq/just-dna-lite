@@ -54,7 +54,7 @@ Limits: The module has no row for D294H (rs1805009), a fifth strong variant, so 
 
 Rule: Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.
 
-Limits: The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share.
+Limits: The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share. The two thresholds were first committed after the first cohort (Harvard's 43) had been run, so they were not fixed blind to it and the band between them is not a prediction. On that cohort 15 of 31 people fall in the band and are not compared: 14 reported men at 0.256 to 0.369 and one reported woman at 0.258. Under any single cut at 0.26 or above that woman would be the one disagreement (and a cut that low would misread men up to 0.369). "15 of 15" is the agreement outside the band and nothing more.
 
 ## Not asked in this cohort
 

@@ -107,8 +107,8 @@ def test_one_person_s_two_callers_are_one_genome_and_what_they_disagree_on_is_se
 @pytest.mark.parametrize("differing_share", [0.29, 0.36])
 def test_two_people_under_a_two_caller_header_are_refused(tmp_path: Path, differing_share: float) -> None:
     """A father's freeBayes file merged with a mother's VarScan2 file has the header of a Harvard genome. Measured
-    on real genomes, a parent and child state the same record and genotype at 71.5% of shared positions and two
-    unrelated people at 64%; one person's two callers at 93%. Before, the two were put together as one genome."""
+    on real genomes, a parent and child state the same record and genotype at 72% of shared positions and two
+    unrelated people at 63%; one person's two callers at 92 to 93%. Before, the two were put together as one genome."""
     vcf, _ = _two_columns(tmp_path / "pair.vcf", differing_share=differing_share, seed=11, names=("FATHER", "MOTHER"))
     with pytest.raises(SeveralPeopleError, match=r"FATHER, MOTHER.*same record and genotype in \d\d\.\d%.*--vcf-sample"):
         normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t")

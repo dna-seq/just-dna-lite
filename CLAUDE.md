@@ -1651,9 +1651,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   genotype column (`_genotype_columns`, read from the first record: 19 Harvard files name two samples and write one
   column) are one person's by layout; two filled columns are one person's only when they state the same record and
   genotype at `ONE_PERSON_MIN_CONCORDANCE` (0.85) of at least `ONE_PERSON_MIN_SHARED` (1000) shared positions, else
-  `SeveralPeopleError` with the measured share. Measured 2026-12-25: one person's two callers 0.931 to 0.932 (the five
-  Harvard files with both columns filled); a son and father 0.715, unrelated spouses 0.640 (Genome in a Bottle), two
-  unrelated Harvard participants 0.651. Three or more columns, and a pair named as tumour and normal (which would
+  `SeveralPeopleError` with the measured share. Measured 2026-12-25 through this code: one person's two callers
+  0.921 to 0.926 (the five Harvard files with both columns filled, 4.5 million shared positions each); two Genome in
+  a Bottle people merged under the same header, a son and father 0.723 and unrelated spouses 0.626 (chromosome 20). Three or more columns, and a pair named as tumour and normal (which would
   pass on agreement), are refused. **A position the two callers disagree on is set aside, never decided**
   (`_one_callset`, `_shared_positions`): another genotype (7% of shared positions in those files) or another
   spelling. Both callers' records go to the dropped records with FILTER `CallerConflict` and the position to the

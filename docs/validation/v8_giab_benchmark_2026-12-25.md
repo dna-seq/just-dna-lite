@@ -42,9 +42,9 @@ Not what the app does. A position the file has no record at (no call, and no cal
 
 | trait | participant | survey answer | genotype | read or inferred | the report's text |
 |---|---|---|---|---|---|
-| lactase_persistence | HG002 | 0 | G/G | inferred | Lactase: 0 A (58% tested intolerant) / You carry no copy of the A version (written T on the gene's own strand), the European variant that keeps the lactase enzyme working into adulthood. Most adults in the world, and people with this result, make less lactase after childhood. In 603 people tested in |
-| lactase_persistence | HG004 | 0 | G/G | inferred | Lactase: 0 A (58% tested intolerant) / You carry no copy of the A version (written T on the gene's own strand), the European variant that keeps the lactase enzyme working into adulthood. Most adults in the world, and people with this result, make less lactase after childhood. In 603 people tested in |
-| abo_o_blood_group | HG002 | B+ | T/T | inferred | Blood clots: 0 TC copies / At this spot in the ABO gene you carry two copies of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), an |
+| lactase_persistence | not written | 0 | G/G | inferred | Lactase: 0 A (58% tested intolerant) / You carry no copy of the A version (written T on the gene's own strand), the European variant that keeps the lactase enzyme working into adulthood. Most adults in the world, and people with this result, make less lactase after childhood. In 603 people tested in |
+| lactase_persistence | not written | 0 | G/G | inferred | Lactase: 0 A (58% tested intolerant) / You carry no copy of the A version (written T on the gene's own strand), the European variant that keeps the lactase enzyme working into adulthood. Most adults in the world, and people with this result, make less lactase after childhood. In 603 people tested in |
+| abo_o_blood_group | not written | B+ | T/T | inferred | Blood clots: 0 TC copies / At this spot in the ABO gene you carry two copies of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), an |
 
 ## What is compared
 
@@ -76,7 +76,7 @@ Limits: The module has no row for D294H (rs1805009), a fifth strong variant, so 
 
 Rule: Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.
 
-Limits: The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share.
+Limits: The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share. The two thresholds were first committed after the first cohort (Harvard's 43) had been run, so they were not fixed blind to it and the band between them is not a prediction. On that cohort 15 of 31 people fall in the band and are not compared: 14 reported men at 0.256 to 0.369 and one reported woman at 0.258. Under any single cut at 0.26 or above that woman would be the one disagreement (and a cut that low would misread men up to 0.369). "15 of 15" is the agreement outside the band and nothing more.
 
 ## Not testable with these modules
 

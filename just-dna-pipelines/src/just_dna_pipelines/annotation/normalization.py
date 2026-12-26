@@ -160,10 +160,11 @@ class EmptyCallsetError(ValueError):
 
 #: A file of two callers' columns is read as one person's only when the columns agree like one person's.
 #: Measured as the share of positions both columns hold where they state the same record and genotype
-#: (2026-12-25): the five Harvard Personal Genome Project files with both columns filled (freeBayes and
-#: VarScan2 on one person's reads) 0.931 to 0.932; a son and his father 0.715, two unrelated spouses 0.640
-#: (Genome in a Bottle), two unrelated Harvard participants 0.651. A parent and child, the closest pair that
-#: is not one person, sits 0.2 under one person; the floor is between them.
+#: (2026-12-25, through this code): the five Harvard Personal Genome Project files with both columns filled
+#: (freeBayes and VarScan2 on one person's reads) 0.921 to 0.926, over 4.45 to 4.62 million shared positions each;
+#: files made of two Genome in a Bottle people under the same header (chromosome 20), a son and his father 0.723
+#: over 66,031 positions, two unrelated spouses 0.626 over 54,440. A parent and child, the closest pair that is not
+#: one person, sits 0.2 under one person; the floor is between them.
 ONE_PERSON_MIN_CONCORDANCE = 0.85
 #: Fewer shared positions than this show nothing either way, and the file is refused.
 ONE_PERSON_MIN_SHARED = 1000

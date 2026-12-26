@@ -36,14 +36,12 @@
    ],
    "disagreements": [
     {
-     "participant": "HG002",
      "survey": "0",
      "genotype": "G/G",
      "evidence": "inferred",
      "report_text": "Lactase: 0 A (58% tested intolerant) | You carry no copy of the A version (written T on the gene's own strand), the European variant that keeps the lactase enzyme working into adulthood. Most adults in the world, and people with this result, make less lactase after childhood. In 603 people tested in Danish health care, 58 % of those with no copy tested lactose intolerant, so 42 % did not. If your ancestry is African, Arabian or Middle Eastern, another variant of this module may keep your lactase on instead. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance."
     },
     {
-     "participant": "HG004",
      "survey": "0",
      "genotype": "G/G",
      "evidence": "inferred",
@@ -92,7 +90,6 @@
    ],
    "disagreements": [
     {
-     "participant": "HG002",
      "survey": "B+",
      "genotype": "T/T",
      "evidence": "inferred",
@@ -231,7 +228,7 @@
    "disagreements": [],
    "title": "Sex from the share of heterozygous chrX calls against self-reported sex",
    "rule": "Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.",
-   "limits": "The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share.",
+   "limits": "The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share. The two thresholds were first committed after the first cohort (Harvard's 43) had been run, so they were not fixed blind to it and the band between them is not a prediction. On that cohort 15 of 31 people fall in the band and are not compared: 14 reported men at 0.256 to 0.369 and one reported woman at 0.258. Under any single cut at 0.26 or above that woman would be the one disagreement (and a cut that low would misread men up to 0.369). \"15 of 15\" is the agreement outside the band and nothing more.",
    "people_with_file": 6,
    "answered": 1,
    "asked": 1,
