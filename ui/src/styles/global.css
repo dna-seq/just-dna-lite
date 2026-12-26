@@ -869,6 +869,11 @@ body:has(.faq-page) { background: #f9fafb; }
 .species-icon .species-unknown { font-weight: 700; font-size: 0.85em; }
 .ui.label .species-icon { margin: -0.3em 0.45em -0.3em -0.3em; }
 .sample-select .species-icon { margin-right: 0.6rem; }
+/* What a module is for: its species' icon, then species and reference genome in words. */
+/* Shrinking the disc cut the icon in a narrow row. */
+.module-for .species-icon { flex: none; }
+.module-for { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: #55606b; white-space: nowrap; }
+.module-unfit { margin-top: 0.8rem; } .module-unfit summary { cursor: pointer; } .module-unfit li { margin: 0.3rem 0; }
 .species-field { display: flex; align-items: center; gap: 0.5rem; }
 .species-field input { flex: 1; min-width: 0; }
 

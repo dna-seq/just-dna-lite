@@ -233,6 +233,9 @@ def _stated(holder: Any, name: str) -> Optional[str]:
     module's species as its NCBI taxon id, 9615 for dog): read as text only, it was dropped and a dog module
     read as human on GRCh38, silently (the compiler team's trial, 2026-12-23). A bool is no number here."""
     value = holder.get(name) if isinstance(holder, Mapping) else getattr(holder, name, None)
+    if name == "species" and isinstance(value, Mapping):
+        # The store's card since registry 0.44: `{"species": 9606, "name": null, "source": "stated"}` (issue 65).
+        value = value.get("species")
     if isinstance(value, int) and not isinstance(value, bool):
         return str(value)
     return value.strip() if isinstance(value, str) and value.strip() else None
@@ -316,6 +319,10 @@ def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequir
     if isinstance(manifest, ModuleManifest) and (read := _format_requirement(manifest, config)) is not None:
         return read
     holders: list[tuple[RequirementSource, Any]] = []
+    card = manifest.get("species") if isinstance(manifest, Mapping) else None
+    if isinstance(card, Mapping) and _stated(manifest, "species") is None:
+        # The store looked and could not tell: unknown fits no sample, and is never read as human.
+        return ModuleRequirement(species=UNKNOWN_SPECIES, assembly=_stated_assembly(manifest) or "", source="unknown")
     if manifest is not None:
         # The manifest is one holder, its top level before its `identity`: a species stated under `identity`
         # takes the `genome_build` the top level states (where format 0.13 already puts it), never the species'

@@ -397,7 +397,7 @@ export function CohortView(props: ViewProps) {
         <Notice icon="exclamation circle" kind="negative"><p>The run did not start: {startError()}</p></Notice>
       </Show>
       <Show when={picking()}>
-        <ModulePicker sampleIds={canAnnotate()} user={props.user} who={samplesWord(canAnnotate().length)}
+        <ModulePicker genomes={canAnnotate().map(sampleOf).filter((s): s is SampleInfo => s !== undefined)} user={props.user} who={samplesWord(canAnnotate().length)}
                       onClose={() => setPicking(false)}
                       onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
       </Show>

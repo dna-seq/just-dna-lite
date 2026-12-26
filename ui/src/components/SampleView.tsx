@@ -279,7 +279,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
         <Notice icon="exclamation circle" kind="negative"><p>The normalization did not start: {readProblem()}</p></Notice>
       </Show>
       <Show when={picking()}>
-        <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
+        <ModulePicker genomes={[props.sample]} user={props.sample.user} who={sampleTitle(props.sample)}
                       onClose={() => setPicking(false)}
                       onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
       </Show>

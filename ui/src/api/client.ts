@@ -141,6 +141,9 @@ export interface ModuleSummary {
   version: string | null;
   /** Added on this machine from an upload (or the MCP), so it may be removed here; a store module is not. */
   trial_install?: boolean;
+  /** The species the module is for (an id of `GET /api/species`, empty when unknown) and the reference genome of its positions. */
+  species?: string;
+  assembly?: string;
 }
 
 /** One public genome of an example cohort, as it stands for the user (`examples.ExampleMember`). */
@@ -302,6 +305,8 @@ export interface StoreModule {
   last_updated?: string | null;
   license?: string | null;
   owner?: string | null;
+  species?: string;
+  assembly?: string;
 }
 
 export interface StorePage {
@@ -311,7 +316,7 @@ export interface StorePage {
   page: number;
   per_page: number;
   items: StoreModule[];
-  /** Modules of this page left out by the species filter. */
+  /** Modules of this page left out by the species or the reference genome chosen. */
   filtered_out?: number;
 }
 
@@ -321,11 +326,11 @@ export const listStores = (): Promise<ModuleStore[]> => get("/api/store/stores")
 export const STORE_GROUPS = [["", "All modules"], ["featured", "Featured"], ["curated", "Curated"], ["popular", "Popular"], ["new", "New"], ["test", "Test and sandbox"]] as const;
 export const STORE_SORTS = [["name", "Name"], ["downloads", "Most downloaded"], ["recent", "Recently updated"], ["popular", "Most popular"]] as const;
 
-export interface StoreChoice { group?: string; namespace?: string; sort?: string }
+export interface StoreChoice { assembly?: string; group?: string; namespace?: string; sort?: string }
 
 export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50, species: string | null = null, choice: StoreChoice = {}): Promise<StorePage> =>
   get(`/api/store/modules?${new URLSearchParams({
-    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.group ? { group: choice.group } : {}),
+    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.assembly ? { assembly: choice.assembly } : {}), ...(choice.group ? { group: choice.group } : {}),
     ...(choice.namespace ? { namespace: choice.namespace } : {}), ...(choice.sort ? { sort: choice.sort } : {}),
     q: query, page: String(page), per_page: String(perPage),
   })}`);

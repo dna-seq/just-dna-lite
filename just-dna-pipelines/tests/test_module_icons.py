@@ -13,6 +13,7 @@ from just_dna_pipelines import module_config
 from just_dna_pipelines.annotation import module_icons
 from just_dna_pipelines.annotation.report_logic import report_environment
 from just_dna_pipelines.module_config import DEFAULT_ICON, ModuleMetadata
+from just_dna_pipelines.species import SPECIES
 
 
 @pytest.fixture
@@ -74,3 +75,17 @@ def test_the_heading_macro_draws_it_as_decoration(unconfigured) -> None:
     macro = report_environment().get_template("longevity_report.html.j2").module.module_icon_svg
     html = macro(module_icons.module_icon("m", "brain", "#a333c8"))
     assert 'aria-hidden="true"' in html and 'data-icon="brain"' in html and macro(None).strip() == ""
+
+
+def test_every_known_species_has_an_icon_and_a_heading_states_species_and_reference_genome() -> None:
+    """Anton, 2026-12-26: "modules should have an icon of the species"."""
+    assert set(module_icons._species_drawings()) == {s.id for s in SPECIES}
+    macro = report_environment().get_template("longevity_report.html.j2").module.module_for
+    text = lambda html: re.sub(r"<[^>]+>", "", html).strip()
+    dog = macro(module_icons.made_for("canis_lupus_familiaris", "CanFam3.1"))
+    assert text(dog) == "Dog · CanFam3.1" and "#c27c2c" in dog and "<path" in dog
+    assert text(macro(module_icons.made_for("homo_sapiens", "GRCh38"))) == "Human · GRCh38"
+    # Unknown is said, never drawn as human; a module this machine no longer has states nothing.
+    unknown = macro(module_icons.made_for("", "XYZ1"))
+    assert text(unknown) == "Species not known · XYZ1" and "<svg" not in unknown
+    assert "<b>" not in macro(module_icons.made_for("<b>x</b>", "")) and macro(None).strip() == ""

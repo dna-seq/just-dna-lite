@@ -42,7 +42,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     scan_module_table,
 )
-from just_dna_pipelines.annotation.module_icons import manifest_icon, module_icon, module_logo, section_icons
+from just_dna_pipelines.annotation.module_icons import made_for, manifest_icon, module_icon, module_logo, section_icons
 from just_dna_pipelines.annotation.module_prs import (
     ancestry_people,
     chip_rows,
@@ -3834,6 +3834,7 @@ def build_phenotype_report_data(
                 "panel_name": f"{display_name} ({GENE_RESULTS_TITLE.lower()})" if with_variants else display_name,
                 "display_name": display_name,
                 "description": description,
+                "made_for": made_for(info.species, info.assembly) if info is not None else None,
                 "how_it_works": readme_section(local_module_dir(info), "How this works"),
                 "genes": genes,
                 "members": phenotype_members(genes),
@@ -4265,9 +4266,11 @@ def plain_module_title(report_title: str, title: str) -> str:
 
 
 def section_icon(module_name: str, info: Optional[ModuleInfo]) -> dict:
-    """What stands beside a module's heading and in its tab: its own ``logo``, else its icon (`module_icons`)."""
+    """What stands beside a module's heading and in its tab: its own ``logo``, else its icon (`module_icons`), and
+    under the heading the species and reference genome it is made for."""
     module_dir = local_module_dir(info)
-    return {**module_icon(module_name, *manifest_icon(module_dir)), "logo": module_logo(module_dir)}
+    return {**module_icon(module_name, *manifest_icon(module_dir)), "logo": module_logo(module_dir),
+            "made_for": made_for(info.species, info.assembly) if info is not None else None}
 
 
 def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, str]:

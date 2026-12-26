@@ -603,14 +603,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         page: Annotated[int, Query(ge=1)] = 1,
         per_page: Annotated[int, Query(ge=1, le=100)] = 50,
         species: Annotated[Optional[str], Query(description="Only modules for this species: an id from /api/species, or a name")] = None,
+        assembly: Annotated[Optional[str], Query(max_length=80, description="Only modules whose positions are on this reference assembly")] = None,
         group: Annotated[Optional[store_api.StoreGroup], Query(description="One of the store's listings; without it the store hides test namespaces")] = None,
         namespace: Annotated[Optional[str], Query(description="Only modules of this namespace")] = None,
         sort: Annotated[store_api.StoreSort, Query(description="The store's order")] = "name",
     ) -> store_api.StorePage:
         """A page of the store's modules, each with the version installed here (or null), whether it is a default,
-        and the species and assembly it is for. With ``species``, modules for another species are left out of the
-        page and counted in ``filtered_out``."""
-        return store_api.browse(store, q, page, per_page, species=_species_filter(species), group=group,
+        and the species and assembly it is for. ``species`` and ``assembly`` leave the other modules out."""
+        return store_api.browse(store, q, page, per_page, species=_species_filter(species), assembly=assembly or None, group=group,
                                 namespace=namespace, sort=sort)
 
     @app.post(

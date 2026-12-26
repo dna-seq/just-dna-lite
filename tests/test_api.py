@@ -2330,12 +2330,16 @@ class FakeRegistry:
         return None
 
     filters: list[tuple] = []
+    species_asked: list[int | None] = []
 
     def list_modules(self, *, q: str | None = None, group: str | None = None, namespace: str | None = None,
-                     sort: str = "name", page: int = 1, per_page: int = 20) -> dict:
+                     sort: str = "name", page: int = 1, per_page: int = 20, species: int | None = None) -> dict:
+        """*species* as the store answers it: only cards whose `species` object holds that taxon."""
+        FakeRegistry.species_asked.append(species)
         FakeRegistry.asked.append(("list", self.url, q, page, per_page))
         FakeRegistry.filters.append((group, namespace, sort))
-        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])]
+        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])
+                 and (species is None or not isinstance(c.get("species"), dict) or c["species"]["species"] == species)]
         return {"items": items, "total": len(items), "page": page, "per_page": per_page}
 
     def get_module(self, namespace: str, name: str) -> dict:
@@ -3622,6 +3626,36 @@ def test_the_store_states_each_module_s_species_and_filters_by_it(client: TestCl
     assert stated["whiskers"] == ("felis_catus", species_vocab.SPECIES_BY_ID["felis_catus"].assemblies[0], "config")
     dogs = client.get("/api/store/modules", params={"species": "dog"}).json()
     assert ([i["name"] for i in dogs["items"]], dogs["filtered_out"]) == (["coat"], 3)
+
+
+def test_the_store_s_card_states_its_species_as_an_object(client: TestClient, store_home: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """Registry 0.44 writes `{"species": 9615, ...}`; read as nothing, a dog module was listed as human (issue 65)."""
+    def card(name: str, taxon: int | None, build: str) -> dict:
+        return {"namespace": "vets", "name": name, "latest_version": "1.0.0", "genome_build": build,
+                "species": {"species": taxon, "name": None, "source": "stated" if taxon else "unknown"}}
+    cards = [card("person", 9606, "GRCh38"), card("coat", 9615, "ROS_Cfam_1.0"), card("old_coat", 9615, "CanFam3.1"),
+             card("riddle", None, "XYZ1")]
+    monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS", cards)
+    monkeypatch.setattr(FakeRegistry, "species_asked", [])
+
+    def names(**asked: str) -> list[str]:
+        page = client.get("/api/store/modules", params=asked).json()
+        assert page["total"] - page["filtered_out"] == len(page["items"])
+        return [i["name"] for i in page["items"]]
+    listed = {i["name"]: (i["species"], i["assembly"]) for i in client.get("/api/store/modules").json()["items"]}
+    assert listed == {"person": (HUMAN, "GRCh38"), "coat": (DOG, "ROS_Cfam_1.0"), "old_coat": (DOG, "CanFam3.1"),
+                      "riddle": (species_vocab.UNKNOWN_SPECIES, "XYZ1")}
+    assert names(species=HUMAN) == ["person"]
+    assert names(species=DOG) == ["coat", "old_coat"]
+    assert names(species=DOG, assembly="CanFam3.1") == ["old_coat"]
+    assert names(species=HUMAN, assembly="CanFam3.1") == []
+    # The store is asked for the species itself, so its total and pages hold; never for every species' page.
+    assert FakeRegistry.species_asked == [None, 9606, 9615, 9615, 9606]
+    # A species `modules.yaml` states is one the store cannot know: then nothing is asked of it.
+    monkeypatch.setitem(module_config.MODULES_CONFIG.module_metadata, module_store.local_key("vets", "riddle"),
+                        ModuleMetadata(species="cat"))
+    assert names(species=DOG) == ["coat", "old_coat"] and FakeRegistry.species_asked[-1] is None
 
 
 

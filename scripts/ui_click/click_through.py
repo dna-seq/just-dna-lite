@@ -982,10 +982,18 @@ def step_other_species(walk: Walk) -> str:
     walk.see(page.get_by_text("No module on this machine is for dog genomes."), "no module on this machine for a dog")
     choice = walk.see(page.get_by_label("Species the modules are for"), "the species choice of the Catalog")
     check(choice.input_value() == "canis_lupus_familiaris", "the address to choose the dog", choice.input_value())
+    genome = walk.see(page.get_by_label("Reference genome of the modules"), "the reference genome choice of the Catalog")
+    offered = genome.locator("option").all_inner_texts()
+    dog = next(s for s in walk.get("/api/species") if s["id"] == "canis_lupus_familiaris")
+    check(offered == ["every one", *dog["assemblies"]], "the dog's reference genomes offered", offered)
+    genome.select_option("CanFam3.1")
+    check("assembly=CanFam3.1" in page.url, "the address to follow the reference genome", page.url)
     choice.select_option("homo_sapiens")
-    walk.see(page.locator(".installed-list li").first, "this machine's modules for human")
-    check("species=homo_sapiens" in page.url, "the address to follow the choice", page.url)
-    return "a dog sample shows no scores tab and no New analysis, a human one both; the Catalog narrows by species"
+    walk.see(page.locator(".installed-list li .module-for", has_text="Human · GRCh38").first, "this machine's modules for human")
+    check("species=" not in page.url and "assembly=" not in page.url, "human, the default, to need no address", page.url)
+    page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
+    check(choice.input_value() == "homo_sapiens", "the Catalog to open on human", choice.input_value())
+    return "a dog sample shows no scores tab and no New analysis, a human one both; the Catalog opens on human and narrows by species and reference genome"
 
 
 def step_catalog(walk: Walk) -> str:
