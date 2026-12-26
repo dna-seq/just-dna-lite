@@ -3,39 +3,33 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
-## State, 01:30 CET, 2026-12-26 (Anton away, unattended)
+## State, 01:50 CET, 2026-12-26 (Anton away, unattended)
 
-**On main today:** module logos and icons, the score block, undecided genes (c92ab668, 951f0c70), larger tabs with
-larger logos (2f11e219, Anton 655118412: the bar is pinned only while it takes at most a quarter of the window).
+**On main:** module logos and icons, the score block, undecided genes, larger tabs with larger logos (2f11e219), and the
+review fixes that waited for format 0.14 (ea1a7d75, 77a00654: mirror letters, evidence letters said once, statin's
+unplaced *48 and *49, each prescriber text under its pair). The lead's freeze is over; format 0.14 is in (38ce022e).
+The app from main was clicked on real data and by `scripts/ui_click/run.py`, and said in *bumps* (655148087).
 
-**Branch `epilepsy-strand`** (pushed; worktree `score-block`, c63f8ecd, rebased on main): a mirror-letter row is matched
-by its study's letter, insertions and deletions are named by length, the evidence letters are explained once in a
-comparison, statin's unplaced *48 and *49 are said. It touches `report_logic.py`, which the lead holds until format 0.14
-is on main (the lead was landing it at 01:14, 655143240). Then: rebase, run the report tests (runs/final8/t9/part.sbatch,
-logs in t13), push to main, remove the worktrees `score-block`, `report-render`, `report-points`.
+**Worktree `main-click`** (detached at main, own `.venv` on format 0.14) is the environment for tests, page jobs and the
+app: `runs/mainclick/serve.sh` (port 3948, scratch installation `inst2` with Anton's and Livia's genomes, cohort
+c-f1cd1dee), `real.py sample|cohort|catalog`, `deep.py report|install`. Never lean on another seat's `.venv`: the lead
+removed `bump-014` after landing while my tests ran from it.
 
 **Next, in order**
-1. statin_response 0.3.5 for the module seat (655124554): job `title-statin035b`; copy the page and its manifest to
-   curation-seed-audits/cohort_pages_2100, look at it (runs/final8/pagelook.py), answer.
-2. Land `epilepsy-strand` after 0.14, as above.
-3. With 0.14 on main (the lead's word, 655058456): start the app from main, click samples, a cohort, a report and the
-   Catalog, and say in *bumps* what I saw.
-4. Statin's smaller template points (cohort_pages_1630/review_statin/VERDICT.md): F3 (gene pairs have no introduction or
-   heritability), F6 (build tokens in the notes for authors), F7 (which text belongs to which pair, raw "Indeterminate"),
-   F9 ("all 1 position", sideways scroll). Thrombophilia's: a carrier's bar is scaled to another table's largest effect.
-5. Ancestry: a tab per model with "About this model" (655034607, mockup 655037886), once `details` is served.
-6. The queue and progress fields on the score page (655033073); more than 200 score ids is a 400.
-7. Desk question 250 (a "By gene" tab) is open and still holds as written (read 26 December).
-8. A position is about 2,300 px tall on a phone; drug response's "Marks the version" column; the assistant question
+1. statin_response 0.3.5 redrawn on main (job `title-statin035c`; the first page is handed over, 655124554): copy it over
+   curation-seed-audits/cohort_pages_2100/statin-0.3.5.html and tell the module seat.
+2. Statin's smaller template points (cohort_pages_1630/review_statin/VERDICT.md): F3 (gene pairs have no introduction or
+   heritability), F6 (build tokens in the notes for authors), F7 (raw "Indeterminate" in a heading), F9 (sideways scroll). Thrombophilia's: a carrier's bar is scaled to another table's largest effect.
+3. Ancestry: a tab per model with "About this model" (655034607, mockup 655037886), once `details` is served.
+4. The queue and progress fields on the score page (655033073); more than 200 score ids is a 400.
+5. Desk question 250 (a "By gene" tab) is open and still holds as written (read 26 December).
+6. A position is about 2,300 px tall on a phone; drug response's "Marks the version" column; the assistant question
    does not say "partly inferred".
-9. Merged branches and worktrees of mine to remove: single-charts, ancestry-ring, family-tab, report-hold, ui-land,
-   report-icons. The `.venv` and `node_modules` of `cohort-ui` are used by the others, and two API servers I did not
-   start run from it.
+7. `cohort-ui` (branch ancestry-ring, landed as cecd4e20) stays: two API servers I did not start run from it.
 
 **Drawing a module's seven-person page:** `runs/title-pages/render3.sbatch MODULE VERSION USER NAMESPACE URL`, with
-`RENDER_TREE=<worktree>` for the code and `<module>.yaml` beside it. The stores serve format 0.14 since 26 December and
-refuse a 0.13 client, so render3 downloads with the environment of `bump-014` (`DL_PY`); render2 went on without a
-module when the download was refused. Never edit the tree a render or a test job runs from.
+`RENDER_TREE=<worktree>` for the code (default `main-click`) and `<module>.yaml` beside it. Never edit the tree a render
+or a test job runs from. Report tests: `runs/final8/t14/part.sbatch FILE i n` or `rest` (tree `ui-notes`).
 
 **Lessons**
 - An annotation sometimes ends in a bus error (exit 135) on a compute node and passes on the second try; cause not known.
