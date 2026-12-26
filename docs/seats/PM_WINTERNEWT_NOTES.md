@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 01:41
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 02:25
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -8,10 +8,12 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Conditions 1 to 9 are met** (2026-12-26): the adoption is on main
 (4dcb90f, 38ce022 green), both stores serve format 0.14.0 / registry 0.44.0 and their sweeps ended at 01:28 CET.
 
-- **Left: 10**, lead-winternewt's. The fresh first start passed (19 of 19, about 17 minutes). The installer trial on f71d24f
-  ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)): all three built, Windows and Apple Silicon tried, Intel still running at 02:25.
-  **f71d24f's own tests failed** on one stale test (`test_job_queue`, a new progress field), fixed in b7eccae. Asked of lead-winternewt: pin the
-  release to b7eccae once green, and run the installers there. Main gets large interface changes daily, so the candidate stays one named commit.
+- **Left: 10, its last part.** The fresh first start passed (19 of 19). The installer trial on f71d24f passed on Windows and both Macs
+  ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)); its start logs show 19, 19 and, on Intel, 12 modules (HTTP 502 from the store, the other 7 at the
+  second start: [#66](https://github.com/dna-seq/just-dna-lite/issues/66), for after the release).
+- **Asked of lead-winternewt (655158213):** cut from d860d4d if its tests are green (f71d24f's had one stale test), run `release.yml` once
+  more on it, and correct INSTALL.md's "1-3 minutes" (measured: 3.5 to 9, up to 17). This session watches d860d4d's tests.
+  Then file the desk question: publish or not, the Windows try, who has a Mac.
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
