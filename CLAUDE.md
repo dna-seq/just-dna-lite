@@ -726,7 +726,9 @@ does not call it.
   exports every key of the first `.env` it meets (a worktree read its parent checkout's whole `.env` into the test
   session, 2026-12-25). Its own internal calls still climb; that is upstream's.
 - **Provision caches with `uv run pipelines prepare-caches`** (`caches.prepare_caches` after our bounded
-  `load_env()`, plus the GIAB mask). The enricher's own commands are mounted whole as `pipelines enrich`
+  `load_env()`, plus the GIAB mask). With no `--lane` it takes every lane the enricher registers except
+  `cli.NOT_READ_HERE` (`gtex_eqtl`, about 900 MB, and `gwas_catalog`: nothing here reads them; format 0.14 row 17),
+  naming what it left out; `--lane NAME` still takes one. Tests: `tests/test_prepare_caches_lanes.py`. The enricher's own commands are mounted whole as `pipelines enrich`
   (`enrich cache status`, `enrich cache pull --only ensembl`); run them through `pipelines`, not the bare
   `just-dna-enricher` script, so `.env` is ours.
 - `pipelines enrich` imports `just_dna_enricher.cli` directly. The guarded import and its stub

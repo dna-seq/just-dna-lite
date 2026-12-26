@@ -669,6 +669,10 @@ def start_next(
         raise typer.Exit(exit_code)
 
 
+# Enricher lanes no code here reads: a bare `prepare-caches` leaves them out (format 0.14 row 17).
+NOT_READ_HERE: tuple[str, ...] = ("gtex_eqtl", "gwas_catalog")
+
+
 @app.command("prepare-caches")
 def prepare_caches_cmd(
     use: str = typer.Option(
@@ -679,7 +683,8 @@ def prepare_caches_cmd(
     lane: Optional[list[str]] = typer.Option(
         None,
         "--lane", "-l",
-        help="Only these lanes (repeatable). Default: every lane the enricher registers.",
+        help="Only these lanes (repeatable). Default: every lane the enricher registers but those nothing here "
+        "reads (NOT_READ_HERE, named in the output); name one with --lane to take it anyway.",
     ),
 ) -> None:
     """
@@ -716,7 +721,15 @@ def prepare_caches_cmd(
             raise typer.Exit(2)
         selected = [by_name[name] for name in lane]
     else:
-        selected = None
+        # Format 0.14 row 17: the enricher registered lanes nothing in this app reads, gtex_eqtl about 900 MB
+        # (RM555) and gwas_catalog (RM607); a bare prepare-caches downloaded them on every deploy.
+        selected = [cache_lane for name, cache_lane in by_name.items() if name not in NOT_READ_HERE]
+        left_out = sorted(set(by_name) & set(NOT_READ_HERE))
+        if left_out:
+            typer.echo(
+                f"Left out, nothing here reads them: {', '.join(left_out)} "
+                f"(take one with --lane NAME; gtex_eqtl is about 900 MB)."
+            )
 
     outcomes = prepare_caches(selected, declared_use=use)
 
