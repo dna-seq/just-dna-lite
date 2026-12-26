@@ -13,6 +13,7 @@ from just_dna_lite.dagster_sqlite import DagsterDatabaseKeepalive
 from just_dna_lite.frontend_runtime import node_too_old_for_dev_server
 from just_dna_lite.inotify import CHECKED_ENV as INOTIFY_CHECKED_ENV, inotify_budget, inotify_preflight
 from just_dna_lite.process import (
+    create_dagster_storage_first,
     install_default_modules_first,
     detached_popen_kwargs,
     dg_dev_argv,
@@ -233,6 +234,8 @@ def serve() -> None:
     _setup()
     # The default modules a new user gets, from the module store (RM21), in a child so nothing here loads Polars.
     install_default_modules_first()
+    # Before Dagster, the web UI and the compute pool open Dagster's home: together they left it two heads (#67).
+    create_dagster_storage_first()
 
     web_dir = Path(".web")
     if web_dir.exists():
