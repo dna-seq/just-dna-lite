@@ -15,6 +15,7 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
   proposal. Its trial: Macs passed, Windows stopped at the first start on the database race [#67](https://github.com/dna-seq/just-dna-lite/issues/67), now condition 11.
   lead-winternewt found the cause and builds the fix (main and the release branch); asked on the issue for a repeated-start test and a
   line for people already stuck. Then the installers again, then the desk question: publish or not, the Windows try, who has a Mac.
+- **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
 - For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (branch `fix/66`), #65, the night's interface work.
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
