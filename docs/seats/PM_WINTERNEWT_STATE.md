@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2026-12-26, 00:03 CET)
+**just-dna-lite: where it stands** (updated 2026-12-26, 01:41 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. The version people can download is 0.3.26, from October. The next one, 0.3.27, is being finished and is not published yet.
 
@@ -11,8 +11,8 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ⚠️ **A file on the older human build (GRCh37) that does not say so gets a wrong report**: in a trial on three simulated genomes, about 47 false rows each, nearly all disease-causing variants the person does not have, and 99 % of the true results missing. The report on any file that does not name its build now opens on a red warning (on `main`). A small table can tell the builds apart ([measured](https://github.com/dna-seq/just-dna-lite/blob/main/docs/probes/BUILD_FROM_DATA.md)); the lead on the other side builds it in [after the format move](https://github.com/dna-seq/just-dna-lite/issues/57).
 
 **Next**
-1. ✅ Both module stores moved to format 0.14 at about midnight on 26 December, three hours early. Their modules are still being rebuilt, production's for over an hour.
-2. ⏳ The app moves to format 0.14, which it can do now: the lead on the other side. The code is written and has been read by a second lead.
-3. ⏳ A fresh install tried against the moved stores, and the installers built and tried again: lead-winternewt, after 2.
+1. ✅ Both module stores moved to format 0.14 just after midnight on 26 December and have rebuilt every module.
+2. ✅ The app is on format 0.14 (on `main` since 01:26 CET, all tests green).
+3. ⏳ A fresh install tried against the moved stores, and the installers built and tried again: lead-winternewt, next.
 4. ⏳ Publish 0.3.27 or not: an owner, asked once 1 to 3 are done.
 5. ⏳ The other plan items: rough dates from 26 December to 8 January, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).

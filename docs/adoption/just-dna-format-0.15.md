@@ -32,3 +32,7 @@ modules, 97 distinct artifacts, all on format 0.13 or older.
 2 to 4 in one change when the stores move; row 6 with #60. Rows 7 and 9 are other builders' work and hold nothing here.
 
 The scan, its scripts and the made-up module are kept with this seat's surveys (private), folder `format-0.15-2026-12-25`.
+
+Preview probe, `correspondence-winternewt`'s (2026-12-26, on 11806eca over `bump/format-0.14` 7611a7e7): no upstream fault. Pipelines
+2151 passed, 3 failed, all three row 3's test. Root 1151 passed, 7 failed: five from the test environment, two timeouts while the
+data disk was stuck, not run again yet.

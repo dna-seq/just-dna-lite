@@ -15,6 +15,8 @@ install then gets no default modules at all. So:
 - **9. The adoption's rows needed on the day are closed**: format ledger 1 to 4 and 11, registry ledger 1, 2 and 4.
 - **10. Tried against the real stores after they move**: a fresh first start installs all 19 default modules, and the
   installers are built and tried again on that commit.
+- **State, 2026-12-26:** 1 to 9 are met. The adoption is on main (4dcb90f, green at 38ce022), both stores serve 0.14 and have
+  rebuilt every module. **Left: 10**, the fresh first start and the installers on a 0.14 commit.
 - The release notes' *Why update* then names format 0.14.
 - **Not taken: publishing on 0.13 tonight and again tomorrow.** Whoever downloads the first gets an app that loses the store
   overnight, which is the fault this release exists to fix.
