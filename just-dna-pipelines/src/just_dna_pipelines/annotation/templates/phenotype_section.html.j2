@@ -412,6 +412,7 @@
     modules"). Only on a tabbed page: on one long page the blocks stay here. The blocks move, never copied, so every
     id stays one. -#}
 {% set home_tabs = {} %}
+{% set stated_for = [] %}
 {% if multi_section %}
     {% if longevity %}{% set _ = home_tabs.update({"longevitymap": module_display_names.get("longevitymap", "Longevity Variants")}) %}{% endif %}
     {% for m in other_modules or [] %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
@@ -424,7 +425,8 @@
         <h3>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
         {% endif %}
-        {{ module_for(mod) }}
+        {#- Once per module: its own tab's heading says it, and in a comparison the first person's block. -#}
+        {% if not home_tabs.get(mod.module_name) and mod.module_name not in stated_for %}{% set _ = stated_for.append(mod.module_name) %}{{ module_for(mod) }}{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
 
         {% if mod.genes|length > 1 %}
