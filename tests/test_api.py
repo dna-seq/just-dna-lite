@@ -2379,6 +2379,25 @@ def store_home(home: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return modules
 
 
+def test_the_app_names_its_default_modules_that_are_not_installed(client: TestClient, store_home: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """Issue 66: a start during a store outage installed 12 of 19, and nothing in the interface said so."""
+    defaults = [module_store.parse_default(e) for e in MODULES_CONFIG.default_modules]
+
+    def missing() -> list[tuple[str, str]]:
+        return [(m["namespace"], m["name"]) for m in client.get("/api/store/missing-defaults").json()]
+    assert missing() == [(ns, name) for ns, name, _ in defaults]
+    (ns, name, _), (other_ns, other, _) = defaults[:2]
+    monkeypatch.setitem(sys.modules[__name__].__dict__, "STORE_CARDS",
+                        [{"namespace": ns, "name": name, "latest_version": "9.9.9"}])
+    assert client.post(f"/api/store/modules/{ns}/{name}/install", json={}).status_code == 201
+    module_store.decline_default(other_ns, other, store_home)     # removed by the user: not missed
+    assert missing() == [(n, m) for n, m, _ in defaults[2:]]
+    assert all(m["title"] for m in client.get("/api/store/missing-defaults").json())
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+    assert client.get("/api/store/missing-defaults").json() == []
+
+
 def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_defaults(
         client: TestClient, store_home: Path) -> None:
     stores = client.get("/api/store/stores").json()

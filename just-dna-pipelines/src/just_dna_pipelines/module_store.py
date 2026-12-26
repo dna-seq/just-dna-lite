@@ -96,6 +96,16 @@ def decline_default(namespace: str, name: str, modules_dir: Optional[Path] = Non
         _ledger_path(target).write_text(json.dumps(ledger, indent=1), encoding="utf-8")
 
 
+def missing_defaults(modules_dir: Optional[Path] = None) -> list[tuple[str, str, Optional[str]]]:
+    """The default modules (namespace, name, pinned version) neither installed nor removed by the user: what a start
+    could not install, the store being out of reach (issue 66)."""
+    target = modules_dir or CUSTOM_MODULES_DIR
+    declined = set(_read_ledger(target)["declined"])
+    parts = [parse_default(entry) for entry in MODULES_CONFIG.default_modules]
+    return [(ns, name, pin) for ns, name, pin in parts
+            if f"{ns}/{name}" not in declined and not (target / local_key(ns, name) / "manifest.json").exists()]
+
+
 def _latest_version(client: RegistryClient, namespace: str, name: str) -> str:
     module = client.get_module(namespace, name)
     version = module.get("latest_version")

@@ -402,7 +402,11 @@ const storeModulePath = (m: { namespace: string; name: string }): string =>
   `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
 
 /** Install a store module here (its latest version unless one is named). */
-export const installStoreModule = (m: StoreModule, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
+/** A default module this installation should have and does not: its start could not reach the store. */
+export interface MissingDefault { namespace: string; name: string; title: string; version: string | null }
+export const listMissingDefaults = (): Promise<MissingDefault[]> => get("/api/store/missing-defaults");
+
+export const installStoreModule = (m: { namespace: string; name: string }, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
   request(`${storeModulePath(m)}/install`, { method: "POST", body: { ...(version ? { version } : {}), ...(store ? { store } : {}) } });
 
 /** Remove a store module from this machine; a default one is recorded so it is not installed again. */

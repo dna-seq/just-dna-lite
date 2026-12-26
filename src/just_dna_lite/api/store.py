@@ -30,7 +30,7 @@ from just_dna_pipelines.module_config import (
     get_registry_stores,
 )
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
-from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, parse_default
+from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, missing_defaults, parse_default
 from just_dna_pipelines.runtime import environ_guard
 from just_dna_pipelines.species import RequirementSource, module_requirement, our_assembly, resolve_species
 from webui.registry_errors import describe_contract_mismatch
@@ -122,6 +122,22 @@ def resolve_store(key: Optional[str]) -> RegistryStore:
 
 def _token(store: RegistryStore) -> Optional[str]:
     return os.environ.get(store.token_env) or None if store.token_env else None
+
+
+class MissingDefault(BaseModel):
+    """A default module this installation should have and does not (its start could not install it)."""
+
+    namespace: str
+    name: str
+    title: str
+    version: Optional[str] = Field(description="The version the configuration pins, else null: the latest")
+
+
+def missing() -> list[MissingDefault]:
+    meta = module_config.MODULES_CONFIG.module_metadata
+    return [MissingDefault(namespace=ns, name=name, version=pin,
+                           title=getattr(meta.get(local_key(ns, name)), "title", None) or name.replace("_", " ").capitalize())
+            for ns, name, pin in missing_defaults(CUSTOM_MODULES_DIR)]
 
 
 def default_ids() -> set[str]:

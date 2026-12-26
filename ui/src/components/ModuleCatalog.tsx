@@ -1,4 +1,5 @@
 import { batch, createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
+import { MissingModules } from "./MissingModules";
 import { OwnModule } from "./OwnModule";
 import { StorePublish } from "./StorePublish";
 import { ModuleFor, SpeciesIcon } from "./SpeciesIcon";
@@ -250,6 +251,7 @@ export default function ModuleCatalog() {
         </Switch>
       </aside>
       <div class="main-area">
+        <MissingModules onInstalled={() => { void refetch(); void refetchInstalled("disk"); }} />
         <section class="view">
           <div class="banner">
             <i class="book icon" aria-hidden="true" />

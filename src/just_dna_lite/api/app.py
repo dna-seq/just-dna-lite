@@ -613,6 +613,13 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         return store_api.browse(store, q, page, per_page, species=_species_filter(species), assembly=assembly or None, group=group,
                                 namespace=namespace, sort=sort)
 
+    @app.get("/api/store/missing-defaults", tags=["store"], operation_id="listMissingDefaultModules")
+    def list_missing_defaults() -> list[store_api.MissingDefault]:
+        """The default modules that are neither installed nor removed by the user: a start while the store was out of
+        reach leaves some out, and a report made then looks complete. Read from disk, never from the store. Empty in a
+        public demo, whose visitors can install nothing."""
+        return [] if is_immutable_mode() else store_api.missing()
+
     @app.post(
         "/api/store/modules/{namespace}/{name}/install",
         tags=["store"],

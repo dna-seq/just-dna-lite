@@ -1009,3 +1009,6 @@ body:has(.faq-page) { background: #f9fafb; }
   .activity { width: 100%; }
   .activity-panel { left: 0; right: auto; }
 }
+
+/* The notice that some of the app's standard modules are not installed. */
+.missing-modules { margin-bottom: 1rem; }
