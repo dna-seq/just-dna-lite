@@ -4,27 +4,26 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 13:35 CET)
+## Now (2026-12-26, 14:55 CET; Anton away)
 
-- **Landed at 12:10 CET** (a338271c): species and reference genome filters and icons (#65, closed), the notice for missing
-  default modules (#66 part 2; part 3, the installer trial's count, is open), the scroll hint, build codes out of the
-  results, the rounded inverse, and a unit that says the study "does not say" whether it is per copy (gut 0.3.10).
-- **Landed at 13:00 CET** (52c12515): a gene pair's section is introduced above its gene (`gene_pair_sections`, from the
-  pair table's `category`), heritability that does not apply is said in words, and *How it was measured* compares two
-  versions, never carriers with non-carriers, where the study is silent on the dose. Statin's F3 and F7 are done.
-- **Landed at 13:30 CET** (a7e92942): a bar is scaled to its own table (`_effect_scale_key` holds the category); in a
-  comparison a gene pair's section stands above everyone's results and each "result in full" link reaches its own gene
-  (`_pair_anchor`); a study silent on the dose names no comparison group (the model reviewer's sentence).
-- **Checks to reuse:** `runs/mainclick/look.py statin|gut|thr` clicks those pages in a browser; `runs/title-pages/
-  intro.sbatch` redraws a comparison from annotations already made, with another worktree's code.
-- **Next, small:** "What stands out" in gut gives 2.07 times the odds of alcohol-related cirrhosis without saying it is
-  about heavy drinkers (VERDICT_gut_liver_teeth_0.3.10.md, no. 11).
-- **Waits for Anton's word, never lands without it:** branch `key-finding` (worktree `missing-defaults`), a violet edge
-  and "Key finding" label for rows a module flags `key_finding` (picture 655192239). Tested and rebased on main locally;
-  origin's copy is the older base, since a force push is not in the grant. No module carries the flag until then.
+- **Gene activity (RM19, GTEx v8)**: branch `expression-effect`, worktree `expression`. Two readers reviewed the rendered report
+  and the scientific one cleared it at 6b406652 (199 of 201 rows recomputed equal, the other two true). Before landing: the
+  test jobs of `runs/final8/t14/sp19.ids`; the redrawn clotting page (`runs/title-pages/look-thr-activity.log`), its
+  source link clicked with `runs/mainclick/src.py`; one sentence to correct (state `several`: the study may well name the
+  reference version, so say only that GTEx tested more than one other version). Then push and post it with a picture.
+- **On main today:** "What stands out" names the group a figure is about (b50ca29f); the sentences every assistant question
+  repeats are stored once a page (d2462db8). Posted with a picture (655267391).
+- **Cohort pages:** the six asked for are all handed over (cognition 3.0.5, Big Five 3.2.17, bones 0.1.7, gut 0.3.11, eyes
+  0.3.6, blood fats 3.0.14), drawn from d2462db8, none clicked by me; the model reviewer rechecks them.
 - **Module pages:** `runs/title-pages/`: rows in `batch2.tsv`, `render3.sbatch`, then `handover.sh` copies a page to the
-  curation hand-over folder only if the digest is the asked one and check-report has no failure. All eleven of the night
-  are delivered; a new gut build and cognition 3.0.5 come next. Each delivery mentions the module seat and the model reviewer.
+  curation hand-over folder only if the digest is the asked one and check-report has no failure.
+- **Checks to reuse:** `runs/mainclick/ask2.py PAGE RSID PNG` opens a row and clicks an assistant link; tables exist only once
+  scrolled into view, and a short table has no search box. `runs/title-pages/intro.sbatch` and `look-*.sbatch` redraw a
+  comparison from annotations already made, with another worktree's code.
+- **DuckDB:** join a registered table; spelling positions out in an IN list took 27 s where the join took 0.6.
+- **Waits for Anton's word, never lands without it:** branch `key-finding` (worktree `missing-defaults`), a violet edge and
+  "Key finding" label for rows a module flags `key_finding`: [desk question 266](https://github.com/longevity-genie/desk/issues/266),
+  whose default leaves it off.
 - A comparison packs its detail rows until opened: read a page in a browser, never by searching its HTML.
 - The kit pin (v0.8.9) was not moved: `move-to-tag.py --take` rewrites the clone's settings, which needs Anton's word.
 
@@ -41,10 +40,6 @@ c-f1cd1dee), `real.py sample|cohort|catalog`, `deep.py report|install`. Never le
 removed `bump-014` after landing while my tests ran from it.
 
 **Next, in order**
-1. statin_response 0.3.5 redrawn on main (job `title-statin035c`; the first page is handed over, 655124554): copy it over
-   curation-seed-audits/cohort_pages_2100/statin-0.3.5.html and tell the module seat.
-2. Statin's smaller template points (cohort_pages_1630/review_statin/VERDICT.md): F3 (gene pairs have no introduction or
-   heritability), F6 (build tokens in the notes for authors), F7 (raw "Indeterminate" in a heading), F9 (sideways scroll). Thrombophilia's: a carrier's bar is scaled to another table's largest effect.
 3. Ancestry: a tab per model with "About this model" (655034607, mockup 655037886), once `details` is served.
 4. The queue and progress fields on the score page (655033073); more than 200 score ids is a 400.
 5. Desk question 250 (a "By gene" tab) is open and still holds as written (read 26 December).
@@ -93,7 +88,7 @@ or a test job runs from. Report tests: `runs/final8/t14/part.sbatch FILE i n` or
   per position, a column group per person, each person's details side by side; picture sent to Anton under 653510094
   (653518479), his population note answered (653518525). The expanded row was checked by tests only, not viewed
   (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Step 3 landed (4164957, 7cadc3a): the cohort panel in the new UI, built by a subagent, reviewed and viewed by me; picture posted (653601056). Layout A (cohort above, samples by folder) landed c12955e on Anton's pick (653604196). RM20 left: UI labels, a live demo comparison (needs a visitor identity).
-- **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
+- **RM14** (the report as its owner reads it) and **RM19** (variant biology and gene activity; see Now).
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are `tests/test_api.py`.
 
 ## Small items to file or fix (unattended)

@@ -176,7 +176,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 **State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
-**Landing (report-ui-builder, as of 2026-12-25; rough):** most items are on main. Left: the introduction each assistant question repeats (item 10), by 31 December. **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 228](https://github.com/longevity-genie/desk/issues/228).
+**Landing (report-ui-builder, as of 2026-12-25; rough):** every item we can build is on main; the last, the sentences each assistant question repeats, landed 2026-12-26 (d2462db8). **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 228](https://github.com/longevity-genie/desk/issues/228).
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
@@ -280,10 +280,10 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
 
-**State:** parked, until just-dna-compiler S199 ends (a GTEx v8 lane in the enricher, for the expression half; the Ensembl half landed 2026-12-14) ·
+**State:** the expression half is built and reviewed on branch `expression-effect` (2026-12-26); the Ensembl half landed 2026-12-14 ·
 **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
-**Landing (report-ui-builder, as of 2026-12-25):** the predicted kind of variant is on main. **Blocked:** the expression effect needs the enricher's GTEx lane (just-dna-compiler S199); report-ui-builder checks it at each new format release, next at 0.14 on 26 December, and builds within two days of its release.
+**Landing (report-ui-builder, as of 2026-12-26):** the predicted kind of variant is on main. Gene activity as GTEx v8 measured it (`annotation/variant_expression.py`) lands once its last test run and redrawn page are clean. It shows only on a machine that fetched the data (`pipelines prepare-caches --lane gtex_eqtl`, about 900 MB).
 
 Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
 Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
