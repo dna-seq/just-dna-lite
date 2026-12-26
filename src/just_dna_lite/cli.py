@@ -678,8 +678,9 @@ def start_next(
         raise typer.Exit(exit_code)
 
 
-# Enricher lanes no code here reads: a bare `prepare-caches` leaves them out (format 0.14 row 17).
-NOT_READ_HERE: tuple[str, ...] = ("gtex_eqtl", "gwas_catalog")
+# Enricher lanes a bare `prepare-caches` leaves out (format 0.14 row 17): nothing here reads `gwas_catalog`; the report
+# reads `gtex_eqtl` where it is present (`variant_expression`), but it is 900 MB and its commercial use is unknown.
+LEFT_OUT_LANES: tuple[str, ...] = ("gtex_eqtl", "gwas_catalog")
 
 
 @app.command("prepare-caches")
@@ -692,8 +693,8 @@ def prepare_caches_cmd(
     lane: Optional[list[str]] = typer.Option(
         None,
         "--lane", "-l",
-        help="Only these lanes (repeatable). Default: every lane the enricher registers but those nothing here "
-        "reads (NOT_READ_HERE, named in the output); name one with --lane to take it anyway.",
+        help="Only these lanes (repeatable). Default: every lane the enricher registers but the "
+        "optional ones (LEFT_OUT_LANES, named in the output); name one with --lane to take it.",
     ),
 ) -> None:
     """
@@ -730,14 +731,12 @@ def prepare_caches_cmd(
             raise typer.Exit(2)
         selected = [by_name[name] for name in lane]
     else:
-        # Format 0.14 row 17: the enricher registered lanes nothing in this app reads, gtex_eqtl about 900 MB
-        # (RM555) and gwas_catalog (RM607); a bare prepare-caches downloaded them on every deploy.
-        selected = [cache_lane for name, cache_lane in by_name.items() if name not in NOT_READ_HERE]
-        left_out = sorted(set(by_name) & set(NOT_READ_HERE))
+        selected = [cache_lane for name, cache_lane in by_name.items() if name not in LEFT_OUT_LANES]
+        left_out = sorted(set(by_name) & set(LEFT_OUT_LANES))
         if left_out:
             typer.echo(
-                f"Left out, nothing here reads them: {', '.join(left_out)} "
-                f"(take one with --lane NAME; gtex_eqtl is about 900 MB)."
+                f"Left out: {', '.join(left_out)} (take one with --lane NAME). gtex_eqtl, about 900 MB, adds to each "
+                "report result whether a nearby gene's activity goes with it; its commercial use is unknown."
             )
 
     outcomes = prepare_caches(selected, declared_use=use)

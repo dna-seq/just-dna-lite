@@ -941,6 +941,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "longevity": None, "coverage_notes": coverage, "prs_traits": [], "prs_compare": prs,
                "pgx_compare": pgx_compare,
                "has_score_charts": any(r.get("chart") for m in other for r in m.get("pgs_compare") or []),
+               "expression_shown": any(c.get("expression_shown") for c in ctxs),
                "combined_compare": combined,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),

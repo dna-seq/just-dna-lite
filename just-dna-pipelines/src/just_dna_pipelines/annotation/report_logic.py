@@ -67,6 +67,7 @@ from just_dna_pipelines.annotation.restoration import (
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
+from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_variant_expression
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
@@ -4262,6 +4263,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         autoescape=True,
     )
     env.globals["section_icons"] = section_icons()
+    env.globals["gtex_notice"] = GTEX_NOTICE
     env.globals["shared_question_parts"] = shared_question_parts()
     env.filters["with_shared_parts"] = with_shared_parts
     env.globals["gene_results_title"] = GENE_RESULTS_TITLE
@@ -5854,6 +5856,7 @@ def build_report_context(
         off = other_species.get("notes", {})
         ancestry_record = None if "ancestry" in off else sample_ancestry(modules_dir.parent)
         superpopulation = usable_superpopulation(ancestry_record)
+        expression_rows = 0
         for section in ([longevity_data] if longevity_data else []) + other_modules_data:
             rows = section["variants"] if "variants" in section else [
                 v for c in section["categories"].values() for v in c["variants"]]
@@ -5868,6 +5871,8 @@ def build_report_context(
             # What kind of variant each row is, from the local Ensembl snapshot (RM19; Anton, 2026-12-14).
             if "ensembl" not in off:
                 apply_variant_biology(rows)
+                # Whether a nearby gene's activity goes with it, as GTEx measured (RM19).
+                expression_rows += apply_variant_expression(rows)
             # The polygenic scores the module declares, scored for this sample (RM16; Anton, 2026-12-16).
             section["pgs_scores"] = [] if "prs" in off else module_pgs_scores(
                 modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
@@ -5949,6 +5954,8 @@ def build_report_context(
             # Empty unless the sample's file is a genotyping-chip export: then nothing is inferred, and the
             # report says what a chip reads and what it does not.
             chip_file=chip_file_notes(modules_dir.parent),
+            # Some row says what GTEx measured: its terms ask for a notice, in *How to read this report*.
+            expression_shown=expression_rows > 0,
             # The run's species as its manifest states it (None when unstated), for a comparison's ancestry view.
             run_species=manifest.species if manifest else None,
             # The ancestry models' stored answers, as the new UI's Ancestry tab shows them (Anton, 2026-12-24).

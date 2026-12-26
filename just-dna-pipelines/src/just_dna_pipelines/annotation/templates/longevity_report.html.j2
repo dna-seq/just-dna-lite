@@ -2531,6 +2531,7 @@ window.addEventListener("scroll", function() {
             {% set gene_ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none) | ensembl_gene_url %}
             {# Only where some link exists: a report about another species builds none, and the row was an empty cell. #}{% if gene_ens or (v.gene | hgnc_url) or (v.rsid | dbsnp_url) %}<tr><th>Look it up</th><td class="lookup-links">{% if v.gene %}{% if gene_ens %}<a href="{{ gene_ens }}" target="_blank" rel="noopener">{{ v.gene }} gene at Ensembl</a>{% endif %}{% if v.gene | hgnc_url %}{% if gene_ens %} · {% endif %}<a href="{{ v.gene | hgnc_url }}" target="_blank" rel="noopener">{{ v.gene }} at HGNC</a>{% endif %}{% endif %}{% if v.rsid | dbsnp_url %}{% if v.gene and (gene_ens or v.gene | hgnc_url) %} · {% endif %}<a href="{{ v.rsid | dbsnp_url }}" target="_blank" rel="noopener">{{ v.rsid }} at dbSNP</a>{% if v.rsid | ensembl_variant_url %} · <a href="{{ v.rsid | ensembl_variant_url }}" target="_blank" rel="noopener">{{ v.rsid }} at Ensembl</a>{% endif %}{% endif %}</td></tr>{% endif %}
             {% if v.biology %}{% set b = v.biology %}{% set b_url = b.gene_id | ensembl_gene_url or (b.gene | hgnc_url if b.gene else none) %}<tr><th>What the variant is <small>(prediction, Ensembl)</small></th><td><span class="consequence-badge region-{{ b.region or 'between' }}">{{ b.label }}</span> {{ b.label | capitalize }} ({{ b.consequence | replace("_", " ") }}){% if b.gene %} in or near {% if b_url %}<a href="{{ b_url }}" target="_blank" rel="noopener">{{ b.gene }}</a>{% else %}{{ b.gene }}{% endif %}{% endif %}.{% if b.protein_changing %}{% if b.hgvsp %} Protein change {{ b.hgvsp.split(":")[-1] }}{% elif b.amino_acids %} Amino acids {{ b.amino_acids }}{% if b.protein_position %} at {{ b.protein_position }}{% endif %}{% endif %}.{% if b.sift %} SIFT: {{ b.sift | replace("_", " ") }}.{% endif %}{% if b.polyphen %} PolyPhen: {{ b.polyphen | replace("_", " ") }}.{% endif %}{% if b.alphamissense %} AlphaMissense: {{ b.alphamissense | replace("_", " ") }}{% if b.alphamissense_score is not none %} ({{ "%.2f" | format(b.alphamissense_score) }}){% endif %}.{% endif %}{% else %} It does not change the protein's sequence.{% endif %} These are computer predictions, separate from the studies below.{% if b.protein_changing and (b.sift or b.polyphen or b.alphamissense) %} They judge whether the change is likely to damage the protein, not whether it is linked to a disease: "benign" or "tolerated" here is no all-clear.{% endif %}</td></tr>{% endif %}
+            {% if v.expression and not group %}<tr class="expression-row"><th>Gene activity <small>(measured in donated tissue, GTEx)</small></th><td>{{ v.expression.sentences | join(" ") }}</td></tr>{% endif %}
             {{ variant_detail_row("Possible downsides", v.negatives) }}
             {{ variant_detail_row("Age of action", v.meta_age_of_action) }}
             {{ variant_detail_row("Age of action, confidence", v.meta_age_of_action_confidence) }}
@@ -2729,6 +2730,7 @@ window.addEventListener("scroll", function() {
             {% else %}<p class="muted-note">No reading here: {{ g.text | replace("your ", "their ") }}.</p>{% endif %}
         </div>{% endfor %}
         </div>
+        {% set activity = pos.cells | select | map(attribute="expression") | select | first %}{% if activity %}<div class="position-studies expression-row"><h4 class="studies-head">Gene activity, measured in donated tissue (GTEx), the same for everyone</h4><p>{{ activity.sentences | join(" ") }}</p></div>{% endif %}
         {% if pos.studies_cell %}<div class="position-studies"><h4 class="studies-head">Studies behind this position, the same for everyone</h4>{{ studies_table(pos.studies_cell, detail_id ~ "Study") }}</div>{% endif %}
     </td></tr>
     {% endfor %}
@@ -3097,6 +3099,11 @@ window.addEventListener("scroll", function() {
         <dl class="badge-glossary">
             {% for term, meaning in badge_glossary.items() %}<div><dt>{{ term }}</dt><dd>{{ meaning }}</dd></div>{% endfor %}
         </dl>
+        {% endif %}
+        {% if expression_shown %}
+        <h3 class="glossary-head">Gene activity</h3>
+        <p>An opened result can say whether people with one version of the DNA letter had more or less activity of a nearby gene. The Genotype-Tissue Expression project (GTEx) measured this in up to 49 kinds of tissue from people who had died and donated them. A gene being more or less active does not say whether that is good or bad for health.</p>
+        <p class="gtex-notice">{{ gtex_notice }} Terms: <a href="https://gtexportal.org/home/license" target="_blank" rel="noopener">gtexportal.org/home/license</a>.</p>
         {% endif %}
         <aside class="scientific-note">
             <strong>Interpretation notice</strong>

@@ -812,7 +812,7 @@ does not call it.
   session, 2026-12-25). Its own internal calls still climb; that is upstream's.
 - **Provision caches with `uv run pipelines prepare-caches`** (`caches.prepare_caches` after our bounded
   `load_env()`, plus the GIAB mask). With no `--lane` it takes every lane the enricher registers except
-  `cli.NOT_READ_HERE` (`gtex_eqtl`, about 900 MB, and `gwas_catalog`: nothing here reads them; format 0.14 row 17),
+  `cli.LEFT_OUT_LANES` (`gwas_catalog`, which nothing here reads, and `gtex_eqtl`, about 900 MB, optional; format 0.14 row 17),
   naming what it left out; `--lane NAME` still takes one. Tests: `tests/test_prepare_caches_lanes.py`. The enricher's own commands are mounted whole as `pipelines enrich`
   (`enrich cache status`, `enrich cache pull --only ensembl`); run them through `pipelines`, not the bare
   `just-dna-enricher` script, so `.env` is ours.
@@ -1531,7 +1531,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   downloaded). The most severe term wins (Ensembl's order, `SEVERITY`; terms joined by "&"), worded in `LABELS`
   ("missense", "intron", "near gene", "between genes"), shown as a badge in the collapsed row; the details give
   the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
-  from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
+  from the studies. No snapshot: no badge.
+  **Gene activity** (`annotation/variant_expression.py`, the row's *Gene activity* detail) is measured, from the enricher's
+  GTEx v8 lane where a machine has it (`pipelines prepare-caches --lane gtex_eqtl`): joined by position and allele, turned
+  to the row's effect allele, the module's gene first; "not tested" is never "no link", and GTEx's notice
+  (`GTEX_NOTICE`, asked by its terms) stands in *How to read this report* whenever a row shows it. The enricher's
+  `lookup_eqtl` answers one allele in 0.3 s, so a table is read in one join; the tests hold the two equal.
   Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
 - **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6, V5 below): each placed
   authored genotype is written into synthetic callsets (sample k carries the k-th genotype of each site) and run
