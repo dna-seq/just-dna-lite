@@ -68,17 +68,16 @@ its candidate is chosen and tried before that day.
 4. The first start on that format against the moved stores, in an empty folder.
 5. just-prs 0.12.7 with prs-ui 0.5.6 only if their score review is done by the cut ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)); otherwise they wait.
 6. The release notes say that every sample is prepared again once (the way files are read changed twice since 0.3.27), and what an unlabelled file now gets.
-
 7. The suites run on a clean checkout, with no settings from another folder. On 0d7f3beb the lead's run had 8 failures, the same 8 without the
    build check; two were settings of that setup, **six are not traced** and are counted at the cut. GitHub's own run on main is the other reading.
 8. A file whose build neither its header nor its rows tell is refused, as on main. That is the default of desk [#710](https://github.com/fogbank-isles/desk/issues/710)
    since its update of 2026-12-26 (it was "read as GRCh38" before), so the cut does not wait for the answer; another answer changes that one case.
+9. **An installed app keeps getting modules across a format step** ([#68](https://github.com/dna-seq/just-dna-lite/issues/68), added 2026-12-26). The store keeps versions an older app can read and
+   serves them as published; only the client library in our app refuses. Measured with a format 0.13 client on today's stores: all 19 defaults
+   have a readable version, found in 2 to 6 lookups. The app takes that one and says it is behind. Without it 0.3.28 is cut off by the
+   format step after it, as 0.3.26 was and 0.3.27 will be.
 
 **If the stores slip past 15 January,** 0.3.28 goes out on 0.14 rather than wait: the work above is worth having without them.
-
-**The fault behind all three releases:** each format step cuts off every installed app until its owner updates. An app that installs the newest module version
-it can still read would end that. It needs the registry to serve old versions as they were published (asked 2026-12-25, no answer noted yet). Proposed as the
-first thing after 0.3.28.
 
 ## The plan for 0.3.27 as it stood before
 

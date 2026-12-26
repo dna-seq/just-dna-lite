@@ -21,16 +21,15 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
-- Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52): its drug_response half is fixed in 0.1.3 (tried
-  2026-12-25), its statin_response 0.3.0 half is not on the store (0.3.4, on the test store only, fixes it: tried 2026-12-25; it waits on just-dna-curation publishing it). [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
+- [#52](https://github.com/dna-seq/just-dna-lite/issues/52) is fixed in the store (drug_response 0.1.3, statin_response 0.3.8, tried 2026-12-26) and closed; the 0.3.27 notes' line on it is asked of
+  lead-winternewt. Known limits, not conditions: [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
 - Ancestry goes into the notes: its first-run download landed (edbe098), both files checked against their hashes. Wording sent to
   lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' terms: D15
   (the other owner, 2026-12-25) uses openly downloadable reference data as offered, cited. R12 (relabelling a licence) stays open.
-- Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
-  just-dna-registry serving old manifests as published (asked, 654906410).
+- **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9.
 
 ## The 0.14 ledgers
 
