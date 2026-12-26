@@ -2638,6 +2638,21 @@ def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str
             "trait_efo_id": trait, "effect_unit": unit, "flags": flags or ["tier:B"]}
 
 
+def test_only_a_row_its_module_marks_shows_as_a_key_finding() -> None:
+    """Anton, 2026-12-26, of statins' LILRB5: "can even be highlighted". The mark comes from the module's own flag, and
+    leaves the row's risk mark alone; a similar word in another flag marks nothing."""
+    rows = [_build_variant(_effect_row(rsid, ["C", "T"], 1.5, "odds_ratio", direction="neutral", flags=flags), {})
+            for rsid, flags in [("rs1", ["tier:B", "key_finding"]), ("rs2", ["tier:B"]), ("rs3", ["not_a_key_finding"])]]
+    assert [row["key_finding"] for row in rows] == [True, False, False]
+    apply_effect_bars(rows)
+    summaries = re.findall(r'<tr class="variant-summary[^>]*>.*?</tr>', _render(other_modules=[_module_data(rows)]), re.S)
+    assert len(summaries) == 3
+    marked = [s for s in summaries if "key-badge" in s]
+    assert len(marked) == 1 and "rs1" in marked[0] and "Key finding" in marked[0]
+    opening = marked[0].split(">")[0]
+    assert "key-row" in opening and "risk-row" not in opening
+
+
 @pytest.mark.parametrize("unit, shown", [
     ("hours of sleep duration, per copy of G", "+0.013 hours of sleep duration per copy in the study"),
     ("per copy of the effect allele", "+0.013 per copy in the study; the module gives no unit"),

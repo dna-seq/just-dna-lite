@@ -146,6 +146,20 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
             assert f'data-row="{r["row_target"]}" data-person="{label}"' in html, (r["row_target"], label)
 
 
+def test_a_key_finding_is_marked_once_at_its_position_even_when_one_person_has_it(monkeypatch, tmp_path) -> None:
+    """Anton, 2026-12-26: a finding the module points to is highlighted, whoever's file reads that position."""
+    marked = _row("rs2", ["C", "T"])
+    marked["key_finding"] = True
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = iter([_built([_module([_row("rs1", ["A", "G"]), marked])], same),
+                   _built([_module([_row("rs1", ["G", "G"])])], same)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    badges = [m.start() for m in re.finditer('<span class="key-badge"', html)]
+    assert len(badges) == 1
+    assert "rs2" in html[badges[0]:html.index("</td>", badges[0])]
+
+
 def _two_person_page(monkeypatch, tmp_path) -> Path:
     same = {"m": ("1.0.0", "sha256:aa")}
     a = _built([_module([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"])])], same)
