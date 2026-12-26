@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 22:15
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 00:25
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -10,19 +10,19 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 
 - **10 and 11 are met**: fresh first start 19 of 19; #67 fixed with its test on main and on the branch; `release/0.3.27` at a60e9e98 passed
   the installer trial on all three systems ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51885296212)).
-- **12 is met: e140aec3 is the commit to tag** (version 0.3.27, notes without "(draft)", tests and installers green on it).
+- **12 is met at e140aec3; the commit to tag is 05a71d0f**, the same plus two lines of the notes (version 0.3.27, notes without "(draft)", tests and installers green on it).
 - **Waiting on the person: desk [#1344](https://github.com/fogbank-isles/desk/issues/1344)**, publish now, after one person's Windows try, or not. On silence
-  nothing is published. On a yes lead-winternewt tags e140aec3; then check the release page and its three files, and take up #1321 (old issues).
+  nothing is published. On a yes lead-winternewt tags 05a71d0f; then check the release page and its three files, and take up #1321 (old issues).
 - **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
-  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Desk #1344 carries the update that 0.3.27 then loses the store. Until 00:30 CET on the 27th no heavy run on october (film).
+  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Desk #1344 carries the update that 0.3.27 then loses the store. Both leads agreed; the branch is cut on
+  2 January. On october the agents run on 6 physical cores: size thread pools to that.
 - For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
   report work since (By gene tab, results to confirm with a doctor first).
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
-- [#52](https://github.com/dna-seq/just-dna-lite/issues/52) is fixed in the store (drug_response 0.1.3, statin_response 0.3.8, tried 2026-12-26) and closed; the 0.3.27 notes' line on it is asked of
-  lead-winternewt. Known limits, not conditions: [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
+- [#52](https://github.com/dna-seq/just-dna-lite/issues/52) is fixed in the store (drug_response 0.1.3, statin_response 0.3.8, tried 2026-12-26) and closed; the 0.3.27 notes say so. Known limits, not conditions: [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).

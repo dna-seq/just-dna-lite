@@ -35,7 +35,7 @@ install then gets no default modules at all. So:
   **Met, 2026-12-26, at e140aec3:** [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/51895968600) and
   [installers](https://github.com/dna-seq/just-dna-lite/actions/runs/51895971330), 19 of 19 modules on each system.
 - **Every condition is met. Publish or not is on the owner's desk** ([#1344](https://github.com/fogbank-isles/desk/issues/1344)); no tag before the answer, and
-  the commit to tag is e140aec3.
+  the commit to tag is 05a71d0f: e140aec3, the one tried, plus two lines of the release notes.
 - **Not taken into this release:** just-prs 0.12.7 (absolute risk withheld, [#56](https://github.com/dna-seq/just-dna-lite/issues/56)), which needs its score review first; the store retry
   ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)), since a second start already repairs that. Both go into 0.3.28.
 - The release notes' *Why update* then names format 0.14.
@@ -46,7 +46,8 @@ install then gets no default modules at all. So:
 ## After 0.3.27: 0.3.28 must be ready when the stores move again (proposed 2026-12-26)
 
 The other side's lead agreed the same evening (655346648) and builds rows 2 to 4 of the format ledger on `bump/format-0.15`, ready for
-review by 2 January (an estimate). `lead-winternewt` is asked. main read at eb081fc8.
+review by 2 January (an estimate). `lead-winternewt` agreed too and cuts the branch on
+2 January; the raised floors go in only when both stores serve 0.15, so the branch can still go out on 0.14. main read at eb081fc8.
 
 **The date is not ours.** Format 0.15 with registry 0.45 is expected around 5 January 2027 (their estimate). From that hour an app on 0.14
 is refused, so 0.3.27 loses the store as 0.3.26 did. 0.3.28 is therefore the release on 0.15, published the day the stores move, and
@@ -64,7 +65,7 @@ its candidate is chosen and tried before that day.
 1. Rows needed on the day in the [format 0.15](../adoption/just-dna-format-0.15.md) (2 to 4) and [registry 0.45](../adoption/just-dna-registry-0.45.md) (1) ledgers, on a branch
    beforehand, merged when both stores serve 0.15.
 2. A branch cut from a commit whose tests all pass, several days before, and only faults fixed on it. For 0.3.27 that ended the search for a green main.
-3. The installers tried on that branch, each first start installing 19 of 19 modules; the trial reports that number itself (the part of #66 left).
+3. The installers tried on that branch, each first start installing 19 of 19 modules; the trial prints that number since ff84f70a.
 4. The first start on that format against the moved stores, in an empty folder.
 5. just-prs 0.12.7 with prs-ui 0.5.6 only if their score review is done by the cut ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)); otherwise they wait.
 6. The release notes say that every sample is prepared again once (the way files are read changed twice since 0.3.27), and what an unlabelled file now gets.
