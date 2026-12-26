@@ -14,9 +14,11 @@ import json
 import shutil
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 from typing import Optional
 
+import httpx
 from eliot import log_message, start_action
 
 from just_dna_pipelines.module_config import MODULES_CONFIG, default_registry_store
@@ -25,6 +27,10 @@ from just_dna_pipelines.runtime import environ_guard, load_env
 
 with environ_guard():
     from just_dna_registry.client import RegistryClient, RegistryError, VersionMismatchError
+
+
+# The pauses, in seconds, before each new try of a default module the store did not serve (issue 66).
+RETRY_PAUSES_S: tuple[float, ...] = (2.0, 5.0, 15.0)
 
 
 def local_key(namespace: str, name: str) -> str:
@@ -114,18 +120,38 @@ def _latest_version(client: RegistryClient, namespace: str, name: str) -> str:
     return version
 
 
+# What a store answers while it restarts or its proxy cannot reach it; any other status is the store's own answer.
+_AWAY_STATUSES: frozenset[int] = frozenset({502, 503, 504})
+
+
+def store_is_away(error: Exception) -> bool:
+    """Whether a failure says the store could not be reached just now, so that waiting may help: a gateway
+    status, or a connection that was refused, reset, dropped or timed out. A refusal (404, 403, a format the
+    store will not serve) is the store's answer and is never tried again."""
+    if isinstance(error, VersionMismatchError):
+        return False
+    if isinstance(error, RegistryError):
+        return error.status_code in _AWAY_STATUSES
+    return isinstance(error, (httpx.TransportError, ConnectionError, TimeoutError))
+
+
 def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[str] = None,
                             token: Optional[str] = None, modules_dir: Optional[Path] = None) -> dict[str, list[str]]:
     """Install each default module not yet present and not declined; report what happened to each.
 
     Returns ``installed``, ``present``, ``declined`` and ``failed`` (with the reason), so the caller can say why a
     fresh install has fewer modules than listed (offline, a refused version, an unpublished name).
+
+    A module the store did not serve because it was away for a moment (`store_is_away`) is tried again after each
+    of `RETRY_PAUSES_S`: the store restarts for every release now, at any hour, and a first start that met one
+    kept 12 of 19 defaults until the app was started again (issue 66).
     """
     target = modules_dir or CUSTOM_MODULES_DIR
     entries = MODULES_CONFIG.default_modules if defaults is None else defaults
     store_url = url or default_registry_store().url
     declined = set(_read_ledger(target)["declined"])
     report: dict[str, list[str]] = {"installed": [], "present": [], "declined": [], "failed": []}
+    store_answers = True
     with start_action(action_type="install_default_modules", count=len(entries), store=store_url):
         for entry in entries:
             namespace, name, pinned = parse_default(entry)
@@ -136,16 +162,28 @@ def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[
             if (target / local_key(namespace, name) / "manifest.json").exists():
                 report["present"].append(ident)
                 continue
-            try:
-                version = pinned
-                if version is None:
-                    with RegistryClient(store_url, token) as client:
-                        version = _latest_version(client, namespace, name)
-                install_registry_module(namespace, name, version, store_url, token, modules_dir=target)
-                report["installed"].append(f"{ident}@{version}")
-            except Exception as e:  # noqa: BLE001 — one module's failure must not stop the others; each is reported
-                log_message(message_type="default_module_failed", module=ident, error=str(e))
-                report["failed"].append(f"{ident}: {e}")
+            pauses = list(RETRY_PAUSES_S) if store_answers else []
+            while True:
+                try:
+                    version = pinned
+                    if version is None:
+                        with RegistryClient(store_url, token) as client:
+                            version = _latest_version(client, namespace, name)
+                    install_registry_module(namespace, name, version, store_url, token, modules_dir=target)
+                    report["installed"].append(f"{ident}@{version}")
+                    break
+                except Exception as e:  # noqa: BLE001 — one module's failure must not stop the others; each is reported
+                    if store_is_away(e) and pauses:
+                        pause = pauses.pop(0)
+                        log_message(message_type="default_module_tried_again", module=ident, error=str(e), pause_s=pause)
+                        time.sleep(pause)
+                        continue
+                    # A store still away after every pause is taken as away for this start: the modules after
+                    # this one are tried once each, so an offline first start waits one round, not one a module.
+                    store_answers = store_answers and not store_is_away(e)
+                    log_message(message_type="default_module_failed", module=ident, error=str(e))
+                    report["failed"].append(f"{ident}: {e}")
+                    break
     return report
 
 
