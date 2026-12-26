@@ -4519,7 +4519,8 @@ def heritability_words(h: Optional[dict]) -> dict:
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
     bars = [b for (name, cell), kind in zip(measures, HERITABILITY_KINDS) for b in heritability_bars(name, kind, cell)]
     return {"found": True, "parts": [_heritability_part(name, cell) for name, cell in measures if name not in missing],
-            "none": missing, "meaning": h["meaning"], "bars": bars, "gap": heritability_gap(bars)}
+            "none": missing, "meaning": h["meaning"], "bars": bars, "gap": heritability_gap(bars),
+            "not_applicable": all(cell.strip().lower() == "not applicable" for _, cell in measures)}
 
 
 # The two kinds of estimate a README row gives, as the bars name them.

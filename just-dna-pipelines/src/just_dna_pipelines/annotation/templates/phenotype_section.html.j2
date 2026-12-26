@@ -428,18 +428,6 @@
         {% if not home_tabs.get(mod.module_name) and mod.module_name not in stated_for %}{% set _ = stated_for.append(mod.module_name) %}{{ module_for(mod) }}{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
 
-        {#- What each of the module's gene-pair sections is about, before its results: once, so in a comparison only
-            above the first person's block. -#}
-        {% if mod.sections and mod.module_name not in introduced %}{% set _ = introduced.append(mod.module_name) %}
-        {% for s in mod.sections %}
-        <div class="pair-section-intro">
-            <h4>{{ s.title }}</h4>
-            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
-            {{ heritability_label(s.heritability) }}
-        </div>
-        {% endfor %}
-        {% endif %}
-
         {% if mod.genes|length > 1 %}
         <div class="trait-glance">
             <p class="trait-glance-title">{{ who.results }}</p>
@@ -450,6 +438,16 @@
         {% endif %}
 
         {% for gene in mod.genes %}
+        {#- What the section this gene's pair belongs to is about, right above the gene's result: once, so in a
+            comparison only for the first person. -#}
+        {% for s in mod.sections or [] if gene.gene in s.genes and (mod.module_name, s.title) not in introduced %}
+        {% set _ = introduced.append((mod.module_name, s.title)) %}
+        <div class="pair-section-intro">
+            <h4>{{ s.title }}</h4>
+            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
+            {{ heritability_label(s.heritability) }}
+        </div>
+        {% endfor %}
         {{ trait_result(gene, who) }}
         {% endfor %}
 

@@ -135,7 +135,10 @@ class TestPhenotypeSection:
                                                                   ("6", 26090951, "C", "G", "0/0", None)])
         assert html.count("The gene HFE sets how much iron is taken up.") == 1
         assert html.index("The gene HFE sets") < html.index('id="phenotype-HFE"')
-        assert "This section reads a pair" in html and "Unexplained" not in html and "the gene ABO" not in html
+        # The question does not apply, so it is said once in words and no empty bar is drawn.
+        assert "<strong>Heritability does not apply to this section.</strong> This section reads a pair." in html
+        assert 'class="her-row' not in html
+        assert "Unexplained" not in html and "the gene ABO" not in html
 
     def test_no_phenotype_module_means_no_section(self, tmp_path) -> None:
         template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text()
