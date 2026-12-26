@@ -2496,7 +2496,7 @@ def test_a_directional_weightless_module_counts_without_a_verdict() -> None:
     data["summary"] = {**data["summary"], "directional": True, "weighted": False}
     html = _render(other_modules=[data])
     assert "Higher-risk version, of" not in html and "Positive, of" not in html
-    assert "the rows are not added up" in html and "The counts above" not in html
+    assert "The rows are not added up" in html and "The counts above" not in html
     weighted = {**data, "summary": {**data["summary"], "weighted": True}}
     assert "Positive, of" in _render(other_modules=[weighted])
 
@@ -3973,7 +3973,7 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
         assert "about 66 %" in labels[0][1] and "(adult twins)" in labels[0][1]
         assert 'style="width: 66.0%"' in labels[0][1]                      # the figure drawn, 0 to 100 %
         assert report_logic.HERITABILITY_NO_ESTIMATE in labels[0][1].split('data-kind="common DNA spots"')[1]
-        assert "not for any single row" in labels[0][1]                    # the whole trait's, said in the label
+        assert "one figure for the whole table" in labels[0][1]                    # the whole trait's, said in the label
         assert "not yet found" not in html
         # The label sits under its heading and before its table, outside any row a reader must open.
         heading = html.index('id="module-synthetic-triglycerides"')

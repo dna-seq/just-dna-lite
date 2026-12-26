@@ -502,7 +502,7 @@ def test_report_ranks_scored_rows_and_lists_not_assessed_with_reasons(tmp_path: 
     assert "2 more variants were past this" in html and html.count("rs920") == 2  # link text and href
     assert html.count("raise the cap to score it") == 0
     for fact in (KRONGENOME_F.revision, KRONGENOME_F.licence, KRONGENOME_F.author, KRONGENOME_F.model_card_url,
-                 "CPUExecutionProvider", "Ünïcode sample", "not a clinical tool", "predictions, not measurements"):
+                 "CPUExecutionProvider", "Ünïcode sample", "not a clinical tool", "Nothing here was measured in your cells"):
         assert fact in html, fact
     assert "—" not in html  # no em-dashes in report prose
     assert 'href="https://www.ncbi.nlm.nih.gov/snp/not-an-rsid"' not in html

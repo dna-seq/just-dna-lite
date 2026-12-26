@@ -350,7 +350,7 @@ class TestReport:
         assert "1 of the 2 positions was read directly from your file. The other one is not listed" in text
         assert "named the right outcome for 9 in 10" in text  # the module README's stated accuracy
         assert "built from people of European ancestry" in text
-        assert text.index("How each position was read") < text.index("A probability is not a certainty")
+        assert text.index("How each position was read") < text.index("A probability describes how often")
         assert html.count('class="model-position"') == 2 and html.count('data-evidence="restored_hom_ref"') == 1
         manifest = json.loads(run_manifest_path(report).read_text(encoding="utf-8"))
         (record,) = manifest["predictions"]
