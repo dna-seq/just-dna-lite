@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 03:08
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 05:25
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -8,13 +8,10 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Conditions 1 to 9 are met** (2026-12-26): the adoption is on main
 (4dcb90f, 38ce022 green), both stores serve format 0.14.0 / registry 0.44.0 and their sweeps ended at 01:28 CET.
 
-- **Left: 10, its last part.** The fresh first start passed (19 of 19). The installer trial on f71d24f passed on Windows and both Macs
-  ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)); its start logs show 19, 19 and, on Intel, 12 modules (HTTP 502 from the store, the other 7 at the
-  second start: [#66](https://github.com/dna-seq/just-dna-lite/issues/66), for after the release).
-- **The candidate is the branch `release/0.3.27`** (11c15c1, the last green commit, plus the INSTALL.md line; now c0e9e97); reasons in the
-  proposal. Its trial: Macs passed, Windows stopped at the first start on the database race [#67](https://github.com/dna-seq/just-dna-lite/issues/67), now condition 11.
-  lead-winternewt found the cause and builds the fix (main and the release branch); asked on the issue for a repeated-start test and a
-  line for people already stuck. Then the installers again, then the desk question: publish or not, the Windows try, who has a Mac.
+- **10 and 11 are met**: fresh first start 19 of 19; #67 fixed with its test on main and on the branch; `release/0.3.27` at a60e9e98 passed
+  the installer trial on all three systems ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51885296212)).
+- **Left: 12, the last commit.** Asked of lead-winternewt (655188805): version 0.3.27 (the branch and main still say 0.3.26), "(draft)" out of
+  the notes, then Tests on the branch (run 51895641982 is on a60e9e98) and the installers again. Then the desk question, once.
 - **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
 - For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (branch `fix/66`), #65, the night's interface work.
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
