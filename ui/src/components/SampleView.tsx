@@ -317,7 +317,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           </Show>
             <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user}
                      label={(id) => (id === props.sample.sample_id ? sampleTitle(props.sample) : id.split("/").pop() ?? id)}
-                     onActive={setRunsActive} onFinished={() => props.onChanged?.()} />
+                     moduleTitle={props.moduleTitle} onActive={setRunsActive} onFinished={() => props.onChanged?.()} />
         </div>
         <Switch>
           <Match when={tab() === "reports"}>

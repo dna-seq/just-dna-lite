@@ -661,6 +661,9 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
     `list_jobs` and `status`, and at the start of the API and the MCP server (`settle_dead_jobs`, for a job that died
     while neither ran). An empty list opens no Dagster, so a listing of finished jobs still costs nothing; a Dagster
     that cannot be opened is logged, leaves the job listed and hides no job.
+  - **A person whose step the stop interrupted is `canceled`, not failed** (`jobs.cancel_job`): the step catches the
+    signal as an exception, and the worker writes it down as that person's failure before it ends. A failure from before
+    the stop stays. Test: `tests/test_job_queue.py`.
   - A dead worker whose job was being stopped (the `cancel` file is there) is `canceled`, job and run, not failed: a
     stop kills the worker before it writes the record, and another process may look in between.
   - **A run of anyone else whose process is gone is ended at the next start** (`annotation/abandoned_runs.py`: `uv run

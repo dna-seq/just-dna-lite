@@ -62,9 +62,9 @@ Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first
 
 **One person's report opens on At a glance:** the results the modules rate best supported, each linking to its section. Results read directly from the file come first, and anything inferred is marked.
 
-![One sample open, with its tabs: Reports, Polygenic scores, Ancestry, Files, Analysis runs](images/sample_new_analysis.jpg)
+![One sample open on its Analysis runs tab: the annotation modules to choose from, and the button that runs them](images/sample_new_analysis.jpg)
 
-**A sample on its own** has the same tabs, plus its files. A cohort also has a **Family** tab: a map of how closely each pair is related, with a number in every cell.
+**A sample on its own** has the same tabs, plus its files. **New analysis** opens the choices on top of the runs, and a run says how many modules it has read. A cohort also has a **Family** tab: a map of how closely each pair is related, with a number in every cell.
 
 ![The Sample editor: Import from Zenodo, Upload a VCF, a search box, and the samples grouped by folder](images/sample_editor.jpg)
 

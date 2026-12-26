@@ -703,6 +703,29 @@ def step_cohort(walk: Walk) -> str:
     return f"cohort {cohort_id} made, named, given two members and an About text; all four survive a reload and are in cohorts.json"
 
 
+def say_what_a_run_is_doing(walk: Walk, ended: dict[str, Any], shot: Path) -> None:
+    """The words and the bar of a run's card while it goes, on this comparison's own answer held in progress.
+
+    Not looked for in the run itself: on the small file the whole comparison took 1.7 s on the test server, and the page
+    reads the runs every 3 s. That a real job writes these fields is `tests/test_comparison_versions.py`'s."""
+    sample = {**ended["samples"][1], "status": "running", "step_running": "user_hf_module_annotations", "steps": [],
+              "progress": {"done": 7, "total": 19, "unit": "modules", "doing": "Longevity genetics"}}
+    going = {**ended, "status": "running", "finished_at": None, "output_path": None, "steps": [],
+             "step": "Annotating antku_twin first", "samples": [{**ended["samples"][0], "status": "queued"}, sample]}
+    runs = [going if job["job_id"] == ended["job_id"] else job for job in walk.get("/api/jobs?limit=100")]
+    listing = re.compile(r"/api/jobs(\?|$)")
+    refresh = walk.page.locator(".runs").get_by_role("button", name="Refresh")
+    walk.page.route(listing, lambda route: route.fulfill(json=runs))
+    refresh.click()
+    card = walk.page.locator("li.run-card", has_text=ended["job_id"])
+    walk.see(card.get_by_text("Annotating antku_twin first: 7 of 19 modules, now Longevity genetics"), "the run to say what it is doing")
+    walk.see(card.locator(".progress .bar"), "the run's progress bar")
+    walk.page.screenshot(path=str(shot))
+    walk.page.unroute(listing)
+    refresh.click()
+    walk.see(card.get_by_role("link", name="Comparison in Dagster"), "the ended run's card again")
+
+
 def step_compare(walk: Walk) -> str:
     page = walk.page
     settings = walk.settings
@@ -747,9 +770,8 @@ def step_compare(walk: Walk) -> str:
     comparison = walk.click_for_response(compare, "POST", rf"^/api/users/{re.escape(quote(settings.user))}/comparisons$", 202, "Compare everyone")
     check(comparison["kind"] == "comparison", "a job of kind comparison", comparison["kind"])
     walk.see(page.locator("button.cohort-card .card-busy"), "the cohort's card in the sidebar to say a run is going on")
-    walk.see(page.locator("li.run-card", has_text=comparison["job_id"]).get_by_text(re.compile("Annotating antku_twin first")), "the run to say what it is doing", 60_000)
-    page.screenshot(path=str(settings.shots / "05-comparing.png"))
     done = walk.follow_job(comparison["job_id"], "Comparison report")
+    say_what_a_run_is_doing(walk, done, settings.shots / "05-comparing.png")
     notes = {s["sample_id"]: s["note"] for s in done["samples"]}
     check(notes[members[0]] is None and "annotated first" in str(notes[members[1]]), "only antku_twin annotated first", notes)
     for sample_id in members:

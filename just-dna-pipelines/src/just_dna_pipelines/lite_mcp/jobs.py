@@ -594,6 +594,7 @@ def cancel_job(job_id: str) -> JobRecord:
         return record
     directory = job_dir(job_id)
     cancel_marker(directory).touch()
+    unfinished = [i for i, sample in enumerate(record.samples) if sample.status in turn.UNFINISHED_SAMPLE]
     root = turn.may_signal(directory, record.model_dump(mode="json"))
     if root is not None:
         tree = [root, *root.children(recursive=True)]
@@ -609,6 +610,11 @@ def cancel_job(job_id: str) -> JobRecord:
             except psutil.NoSuchProcess:
                 pass
     raw = turn.read_record(directory)
+    # The step catches the stop as an exception, and the worker writes it down as that person's failure before it ends.
+    raw["error"] = None
+    for sample in (raw["samples"][i] for i in unfinished):
+        if sample["status"] == "failed":
+            sample["status"], sample["error"] = "canceled", None
     turn.mark_canceled(raw)
     turn.write_record(directory, raw)
     return read_job(job_id)

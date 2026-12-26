@@ -144,6 +144,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/users/{user}/zenodo-imports"),
     ("POST", "/api/users/{user}/samples"),
     ("POST", "/api/users/{user}/readings"),
+    ("POST", "/api/users/{user}/readings/waiting"),
     ("DELETE", "/api/samples/{user}/{sample}"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
