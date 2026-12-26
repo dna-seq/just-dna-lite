@@ -8,7 +8,7 @@ beside this file. Everything before 26 December, with each day's landings: this 
 
 - **Gene activity (RM19, GTEx v8)** is on main: an opened row says whether a nearby gene is more or less active with the
   variant. Two readers reviewed the rendered report; the scientific one recomputed all 201 rows. It shows only where the
-  data are fetched (`pipelines prepare-caches --lane gtex_eqtl`, 900 MB): this machine has them, the live demo does not.
+  data are fetched (`pipelines prepare-caches --lane gtex_eqtl`, 900 MB): this machine has them; the live demo was not checked.
   Left, optional: a gene known only by its clone name is listed last even where its link is the widest.
 - **On main today:** "What stands out" names the group a figure is about (b50ca29f); the sentences every assistant question
   repeats are stored once a page (d2462db8). Posted with a picture (655267391).
