@@ -23,7 +23,13 @@ install then gets no default modules at all. So:
   passed its tests: f71d24f a stale test, d860d4d a route missing from the documented list, 111815f a click-through step past its limit.
   - **What it costs:** those changes wait for 0.3.28.
   - **Not taken: waiting for a green main.** It moves many times a day, so each trial would be of another app.
-  - **Left:** the installers built and tried on that branch, their logs read for 19 installed modules.
+  - **Tried on that branch** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51878540950), c0e9e97): all three built and installed 19 modules; both Macs passed,
+    **Windows stopped on its first start**.
+- **11. The first start does not break its own database** ([#67](https://github.com/dna-seq/just-dna-lite/issues/67), added 2026-12-26). The launcher starts Dagster beside
+  other programs that open the same new database; now and then that leaves it unusable for good. One of the last 9 trials hit it.
+  Proven by a test that repeats the start on an empty folder, not by one green trial; then the installers once more.
+- **Not taken into this release:** just-prs 0.12.7 (absolute risk withheld, [#56](https://github.com/dna-seq/just-dna-lite/issues/56)), which needs its score review first; the store retry
+  ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)), since a second start already repairs that. Both go into 0.3.28.
 - The release notes' *Why update* then names format 0.14.
 - **Not taken: publishing on 0.13 tonight and again tomorrow.** Whoever downloads the first gets an app that loses the store
   overnight, which is the fault this release exists to fix.

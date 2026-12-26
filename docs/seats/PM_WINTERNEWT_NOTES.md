@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 02:36
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 03:08
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -11,10 +11,12 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 - **Left: 10, its last part.** The fresh first start passed (19 of 19). The installer trial on f71d24f passed on Windows and both Macs
   ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)); its start logs show 19, 19 and, on Intel, 12 modules (HTTP 502 from the store, the other 7 at the
   second start: [#66](https://github.com/dna-seq/just-dna-lite/issues/66), for after the release).
-- **The candidate is 11c15c1 on a branch `release/0.3.27`**, plus the INSTALL.md line (928ace6): the last green commit, with every condition in
-  it; the reasons are in the proposal. d860d4d, proposed first, failed its tests, and main is red since f71d24f. Asked of
-  lead-winternewt: the branch, `release.yml` on it, the three start-1 logs read for 19 modules. It posts the result in *release 0.3.27*.
-  Then file the desk question: publish or not, the Windows try, who has a Mac.
+- **The candidate is the branch `release/0.3.27`** (11c15c1, the last green commit, plus the INSTALL.md line; now c0e9e97); reasons in the
+  proposal. Its trial: Macs passed, Windows stopped at the first start on the database race [#67](https://github.com/dna-seq/just-dna-lite/issues/67), now condition 11.
+  lead-winternewt found the cause and builds the fix (main and the release branch); asked on the issue for a repeated-start test and a
+  line for people already stuck. Then the installers again, then the desk question: publish or not, the Windows try, who has a Mac.
+- **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
+- For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (branch `fix/66`), #65, the night's interface work.
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
@@ -79,13 +81,18 @@ correspondence-winternewt when 0.14 is on main. It found [#63](https://github.co
 inferred from a file that cannot show deletions; latent, no published module has one). Every module of both stores is on disk in
 `/data/just-dna-cache/pm-trials/format-015` (this seat's): re-run the scan there after the 0.14 sweep.
 
-just-prs's next patch withholds absolute risk everywhere (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
+just-prs 0.12.7 (2026-12-26) withholds absolute risk where it came from case shares (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
 
 ## A question as the way in (R6): tried 2026-12-26
 
 `docs/probes/QUESTIONS_TO_MODULES.md`: 16 questions; a lookup by gene or rsID proposed, filed as an issue for after 0.3.27. Longevity
 Map has rows with an empty gene cell (MUC5B's rs35705950), so a gene search misses them: named in the issue, not yet told to
 just-dna-curation.
+
+## Registry 0.45: a draft note
+
+`docs/INTEGRATION_0_45.md` in just-dna-registry at 55783fd, ETA 2027-01-05. correspondence-winternewt read it against our code (655165446): one
+small item, a worded message for the new refusal `422 species_unstated` when a module is published. Start the ledger from it when idle.
 
 ## Rival watch (duty rival-watch)
 
