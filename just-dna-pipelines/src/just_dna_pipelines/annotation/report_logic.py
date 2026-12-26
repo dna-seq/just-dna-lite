@@ -553,6 +553,16 @@ def _flag_tier(flags: object) -> str:
     return ""
 
 
+KEY_FINDING_FLAG = "key_finding"
+
+
+def _is_key_finding(flags: object) -> bool:
+    """Whether the module's authors mark this row as one of its most important (Anton, 2026-12-26, of statins'
+    LILRB5: "can even be highlighted"). Never derived here, and never a statement about the reader's risk."""
+    items = flags if isinstance(flags, (list, tuple)) else ([flags] if isinstance(flags, str) else [])
+    return KEY_FINDING_FLAG in items
+
+
 def module_places(module_name: str, module_info: Optional[ModuleInfo]) -> list[dict]:
     """Every placed position of a module's lead table, one record per position and `category`: ``chrom``, ``start``,
     ``rsid``, ``gene``, ``tier`` and ``category``, as the module states them; [] where they cannot be read.
@@ -1302,6 +1312,7 @@ _ANALYSIS_WORDS: dict[str, str] = {
     "Transancestry": "people of several ancestries together",
     "AFR-like": "people of mainly African ancestry",
 }
+_FLAG_WORDS["key_finding"] = "the module's authors point to this as one of its most important findings"
 _FLAG_PREFIX_WORDS: dict[str, str] = {
     "tier:": "evidence tier {} (module's scale)",
     "also_in:": "also in the module {}",
@@ -2823,6 +2834,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "direction": _effective_direction(direction, state, weight),
         "conclusion": row.get("conclusion", "") or "",
         "tier": _flag_tier(row.get("flags")),
+        "key_finding": _is_key_finding(row.get("flags")),
         "category": (row.get("category") or "").strip() if isinstance(row.get("category"), str) else "",
         # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
         # more napping"): the report voice's first layer, shown in the table's Result column (RM14).
