@@ -2364,6 +2364,28 @@ def measured_unit(unit: str) -> str:
     return text
 
 
+_COMPARED_WITH = re.compile(r"\b(?:against|versus|vs\.?|compared (?:with|to))\s+([^,;()]+)", re.IGNORECASE)
+_EVERYONE_ELSE = re.compile(r"\b(?:others?|every(?:one|body) else|the rest)\b", re.IGNORECASE)
+_NON_CARRIERS = re.compile(r"\bnon-?carriers?\b", re.IGNORECASE)
+_RECESSIVE = re.compile(r"\brecessive\b", re.IGNORECASE)
+
+
+def _genotype_comparison(unit: str, model: frozenset[int], version: str) -> str:
+    """Whom a carrier's estimate is set against, from the unit's own words. Two copies are often compared with
+    everyone else, people with one copy included, never to be told as "people who do not carry it" (the module
+    seat's reviewer on LILRB5, 2026-12-26). One or two copies without a named group stay unnamed; "carriers" alone
+    have only non-carriers to be set against."""
+    named = _COMPARED_WITH.search(unit)
+    group = named.group(1).strip() if named else ""
+    if _EVERYONE_ELSE.search(group) or (not group and _RECESSIVE.search(unit)):
+        return "compared with everyone else in the study" + (", people with one copy included" if model == {2} else "")
+    if group and not _NON_CARRIERS.search(group):
+        return f"compared with {group}"
+    if group or model == {1, 2}:
+        return f"compared with people who do not carry {version}"
+    return "the comparison group is not given by the module"
+
+
 def measure_note(variant: dict) -> dict:
     """How a row's effect was measured and against whom, from what the module states (Anton, 2026-12-24: "people by
     default think that odds are compared with heritability ... odds ratios say nothing" without their comparison).
@@ -2393,7 +2415,7 @@ def measure_note(variant: dict) -> dict:
         versus = f"each copy compared with one copy fewer of {version}"
     elif model is not None:
         dose = f"for {_carrier_words(model)}" + (f" of {allele}" if allele else "")
-        versus = f"compared with people who do not carry {version}"
+        versus = _genotype_comparison(str(variant.get("effect_unit") or ""), model, version)
     else:
         dose = f"for {version}; the study does not say how it changes with each copy"
         versus = f"compared with people in the same study without {version}" if allele \

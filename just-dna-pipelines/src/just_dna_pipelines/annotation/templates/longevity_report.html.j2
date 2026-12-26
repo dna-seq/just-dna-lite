@@ -2824,8 +2824,8 @@ window.addEventListener("scroll", function() {
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="key_unit") | unique | list %}
     {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
     {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar
-    that says "for carriers" is the study's figure for people with {{ "that" if many else "your" }} genotype, compared with people who carry
-    none, and is not multiplied by copies.{% endif %}
+    that says "for carriers" is the study's figure for people with {{ "that" if many else "your" }} genotype, compared with the people
+    the row's measure names, and is not multiplied by copies.{% endif %}
     "2× the odds" means twice the odds of the people the study compared with; it is not {{ "anyone's" if many else "your" }} chance.
     No bar where the study gave no size, where it states its effect neither per copy nor for {{ "the person's" if many else "your" }} genotype (its
     figure is then shown as a dot or in words), or where the allele orientation

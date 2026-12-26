@@ -273,7 +273,7 @@ export default function ModuleCatalog() {
           <Match when={storePage()?.items.length === 0}>
             <p class="muted">
               <Show when={species()} fallback={<>No module in this store matches what is chosen in the left panel<Show when={applied()}> and “{applied()}”</Show>.<Show when={narrowed()}> <button type="button" class="link-button" onClick={() => { setGroup(""); setNamespace(""); setQuery(""); setApplied(""); }}>Show all modules</button></Show></>}>
-                No module in this store <Show when={narrowed()} fallback={<>is for {forWhom()} yet.</>}>for {forWhom()} matches what is chosen in the left panel.</Show>
+                No module in this store <Show when={narrowed()} fallback={<>is for {forWhom()} yet.</>}>for {forWhom()} matches what is chosen in the left panel<Show when={applied()}> and “{applied()}”</Show>.</Show>
                 <Show when={species() === HUMAN && assembly() && assembly() !== "GRCh38"}> A human file on GRCh37 is converted to GRCh38 when it is read, so the GRCh38 modules are the ones for it.</Show>
                 {" "}<button type="button" class="link-button" onClick={() => { setSpecies(HUMAN); setGroup(""); setNamespace(""); setQuery(""); setApplied(""); }}>Show all human modules</button>
               </Show>
