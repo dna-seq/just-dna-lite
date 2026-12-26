@@ -125,15 +125,23 @@ def test_a_0_14_module_that_states_no_species_on_a_build_the_format_does_not_kno
 
 
 @pytest.mark.parametrize("stamp", ["0.14.0+local", "just-dna-compiler 0.14.0+local", "a build of my own"])
-def test_a_compiler_stamp_the_format_cannot_parse_reads_as_an_unknown_species_and_discovery_goes_on(
+def test_a_compiler_stamp_the_format_cannot_parse_reads_by_the_build_and_discovery_goes_on(
         dog_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stamp: str) -> None:
-    """The format raises on such a stamp when no species is stated; the probe used to stop with its ValueError."""
-    with pytest.raises(ValueError, match="compiler version stamp"):
-        species_from_fields(species=None, genome_build="ROS_Cfam_1.0", compiler_version=stamp)
+    """Format 0.14 raised on such a stamp when no species is stated; since 0.15 the species is the build's
+    (upstream RM696), and a build the format does not know stays unknown, never human."""
+    assert species_from_fields(species=None, genome_build="ROS_Cfam_1.0", compiler_version=stamp).species == 9615
     info = restated(dog_dir, tmp_path / "own_build", species=None, genome_build="ROS_Cfam_1.0",
                     compiler_version=stamp)
-    assert stated(info) == ("", "ROS_Cfam_1.0", "unknown")
+    assert stated(info) == (DOG, "ROS_Cfam_1.0", "genome_build")
     names = known(monkeypatch, info)
+    assert "own_build is for dog" in hf_modules.species_refusal("Homo sapiens", names)
+    person = restated(dog_dir, tmp_path / "own_build_person", species=None, genome_build="GRCh38",
+                      compiler_version=stamp)
+    assert stated(person) == (HUMAN, "GRCh38", "genome_build")
+    other = restated(dog_dir, tmp_path / "own_build_other", species=None, genome_build="NoSuchBuild_1",
+                     compiler_version=stamp)
+    assert stated(other) == ("", "NoSuchBuild_1", "unknown")
+    names = known(monkeypatch, other)
     assert all(hf_modules.species_refusal(text, names) for text in (None, "Homo sapiens", "Canis lupus familiaris"))
     # A stated species never depends on the stamp.
     told = restated(dog_dir, tmp_path / "own_build_stated", species=9615, genome_build="ROS_Cfam_1.0",
