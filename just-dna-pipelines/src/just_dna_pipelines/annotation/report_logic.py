@@ -3768,6 +3768,26 @@ def factor_shared_sentences(readings: list[dict]) -> list[str]:
     return list(dict.fromkeys(s for s in split[0] if s in common))
 
 
+def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dict]:
+    """The sections a module puts its gene pairs in (its `diplotypes` table's `category`), each with the README's
+    explanation and heritability row, as a variant table has them; one neither covers is left out. Statin's "Fluvastatin:
+    how quickly your body clears it" reached no reader, so nothing said what CYP2C9 is for (the module seat's statin
+    review, F3)."""
+    path = module_dir / "diplotypes.parquet" if module_dir is not None else None
+    if path is None or not path.exists():
+        return []
+    table = pl.scan_parquet(path)
+    if not {"gene", "category"} <= set(table.collect_schema().names()):
+        return []
+    rows = (table.select("gene", "category").drop_nulls().filter(pl.col("gene").is_in(genes)).unique()
+            .sort("category", "gene").collect())
+    titles = list(dict.fromkeys(rows["category"].to_list()))
+    sections = describe_groups([{"title": t, "category": t} for t in titles if t.strip()], module_dir) or []
+    for s in sections:
+        s["genes"] = rows.filter(pl.col("category") == s["title"])["gene"].to_list()
+    return [s for s in sections if s["description"] or s["heritability"].get("found")]
+
+
 def build_phenotype_report_data(
     manifest: Optional[AnnotationManifest],
     modules_dir: Path,
@@ -3867,6 +3887,7 @@ def build_phenotype_report_data(
                 "description": description,
                 "made_for": made_for(info.species, info.assembly) if info is not None else None,
                 "how_it_works": readme_section(local_module_dir(info), "How this works"),
+                "sections": gene_pair_sections(local_module_dir(info), [g["gene"] for g in genes]),
                 "genes": genes,
                 "members": phenotype_members(genes),
             }

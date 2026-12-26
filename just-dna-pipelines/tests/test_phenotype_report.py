@@ -112,6 +112,31 @@ class TestPhenotypeSection:
         assert "<h4>Non-secretor</h4>" in fut2
         assert "activity score 0.0" in fut2
 
+    def test_a_gene_pair_s_section_is_introduced_once_from_the_module_s_own_words(self, tmp_path, monkeypatch) -> None:
+        """The module seat's statin review: "Fluvastatin: how quickly your body clears it", its introduction and its
+        "not applicable" heritability reached no reader. The section is the pair table's own `category`; one of a gene
+        not shown, or one the README says nothing of, adds nothing."""
+        module_dir = tmp_path / "authored"
+        module_dir.mkdir()
+        pl.DataFrame({"gene": ["HFE", "HFE", "HFE", "ABO"],
+                      "category": ["Iron: how much you take up", None, "Unexplained", "Blood group"]}
+                     ).write_parquet(module_dir / "diplotypes.parquet")
+        (module_dir / "README.md").write_text(
+            "# M\n\n## What each section is\n\n- **Iron: how much you take up:** the gene HFE sets\n  how much iron is taken up.\n"
+            "- **Blood group:** the gene ABO.\n\n## How heritable is it\n\n"
+            "| Report section | Genes overall (twin or family studies) | Common DNA spots | What it means |\n|---|---|---|---|\n"
+            "| Iron: how much you take up | not applicable | not applicable | This section reads a pair |\n")
+        sections = report_logic.gene_pair_sections(module_dir, ["HFE"])
+        assert [(s["title"], s["genes"], s["description"]) for s in sections] == [
+            ("Iron: how much you take up", ["HFE"], ["The gene HFE sets how much iron is taken up."])]
+        assert report_logic.gene_pair_sections(None, ["HFE"]) == []
+        monkeypatch.setattr(report_logic, "local_module_dir", lambda info: module_dir)
+        html = _run(tmp_path, monkeypatch, ["hfe_compound_het"], [("6", 26092913, "G", "A", "0/1", None),
+                                                                  ("6", 26090951, "C", "G", "0/0", None)])
+        assert html.count("The gene HFE sets how much iron is taken up.") == 1
+        assert html.index("The gene HFE sets") < html.index('id="phenotype-HFE"')
+        assert "This section reads a pair" in html and "Unexplained" not in html and "the gene ABO" not in html
+
     def test_no_phenotype_module_means_no_section(self, tmp_path) -> None:
         template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text()
         assert "{% if phenotype_modules %}" in template

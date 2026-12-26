@@ -411,6 +411,7 @@
     id stays one. -#}
 {% set home_tabs = {} %}
 {% set stated_for = [] %}
+{% set introduced = [] %}
 {% if multi_section %}
     {% if longevity %}{% set _ = home_tabs.update({"longevitymap": module_display_names.get("longevitymap", "Longevity Variants")}) %}{% endif %}
     {% for m in other_modules or [] %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
@@ -426,6 +427,18 @@
         {#- Once per module: its own tab's heading says it, and in a comparison the first person's block. -#}
         {% if not home_tabs.get(mod.module_name) and mod.module_name not in stated_for %}{% set _ = stated_for.append(mod.module_name) %}{{ module_for(mod) }}{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
+
+        {#- What each of the module's gene-pair sections is about, before its results: once, so in a comparison only
+            above the first person's block. -#}
+        {% if mod.sections and mod.module_name not in introduced %}{% set _ = introduced.append(mod.module_name) %}
+        {% for s in mod.sections %}
+        <div class="pair-section-intro">
+            <h4>{{ s.title }}</h4>
+            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
+            {{ heritability_label(s.heritability) }}
+        </div>
+        {% endfor %}
+        {% endif %}
 
         {% if mod.genes|length > 1 %}
         <div class="trait-glance">
