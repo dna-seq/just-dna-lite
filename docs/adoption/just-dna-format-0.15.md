@@ -39,6 +39,4 @@ data disk was stuck; the PRS views file passed whole once the disk was quiet, 7 
 Second probe (2026-12-26, compiler af3efd31 with registry 55783fd, on main 3c5073d4): no upstream fault. Pipelines 2219 passed, 3 failed,
 again row 3's test. Root 1230 passed, 3 failed, all from the test environment (no Gemini key, an outer `.env`); no timeouts.
 
-Registry 0.45, from its draft note (`docs/INTEGRATION_0_45.md` at 55783fd, expected 2027-01-05), as `correspondence-winternewt` read it: one
-small item. A publish refused with `422 species_unstated` reaches the person as a generic error; name the species to state. It gets its own
-ledger when 0.45 is cut.
+Registry 0.45 has its own ledger: [just-dna-registry-0.45.md](just-dna-registry-0.45.md).
