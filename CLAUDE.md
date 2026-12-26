@@ -1535,7 +1535,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   **Gene activity** (`annotation/variant_expression.py`, the row's *Gene activity* detail) is measured, from the enricher's
   GTEx v8 lane where a machine has it (`pipelines prepare-caches --lane gtex_eqtl`): joined by position and allele, turned
   to the row's effect allele, the module's gene first; "not tested" is never "no link", and GTEx's notice
-  (`GTEX_NOTICE`, asked by its terms) stands in *How to read this report* whenever a row shows it. The enricher's
+  (`GTEX_NOTICE`, asked by its terms) stands in *How to read this report* whenever a row shows it. GTEx's gene names are
+  from 2016, so the module's gene is matched by Ensembl id (`gene_ids`), and a gene without a link is said as tested, not
+  tested or not known. "No clear link" never says there is none (few carriers). The enricher's
   `lookup_eqtl` answers one allele in 0.3 s, so a table is read in one join; the tests hold the two equal.
   Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
 - **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6, V5 below): each placed

@@ -9,6 +9,7 @@ import pytest
 from just_dna_enricher.gtex_eqtl import lookup_eqtl
 from just_dna_enricher.locations import GTEX_EQTL_TISSUES, default_gtex_eqtl_cache_dir, resolve_gtex_eqtl_reference
 
+from just_dna_pipelines.annotation import variant_expression
 from just_dna_pipelines.annotation.report_logic import _build_variant, report_environment
 from just_dna_pipelines.annotation.variant_expression import (
     GTEX_NOTICE,
@@ -87,40 +88,85 @@ def test_a_snapshot_that_cannot_be_read_says_nothing_never_untested(cache: Path,
 
 
 def _words(cache: Path, locus: tuple[str, int, str, str], **row: object) -> str:
-    return " ".join(expression_view(eqtls_at([locus], cache)[locus], **row)["sentences"])
+    return " ".join(expression_view(eqtls_at([locus], cache)[locus], locus[2], locus[3], **row)["sentences"])
+
+
+ALPHA = {"ALPHA": frozenset({GENE1})}
 
 
 def test_the_direction_is_said_for_the_rows_own_letter(cache: Path) -> None:
     at = ("1", 100, "C", "T")
-    for_t = _words(cache, at, gene="ALPHA", effect_allele="T")
-    assert "With each copy of T, the ALPHA gene was more active in 1 tissue (liver) and less active in 1 tissue (blood)." in for_t
+    for_t = _words(cache, at, genes=ALPHA, effect_allele="T")
+    assert "In donors with more copies of T, the ALPHA gene was more active in 1 tissue (liver) and less active in 1 tissue (blood)." in for_t
     # The study counted the other letter: every direction turns round with it.
-    for_c = _words(cache, at, gene="ALPHA", effect_allele="C")
-    assert "With each copy of C, the ALPHA gene was more active in 1 tissue (blood) and less active in 1 tissue (liver)." in for_c
+    for_c = _words(cache, at, genes=ALPHA, effect_allele="C")
+    assert "In donors with more copies of C, the ALPHA gene was more active in 1 tissue (blood) and less active in 1 tissue (liver)." in for_c
     # Mirror letters: which letter the study counted is not known, so GTEx's own is named.
-    assert _words(cache, at, gene="ALPHA", effect_allele="C", strand_unconfirmed=True) == for_t
-    assert "BETA (1 tissue)" in for_t and "not proof of a cause" in for_t
+    assert _words(cache, at, genes=ALPHA, effect_allele="C", strand_unconfirmed=True) == for_t
+    # The row writes the pair the other way round: GTEx's letter is then the row's REF.
+    assert _words(cache, ("1", 100, "T", "C"), genes=ALPHA) == for_t
+    assert "BETA (1 tissue)" in for_t and "may be the real reason" in for_t
 
 
-def test_no_link_and_not_tested_are_never_the_same_words(cache: Path) -> None:
-    null = _words(cache, ("1", 200, "G", "A"), gene="ALPHA", gene_id=GENE1)
-    assert null == "No link was found with the activity of any of the 2 nearby genes tested."
-    untested = _words(cache, ("1", 400, "A", "G"), gene="ALPHA")
-    assert "did not test this variant" in untested and "No link" not in untested
-    # The module's gene has no link while a neighbour does, was not tested at all, or cannot be placed.
+def test_an_indel_spelled_with_an_extra_letter_keeps_its_direction(cache: Path) -> None:
+    # CA>C and CAG>CG are one deletion. Comparing the untrimmed effect allele with GTEx's trimmed one turned it round.
+    for ref, alt in (("CA", "C"), ("CAG", "CG")):
+        assert f"more copies of {alt}, the ALPHA gene was more active" in _words(cache, ("1", 300, ref, alt), genes=ALPHA, effect_allele=alt)
+        assert f"more copies of {ref}, the ALPHA gene was less active" in _words(cache, ("1", 300, ref, alt), genes=ALPHA, effect_allele=ref)
+
+
+def test_no_link_not_tested_and_not_known_are_never_the_same_words(cache: Path) -> None:
+    null = _words(cache, ("1", 200, "G", "A"), genes=ALPHA)
+    assert null.startswith("GTEx found no clear link with the activity of any of the 2 nearby genes it tested, including ALPHA, "
+                           "tested in 3 tissues.") and "few donors carry" in null
+    untested = _words(cache, ("1", 400, "A", "G"), genes=ALPHA)
+    assert "did not test this variant" in untested and "link" not in untested
     at = ("1", 300, "CA", "C")
-    assert _words(cache, at, gene="BETA", gene_id=GENE2).startswith(
-        "No link was found with the activity of the BETA gene, tested in 1 tissue. It does go with the activity of ALPHA (1 tissue).")
-    assert _words(cache, at, gene="GAMMA", gene_id="ENSG00000000009").startswith("The GAMMA gene was not tested with this variant.")
-    assert _words(cache, at, gene="GAMMA").startswith("GTEx lists no link with the activity of the GAMMA gene.")
+    beta = _words(cache, at, genes={"BETA": frozenset({GENE2})})
+    assert beta.startswith("GTEx found no clear link with the activity of the BETA gene, tested in 1 tissue. "
+                           "GTEx does link this variant with how active other nearby genes are: ALPHA (1 tissue).")
+    assert "takes nothing away from the result above" in beta
+    assert _words(cache, at, genes={"GAMMA": frozenset({"ENSG00000000009"})}).startswith("GTEx did not test this variant with the GAMMA gene.")
+    assert _words(cache, at, genes={"GAMMA": frozenset()}).startswith("We could not tell whether GTEx tested this variant with the GAMMA gene.")
+    # The same two facts stand where nothing near is linked at all.
+    assert "did not test this variant with the GAMMA gene" in _words(cache, ("1", 200, "G", "A"), genes={"GAMMA": frozenset({"ENSG00000000009"})})
+    assert "could not tell" in _words(cache, ("1", 200, "G", "A"), genes={"GAMMA": frozenset()})
 
 
-def test_a_gene_gtex_knows_by_an_older_name_is_found_by_its_id(cache: Path) -> None:
-    rows = [{"chrom": "1", "start": 100, "ref": "C", "alt": "T", "effect_allele": "T", "gene": "NEWNAME",
-             "biology": {"gene": "NEWNAME", "gene_id": GENE1}},
-            {"chrom": "1", "start": 100, "ref": "C", "alt": "G/T", "effect_allele": "", "gene": "ALPHA"}]
-    assert apply_variant_expression(rows, cache) == 1  # two alternate letters and none named by the study: no guess
-    assert "the ALPHA gene was more active" in rows[0]["expression"]["sentences"][0] and rows[1]["expression"] is None
+@pytest.fixture
+def ensembl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    group = tmp_path / "ensembl" / "groups" / "consequence"
+    group.mkdir(parents=True)
+    pl.DataFrame({"gene_symbol": ["NEWNAME", "NEWNAME", None], "gene_id": [GENE1, GENE1, GENE2]}).write_parquet(group / "homo_sapiens-chr1.parquet")
+    monkeypatch.setattr(variant_expression, "ensembl_group_dirs", lambda cache, groups: ({"consequence": group}, {}))
+    return tmp_path / "ensembl"
+
+
+def test_a_gene_gtex_knows_by_an_older_name_is_found_by_its_id_and_shown_by_the_modules(cache: Path, ensembl: Path) -> None:
+    row = {"chrom": "chr1", "start": 100, "ref": "C", "alt": "T", "effect_allele": "T", "gene": "NEWNAME"}
+    assert apply_variant_expression([row], cache, ensembl) == 1
+    text = " ".join(row["expression"]["sentences"])
+    assert "the NEWNAME gene was more active" in text and "ALPHA" not in text
+
+
+def test_a_row_with_several_letters_takes_the_only_one_gtex_tested_and_never_picks(cache: Path, ensembl: Path, tmp_path: Path) -> None:
+    row = {"chrom": "1", "start": 100, "ref": "C", "alt": "G/T", "effect_allele": "C", "gene": "ALPHA"}
+    assert apply_variant_expression([row], cache, ensembl) == 1
+    assert "more copies of C, the ALPHA gene was more active in 1 tissue (blood)" in row["expression"]["sentences"][0]
+    sites = cache / "data" / "tested_variants.parquet"
+    pl.concat([pl.read_parquet(sites), pl.DataFrame([("1", 100, "C", "G")], orient="row", schema=["chrom", "start", "ref", "alt"])]
+              ).write_parquet(sites)
+    release = json.loads((cache / "release.json").read_text())
+    release["row_counts"]["tested_variants.parquet"] = 5
+    (cache / "release.json").write_text(json.dumps(release))
+    apply_variant_expression([row], cache, ensembl)
+    assert row["expression"]["state"] == "several"
+
+
+def test_the_clearest_tissues_are_named_not_the_largest_slopes() -> None:
+    effects = [{"tissue": t, "slope": s, "slope_se": e} for t, s, e in
+               [("Kidney_Cortex", 0.9, 0.3), ("Whole_Blood", 0.2, 0.01), ("Lung", 0.3, 0.02), ("Liver", 0.4, 0.05), ("Spleen", 0.8, 0.25)]]
+    assert variant_expression._tissues(effects) == "for example blood, lung and liver"
 
 
 def test_every_tissue_of_the_lane_has_plain_words() -> None:
@@ -128,11 +174,11 @@ def test_every_tissue_of_the_lane_has_plain_words() -> None:
 
 
 @pytest.mark.parametrize("shown", [True, False])
-def test_the_page_shows_the_row_and_gtexs_notice_together(cache: Path, shown: bool) -> None:
+def test_the_page_shows_the_row_and_gtexs_notice_together(cache: Path, ensembl: Path, shown: bool) -> None:
     row = _build_variant({"rsid": "rs1", "gene": "ALPHA", "genotype": ["C", "T"], "module": "m", "weight": 0.0, "effect_allele": "T",
                           "state": "significant", "chrom": "1", "start": 100, "ref": "C", "alts": ["T"]}, {})
     if shown:
-        assert apply_variant_expression([row], cache) == 1
+        assert apply_variant_expression([row], cache, ensembl) == 1
     module = {"module_name": "m", "display_name": "M", "variants": [row],
               "summary": {"total_variants": 1, "directional": False, "weighted": False, "total_positive": 0,
                           "total_negative": 0, "total_weight": 0.0, "total_restored": 0}}
@@ -140,6 +186,7 @@ def test_the_page_shows_the_row_and_gtexs_notice_together(cache: Path, shown: bo
         report_title="T", user_name="u", sample_name="s", preview_row_limit=50, other_modules=[module], expression_shown=shown)
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert ("the ALPHA gene was more active in 1 tissue (liver)" in text) is shown
+    assert ('href="#gtex-notice"' in html) is ('id="gtex-notice"' in html) is shown
     assert (GTEX_NOTICE in text) is shown
 
 
