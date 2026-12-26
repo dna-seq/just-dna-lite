@@ -3128,6 +3128,19 @@ def test_only_an_exact_inverse_from_the_other_allele_lends_its_unit(theirs: floa
     assert (v["effect_unit"] == "per copy of the effect allele") is taken
 
 
+@pytest.mark.parametrize(("theirs", "ours", "taken"), [
+    (0.73, 1.37, True), (0.75, 1.33, True), (1.41, 0.71, True),   # bones 0.1.6, rounded for readers
+    (0.75, 1.34, False), (0.73, 1.4, False), (1.41, 1.41, False),   # another figure, or the same one not turned
+])
+def test_a_turned_ratio_rounded_for_print_still_finds_its_study(theirs: float, ours: float, taken: bool) -> None:
+    """Bones 0.1.6 (the module seat, 2026-12-26): the module counts the other allele and prints 1/0.75 as 1.33; a
+    second study in log odds leaves the row no unit of its own, so the Finding said per copy and the page did not."""
+    studies = [_unit_study("1", "T", theirs, "OR", "odds ratio per copy of the effect allele"),
+               _unit_study("2", "T", 0.36648, "beta", "log odds per copy of the effect allele")]
+    v = _build_variant(_effect_row("rs1", ["C", "T"], ours, "OR", allele="C", unit=None), {"rs1": studies})
+    assert (v["effect_unit"] == "odds ratio per copy of the effect allele") is taken
+
+
 def test_a_tier_d_row_without_a_size_says_so_in_the_modules_terms() -> None:
     """The model reviewer, Longevity Map 3.0.1: 72 tier D rows read 'no measured size'."""
     v = _build_variant({**_effect_row("rs1", ["C", "T"], None, None), "flags": ["tier:D"]}, {})

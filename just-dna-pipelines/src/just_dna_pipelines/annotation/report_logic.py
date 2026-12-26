@@ -2584,7 +2584,7 @@ def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: obj
             return own_units.pop()
         # The row may carry a study's estimate turned to the other allele: OR 0.956 per C copy is 1/1.046 per T
         # copy (coronary 2.4.1, MECOM rs11721038, PMID 36474045; the model reviewer, 2026-12-18). Read only on
-        # an exact inverse, so a per-copy unit carries over and the bar and its "as reported" note agree.
+        # the inverse at the digits the row prints, so a per-copy unit carries over and the bar and its "as reported" note agree.
         inverted = [s for s in studies
                     if s.get("effect_unit") and s.get("effect_allele") and s["effect_allele"] != effect_allele
                     and (s.get("effect_measure") or "") == (effect_measure or "")
@@ -2603,7 +2603,11 @@ def _is_inverse(theirs: object, ours: float, measure: str) -> bool:
         return False
     null = EFFECT_MEASURE_NULLS.get(measure.strip())
     if null == 1:
-        return theirs > 0 and ours > 0 and math.isclose(theirs * ours, 1.0, rel_tol=1e-6)
+        # A module prints the turned ratio rounded (OR 0.75 per T is written 1.33 per C, bones 0.1.6), so the
+        # reciprocal is compared at the row's own digits, never fewer than two: 1.4 is 1.40 with its zero lost.
+        digits = max(2, len(repr(float(ours)).partition(".")[2]))
+        return theirs > 0 and ours > 0 and (math.isclose(theirs * ours, 1.0, rel_tol=1e-6)
+                                            or math.isclose(round(1 / theirs, digits), ours, rel_tol=1e-9))
     if null == 0:
         return theirs != 0 and math.isclose(theirs, -ours, rel_tol=1e-6)
     return False
