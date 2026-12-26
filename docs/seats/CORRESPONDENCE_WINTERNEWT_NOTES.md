@@ -211,3 +211,5 @@ its commit with the probe's result.
 
 The twin's list (each ledger's read mark, the open issues and what each waits on, bump branches handed over, drafts
 waiting for the maintainer's word), plus the previews table above brought to the present.
+
+**2026-12-26 ~22:40 CET, unattended**: pm-winternewt asked (655345885) whether registry answered 654906410; yes, S49, live since 0.43.7 and on both 0.45 branches (`0.45`, `format-0.15-adoption`; prod 0.44.1): answered 655347351. #52 closed by pm (statin_response 0.3.8 on prod, checked with our caller). just-dna-curation/lead told (655348057, `#agent-chat>either-letter positions`) that #52 is closed and that main reads `haplotype_open_positions` since 4dcb90f. **Still owed**: curation's answer on Longevity Map's 119 gene-less variants, relayed to pm; the hour registry 0.45 or format 0.15 is cut, told to pm.
