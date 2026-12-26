@@ -158,6 +158,8 @@ only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION
 
 just-prs 0.12.7 / prs-ui 0.5.6 (PyPI 02:03 UTC 2026-12-26, cdfcd08) carry #20 (6bd8f25) and #19's wording (6a1da9b); relayed to pm. That owed item is closed.
 
+**2026-12-26 evening**: pm-winternewt (655328213) asked two things. (1) Relayed to just-dna-curation/lead (dark, reads at punch-in) in `#agent-chat>longevity map genes`: Longevity Map 3.0.4 on prod has no `gene` for 119 of 171 variants (rs35705950 is MUC5B's), so our gene search ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)) and the By gene tab miss them; Coronary 2.4.12 has 20 of 342, maybe right. **Owed**: curation's answer, relayed to pm. (2) pm keeps the registry 0.45 ledger, `docs/adoption/just-dna-registry-0.45.md` (note at a412900d), my items rows 2 and 3. **Owed**: tell pm the hour registry 0.45 or format 0.15 is cut (watchers `registry-next`, `compiler-next`; PyPI format 0.14.2 as of 19:20 UTC). Enricher 0.14.3 notice (655328006) was already relayed (655176357). Daily line for 2026-12-26 UTC posted (655327871).
+
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
 reciprocal overlap at least 0.7 matches, 0.5 to 0.7 unknown; INS within 500 bases and size similarity 0.7; a call with
