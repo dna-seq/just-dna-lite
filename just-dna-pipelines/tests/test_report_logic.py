@@ -4999,3 +4999,68 @@ def test_the_dose_of_an_insertion_or_deletion_names_its_length_not_a_letter(ref:
     """rs5827412 (Brain ageing 0.1.0): "Odds, per copy of T" beside the headline's "1 shortened"."""
     row = {**_effect_row("rs5827412", [alts[0], ref], 1.04, "OR", allele=allele), "ref": ref, "alts": alts}
     assert report_logic.measure_note(_build_variant(row, {}))["how"] == f"Odds, per copy of {word}"
+
+
+@pytest.mark.parametrize(("chrom", "start", "genotype", "one_possible"), [
+    ("X", 139_530_000, ["G", "G"], True),
+    ("chrX", 139_530_000, ["G", "G"], True),
+    ("X", 139_530_000, ["A", "G"], False),      # two different letters are two copies
+    ("X", 1_000_000, ["G", "G"], False),        # the end X shares with Y: a man has two copies there
+    ("X", 155_800_000, ["G", "G"], False),
+    ("X", 2_781_480, ["G", "G"], True),         # one base past the shared end
+    ("1", 139_530_000, ["G", "G"], False),
+    (None, None, ["G", "G"], False),
+])
+def test_two_equal_letters_on_x_are_not_called_two_copies_for_everyone(chrom, start, genotype, one_possible) -> None:
+    """A file writes a man's single X as two equal letters, and the page told him "2 of 2" (just-dna-curation,
+    2026-12-26). The report does not know the sex, so it says both, wherever it counts the copies."""
+    row = {"rsid": "rs1", "gene": "F9", "chrom": chrom, "start": start, "genotype": genotype, "module": "m",
+           "weight": 0.1, "state": "risk", "effect_allele": "G", "effect_size": 1.3, "effect_measure": "OR"}
+    study = _build_variant(row, {})
+    drawn = _build_variant(row | {"rsid": "rs2", "effect_unit": "per copy of the effect allele"}, {})
+    apply_effect_bars([study, drawn])
+    copies = genotype.count("G")
+    assert study["x_pair"] is one_possible and study["effect_copies"] == copies
+    assert drawn["effect_bar"] and ("a single X chromosome has one copy" in drawn["effect_bar"]["text"]) is one_possible
+    assert ("one in a person with a single X" in report_logic._build_variant_ai_prompt(study)) is one_possible
+    html = " ".join(_render(other_modules=[_module_data([study])]).split())
+    assert f"{copies} of 2" in html
+    assert ("1 of 1 for a person with a single X chromosome" in html) is one_possible
+
+
+def test_no_copy_on_x_is_no_copy_of_one() -> None:
+    variant = _build_variant({"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["A", "A"],
+                              "module": "m", "weight": 0.1, "state": "risk", "effect_allele": "G"}, {})
+    html = " ".join(_render(other_modules=[_module_data([variant])]).split())
+    assert "0 of 2 (G) (0 of 1 for a person with a single X chromosome)" in html
+
+
+@pytest.mark.parametrize(("kind", "label"), [
+    ("x_linked", "X-linked condition, two copies, or the only one with a single X"),
+    ("unknown", "Two copies, or the only one with a single X; inheritance not stated by ClinVar"),
+])
+def test_a_clinvar_finding_on_x_says_the_two_letters_may_be_one_copy(kind: str, label: str) -> None:
+    assert report_logic.inheritance_label(kind, "hom", single_x=True)["label"] == label
+    assert "single X" not in report_logic.inheritance_label(kind, "hom")["label"]
+    assert "single X" not in report_logic.inheritance_label(kind, "het", single_x=True)["label"]
+
+
+@pytest.mark.parametrize(("evidence", "status", "said"), [
+    (["called", "restored_hom_ref", "restored_hom_ref"], "called", "partly inferred. 2 of 3 positions"),
+    (["called", "restored_hom_ref"], "ambiguous", "partly inferred. 1 of 2 positions"),
+    (["restored_hom_ref", "restored_hom_ref"], "called", ": inferred. 2 of 2 positions"),
+    (["called", "called"], "called", None),
+    (["called", "no_call"], "called", None),    # not read is not assumed: its own line says "no data"
+    (["restored_hom_ref"], "no_match", None),
+])
+def test_the_question_about_a_gene_result_says_it_is_partly_inferred(evidence, status, said) -> None:
+    """The page marks such a result *partly inferred*; the question to an assistant said it only position by position."""
+    gene = {"gene": "CYP2C19", "status": status, "phenotype": "Switches clopidogrel on less",
+            "readings": [{"phenotype": "Switches clopidogrel on less", "conclusions": ["It is so."]}],
+            "sites": [{"rsid": f"rs{i}", "chrom": "10", "start": i, "ref": "G", "observed": ["G", "G"], "evidence": e}
+                      for i, e in enumerate(evidence, 1)]}
+    prompt = report_logic._build_phenotype_ai_prompt("Drug response", gene)
+    assert ("How sure the reading is" in prompt) is (said is not None)
+    if said:
+        assert said in prompt
+        assert prompt.index("Result:") < prompt.index("How sure the reading is") < prompt.index("Positions read")

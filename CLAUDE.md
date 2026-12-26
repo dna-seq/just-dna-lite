@@ -1233,7 +1233,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   names the three largest effects read from the file (`standout_rows`: ratio bars only, so inferred and unsized rows
   never appear, a beta's units being per trait; positions of one trait within `STANDOUT_NEAR_BP` share one place, said as "may be the same finding"; a tier C or D one says its evidence is weak; a figure for one-copy carriers says so), linking a higher-risk one to its row; the table keeps tier, then effect. The copies column counts the study's effect
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
-  (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
+  (`_genotype_marks`). Two equal letters on X outside the ends it shares with Y may be a man's one copy (`x_pair`): the report
+  does not know the sex, so every count of copies says both. The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
   "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
 - **Every variant table shows its heritability, visible with rows closed** (issue 44; the maintainer, 2026-12-20:
   "users see 5x higher odds but do not know if it is 1% or 70% heritable"). `report_logic.readme_heritability` reads
@@ -1769,7 +1770,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `generate_longevity_report` writes the page through `strip_indentation` (a line break stays wherever
   whitespace was); never add a `<pre>`, `<textarea>` or multi-line JS string to the report without moving it
   outside that strip. Keep icons as one `<symbol>` set with
-  `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`); the privacy note lives in
+  `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`), whose question says when the result is
+  inferred or partly inferred; the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
 - **The fifth button, "Local model", is added while the backend serves a report, never by the
   generator.** `GET /api/report/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
