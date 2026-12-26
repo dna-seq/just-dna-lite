@@ -32,8 +32,6 @@ from just_dna_pipelines.ancestry.models import (
     ANCIENT_OUTSIDE_REASON,
     ANCIENT_READING,
     BROAD_GROUPS,
-    EASTERN_EUROPEAN,
-    EASTERN_EUROPEAN_READING,
     EUROPEAN_CLASS_LABELS,
     EUROPEAN_POPULATION,
     GNOMAD_REGIONS,
@@ -44,6 +42,9 @@ from just_dna_pipelines.ancestry.models import (
     NOT_CLOSE_READING,
     SUPERPOPULATION,
     AncestryModel,
+    european_confidence_reading,
+    european_confidence_words,
+    european_reading,
     get_model,
     group_name,
     group_short_name,
@@ -52,7 +53,9 @@ from just_dna_pipelines.ancestry.results import (
     ModelRecord,
     RecordStatus,
     continental_call,
+    inputs_current,
     is_current,
+    record_digest,
     normalized_key,
     read_records,
     write_record,
@@ -301,8 +304,30 @@ class EuropeanGate:
     result: Optional[dict[str, Any]] = None
 
 
-def european_gate(sample_dir: Path) -> EuropeanGate:
-    """The ancient mixture's second gate, independent of its own fit: the sample's current `gnomad_mixture`
+#: Why the ancient mixture refuses a genome the gnomAD mixture does not read as European.
+ANCIENT_GATE_WHY = ("its three sources cannot describe that part, and its own check does not notice a person whose "
+                    "parents have different ancestries.")
+#: Why the European population model refuses one.
+EUROPEAN_GATE_WHY = ("every group it knows is European, so it would name one of them, with a probability, for a "
+                     "person from anywhere.")
+
+
+def outside_europe_shares(shares: dict[str, float]) -> tuple[float, float]:
+    """From a gnomAD mixture's shares by group: the sum over the groups from outside Europe and its
+    neighbourhood, and the Middle Eastern share."""
+    return sum(shares.get(group, 0.0) for group in OUTSIDE_EUROPE_GROUPS), shares.get(NEAR_EUROPE_GROUP, 0.0)
+
+
+def reads_as_european(shares: dict[str, float]) -> bool:
+    """The European gate's rule on a gnomAD mixture's shares (`european_gate` applies it to a sample's stored
+    answer; the measurements apply it to reference people's fits)."""
+    outside, near = outside_europe_shares(shares)
+    return outside <= MAX_OUTSIDE_EUROPE_SHARE and near <= MAX_NEAR_EUROPE_SHARE
+
+
+def european_gate(sample_dir: Path, why: str = ANCIENT_GATE_WHY) -> EuropeanGate:
+    """The gate of every model that describes European ancestry only (the ancient mixture and the European
+    population model; one gate, `why` being each model's own reason): the sample's current `gnomad_mixture`
     answer must read it as European.
 
     The model's own distance cannot see a person whose parents come from two populations
@@ -326,8 +351,7 @@ def european_gate(sample_dir: Path) -> EuropeanGate:
             f"and that model {why}. Run `{gnomad.id}` first."))
     shares = {row["group"]: float(row["share"]) for row in record.result.get("shares", [])}
     outside = {group: shares.get(group, 0.0) for group in OUTSIDE_EUROPE_GROUPS}
-    total = sum(outside.values())
-    near = shares.get(NEAR_EUROPE_GROUP, 0.0)
+    total, near = outside_europe_shares(shares)
     result = {"model": gnomad.id, "model_version": record.model_version, "outside_europe_share": round(total, 4),
               "limit": MAX_OUTSIDE_EUROPE_SHARE, "groups": list(OUTSIDE_EUROPE_GROUPS),
               "near_europe_share": round(near, 4), "near_europe_limit": MAX_NEAR_EUROPE_SHARE,
@@ -336,8 +360,6 @@ def european_gate(sample_dir: Path) -> EuropeanGate:
         return EuropeanGate(False, (
             f"This model answers only for a genome that \"{gnomad.title}\" reads as European, and for this file "
             "that model could read only the positions the file lists, which is not enough to say so."), result)
-    why = ("its three sources cannot describe that part, and its own check does not notice a person whose parents "
-           "have different ancestries.")
     if total > MAX_OUTSIDE_EUROPE_SHARE:
         named = ", ".join(f"{group_short_name(gnomad, g)} {s:.0%}" for g, s in sorted(outside.items(), key=lambda i: -i[1])
                           if s >= 0.005)
@@ -350,6 +372,8 @@ def european_gate(sample_dir: Path) -> EuropeanGate:
             f"This model describes European ancestry only. \"{gnomad.title}\" reads {near:.0%} of this genome "
             f"as like its {group_short_name(gnomad, NEAR_EUROPE_GROUP)} group, and this model answers up to "
             f"{MAX_NEAR_EUROPE_SHARE:.0%} (southern Europeans reach 27 %): {why}"), result)
+    if not reads_as_european(shares):  # the two limits above are the rule; this cannot differ from them
+        raise AssertionError("the European gate's rule and its reasons disagree")
     return EuropeanGate(True, result=result)
 
 
@@ -420,8 +444,9 @@ def continental_gate(sample_dir: Path) -> EuropeanGate:
 
 def european_result(model: european.EuropeanModel, sample: european.SampleCopies, prediction: european.Prediction,
                     gate: EuropeanGate) -> dict[str, Any]:
-    """The European model's answer as a reader is served it: the groups from the most probable down, and beside
-    a leading Eastern European group the sentence that says who else gets that answer."""
+    """The European model's answer as a reader is served it: the groups from the most probable down, how far
+    a lead of that probability was right when measured (`confidence_words`), and the `reading`: who else is
+    placed in the leading group, that a lead under 0.7 is weak, and that one group is named, never a mixture."""
     labelled = [(EUROPEAN_CLASS_LABELS.get(name, name), probability) for name, probability in prediction.ranked]
     ranked = [
         {"label": label, "name": group_name(EUROPEAN_POPULATION, label),
@@ -430,11 +455,6 @@ def european_result(model: european.EuropeanModel, sample: european.SampleCopies
     ]
     status = sample.marker_status
     notes = []
-    if not sample.hard_region_mask:
-        notes.append(
-            f"The map of regions that are hard to read could not be loaded ({sample.hard_regions_reason}), so a "
-            "position this file does not list inside such a region was read as matching the reference, and "
-            "positions there were not left out. How far that moves the probabilities was not measured.")
     share = prediction.sites_read / model.n_sites
     if share < european.FULL_READING_SHARE:
         notes.append(
@@ -448,7 +468,9 @@ def european_result(model: european.EuropeanModel, sample: european.SampleCopies
         # This model measures no distance to its reference people; the continental gate stands in front of it.
         "distance": None,
         "close_to_panel": None,
-        "reading": EASTERN_EUROPEAN_READING if labelled[0][0] == EASTERN_EUROPEAN else "",
+        "confidence_words": european_confidence_words(labelled[0][1]),
+        "confidence_reading": european_confidence_reading(labelled[0][1]),
+        "reading": european_reading(labelled[0][0], labelled[0][1]),
         "note": " ".join(notes),
         "sites": {
             "panel": model.n_sites, "used": prediction.sites_read, "observed": status.get("called", 0),
@@ -469,15 +491,23 @@ def european_site_floor(model: european.EuropeanModel) -> int:
 
 
 def run_european_population(sample_dir: Path, intervals: bool) -> Outcome:
-    """The nearest European reference group, behind three gates, each a ``not_assessed`` with its reason: the
-    continental call is European and confident (`continental_gate`); the file's absent positions can be read
-    as reference (restoration's own verdict, as the ancient mixture asks it: a chip, an exome, a lifted file, a
-    gVCF and a file of unknown build are refused there, never by a second rule here); and enough of the
-    model's sites are read (`european.MIN_SITE_SHARE`, measured)."""
+    """The nearest European reference group, behind its gates, each a ``not_assessed`` with its reason: the
+    continental call is European and confident (`continental_gate`); the gnomAD mixture reads the genome as
+    European (`european_gate`, the ancient mixture's own gate: the continental call has five groups and no
+    Middle Eastern one, so a Levantine genome is called European there, and a child of a European and another
+    parent can be too); the file's absent positions can be read as reference (restoration's own verdict: a
+    chip, an exome, a lifted file, a gVCF and a file of unknown build are refused there, never by a second rule
+    here); the map of hard-to-read regions was applied; and enough of the model's sites are read
+    (`european.MIN_SITE_SHARE`, measured)."""
     path = verified_path(EUROPEAN_POPULATION, EUROPEAN_POPULATION.artefacts[0])
-    gate = continental_gate(sample_dir)
+    continental = continental_gate(sample_dir)
+    if not continental.passed:
+        return Outcome("not_assessed", continental.reason,
+                       None if continental.result is None else {"gate": continental.result})
+    mixed = european_gate(sample_dir, EUROPEAN_GATE_WHY)
+    gate = EuropeanGate(mixed.passed, mixed.reason, {**(continental.result or {}), "mixture": mixed.result})
     if not gate.passed:
-        return Outcome("not_assessed", gate.reason, None if gate.result is None else {"gate": gate.result})
+        return Outcome("not_assessed", gate.reason, {"gate": gate.result})
     model = european.load_model(path)
     sample = european.read_sample(model, sample_dir / NORMALIZED_PARQUET_NAME)
     if not sample.restoration_enabled or sample.copies is None:
@@ -486,6 +516,11 @@ def run_european_population(sample_dir: Path, intervals: bool) -> Outcome:
             f"position this file does not list cannot be read that way ({sample.restoration}). The positions a "
             "file lists are the ones where it differs from the reference, so an answer from those alone would "
             "be wrong, and none is given. It needs a whole genome on GRCh38."), {"gate": gate.result})
+    if not sample.hard_region_mask:
+        return Outcome("not_assessed", (
+            f"The map of regions that are hard to read could not be loaded ({sample.hard_regions_reason}). This "
+            "model leaves the positions inside such regions out, and what it answers with them left in was not "
+            "measured, so no answer is given. Run it again when this machine is online."), {"gate": gate.result})
     floor = european_site_floor(model)
     if sample.sites_read < floor:
         return Outcome("not_assessed", (
@@ -559,13 +594,16 @@ def run_models(
         return [unstored(model, refusal) for model in models]
 
     stored = read_records(sample_dir)
+    latest = dict(stored)  # each model's stored record as this run leaves it
     records: list[ModelRecord] = []
     computed_now: set[str] = set()
     for model in models:
         kept = stored.get(model.id)
-        # An answer that read another model's answer is not reused once that other answer has been made anew.
+        # An answer that read another model's answer is not reused once that other answer has been made anew,
+        # in this run (`computed_now`) or in an earlier one (`inputs_current`: what it read is no longer what
+        # is stored).
         if (not force and kept is not None and kept.status == "computed" and is_current(kept, model, key)
-                and not (set(model.requires) & computed_now)
+                and not (set(model.requires) & computed_now) and inputs_current(kept, latest)
                 and (not intervals or model.kind != "mixture" or _has_intervals(kept.result))):
             records.append(kept)
             continue
@@ -604,8 +642,10 @@ def run_models(
             model=model.id, model_version=model.version, status=outcome.status, reason=outcome.reason,
             computed_at=_now(), normalized_file=key, seconds=round(time.monotonic() - started, 1),
             result=outcome.result,
+            read_from={needed: record_digest(latest[needed]) for needed in model.requires if needed in latest} or None,
         )
         write_record(sample_dir, record)
+        latest[model.id] = record
         computed_now.add(model.id)
         records.append(record)
     return records

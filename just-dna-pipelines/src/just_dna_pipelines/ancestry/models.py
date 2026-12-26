@@ -526,12 +526,109 @@ FINE_POPULATION = AncestryModel(
 EASTERN_EUROPEAN = "eastern_european"
 #: The model file's own class names that are served under another label.
 EUROPEAN_CLASS_LABELS: dict[str, str] = {"Ukrainian": EASTERN_EUROPEAN}
-#: The sentence that stands in sight beside every result whose leading group is the Eastern European one (the
-#: maintainer's wording, D14). Never folded and never shortened: without it the label reads as "Ukrainian".
-EASTERN_EUROPEAN_READING = (
-    "Closest to our Eastern European reference, 96 people from Ukraine. People with roots in Belarus, Russia, "
-    "Lithuania, Poland, Czechia or Croatia get the same answer; this reading cannot tell them apart."
+#: How often a leading probability was right, measured on the 752 reference people held out in five folds:
+#: (words, from this probability, up to this one, leads that were the person's own group, leads in the band).
+#: A lead under one half is counted with the weak ones (5 of 14 right; 16 of 37 from 0.5 to 0.7).
+EUROPEAN_CONFIDENCE: tuple[tuple[str, float, float, int, int], ...] = (
+    ("weak", 0.0, 0.7, 21, 51),
+    ("fair", 0.7, 0.9, 134, 151),
+    ("strong", 0.9, 1.0, 535, 550),
 )
+
+
+def _confidence_band(probability: float) -> tuple[str, float, float, int, int]:
+    return next(band for band in reversed(EUROPEAN_CONFIDENCE) if probability >= band[1])
+
+
+def european_confidence_words(probability: float) -> str:
+    """`weak`, `fair` or `strong` for a leading probability of the European model (`EUROPEAN_CONFIDENCE`)."""
+    return _confidence_band(probability)[0]
+
+
+def european_confidence_reading(probability: float) -> str:
+    """What the words rest on, as one sentence for a reader."""
+    words, low, high, right, leads = _confidence_band(probability)
+    span = f"under {high}" if low == 0 else f"of {low} or more" if high == 1 else f"from {low} to {high}"
+    return (f"A {words} placement: of {leads} reference people who were held out and got a leading probability "
+            f"{span}, {right} were placed in their own group ({right / leads:.0%}).")
+
+
+#: Said with every result, always in sight: the model names one group, whatever the person's parents are.
+SINGLE_GROUP_READING = (
+    "The model names the single nearest reference group and does not report a mixture: a person with parents "
+    "from two groups gets one of them, or a group between the two."
+)
+
+#: Who else is placed in each group, by the measurements in docs/ANCESTRY.md ("Who else is placed where"): the
+#: sentence that stands in sight beside a result that leads with the group, never folded and never shortened.
+#: Without it "Eastern European" reads as Ukrainian and "Tuscan" as Italian. The counts are people who are in no
+#: reference group, most of them read from genotyping arrays.
+EUROPEAN_GROUP_READINGS: dict[str, str] = {
+    EASTERN_EUROPEAN: (
+        "Closest to our Eastern European reference, 96 people from Ukraine. People with roots in neighbouring "
+        "countries get the same answer (every Belarusian, Lithuanian, Latvian, Czech and Croatian tested, and "
+        "nearly every Russian and Slovak), and so did 7 of 13 Germans read from few positions; this reading "
+        "cannot tell them apart."
+    ),
+    "TSI": (
+        "Closest to our Tuscan reference, 111 people from central Italy. Northern Italians (25 of 25 tested), "
+        "Greeks (36 of 36), Albanians (6 of 6), Moldavians (10 of 10) and the Gagauz (21 of 21) are placed here "
+        "too, and most Romanians and Bulgarians (7 of 10 each): south-eastern Europe has no reference group of "
+        "its own."
+    ),
+    "CEU_GBR": (
+        "Closest to our north-western European reference, 210 people from Britain and of north-western European "
+        "ancestry in Utah. Norwegians (11 of 11 tested), most French people (29 of 38) and about half of the "
+        "Hungarians and Germans (9 of 20, 6 of 13) are placed here too."
+    ),
+    "FIN": (
+        "Closest to our Finnish reference, 98 people. Karelians and Veps (26 of 26 tested) and Russians of the "
+        "far north (4 of 4) are placed here too."
+    ),
+    "IBS": (
+        "Closest to our Spanish reference, 107 people. Of 119 other Spaniards tested 117 were placed here, and "
+        "so were 5 of 38 French people."
+    ),
+    "French": (
+        "Closest to our French reference, 27 people. This group is rarely told from its neighbours: none of the "
+        "27 was named French when held out, and 2 of 38 other French people tested were."
+    ),
+    "Russian": (
+        "Closest to our Russian reference, 25 people from northern Russia. It is a narrow group: of 51 other "
+        "Russians tested 2 were placed here and 49 in the Eastern European group, while 13 of 16 Komi were "
+        "placed here."
+    ),
+    "Basque": (
+        "Closest to our Basque reference, 22 people, each named Basque when held out. Of 38 French people "
+        "tested 2 were placed here; who else would be was not measured."
+    ),
+    "Sardinian": (
+        "Closest to our Sardinian reference, 26 people, each named Sardinian when held out. No other people "
+        "tested were placed here; who else would be was not measured."
+    ),
+    "Orcadian": (
+        "Closest to our Orcadian reference, 15 people from Orkney. Only 4 of the 15 were named Orcadian when "
+        "held out; the others were placed in the north-western European group."
+    ),
+    "Adygei": (
+        "Closest to our Adygei reference, 15 people of the north-west Caucasus, each named Adygei when held "
+        "out. No other people tested were placed here, and people of the Caucasus were not tested."
+    ),
+}
+#: The Eastern European sentence by its own name (D14 asked for it; the review of 2026-12-26 reworded it: central
+#: Europeans named, Poland no longer, since that rested on one genome).
+EASTERN_EUROPEAN_READING = EUROPEAN_GROUP_READINGS[EASTERN_EUROPEAN]
+
+
+def european_reading(label: str, probability: float) -> str:
+    """The sentences a page shows beside a European result, never folded: who else is placed in the leading
+    group, that the placement is weak where it is, and that one group is named, never a mixture."""
+    parts = [EUROPEAN_GROUP_READINGS.get(label, "")]
+    if european_confidence_words(probability) == "weak":
+        parts.append(european_confidence_reading(probability))
+    return " ".join(part for part in (*parts, SINGLE_GROUP_READING) if part)
+
+
 EUROPEAN_HEADLINE = (
     "The nearest of 11 European reference groups, not where anyone's ancestors lived; neighbouring peoples often "
     "share one answer."
@@ -571,7 +668,8 @@ EUROPEAN_POPULATION = AncestryModel(
     ),
     kind="population",
     version=1,
-    requires=("superpopulation",),
+    # It reads the continental call and, as the ancient mixture does, the gnomAD mixture (`compute.european_gate`).
+    requires=("superpopulation", "gnomad_mixture"),
     groups=EUROPEAN_GROUPS,
     reference=Reference(
         name="HGDP + 1000 Genomes (656 unrelated Europeans, the PGS Catalog's pgsc_HGDP+1kGP_v1) and 96 unrelated "
@@ -604,8 +702,10 @@ EUROPEAN_POPULATION = AncestryModel(
         "were placed in it, each with a probability under 0.26.",
         "French and Orcadian people are mostly placed in the north-western European group, and the Russian "
         "reference people, who are from northern Russia, mostly in the Eastern European one.",
-        "It is for European ancestry only and answers only when the continental group is European. A person "
-        "with parents from two groups is not reported as half and half; that case was not measured.",
+        "It is for European ancestry only. It answers only when the continental group is European and the "
+        "mixture over gnomAD's groups reads the genome as European too, because the continental call has no "
+        "Middle Eastern group and reads a Levantine genome as European.",
+        SINGLE_GROUP_READING,
         "It needs a whole genome on GRCh38. An exome, a genotyping-chip file, a genome lifted from GRCh37 and a "
         "file with reference blocks get no answer, because the positions such a file does not list cannot be "
         "read as matching the reference.",
@@ -632,17 +732,18 @@ EUROPEAN_POPULATION = AncestryModel(
         validation=(
             "Each of the 752 people held out, in five rounds and one at a time; one Ukrainian genome processed "
             "alone, as a user's file is, and left out of the reference; 452 people who are in no reference "
-            "group, from 21 European populations, read at the 75,898 positions their genotyping arrays share "
-            "with the model; positions taken away at random; and two public genomes. Also 170 people of the "
+            "group, from 21 European populations (451 read at the 75,898 positions their genotyping arrays "
+            "share with the model, and one whole genome); positions taken away at random; and two public genomes. Also 170 people of the "
             "Estonian Biocentre's public genotype files (downloaded 2026-12-25; Yunusbayev and others 2015, "
             "PLoS Genetics 11:e1005068, and Kushniarevich and others 2015, PLoS One 10:e0135820), in no "
             "reference group, read at the 29,000 to 46,000 positions their arrays share with the model."
         ),
         accuracy=(
             "The leading group was right for 92 of 100 held-out people (0.918 in five rounds, 0.920 one at a "
-            "time), and 95 of the 96 Ukrainians were placed in the Eastern European group. The Ukrainian genome "
-            "processed alone got 0.93 for it, and none of 745 western, southern and Finnish Europeans was placed "
-            "in it."
+            "time): for 21 of 51 leads with a probability under 0.7 (41 %), 134 of 151 from 0.7 to 0.9 (89 %) "
+            "and 535 of 550 above (97 %). The Ukrainian genome processed alone got 0.93 for the Eastern European "
+            "group, where 95 of the 96 Ukrainians were placed and none of 745 western, southern and Finnish "
+            "Europeans."
         ),
         fails_on=(
             "It cannot tell Ukrainians from their neighbours: all 10 Belarusians, 10 Lithuanians, 10 Czechs and "

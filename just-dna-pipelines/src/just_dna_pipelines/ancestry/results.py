@@ -5,6 +5,7 @@ on the model's version, as ``sample_ancestry.json`` is. Reading a state computes
 it from the file, the registry and what is installed.
 """
 
+import hashlib
 import json
 import os
 import uuid
@@ -14,7 +15,7 @@ from typing import Any, Literal, Optional
 from filelock import FileLock
 from pydantic import BaseModel, Field, ValidationError
 
-from just_dna_pipelines.ancestry.artefacts import is_downloadable, is_installed, not_installed_reason
+from just_dna_pipelines.ancestry.artefacts import can_run, is_downloadable, is_installed, not_installed_reason
 from just_dna_pipelines.ancestry.models import EUROPEAN_POPULATION, FINE_POPULATION, MODELS, SUPERPOPULATION, AncestryModel
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.species import capability_refusal
@@ -46,6 +47,9 @@ class ModelRecord(BaseModel):
     normalized_file: NormalizedFile
     seconds: Optional[float] = Field(None, description="How long the run took")
     result: Optional[dict[str, Any]] = None
+    read_from: Optional[dict[str, str]] = Field(None, description="For a model that reads other models' answers "
+                                                "(`requires`): each such model's id with the digest of its "
+                                                "record as it was read (`record_digest`); None when it read none")
 
 
 class ModelState(BaseModel):
@@ -55,10 +59,12 @@ class ModelState(BaseModel):
     status: StateStatus
     reason: str = ""
     computed_at: Optional[str] = None
-    stale: bool = Field(False, description="The stored result is of another normalized file or model version")
-    stale_reason: Literal["", "file", "model"] = Field("", description="Why it is stale: `file`, the sample was "
-                                                       "normalized again since; `model`, the model has changed "
-                                                       "since (the file is the same); empty when not stale")
+    stale: bool = Field(False, description="The stored result is of another normalized file or model version, or "
+                                           "read another model's answer that has changed since")
+    stale_reason: Literal["", "file", "model", "inputs"] = Field(
+        "", description="Why it is stale: `file`, the sample was normalized again since; `model`, the model has "
+                        "changed since (the file is the same); `inputs`, an answer of another model that this "
+                        "one read (the continental call, the mixture) has changed since; empty when not stale")
     downloadable: bool = Field(False, description="The model's files are not on this machine and a run downloads "
                                                   "them first: with status `not_installed`, a run can be offered")
     default_for_sample: bool = Field(False, description="This is the population model to show first for this "
@@ -72,8 +78,12 @@ class SampleAncestry(BaseModel):
     species_refusal: str = Field("", description="Why ancestry is not offered for this sample's species; empty for a human sample")
     default_population_model: str = Field("", description="The id of the population model to show first for this "
                                           "sample: the European model when the stored continental call is "
-                                          "European with the confidence the app requires, else the nearest "
-                                          "reference populations; empty when ancestry is not offered")
+                                          "European with the confidence the app requires and this machine can "
+                                          "run that model, else the nearest reference populations; empty when "
+                                          "ancestry is not offered")
+    default_population_reason: str = Field("", description="Set when the European model would be the default for "
+                                           "this sample and is not, because its file is not on this machine: "
+                                           "what is missing and how to get it, for a reader")
     models: list[ModelState]
 
 
@@ -126,11 +136,14 @@ def is_current(record: ModelRecord, model: AncestryModel, key: Optional[Normaliz
     return key is not None and record.normalized_file == key and record.model_version == model.version
 
 
-def stale_reason(record: ModelRecord, model: AncestryModel, key: Optional[NormalizedFile]) -> Literal["", "file", "model"]:
+def stale_reason(
+    record: ModelRecord, model: AncestryModel, key: Optional[NormalizedFile], records: Optional[dict[str, ModelRecord]] = None
+) -> Literal["", "file", "model", "inputs"]:
     """Why a record no longer answers for the sample: its file changed (said first, a new file needs a new run
-    whatever the model), or only the model did."""
+    whatever the model), or only the model did, or an answer it read from another model did (`records`: the
+    sample's stored records)."""
     if is_current(record, model, key):
-        return ""
+        return "" if records is None or inputs_current(record, records) else "inputs"
     return "file" if key is None or record.normalized_file != key else "model"
 
 
@@ -142,16 +155,45 @@ def continental_call(record: Optional[ModelRecord]) -> tuple[str, bool]:
     return str(record.result.get("broad_group") or ""), bool(record.result.get("confident"))
 
 
-def default_population_model(records: dict[str, ModelRecord]) -> str:
-    """The population model a page shows first for a sample (D14): the European model for a genome the stored
-    continental call names European with the confidence the app requires, the nearest reference populations
-    for every other genome, a sample with no continental call yet among them. Read from what is stored, a
-    stale call included: it changes only when a run stores another."""
+def default_population_model(records: dict[str, ModelRecord]) -> tuple[str, str]:
+    """The population model a page shows first for a sample (D14), and why it is not the European one where it
+    would be: the European model for a genome the stored continental call names European with the confidence
+    the app requires, the nearest reference populations for every other genome, a sample with no continental
+    call yet among them. Read from what is stored, a stale call included: it changes only when a run stores
+    another.
+
+    **Only where this machine can run the European model** (its file is here, or published so that a run
+    downloads it): a default nobody can compute would show every European reader an empty block first. Until
+    then the nearest reference populations lead and the reason says what is missing."""
     group, confident = continental_call(records.get(SUPERPOPULATION.id))
-    return EUROPEAN_POPULATION.id if group == "EUR" and confident else FINE_POPULATION.id
+    if not (group == "EUR" and confident):
+        return FINE_POPULATION.id, ""
+    european = MODELS[EUROPEAN_POPULATION.id]
+    if can_run(european):
+        return european.id, ""
+    return FINE_POPULATION.id, (
+        f"\"{european.title}\" would be shown first for this genome, whose continental group is European, but "
+        f"this machine cannot run it. {not_installed_reason(european)}")
 
 
-def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Optional[NormalizedFile]) -> ModelState:
+def record_digest(record: ModelRecord) -> str:
+    """What a model that reads this record keeps of it (`ModelRecord.read_from`): a digest of its answer, so an
+    answer made anew that says the same leaves its readers current."""
+    said = json.dumps([record.model_version, record.status, record.reason, record.result], sort_keys=True)
+    return hashlib.sha256(said.encode("utf-8")).hexdigest()[:16]
+
+
+def inputs_current(record: ModelRecord, records: dict[str, ModelRecord]) -> bool:
+    """True when every answer `record` read is still the one stored (a record that read none, or was stored
+    before this was kept, reads as current)."""
+    return all(model_id in records and record_digest(records[model_id]) == digest
+               for model_id, digest in (record.read_from or {}).items())
+
+
+def model_state(
+    model: AncestryModel, record: Optional[ModelRecord], key: Optional[NormalizedFile],
+    records: Optional[dict[str, ModelRecord]] = None,
+) -> ModelState:
     """A model's state from its stored record (if any), the sample's normalized file and what is installed.
 
     A stored result is shown even when it has gone stale or the model's files have since been removed: it
@@ -160,7 +202,7 @@ def model_state(model: AncestryModel, record: Optional[ModelRecord], key: Option
     if record is not None:
         return ModelState(
             id=model.id, status=record.status, reason=record.reason, computed_at=record.computed_at,
-            stale=not is_current(record, model, key), stale_reason=stale_reason(record, model, key),
+            stale=bool(stale_reason(record, model, key, records)), stale_reason=stale_reason(record, model, key, records),
             downloadable=is_downloadable(model), result=record.result,
         )
     if not is_installed(model):
@@ -183,8 +225,8 @@ def sample_state(sample_dir: Path, species: Optional[str]) -> SampleAncestry:
         )
     records = read_records(sample_dir)
     key = normalized_key(sample_dir)
-    default = default_population_model(records)
-    return SampleAncestry(default_population_model=default, models=[
-        model_state(m, records.get(m.id), key).model_copy(update={"default_for_sample": m.id == default})
+    default, why_not_european = default_population_model(records)
+    return SampleAncestry(default_population_model=default, default_population_reason=why_not_european, models=[
+        model_state(m, records.get(m.id), key, records).model_copy(update={"default_for_sample": m.id == default})
         for m in MODELS.values()
     ])
