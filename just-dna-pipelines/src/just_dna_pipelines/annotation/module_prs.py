@@ -314,6 +314,41 @@ def _measured_partial_file(normalized: str, size: int, mtime_ns: int) -> str:
     return "" if callset_scope(Path(normalized))[0] == CallsetScope.WGS else "targeted"
 
 
+def lifted_from(normalized: Path) -> str:
+    """The assembly the sample's file was lifted from (the facet record beside the parquet), or ``""``."""
+    facet = normalized.with_name(VCF_FACET_NAME)
+    if not facet.exists():
+        return ""
+    return str(json.loads(facet.read_text(encoding="utf-8")).get("lifted_from") or "")
+
+
+#: What a lifted genome's percentile says of itself; `lifted_percentile` puts the source assembly in.
+LIFTED_CAVEAT = ("Approximate: this file was converted from the older reference genome ({source}); a position the "
+                 "conversion could not carry over is read as the reference, which it may not be.")
+_LIFTED_MARK = "converted from the older reference genome"
+
+
+def lifted_percentile(row: dict, source: str) -> dict:
+    """A whole genome's scored row when the file was lifted (`lifted_from`): its percentile kept, marked
+    approximate.
+
+    Such a file is a whole genome by `partial_file`, so just-prs reads a score's missing variant as the
+    reference; but a row the lift could not carry is absent without being reference, and the app's own
+    restoration refuses a lifted file for that reason (`restoration.absence_refusal`). It is marked, not
+    withheld: scored without restoration a variant-only genome matches only the variants it carries, and every
+    GRCh37 file would lose every percentile. Measured on one person (Genome in a Bottle HG002's GRCh37 file
+    lifted here, against his GRCh38 file, docs/VALIDATION.md): of 12 scores with a percentile in both, a median
+    move of 5.6 points, 3 over 10, the largest 15.7, part of it the two benchmark sets differing. A row with
+    no percentile says nothing about one and is returned as it is; a row already marked is not marked twice.
+    A g.VCF is not judged here: it was not measured.
+    """
+    if not source or row.get("percentile") in (None, "") or _LIFTED_MARK in str(row.get("percentile_caveat") or ""):
+        return row
+    said = str(row.get("percentile_caveat") or "").strip()
+    return {**row, "percentile_reliable": False,
+            "percentile_caveat": " ".join(t for t in (LIFTED_CAVEAT.format(source=source), said) if t)}
+
+
 def restores_reference(normalized: Path) -> bool:
     """Whether just-prs may read a score's variant absent from this sample as the reference genotype: only for
     a whole genome (`partial_file`), never for a genotyping-chip export, an exome or a panel."""
@@ -367,7 +402,10 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list
             "trait_efo": enriched.trait_efo or "",
             **{f"pct_{code}": getattr(enriched, f"pct_{code}") for code in SUPERPOPULATIONS},
         })
-    return [chip_percentile(row, partial) for row in rows] if partial else rows
+    if partial:
+        return [chip_percentile(row, partial) for row in rows]
+    source = lifted_from(normalized)
+    return [lifted_percentile(row, source) for row in rows] if source else rows
 
 
 #: The share of a score's variants a chip must have tested for its percentile to be given: just-prs's own bound
@@ -393,10 +431,14 @@ def variants_share(row: dict) -> Optional[float]:
 
 def chip_rows(sample_dir: Path, rows: list[dict]) -> list[dict]:
     """*rows* as a report or the PRS tab may show them for this sample: each through `chip_percentile` when the
-    sample's file is a genotyping chip (`restores_reference`), unchanged otherwise. Applied where rows are read,
+    sample's file is a genotyping chip, an exome or a panel (`partial_file`), through `lifted_percentile` when
+    it is a whole genome lifted from another assembly, unchanged otherwise. Applied where rows are read,
     so rows the PRS tab saved before the rule existed are covered too."""
     partial = partial_file(sample_dir / NORMALIZED_PARQUET_NAME)
-    return [chip_percentile(row, partial) for row in rows] if partial else rows
+    if partial:
+        return [chip_percentile(row, partial) for row in rows]
+    source = lifted_from(sample_dir / NORMALIZED_PARQUET_NAME)
+    return [lifted_percentile(row, source) for row in rows] if source else rows
 
 
 def chip_percentile(row: dict, partial: str = "chip") -> dict:

@@ -5,6 +5,7 @@ scorer is injected: just-prs's own scoring is exercised by just-prs and by the w
 which ids are scored, the cache, and what the module's floor, training ancestry and research tier do to a row.
 """
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -394,6 +395,48 @@ def test_a_whole_genome_is_scored_as_before(tmp_path: Path, just_prs: _JustPrs) 
     assert (row["percentile"], row["score"], row["z_score"]) == (98.55, -0.38, 2.2)
     assert module_prs.PARTIAL_SCORE_KEY not in row and row["percentile_caveat"] == ""
     assert module_prs.chip_rows(genome.parent, [row]) == [row]
+
+
+def _facet_beside(normalized: Path, **record: object) -> None:
+    (normalized.parent / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": "GRCh38", **record}), encoding="utf-8")
+
+
+def test_a_lifted_whole_genome_keeps_its_percentile_and_says_it_is_approximate(tmp_path: Path, just_prs: _JustPrs) -> None:
+    """A whole genome lifted from GRCh37 is still scored with missing positions read as the reference, though a
+    position the lift could not carry is absent without being reference (the app's own restoration refuses such
+    a file). Measured on one person's GRCh37 and GRCh38 files, the percentile moved by a median of 5.6 points:
+    withholding it would leave every GRCh37 file without one, so it is kept and marked. Before, the row said
+    nothing: `percentile_reliable` True and no caveat."""
+    genome = _callset(tmp_path / "genome", sites=8_000, spacing=1_000)
+    _facet_beside(genome, lifted_from="GRCh37")
+    assert module_prs.partial_file(genome) == "" and module_prs.restores_reference(genome), "the one verdict is unchanged"
+    assert module_prs.lifted_from(genome) == "GRCh37"
+    row, = module_prs.just_prs_scorer(genome, ["PGS000018"], "EUR")
+    assert just_prs.restored == [True]
+    assert (row["percentile"], row["score"], row["z_score"]) == (98.55, -0.38, 2.2), "nothing is withheld"
+    assert row["percentile_reliable"] is False
+    assert row["percentile_caveat"].startswith("Approximate: this file was converted from the older reference genome (GRCh37)")
+    assert "read as the reference" in row["percentile_caveat"]
+    # The report's views show the sentence beside the number.
+    view, = module_prs_view(declared_scores(_pgs([{**CAD, "match_rate_floor": None}])), [row], "EUR")
+    assert view["status"] == "assessed" and view["percentile"] and "converted from the older reference" in view["caveat"]
+    # Rows saved before the rule are marked where they are read, once.
+    saved = {"pgs_id": "PGS000018", "percentile": 98.55, "score": -0.38, "match_rate": 0.9994, "percentile_reliable": True,
+             "percentile_caveat": "", "variants_matched": 999_400, "variants_total": 1_000_000}
+    read, = module_prs.chip_rows(genome.parent, [saved])
+    assert read["percentile"] == 98.55 and read["percentile_caveat"].count("converted from the older reference") == 1
+    assert module_prs.chip_rows(genome.parent, [read]) == [read]
+    # A row with no percentile gets no sentence about one, and its own reason stays.
+    bare, = module_prs.chip_rows(genome.parent, [{**saved, "percentile": None, "percentile_caveat": "no reference distribution"}])
+    assert bare["percentile_caveat"] == "no reference distribution"
+
+
+@pytest.mark.parametrize("record", [{}, {"lifted_from": None}, {"lifted_from": ""}])
+def test_a_genome_that_was_not_lifted_carries_no_such_caveat(tmp_path: Path, just_prs: _JustPrs, record: dict) -> None:
+    genome = _callset(tmp_path / "genome", sites=8_000, spacing=1_000)
+    _facet_beside(genome, **record)
+    row, = module_prs.just_prs_scorer(genome, ["PGS000018"], "EUR")
+    assert module_prs.lifted_from(genome) == "" and row["percentile_caveat"] == "" and row["percentile_reliable"] is True
 
 
 @pytest.mark.parametrize(("held", "shown"), [(0.013, False), (0.49, False), (0.89, False), (0.9, True), (0.93, True)])
