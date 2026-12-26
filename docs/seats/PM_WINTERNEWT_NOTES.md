@@ -29,7 +29,8 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 - Ancestry goes into the notes: its first-run download landed (edbe098), both files checked against their hashes. Wording sent to
   lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' terms: D15
   (the other owner, 2026-12-25) uses openly downloadable reference data as offered, cited. R12 (relabelling a licence) stays open.
-- **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9.
+- **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9. Waits on
+  just-dna-registry's promise that the path stays open (asked through correspondence-winternewt, 2026-12-26).
 
 ## The 0.14 ledgers
 
