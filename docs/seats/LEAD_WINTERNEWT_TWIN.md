@@ -230,3 +230,15 @@ touches this side's work or ledgers.
 - **Touches this side:** nothing on `release/0.3.27` (e140aec3), which still waits on the desk. For 0.3.28: the
   normalization version moves every user's samples through one more reading, worth a line in its notes.
 
+
+## 2026-12-27, 00c8ab2f..36b36e71 (Anton's: 17)
+
+- **Build check** (lead, 35b6b207..eca66c34, #57): a human file's build is told from its rows against a shipped table
+  of 100,000 common variants on both builds; nothing is read as GRCh38 on trust. `NORMALIZATION_VERSION` 10, so every
+  sample is normalized once more on main; a file neither header nor rows settle is refused (desk #710's new default).
+- **Report** (report-ui-builder, b9a744d8..2dca6bf3): two equal letters on X may be one copy; the red warning in
+  Anton's own words; tests follow the reworded sentences.
+- **Installer trial** (ff84f70a): each start prints how many default modules it has, the part of #66 the pm's 0.3.28
+  item 3 asked for.
+- **Touches this side:** `release/0.3.27` only took the pm's two notes lines (05a71d0f). For 0.3.28: version 10 joins
+  version 9 in the "every sample is read again" line.
