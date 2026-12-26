@@ -307,8 +307,8 @@ def apply_variant_expression(variants: list[dict], cache: Optional[Path] = None,
         tested = [q for q in answered if found[q]["state"] != "untested"]
         if len(tested) > 1:
             v["expression"] = {"state": "several", "sentences": [
-                "GTEx tested more than one version of this spot, and the study behind this result does not say which of them "
-                "is meant, so no gene activity is given."]}
+                "GTEx tested more than one version of this spot against the reference one, and their results can differ, so no "
+                "gene activity is given."]}
         elif answered:
             q = (tested or answered)[0]
             v["expression"] = expression_view(
