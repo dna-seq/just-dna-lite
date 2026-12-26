@@ -44,7 +44,7 @@
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
                         {% if a.fine %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>.{% if a.lead == "not_close" %} This model cannot say more about this genome.{% endif %}</p>
                         {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
-                        {% elif a.names_group %}<p class="anc-lead">Closest reference group: <strong title="{{ a.closest_full }}">{{ a.lead_name or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>
+                        {% elif a.names_group %}<p class="anc-lead">Closest reference group: <strong title="{{ a.closest_full }}">{{ a.lead_name or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}{% if a.confidence_words %}, a {{ a.confidence_words }} placement{% endif %}){% endif %}.</p>
                         {% else %}<p class="anc-lead">Closest in the panel: <strong title="{{ a.closest_full }}">{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
                         {# Who else gets this answer: in sight beside the lead, never in a fold. #}
                         {% if a.reading %}<p class="anc-note anc-reading">{{ a.reading }}</p>{% endif %}

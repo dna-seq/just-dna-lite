@@ -95,8 +95,25 @@ def write_genome(folder: Path, world: World, copies: np.ndarray, facet: Optional
     return folder
 
 
-def continental_says(folder: Path, group: str = "EUR", confidence: float = 0.98, version: Optional[int] = None) -> Path:
-    """Store a continental call for the sample in `folder`, shaped as `compute.run_superpopulation` shapes it."""
+def mixture_says(folder: Path, absent_read_as: str = "restore", **shares: float) -> Path:
+    """Store a gnomAD mixture answer for the sample in `folder`, as that model's own run would: the shares given,
+    the rest as its non-Finnish European group. The European gate reads it."""
+    listed = {"nfe": 1.0 - sum(shares.values()), **shares}
+    key = results.normalized_key(folder)
+    assert key is not None
+    results.write_record(folder, results.ModelRecord(
+        model="gnomad_mixture", model_version=models.MODELS["gnomad_mixture"].version, status="computed",
+        computed_at="2026-12-25T10:00:00+00:00", normalized_file=key,
+        result={"shares": [{"group": g, "share": s} for g, s in listed.items()], "absent_read_as": absent_read_as}))
+    return folder
+
+
+def continental_says(folder: Path, group: str = "EUR", confidence: float = 0.98, version: Optional[int] = None,
+                     mixture: Optional[dict[str, float]] = None, no_mixture: bool = False) -> Path:
+    """Store a continental call for the sample in `folder`, shaped as `compute.run_superpopulation` shapes it,
+    and (unless `no_mixture`) a gnomAD mixture answer that reads it as wholly European, or with `mixture`'s shares."""
+    if not no_mixture and not (folder / results.ANCESTRY_FILENAME).exists():
+        mixture_says(folder, **(mixture or {}))
     key = results.normalized_key(folder)
     assert key is not None
     continental = models.SUPERPOPULATION
@@ -225,9 +242,20 @@ def test_a_whole_genome_gets_its_group_with_how_it_was_read(tmp_path: Path, worl
     assert [r["probability"] for r in result["ranked"]] == sorted((r["probability"] for r in result["ranked"]), reverse=True)
     assert all(r["probability"] >= european.MIN_REPORTED_PROBABILITY for r in result["ranked"])
     assert (result["broad_group"], result["broad_group_name"], result["absent_read_as"]) == ("EUR", "European", "restore")
-    assert result["reading"] == "" and result["note"] == ""  # no sentence about a group the answer does not lead with
-    assert result["gate"] == {"model": "superpopulation", "model_version": models.SUPERPOPULATION.version,
-                              "broad_group": "EUR", "confidence": 0.98, "confidence_required": MIN_ANCESTRY_CONFIDENCE}
+    # The Tuscan lead's own sentence, and that one group is named; nothing about a group it does not lead with.
+    lead = result["ranked"][0]["probability"]
+    assert result["reading"] == models.european_reading("TSI", lead) and result["note"] == ""
+    assert result["reading"].startswith(models.EUROPEAN_GROUP_READINGS["TSI"]) and "Greeks (36 of 36)" in result["reading"]
+    assert result["reading"].endswith(models.SINGLE_GROUP_READING) and "Eastern European" not in result["reading"]
+    assert result["confidence_words"] == models.european_confidence_words(lead) == "strong"
+    assert result["confidence_reading"] == models.european_confidence_reading(lead)
+    gate = dict(result["gate"])
+    mixture_gate = gate.pop("mixture")
+    assert gate == {"model": "superpopulation", "model_version": models.SUPERPOPULATION.version,
+                    "broad_group": "EUR", "confidence": 0.98, "confidence_required": MIN_ANCESTRY_CONFIDENCE}
+    assert (mixture_gate["model"], mixture_gate["outside_europe_share"], mixture_gate["near_europe_share"]) == ("gnomad_mixture", 0.0, 0.0)
+    assert record.read_from == {m: results.record_digest(results.read_records(tmp_path / "tuscan")[m])
+                                for m in ("superpopulation", "gnomad_mixture")}
     # How the file was read: carriers called, the rest restored, nothing inside the mask used.
     masked = world.pos <= MASK["region_end"][0]
     sites = result["sites"]
@@ -247,9 +275,36 @@ def test_the_class_learned_from_ukrainians_is_served_as_eastern_european_with_it
     assert (top["label"], top["name"], top["short_name"]) == (
         "eastern_european", "Eastern European (Ukrainian reference)", "Eastern European")
     assert "Ukrainian" not in {row["label"] for row in record.result["ranked"]}
-    assert record.result["reading"] == models.EASTERN_EUROPEAN_READING == (
-        "Closest to our Eastern European reference, 96 people from Ukraine. People with roots in Belarus, Russia, "
-        "Lithuania, Poland, Czechia or Croatia get the same answer; this reading cannot tell them apart.")
+    assert record.result["reading"] == f"{models.EASTERN_EUROPEAN_READING} {models.SINGLE_GROUP_READING}"
+    assert models.EASTERN_EUROPEAN_READING == (
+        "Closest to our Eastern European reference, 96 people from Ukraine. People with roots in neighbouring "
+        "countries get the same answer (every Belarusian, Lithuanian, Latvian, Czech and Croatian tested, and "
+        "nearly every Russian and Slovak), and so did 7 of 13 Germans read from few positions; this reading "
+        "cannot tell them apart.")
+    assert "Poland" not in models.EASTERN_EUROPEAN_READING  # that claim rested on one genome
+
+
+def test_every_leading_group_has_its_sentence_and_a_weak_lead_says_so() -> None:
+    """Each group says who else is placed in it, in sight; a lead under 0.7 says the placement is weak, with the
+    measured figure; every reading says that one group is named and no mixture."""
+    assert set(models.EUROPEAN_GROUP_READINGS) == {g.id for g in models.EUROPEAN_GROUPS}
+    for group in models.EUROPEAN_GROUPS:
+        sentence = models.EUROPEAN_GROUP_READINGS[group.id]
+        assert sentence.startswith("Closest to our ") and sentence.endswith(".") and re.search(r"\d+ people", sentence)
+        strong, weak = models.european_reading(group.id, 0.95), models.european_reading(group.id, 0.55)
+        assert strong == f"{sentence} {models.SINGLE_GROUP_READING}"
+        assert weak == f"{sentence} {models.european_confidence_reading(0.55)} {models.SINGLE_GROUP_READING}"
+        assert "A weak placement" in weak and "21 were placed in their own group (41%)" in weak
+    assert "does not report a mixture" in models.SINGLE_GROUP_READING and "parents from two groups" in models.SINGLE_GROUP_READING
+    words = {p: models.european_confidence_words(p) for p in (0.2, 0.5, 0.6999, 0.7, 0.8999, 0.9, 1.0)}
+    assert words == {0.2: "weak", 0.5: "weak", 0.6999: "weak", 0.7: "fair", 0.8999: "fair", 0.9: "strong", 1.0: "strong"}
+    # The bands cover every probability once, and their people are the 752 held out.
+    bands = models.EUROPEAN_CONFIDENCE
+    assert [b[0] for b in bands] == ["weak", "fair", "strong"] and bands[0][1] == 0.0 and bands[-1][2] == 1.0
+    assert all(a[2] == b[1] for a, b in zip(bands, bands[1:])) and sum(b[4] for b in bands) == 752
+    assert [round(b[3] / b[4], 2) for b in bands] == [0.41, 0.89, 0.97]
+    for _, _, _, right, leads in bands:  # the model's details quote the same figures
+        assert f"{right} of {leads}" in models.EUROPEAN_POPULATION.details.accuracy
 
 
 def test_the_registry_entry_names_the_groups_plainly_and_is_not_published_yet() -> None:
@@ -354,6 +409,122 @@ def test_too_few_sites_read_gets_no_answer_and_the_floor_is_the_measured_one(
     assert f"Only {full.result['sites']['used']:,} of the model's {N_SITES:,} positions" in record.reason
 
 
+def test_a_sample_without_its_record_of_filtered_out_sites_or_its_facet_record_gets_no_answer(
+    tmp_path: Path, world: World, installed: models.AncestryModel
+) -> None:
+    """Both are what restoration needs to read an absent position: a call the quality filter dropped is not a
+    reference call, and without the facet record nothing says what an absent position means."""
+    no_filtered = continental_says(write_genome(tmp_path / "a", world, world.person("FIN")))
+    (no_filtered / restoration.FILTERED_OUT_SITES_NAME).unlink()
+    record = run(no_filtered)
+    assert record.status == "not_assessed" and set(record.result) == {"gate"}
+    assert restoration.FILTERED_OUT_SITES_NAME in record.reason and "It needs a whole genome on GRCh38" in record.reason
+    no_facet = continental_says(write_genome(tmp_path / "b", world, world.person("FIN"), facet=None))
+    record = run(no_facet, declared_build="GRCh38")  # the build is then read from the declared one
+    assert record.status == "not_assessed" and "ranked" not in (record.result or {})
+    assert restoration.VCF_FACET_NAME in record.reason and "normalize the sample again" in record.reason
+
+
+def test_without_the_map_of_hard_regions_no_answer_is_given(
+    tmp_path: Path, world: World, installed: models.AncestryModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The model was measured with the positions inside hard-to-read regions left out; what it says with them
+    left in was not, so offline it says nothing, and the report shows the reason."""
+    folder = continental_says(write_genome(tmp_path / "offline", world, world.person("FIN")))
+    monkeypatch.setattr(restoration, "load_hard_regions", lambda: (None, "offline: could not fetch"))
+    record = run(folder)
+    assert record.status == "not_assessed" and set(record.result) == {"gate"}
+    assert "offline: could not fetch" in record.reason and "was not measured" in record.reason
+    view = ancestry_report.ancestry_models_view([("X", folder, None)])
+    html = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=view)
+    assert "offline: could not fetch" in visible_text(html) and "Closest reference group" not in html
+    monkeypatch.setattr(restoration, "load_hard_regions", lambda: (MASK, "the test's mask"))
+    assert run(folder).status == "computed"  # a refusal is tried again
+
+
+# --------------------------------------------------------------------------- the gate by the gnomAD mixture
+
+
+@pytest.mark.parametrize(("shares", "passes", "said"), [
+    ({}, True, ""),
+    ({"mid": 0.27, "asj": 0.2}, True, ""),  # where Sardinians and Tuscans are
+    ({"mid": 0.45}, False, "45% of this genome as like its Middle Eastern group"),  # a Levantine genome
+    ({"eas": 0.5}, False, "50% of this genome as like groups from outside Europe (East Asian 50%)"),  # a child of two continents
+    ({"sas": 0.10, "afr": 0.05}, False, "15% of this genome as like groups from outside Europe"),
+])
+def test_a_genome_the_gnomad_mixture_does_not_read_as_european_gets_no_answer(
+    tmp_path: Path, world: World, installed: models.AncestryModel, shares: dict[str, float], passes: bool, said: str
+) -> None:
+    """The continental call has five groups and no Middle Eastern one: a Levantine person's nearest reference
+    people there are Europeans, and without this gate the model named them Tuscan at 0.96 to 1.00."""
+    folder = continental_says(write_genome(tmp_path / "person", world, world.person("TSI")), mixture=shares)
+    record = run(folder)
+    assert (record.status == "computed") == passes, record.reason
+    stored = record.result["gate"]["mixture"]
+    assert stored["outside_europe_share"] == pytest.approx(sum(v for g, v in shares.items() if g in compute.OUTSIDE_EUROPE_GROUPS))
+    assert stored["near_europe_share"] == pytest.approx(shares.get("mid", 0.0))
+    assert ("ranked" in record.result) == passes
+    if not passes:
+        assert said in record.reason and compute.EUROPEAN_GATE_WHY in record.reason
+        assert record.result["gate"]["broad_group"] == "EUR"  # the continental call had let it through
+
+
+def test_the_european_gate_is_the_ancient_mixture_s_own_and_needs_a_restored_mixture_answer(
+    tmp_path: Path, world: World, installed: models.AncestryModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert models.EUROPEAN_POPULATION.requires == ("superpopulation", "gnomad_mixture")
+    assert "gnomad_mixture" in models.ANCIENT_MIXTURE.requires
+    # One rule: the verdict is the same function's for both models, on every stored answer; only the reason differs.
+    for index, shares in enumerate(({}, {"mid": 0.31}, {"mid": 0.30}, {"afr": 0.14}, {"afr": 0.13}, {"eas": 0.07, "sas": 0.07})):
+        folder = continental_says(write_genome(tmp_path / f"p{index}", world, world.person("FIN")), mixture=shares)
+        ancient_s, european_s = compute.european_gate(folder), compute.european_gate(folder, compute.EUROPEAN_GATE_WHY)
+        assert (ancient_s.passed, ancient_s.result) == (european_s.passed, european_s.result)
+        assert ancient_s.passed == compute.reads_as_european({"nfe": 1 - sum(shares.values()), **shares})
+        assert (run(folder).status == "computed") == european_s.passed
+    asked: list[str] = []
+    real = compute.european_gate
+    monkeypatch.setattr(compute, "european_gate", lambda folder, why=compute.ANCIENT_GATE_WHY: asked.append(why) or real(folder, why))
+    run(continental_says(write_genome(tmp_path / "spied", world, world.person("FIN"))))
+    assert asked == [compute.EUROPEAN_GATE_WHY]
+    # No mixture answer, or one read from the listed positions only: nothing is known, nothing is given.
+    without = continental_says(write_genome(tmp_path / "without", world, world.person("FIN")), no_mixture=True)
+    record = run(without)
+    assert record.status == "not_assessed" and "Run `gnomad_mixture` first" in record.reason and "ranked" not in record.result
+    listed = write_genome(tmp_path / "listed", world, world.person("FIN"))
+    mixture_says(listed, absent_read_as="truncated")
+    record = run(continental_says(listed))
+    assert record.status == "not_assessed" and "only the positions the file lists" in record.reason
+
+
+def test_a_stored_answer_does_not_survive_a_changed_continental_call_or_mixture(
+    tmp_path: Path, world: World, installed: models.AncestryModel
+) -> None:
+    """The answer keeps what it read (`read_from`); when that changes it is stale, and the next run makes it anew."""
+    folder = continental_says(write_genome(tmp_path / "person", world, world.person("FIN")))
+    first = run(folder)
+    assert first.status == "computed" and set(first.read_from) == {"superpopulation", "gnomad_mixture"}
+
+    def state() -> results.ModelState:
+        return {m.id: m for m in results.sample_state(folder, None).models}["european_population"]
+
+    assert (state().stale, state().stale_reason) == (False, "")
+    continental_says(folder)  # the same call stored again: nothing it read has changed
+    assert not state().stale and run(folder) == first
+    continental_says(folder, "EAS", 0.99)  # the continental model answered anew for the same file
+    assert (state().status, state().stale, state().stale_reason) == ("computed", True, "inputs")
+    html = report_environment().get_template("ancestry_section.html.j2").render(
+        ancestry_models=ancestry_report.ancestry_models_view([("X", folder, None)]))
+    assert "another model's answer that has changed since" in visible_text(html)
+    again = run(folder)
+    assert again.status == "not_assessed" and "East Asian" in again.reason and "ranked" not in again.result
+    continental_says(folder)
+    back = run(folder)
+    assert back.status == "computed" and back.result["ranked"] == first.result["ranked"] and not state().stale
+    mixture_says(folder, mid=0.5)  # the mixture answered anew
+    assert (state().stale, state().stale_reason) == (True, "inputs")
+    assert run(folder).status == "not_assessed"
+
+
 # --------------------------------------------------------------------------- restoration, not the listed sites
 
 
@@ -433,16 +604,35 @@ def test_every_model_has_details_in_plain_sentences_free_of_internal_codes(model
         assert re.search(r"\d", details[field]) or "not measured" in details[field], (model_id, field)
 
 
-def test_the_european_model_s_details_carry_the_measured_numbers() -> None:
-    details = models.EUROPEAN_POPULATION.details
-    assert "185,292" in details.method and "752" in details.training and "96" in details.training
-    assert "0.918" in details.accuracy and "0.920" in details.accuracy and "0.93" in details.accuracy and "745" in details.accuracy
-    for neighbours in ("10 Belarusians", "10 Lithuanians", "10 Czechs", "10 Croatians", "49 of 51 Russians",
-                       "11 of 20 Hungarians", "3 of 10 Romanians"):
-        assert neighbours in details.fails_on
+FIGURE = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
+DOCUMENTS = ("docs/ANCESTRY.md", "docs/ancestry/european_population.md")
+
+
+def test_every_figure_in_the_european_model_s_details_and_sentences_is_one_the_documents_give() -> None:
+    """A figure a reader is shown is taken from somewhere: the measurement tables of the two documents, and for
+    the confidence bands and the model's size the constants the code itself uses."""
+    workspace = Path(__file__).resolve().parents[2]
+    documented = set()
+    for name in DOCUMENTS:
+        documented |= set(FIGURE.findall((workspace / name).read_text(encoding="utf-8")))
+    model = models.EUROPEAN_POPULATION
+    shown = {**model.details.model_dump(), **{f"reading of {k}": v for k, v in models.EUROPEAN_GROUP_READINGS.items()},
+             **{f"caveat {i}": c for i, c in enumerate(model.caveats)}, "description": model.description}
+    for where, text in shown.items():
+        missing = set(FIGURE.findall(text)) - documented
+        assert not missing, (where, sorted(missing))
+    # The constants behind the figures.
+    details = model.details
+    assert f"{len(model.groups)} European reference groups" in details.method
+    assert f"{model.artefacts[0].description.split()[0]} positions" in details.method  # the file's own site count
     people = [int(n) for n in re.findall(r"(\d+) (?:north-western|Finns|Spaniards|Tuscans|French|Russians|Basques|"
                                          r"Sardinians|Orcadians|Adygei|unrelated people)", details.training)]
-    assert len(people) == 11 and sum(people) == 752
+    assert len(people) == len(model.groups) and sum(people) == sum(b[4] for b in models.EUROPEAN_CONFIDENCE) == 752
+    assert f"{sum(people)} whole genomes" in details.training and f"Each of the {sum(people)} people" in details.validation
+    for group, sentence in models.EUROPEAN_GROUP_READINGS.items():  # each sentence gives its reference's own size
+        size = re.search(r"(\d+) people", sentence).group(1)
+        assert re.search(rf"\b{size} (?!of)", details.training), (group, size)
+    assert "451" in details.validation and "one whole genome" in details.validation  # 452 people, one not on an array
 
 
 def test_the_listing_serves_the_details_and_says_what_each_population_model_is_the_default_for() -> None:
@@ -481,9 +671,23 @@ def _european(ranked: list[tuple[str, float]]) -> dict:
     return {"ranked": [{"label": label, "name": models.group_name(model, label),
                         "short_name": models.group_short_name(model, label), "probability": p} for label, p in ranked],
             "broad_group": "EUR", "broad_group_name": "European", "distance": None, "close_to_panel": None,
-            "reading": models.EASTERN_EUROPEAN_READING if ranked[0][0] == "eastern_european" else "", "note": "",
+            "reading": models.european_reading(ranked[0][0], ranked[0][1]),
+            "confidence_words": models.european_confidence_words(ranked[0][1]), "note": "",
             "sites": {"panel": 100, "used": 95, "observed": 40, "absent_read_as_reference": 57, "unusable": 5,
                       "hard_region_mask": True, "left_out_in_hard_regions": 2, "required": 75}}
+
+
+@pytest.fixture
+def european_here(cache: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> models.AncestryModel:
+    """The European model's file is on this machine (a stand-in registered with its own hash)."""
+    path = tmp_path / "stand-in.npz"
+    path.write_bytes(b"stand-in model file")
+    artefact = Artefact(filename="european_population.npz", size_bytes=path.stat().st_size,
+                        sha256=artefacts.sha256_of(path), description="test")
+    model = models.EUROPEAN_POPULATION.model_copy(update={"artefacts": (artefact,)})
+    monkeypatch.setitem(models.MODELS, model.id, model)
+    artefacts.install_artefact(model, path)
+    return model
 
 
 @pytest.mark.parametrize(("group", "confidence", "default"), [
@@ -493,15 +697,36 @@ def _european(ranked: list[tuple[str, float]]) -> dict:
     (None, 0.0, "fine_population"),  # no continental call stored yet
 ])
 def test_the_default_population_model_follows_the_stored_continental_call(
-    tmp_path: Path, cache: Path, group: Optional[str], confidence: float, default: str
+    tmp_path: Path, european_here: models.AncestryModel, group: Optional[str], confidence: float, default: str
 ) -> None:
     folder = _sample(tmp_path, "person")
     if group is not None:
         continental_says(folder, group, confidence)
     state = results.sample_state(folder, None)
-    assert state.default_population_model == default
+    assert (state.default_population_model, state.default_population_reason) == (default, "")
     assert [m.id for m in state.models if m.default_for_sample] == [default]
     assert [m.id for m in state.models] == list(models.MODELS)
+
+
+def test_the_european_model_is_no_default_on_a_machine_that_cannot_run_it(
+    tmp_path: Path, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its file is published nowhere yet (`published=None`), so a fresh machine has no way to compute it: the
+    nearest reference populations lead there, and the state says why. Once the file is published a run
+    downloads it, and the model is the default again."""
+    folder = continental_says(_sample(tmp_path, "person"))
+    registered = models.MODELS["european_population"]
+    assert registered.artefacts[0].published is None and not artefacts.can_run(registered)
+    state = results.sample_state(folder, None)
+    assert state.default_population_model == "fine_population"
+    assert [m.id for m in state.models if m.default_for_sample] == ["fine_population"]
+    assert "Nearest European reference group" in state.default_population_reason
+    assert "install-artefact european_population" in state.default_population_reason
+    assert {m.id: m.status for m in state.models}["european_population"] == "not_installed"
+    published = registered.artefacts[0].model_copy(update={"published": models.published_as(registered.id, "european_population.npz")})
+    monkeypatch.setitem(models.MODELS, registered.id, registered.model_copy(update={"artefacts": (published,)}))
+    state = results.sample_state(folder, None)
+    assert (state.default_population_model, state.default_population_reason) == ("european_population", "")
 
 
 def test_a_species_without_ancestry_has_no_default_model(tmp_path: Path, cache: Path) -> None:
@@ -516,7 +741,7 @@ def visible_text(html: str) -> str:
 
 
 def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and_details_in_a_fold(
-    tmp_path: Path, cache: Path
+    tmp_path: Path, european_here: models.AncestryModel
 ) -> None:
     east, far = _sample(tmp_path, "east"), _sample(tmp_path, "far")
     continental_says(east)
@@ -529,13 +754,14 @@ def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and
     answer = one[0]["people"][0]["answer"]
     assert not answer["fine"] and answer["names_group"] and answer["lead"] == "closest"
     assert answer["lead_name"] == "Eastern European (Ukrainian reference)" and answer["closest"] == "Eastern European"
-    assert answer["reading"] == models.EASTERN_EUROPEAN_READING and answer["show_list"]
+    assert answer["reading"] == models.european_reading("eastern_european", 0.98) and answer["show_list"]
+    assert answer["confidence_words"] == "strong"
 
     html = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=one)
     in_sight = visible_text(html)
     assert html.index("Nearest European reference group") < html.index("Continental group")
-    assert "Closest reference group: Eastern European (Ukrainian reference) (98 %)" in in_sight
-    assert models.EASTERN_EUROPEAN_READING in in_sight
+    assert "Closest reference group: Eastern European (Ukrainian reference) (98 %, a strong placement)" in in_sight
+    assert models.EASTERN_EUROPEAN_READING in in_sight and models.SINGLE_GROUP_READING in in_sight
     assert "Shown first: the default reading of populations for this genome." in in_sight
     for model in models.MODELS.values():  # every model's details are on the page, inside its fold
         for text in model.details.model_dump().values():
@@ -551,13 +777,16 @@ def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and
     assert "Shown first: the default reading of populations for East." in visible_text(page)
 
 
-def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_about_it(tmp_path: Path, cache: Path) -> None:
+def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_about_it(
+    tmp_path: Path, european_here: models.AncestryModel
+) -> None:
     south = _sample(tmp_path, "south")
     continental_says(south)
     _store(south, "european_population", _european([("TSI", 0.71), ("eastern_european", 0.11), ("IBS", 0.1)]))
     view = ancestry_report.ancestry_models_view([("South", south, None)])
     html = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=view)
-    assert "Closest reference group: Tuscan (Italy)" in visible_text(html)
+    assert "Closest reference group: Tuscan (Italy) (71 %, a fair placement)" in visible_text(html)
+    assert models.EUROPEAN_GROUP_READINGS["TSI"] in visible_text(html)  # the Tuscan lead's own sentence, in sight
     assert "Closest to our Eastern European reference" not in html
     assert "Eastern European" in visible_text(html)  # the group is still in the open list, under its short name
 

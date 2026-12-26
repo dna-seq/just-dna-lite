@@ -73,6 +73,9 @@ requires = ["uv-build"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
+markers = [
+    "slow: marks tests that take a long time to run",
+]
 filterwarnings = [
     "ignore::DeprecationWarning:eliottree.*",
     "ignore:datetime.datetime.utcfromtimestamp\\(\\) is deprecated:DeprecationWarning",

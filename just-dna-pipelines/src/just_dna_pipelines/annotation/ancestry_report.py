@@ -200,6 +200,7 @@ def _population_answer(result: dict[str, Any], model: AncestryModel, colours: di
         "lead_name": (full if len(full) <= MAX_LEAD_NAME_CHARS else short_name(model, top[0]["label"], full)) if top else "",
         "names_group": model.show_populations,
         "reading": result.get("reading") or "",
+        "confidence_words": result.get("confidence_words") or "",
         "gauge": distance_gauge(result.get("distance"), result.get("distance_threshold")), "closest_words": percent_words(top[0]["probability"]) if top else "",
         "note": NOT_CLOSE_NOTE if not_close else (result.get("note") or ""),
         "broad": result.get("broad_group_name") or result.get("broad_group") or "",
