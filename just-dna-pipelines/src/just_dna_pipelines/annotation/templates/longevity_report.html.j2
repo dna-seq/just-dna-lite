@@ -1017,7 +1017,7 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     table.ui.variants > tbody > tr.variant-summary > td.gene-cell { flex: 1 1 0; }
     table.ui.variants > tbody > tr.variant-summary > td.tier-cell { flex: 0 0 auto; }
     table.ui.variants > tbody > tr.variant-summary > td[data-label]:not(.person-start)::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.035em; text-transform: uppercase; }
-    table.ui.variants > tbody > tr.variant-summary > td.tier-cell::before { display: none !important; }
+    table.ui.variants > tbody > tr.variant-summary > td.tier-cell::before { content: "Evidence tier"; display: block; color: var(--muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.035em; text-transform: uppercase; }
     table.ui.variants > tbody > tr.compare-row > td.evidence-cell { order: 9; }
     table.ui.variants > tbody > tr.compare-row > td.person-start { margin-top: 0.4rem; border-top: 2px solid #9fb3c8; }
     table.ui.variants > tbody > tr.compare-row > td.person-start::before { content: attr(data-label); display: block; margin-bottom: 0.2rem; color: #243b53; font-weight: 750; }
@@ -1544,6 +1544,7 @@ function gridStatus(grid, shown) {
     const total = grid.rows.length;
     const noun = total === 1 ? " position" : " positions";
     grid.count.innerHTML = grid.narrowed ? "<strong>" + shown + "</strong> of " + total + noun + " match"
+        : total === 1 ? "This table holds <strong>1</strong> position"
         : shown === total ? "Showing all <strong>" + total + "</strong>" + noun
         : "Showing the <strong>" + shown + "</strong> that matter most of " + total + noun
           + ' <span class="grid-why" tabindex="0" role="note" aria-label="How chosen: Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects." data-tip="Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';
@@ -2479,7 +2480,7 @@ window.addEventListener("scroll", function() {
             {# Read from another spelling of the same insertion or deletion (`indel_spelling`): the row shows
                the module's spelling, and this line the file's own. #}
             {% if v.file_spelling %}<tr><th>As the file writes it</th><td>{{ v.file_spelling }}. This is the same change as the one shown here: inside a repeated stretch of DNA, one insertion or deletion can be written at more than one place.</td></tr>{% endif %}
-            {% if v.effect_copies is not none %}<tr><th>Copies of the version the study measured</th><td>{% if v.strand_settled %}One copy of the version studied, whichever strand was used: the two letters here are mirror letters (A and T, or C and G), and one of each is one copy either way{% else %}{{ v.effect_copies }} of 2 ({{ v.effect_allele }}){% endif %}</td></tr>{% endif %}
+            {% if v.effect_copies is not none or v.strand_settled %}<tr><th>Copies of the version the study measured</th><td>{% if v.strand_settled %}One copy of the version studied, whichever strand was used: the two letters here are mirror letters (A and T, or C and G), and one of each is one copy either way{% else %}{{ v.effect_copies }} of 2 ({{ v.effect_allele }}){% endif %}</td></tr>{% endif %}
             {{ variant_detail_row("Direction", "Unknown for this genotype: the study's version cannot be matched to it" if v is unmatched_to_reader else "The module marks this result as neither higher nor lower risk" if v.direction == "neutral" else v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>{{ "Effect for this genotype" if group else "Effect for your genotype" }}</th><td>{{ group.effect_text if group else v.effect_bar.text }}</td></tr>{% endif %}
             {% if v.effect_study %}<tr><th>Study estimate</th><td class="study-estimate-raw">{{ v.effect_study.raw }}</td></tr>{% endif %}
@@ -2784,12 +2785,22 @@ window.addEventListener("scroll", function() {
     <p><strong>How to read the effect column.</strong> No bar is drawn in this table: each study gave its effect without
     saying how it changes with each copy{% if "unresolved" in kinds %}, or the module could not confirm which strand the study used{% endif %}, so the figure is the study's own and
     is not multiplied by {{ "anyone's" if many else "your" }} copies.
-    {% if "dot" in kinds %}A grey dot places the study's figure on a scale from the lowest to the highest figure in this
-    module, with no difference in the middle; the words above it give the figure and which way it points.{% endif %}
+    {% if "dot" in kinds %}A grey dot places the study's figure on a scale of this table's own, with no difference in the
+    middle: the study figure here that lies furthest from it reaches the edge; the words above it give the figure and which way it points.{% endif %}
     {% if "words" in kinds %}Where the study's measure has no scale to draw, its direction is said in words.{% endif %}
     {% if variants | selectattr("effect_reported") | list %}"Study figure" gives the study's number as a multiple of the odds or risk, or as a change on its own scale.{% endif %}
     "2× the odds" means twice the odds of the people the study compared with; it is not {{ "anyone's" if many else "your" }} chance.</p>
 </div></details>
+{% endmacro %}
+
+{# What the evidence letters mean. The letters stand on every row, so a comparison says it once above its tables: it was two
+   folds deep, repeated under each person's name (thrombophilia 3.0.7's review, 2026-12-25). The legend names the grades
+   the module uses: statin's are G, E and N, under "S strongest, then A to D" (the module seat, 2026-12-23). #}
+{% macro tier_legend(mod) %}
+        {% set tiers = mod.variants | map(attribute="tier") | select | unique | sort | list %}
+        {% if tiers and mod.tier_text %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}. In its own words: {{ mod.tier_text }}</p>
+        {% elif tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}, and it does not say here what each means.</p>
+        {% elif tiers %}<p class="section-intro">Tier is the module's own evidence grade, on a scale from S, the strongest, down to D, the weakest: reported once and not confirmed, or tested again and not found. This module uses {{ tiers | join(", ") }}.</p>{% endif %}
 {% endmacro %}
 
 {% macro effect_bar_key(variants) %}
@@ -3539,18 +3550,15 @@ window.addEventListener("scroll", function() {
         <details class="section-howto"><summary>How to read this section</summary>
         {% if mod.summary.total_restored %}<p class="section-intro">Inferred means {{ whose }} file has no entry at that position, so the report assumes {% if pp.label %}{{ pp.label }} carries{% else %}you carry{% endif %} the reference version there, the one in the human reference genome (usually, not always, the most common). It was not read from {{ whose }} DNA; those rows are folded under each table. <a href="#inferred">More on inferred results</a></p>{% endif %}
 
-        {# The legend names the grades the module uses: statin's are G, E and N, under "S strongest, then A to D" (the module seat, 2026-12-23). #}
-        {% set tiers = mod.variants | map(attribute="tier") | select | unique | sort | list %}
-        {% if tiers and mod.tier_text %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}. In its own words: {{ mod.tier_text }}</p>
-        {% elif tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}, and it does not say here what each means.</p>
-        {% elif tiers %}<p class="section-intro">Tier is the module's own evidence grade, on a scale from S, the strongest, down to D, the weakest: reported once and not confirmed, or tested again and not found. This module uses {{ tiers | join(", ") }}.</p>{% endif %}
+        {% if not pp.label %}{{ tier_legend(mod) }}{% endif %}
         </details>
         {# How many of the module's variants are in the report, and why not the rest, stays visible: folded with the
            explanations, a curator read 23 variants as unaccounted for (Bones, joints and pain 0.1.0, 2026-12-23). #}
         {% set coverage_module = mod.coverage_key or mod.module_name %}{% include "coverage_note.html.j2" %}
         {% if pp.label %}</div>{% endif %}
         {% endfor %}
-        {% if mod.people %}</div></details>{% endif %}
+        {% if mod.people %}</div></details>
+        {% if mod.variants | selectattr("tier") | list %}<details class="section-howto tier-fold"><summary>What the evidence letters mean</summary>{{ tier_legend(mod) }}</details>{% endif %}{% endif %}
         {{ heritability_note((mod.variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("ratio") | list | length) > 0) }}
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}

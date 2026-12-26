@@ -1789,3 +1789,16 @@ def test_a_chart_label_rounds_as_the_table_does_and_its_titles_are_plain_words()
     assert "average" in layer["encoding"]["x"]["title"] and "Z-Score" not in layer["encoding"]["x"]["title"]
     assert [v["label"] for v in layer["data"]["values"]] == ["Livia: 95th", "Anton: 2nd", "50th"]
     assert [score_chart._ordinal(n) for n in (1, 2.4, 3, 11, 12.6, 21, 92)] == ["1st", "2nd", "3rd", "11th", "13th", "21st", "92nd"]
+
+
+def test_a_comparison_explains_its_evidence_letters_once_above_the_tables(monkeypatch, tmp_path) -> None:
+    """The key stood two folds deep, once per person (thrombophilia 3.0.7's review, 2026-12-25)."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    people = [_module([{**_row("rs1", g), "tier": "A"}]) for g in (["A", "G"], ["G", "G"])]
+    builts = iter([_built([m], same) for m in people])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    assert html.count("Tier is the module's own evidence grade") == 1
+    fold = html.index("<summary>What the evidence letters mean</summary>")
+    assert fold < html.index("Tier is the module's own evidence grade") < html.index('class="tier-badge')
+    assert html.rindex('data-person="Livia"', 0, fold) < fold and "person-col" not in html[fold:fold + 600]

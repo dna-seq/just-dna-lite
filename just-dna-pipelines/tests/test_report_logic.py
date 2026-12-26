@@ -4806,3 +4806,28 @@ def test_a_study_s_figure_for_two_copies_keeps_its_digits() -> None:
     assert report_logic._effect_bar_text(row, 1, math.log(4.22), "log-ratio", frozenset({1})).startswith("4.22× the odds")
     # A figure added up from a per-copy one is not the study's, and claims no such precision.
     assert "11.45" not in report_logic._effect_bar_text(row, 2, math.log(11.45) / 2, "log-ratio")
+
+
+@pytest.mark.parametrize(("genotype", "studied", "matched"), [
+    (["A", "T"], "A", True), (["T", "T"], "A", False), (["A", "T"], "G", False), (["A", "T"], "", False)])
+def test_a_mirror_row_without_a_size_is_matched_by_its_study_s_letter(genotype: list[str], studied: str,
+                                                                     matched: bool) -> None:
+    """Brain ageing 0.1.0, rs11688767 A/T (2026-12-25): the headline gave a direction, the details "cannot be matched"."""
+    row = {**_effect_row("rs11688767", genotype, None, None, allele=None, unit=None,
+                         flags=["strand_unconfirmed"]), "ref": "A", "alts": ["T"]}
+    v = _build_variant(row, {"rs11688767": [{"pmid": "1", "effect_allele": studied}]})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    assert report_logic.unmatched_to_reader(v) is not matched
+    assert ("One copy of the version studied, whichever strand was used" in html) is matched
+    assert ("version cannot be matched to it" in html) is not matched
+
+
+@pytest.mark.parametrize(("ref", "alts", "allele", "word"), [
+    ("TAGAAAAAAA", ["T"], "T", "the shorter version"), ("T", ["TA"], "TA", "the longer version"),
+    ("TAG", ["T"], "TAG", "the longer version"), ("C", ["T"], "T", "T")])
+def test_the_dose_of_an_insertion_or_deletion_names_its_length_not_a_letter(ref: str, alts: list[str], allele: str,
+                                                                           word: str) -> None:
+    """rs5827412 (Brain ageing 0.1.0): "Odds, per copy of T" beside the headline's "1 shortened"."""
+    row = {**_effect_row("rs5827412", [alts[0], ref], 1.04, "OR", allele=allele), "ref": ref, "alts": alts}
+    assert report_logic.measure_note(_build_variant(row, {}))["how"] == f"Odds, per copy of {word}"

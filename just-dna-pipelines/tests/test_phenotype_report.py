@@ -154,3 +154,27 @@ class TestDeletionReadingOnTheCard:
         assert "RhD negative" in card
         assert "inferred" in card
         assert "Read as missing on both copies." in card
+
+
+def test_a_version_the_module_never_places_is_said_beside_its_pairs(tmp_path, monkeypatch) -> None:
+    """statin_response lists 75 pairs with *48 or *49, which it gives no position for (its review, 2026-12-25)."""
+    records = [("6", 26092913, "G", "A", "0|1", 26090951), ("6", 26090951, "C", "G", "1|0", 26090951)]
+    assert "never reported" not in _run(tmp_path / "plain", monkeypatch, ["hfe_compound_het"], records)
+    whole = report_logic.phenotype_rules
+
+    def with_unplaced(name, info):
+        return {g: {**r, "pairs": [*r["pairs"], {"pair": "wt/unplaced9", "phenotype": "Decreased"}]}
+                for g, r in whole(name, info).items()}
+
+    monkeypatch.setattr(report_logic, "phenotype_rules", with_unplaced)
+    html = _run(tmp_path / "more", monkeypatch, ["hfe_compound_het"], records)
+    assert re.search(r"The module gives no position for [^.]*unplaced9, so no file can show", html)
+
+
+def test_each_of_several_detailed_texts_names_the_gene_versions_it_is_about() -> None:
+    """Two prescriber texts in one fold, neither saying whose (statin 0.3.3's review, 2026-12-25)."""
+    def row(a, b, text):
+        return {"haplotype_a": a, "haplotype_b": b, "conclusion": text, "conclusion_lay": "In plain words."}
+    two = [row("*1", "*20", "Prescribe as usual."), row("*1", "*37", "Prescribe as usual."), row("*19", "*20", "No advice.")]
+    assert report_logic.detailed_pairs(two) == {"Prescribe as usual.": "*1 / *20 or *1 / *37", "No advice.": "*19 / *20"}
+    assert report_logic.detailed_pairs(two[:2]) == {}          # one text needs no name
