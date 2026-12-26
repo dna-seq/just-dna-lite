@@ -1,0 +1,60 @@
+{# The few results that would call for a specific step (`action_steps`). The warning comes first, is never folded and
+   never left out: Anton, 2026-12-26, "huge warnings that they have to first revalidate the results". #}
+<section class="report-section" id="confirm-first" data-tab="overview">
+    <p class="section-kicker">Summary</p>
+    <h2>Worth confirming with a doctor</h2>
+    <div class="confirm-warning" role="note">
+        <h3>Do not act on this list before a medical laboratory has confirmed the result</h3>
+        <p><strong>This is not a formality.</strong> The report is a research tool, not a medical test. A result here can be
+            wrong: the file can hold a reading error, and our text can be wrong too.</p>
+        <p><strong>The advice itself can change.</strong> When new studies appear, a step listed here today may be changed,
+            or turned around, in a later version.</p>
+        <p><strong>Never start, stop or change a medicine because of this page.</strong> Show it to a doctor, who decides
+            which test to repeat and what to do.</p>
+    </div>
+    {% if confirm_first.steps %}
+    <p class="section-intro">These are the few results in this report that would call for a specific step, once a laboratory
+        has confirmed them.</p>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui confirm-table">
+        <thead><tr><th>What to do</th><th>Because of</th><th>{% if comparison_labels %}Who{% else %}Your result{% endif %}</th></tr></thead>
+        <tbody>
+            {% for line in confirm_first.steps %}
+            <tr data-step="{{ line.key }}">
+                <td data-label="What to do"><span class="confirm-before">1. Have the result confirmed by a laboratory. 2. Then:</span>
+                    <strong class="confirm-step">{{ line.step }}</strong></td>
+                <td data-label="Because of"><strong>{{ line.gene or line.rsid }}</strong>{% if line.gene and line.rsid %} ({{ line.rsid }}){% endif %}
+                    <small class="confirm-where">In {{ line.display_name }}</small></td>
+                <td data-label="{% if comparison_labels %}Who{% else %}Your result{% endif %}"><ul class="confirm-people">
+                    {% for p in line.people %}
+                    <li>{% if p.row %}<a href="#{{ p.row }}" onclick="revealRow(event, '{{ p.row }}')">{% else %}<a href="#{{ p.anchor }}">{% endif %}{% if p.label %}<strong>{{ p.label }}</strong>{% if p.result or p.genotype_str %}: {% endif %}{% endif %}{{ p.result }}{% if p.genotype_str %}{% if p.result %}, {% endif %}{{ p.genotype_str }}{% endif %}{% if not (p.label or p.result or p.genotype_str) %}See the result{% endif %}</a>{% if p.partly %} <span class="restored-badge">partly inferred</span>{% endif %}</li>
+                    {% endfor %}
+                </ul></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div></div>
+    {% endif %}
+    {% if confirm_first.open_steps %}
+    <h3 class="summary-heading">Could matter, but the file cannot settle it</h3>
+    <p class="section-intro">A change that can matter for a medicine was read, but the file does not show enough to name the full
+        result. A laboratory test of the gene can settle it before the medicine is needed.</p>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui confirm-table confirm-open">
+        <thead><tr><th>Medicine</th><th>Gene</th><th>{% if comparison_labels %}Who{% else %}Where{% endif %}</th></tr></thead>
+        <tbody>
+            {% for line in confirm_first.open_steps %}
+            <tr data-open-step="{{ line.key }}">
+                <td data-label="Medicine"><strong>{{ line.drugs | capitalize }}</strong></td>
+                <td data-label="Gene"><strong>{{ line.gene }}</strong> <small class="confirm-where">In {{ line.display_name }}</small></td>
+                <td data-label="{% if comparison_labels %}Who{% else %}Where{% endif %}"><ul class="confirm-people">
+                    {% for p in line.people %}<li><a href="#{{ p.anchor }}">{% if p.label %}<strong>{{ p.label }}</strong>{% else %}See what was read{% endif %}</a></li>{% endfor %}
+                </ul></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div></div>
+    {% endif %}
+</section>

@@ -23,6 +23,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.action_steps import group_steps, step_records
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
@@ -177,7 +178,7 @@ def _with_person_anchors(value: object, renames: dict[str, str]) -> object:
     return value
 
 
-_GLANCE_ROW_KINDS = ("clinvar", "strong", "inferred_strong")
+_GLANCE_ROW_KINDS = ("clinvar", "strong", "inferred_strong", "steps")
 
 
 def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: list[dict]) -> None:
@@ -985,6 +986,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                                                            _person_renames(c, slot, frozenset(pgx_shared)))}
                  for slot, (c, label) in enumerate(zip(ctxs, labels))]
     link_glance_to_rows(summaries, other, pgx_compare)
+    confirm_first = group_steps(summaries)
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
@@ -999,6 +1001,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "combined_compare": combined,
                "by_gene": by_gene,
                "opening_summaries": summaries,
+               "confirm_first": confirm_first,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                # Each person's stored ancestry answers side by side, one colour per group for everyone (Anton, 2026-12-24).
                "ancestry_models": ancestry_models_view([(label, d, c.get("run_species"))
@@ -1015,6 +1018,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
+            "confirm_first": step_records(confirm_first),
             "by_gene": [{"gene": g["gene"], "modules": sorted(g["modules"]),
                          "rows": [x["row"] for x in g["lines"] if x["row"]]} for g in by_gene],
             "unread": {m["module_name"]: {"count": m["unread_count"], "listed": m["unread"]} for m in other},
@@ -1073,6 +1077,8 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     "rows_recorded": True, "rows": built["rows"],
                     # The By gene tab: each gene two or more modules read, with the rows it lists.
                     "by_gene": built["by_gene"],
+                    # The results that would call for a step, as listed under the warning.
+                    "confirm_first": built["confirm_first"],
                     # Each module's positions no one has a row at: how many, and those the page lists, with why.
                     "unread_by_everyone": built["unread"]}
         path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")

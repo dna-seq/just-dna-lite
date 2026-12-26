@@ -25,6 +25,7 @@ from just_dna_format.meta import parse_members
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
+from just_dna_pipelines.annotation.action_steps import group_steps, medicine_step, open_step, position_step, step_records
 from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
@@ -2951,6 +2952,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "pmid": row.get("pmid", "") or "",
         # The unit a beta is stated in; rows share a bar scale only within one unit (`apply_effect_bars`).
         "effect_unit": (row.get("effect_unit") or "").strip() if isinstance(row.get("effect_unit"), str) else "",
+        # Whether the module says this genotype calls for a step, and its short text (`action_steps`).
+        "actionability": row.get("actionability") or "",
+        "conclusion_concise": row.get("conclusion_concise") or "",
     }
     for axis in _AUTHORED_AXES:
         variant[axis] = _axis_text(axis, row.get(axis))
@@ -3903,6 +3907,7 @@ def build_phenotype_report_data(
                 "definition_unread": row.get("definition_unread") or [],
                 "markers_seen": row.get("markers_seen") or [],
                 "tested_change_found": row.get("tested_change_found"),
+                "open_medicines": row.get("open_medicines") or [],
                 "readings": phenotype_readings(row["candidates"], row["gene"]),
             }
             for row in frame.iter_rows(named=True)
@@ -5471,8 +5476,12 @@ def build_opening_summary(
     strong: dict[tuple[str, str], dict] = {}
     inferred_strong: dict[tuple[str, str], dict] = {}
     panels: list[dict] = []
+    # The results that would call for a step, and the undecided ones that could (`action_steps`).
+    steps: list[dict] = []
+    open_steps: list[dict] = []
     for name, display, anchor, variants in sections:
         read = _called(variants)
+        steps.extend(s for s in (position_step(v, name, display, anchor, _glance_links(v, name)) for v in read) if s)
         for v in read:
             key = (v["rsid"] or v["gene"], v["genotype_str"])
             if v["clin_sig"] in _PATHOGENIC_CLIN_SIG:
@@ -5572,7 +5581,11 @@ def build_opening_summary(
     for mod in phenotype_modules:
         for g in mod["genes"]:
             if g["status"] == "called" and g["phenotype"]:
-                (inferred_calls if _all_assumed(g) else phenotype_calls).append(_call(mod, g))
+                entry = _call(mod, g)
+                (inferred_calls if entry["all_assumed"] else phenotype_calls).append(entry)
+                step = None if entry["all_assumed"] else medicine_step(
+                    g, mod["module_name"], mod["display_name"], entry["anchor"], entry["headline"], bool(entry["assumed"]))
+                steps.extend([step] if step else [])
             elif g["status"] == "not_assessable" and g.get("definition_unread"):
                 # Not the file's doing: the module's own definition of the gene could not be applied (an open
                 # position that could not be placed). Said apart, never under "Not decided from your file".
@@ -5582,8 +5595,12 @@ def build_opening_summary(
                 phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
                                             "anchor": _phenotype_anchor(mod), "status": g["status"],
                                             "positions": len(g.get("sites") or [])})
+                undecided = open_step(g, mod["module_name"], mod["display_name"], _phenotype_anchor(mod))
+                open_steps.extend([undecided] if undecided else [])
 
     return {
+        "steps": steps,
+        "open_steps": open_steps,
         "clinvar": list(clinvar.values()),
         "strong": list(strong.values()),
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
@@ -5987,6 +6004,7 @@ def build_report_context(
             files_mismatch=files_mismatch_warnings(module_provenance),
             coverage_notes=coverage_notes,
             opening_summary=opening_summary,
+            confirm_first=group_steps([{"label": "", "s": opening_summary}]),
             module_exclusions=module_exclusions,
             sample_ancestry=ancestry_record,
             sample_superpopulation=superpopulation,
@@ -6022,6 +6040,7 @@ def build_report_context(
             "sections": ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
             "model_sections": model_modules,
             "ancestry_record": ancestry_record,
+            "confirm_first": step_records(context["confirm_first"]),
             "other_species": other_species,
             "reference_genome": manifest.reference_genome if manifest else None,
         }
@@ -6113,6 +6132,7 @@ def generate_longevity_report(
                 registry_ids=built["registry_ids"],
                 sections=built["sections"],
                 sample_ancestry=built["ancestry_record"],
+                confirm_first=built["confirm_first"],
                 model_sections=built["model_sections"],
                 other_species=built["other_species"],
                 reference_genome=built["reference_genome"],

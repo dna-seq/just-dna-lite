@@ -41,6 +41,7 @@ from just_dna_format.alleles import parse_symbolic_allele
 from just_dna_format.pgx import ALLOWED_SEP
 from pydantic import BaseModel
 
+from just_dna_pipelines.annotation.action_steps import calls_for_step
 from just_dna_pipelines.annotation.hf_modules import (
     ModuleInfo,
     ModuleTable,
@@ -352,6 +353,9 @@ class DrugRow(BaseModel):
     evidence_level: Optional[str]
     recommendation_strength: Optional[str]
     clinical_context: Optional[str]
+    # The module's reading of this pair for this medicine (`risk`, `neutral`, ...): what tells advice to change
+    # something from strong advice to take the ordinary dose (`action_steps.calls_for_step`).
+    direction: Optional[str] = None
 
 
 class PhenotypeCall(BaseModel):
@@ -383,6 +387,8 @@ class PhenotypeCall(BaseModel):
     # On such a withheld call, the gene versions whose every defining change the file read directly, with how many
     # copies show it ("*2: rs4244285 A, 1 copy"): what is proved, kept apart from what is not (REQUIREMENTS decision 4).
     markers_seen: list[str] = []
+    # On an undecided call, the medicines a change read from the file could matter for (`open_medicines`).
+    open_medicines: list[str] = []
     # False for a called *1/*1 drug pair (the star-allele reference version on both copies): none of the changes the
     # panel tells versions apart by was found. True for any other called drug pair, None when nothing was called or
     # the call carries no drug row. drug_response 0.1.0's *1/*1 read "Normal Metabolizer", which a five-site
@@ -1117,6 +1123,33 @@ def _markers_seen(gene_def: GeneDefinition, evidence_by_key: dict[str, SiteEvide
     return seen
 
 
+def open_medicines(gene_def: GeneDefinition, evidence_by_key: dict[str, SiteEvidence]) -> list[str]:
+    """The medicines a change the file shows directly could matter for, when the gene's result is undecided.
+
+    A change counts where the module's own rules make it one: some version carrying it is a risk for the medicine
+    when both copies are that version, with a strong or moderate recommendation, and no version carrying it is
+    neutral there. So CYP2C19's rs12769205 G (only *2) counts, and rs3758581 G, which the common *1 carries, does not.
+    """
+    pairs: dict[tuple[str, str], set[str]] = {}
+    for d in gene_def.diplotypes:
+        if d.get("drug") and d["haplotype_a"] == d["haplotype_b"]:
+            reading = "step" if calls_for_step(d) else str(d.get("direction") or "")
+            pairs.setdefault((d["drug"], d["haplotype_a"]), set()).add(reading)
+    medicines = sorted({drug for drug, _ in pairs})
+    found: list[str] = []
+    for key, e in sorted(evidence_by_key.items()):
+        if e.evidence != "called" or key not in gene_def.site_meta:
+            continue
+        for base in {b for b in (e.observed or []) if b != gene_def.site_meta[key]["ref"]}:
+            carriers = [n for n, sites in gene_def.haplotype_alleles.items()
+                        if key in sites and _fits_letter(sites[key], base)]
+            for drug in medicines:
+                readings = [pairs.get((drug, n), set()) for n in carriers]
+                if any("step" in r for r in readings) and not any("neutral" in r for r in readings):
+                    found.append(drug)
+    return sorted(set(found))
+
+
 def call_gene(
     module: str,
     gene_def: GeneDefinition,
@@ -1169,6 +1202,7 @@ def call_gene(
                 alleles_not_assessable=sorted(gene_def.structural_alleles), unpaired_haplotypes=[],
                 drug_rows=[], compiler_warnings=[], undecided_sites=names,
                 markers_seen=_markers_seen(gene_def, evidence_by_key),
+                open_medicines=open_medicines(gene_def, evidence_by_key),
             )
     call = _call_from_evidence(module, gene_def, evidence, structural)
     pairs = {(c.haplotype_a, c.haplotype_b) for c in call.candidates if not c.not_assessable}
@@ -1181,6 +1215,8 @@ def call_gene(
         call.tested_change_found = not all(a == b == "*1" for a, b in pairs)
         if absent_untested and call.tested_change_found is False and any(e.evidence == "no_call" for e in evidence):
             call.tested_change_found = None
+    if call.status in ("ambiguous", "not_assessable"):
+        call.open_medicines = open_medicines(gene_def, evidence_by_key)
     return call
 
 
@@ -1356,6 +1392,7 @@ def _drug_rows(diplotypes: list[dict]) -> list[DrugRow]:
                 evidence_level=diplo.get("evidence_level"),
                 recommendation_strength=diplo.get("recommendation_strength"),
                 clinical_context=diplo.get("clinical_context"),
+                direction=diplo.get("direction"),
             )
         )
     return rows
@@ -1433,6 +1470,7 @@ _DRUG_STRUCT = pl.Struct(
         "evidence_level": pl.String,
         "recommendation_strength": pl.String,
         "clinical_context": pl.String,
+        "direction": pl.String,
     }
 )
 _STRUCTURAL_STRUCT = pl.Struct(
@@ -1466,6 +1504,7 @@ PHENOTYPE_CALL_SCHEMA: dict[str, pl.DataType] = {
     "undecided_sites": pl.List(pl.String),
     "definition_unread": pl.List(pl.String),
     "markers_seen": pl.List(pl.String),
+    "open_medicines": pl.List(pl.String),
     "tested_change_found": pl.Boolean,
 }
 

@@ -511,6 +511,18 @@ table.compare-table tr.protective-row td.person-0, table.compare-table tr.protec
 .person-col .stat-box { flex: 1 1 8rem; }
 /* Each person's At a glance in a column of its own, side by side. */
 /* A comparison's At a glance: one table, a kind of result per row and a person per column, columns of equal width. */
+/* The results that would call for a step (`confirm_first_section.html.j2`): the warning is the largest thing on the page. */
+.confirm-warning { background: #b3261e; color: #fff; border-radius: 12px; padding: 1.25rem 1.6rem; margin: 0.6rem 0 1.3rem; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.confirm-warning h3 { margin: 0 0 0.5rem; color: #fff; font-size: 1.65rem; line-height: 1.25; }
+.confirm-warning p { margin: 0 0 0.5rem; color: #fff; font-size: 1.08rem; line-height: 1.5; max-width: none; }
+.confirm-warning p:last-child { margin-bottom: 0; }
+table.ui.confirm-table { table-layout: fixed; width: 100%; }
+table.ui.confirm-table td { vertical-align: top; overflow-wrap: anywhere; }
+.confirm-before { display: block; color: #b3261e; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.2rem; }
+.confirm-step { font-size: 1.08rem; }
+.confirm-where { display: block; color: var(--muted, #52606d); }
+.confirm-people { margin: 0; padding-left: 1.1rem; }
+.confirm-people li { margin-bottom: 0.25rem; }
 table.ui.glance-table { table-layout: fixed; width: 100%; }
 table.ui.glance-table th:first-child { width: 15rem; }
 table.ui.glance-table thead th { font-size: 0.95rem; overflow-wrap: anywhere; letter-spacing: 0; }
@@ -3151,6 +3163,7 @@ window.addEventListener("scroll", function() {
         </div>
     </section>
     {% endif %}
+    {% if confirm_first and (confirm_first.steps or confirm_first.open_steps) %}{% include "confirm_first_section.html.j2" %}{% endif %}
     <section class="report-section" id="comparison-overview" data-tab="overview">
         <p class="section-kicker">Comparison</p>
         <h2 class="who-head">Who is compared</h2>
@@ -3342,6 +3355,7 @@ window.addEventListener("scroll", function() {
         {{ build_unknown_warning(whose, whom) }}
     </section>
     {% endif %}
+    {% if loop.first and not comparison_overview and confirm_first and (confirm_first.steps or confirm_first.open_steps) %}{% include "confirm_first_section.html.j2" %}{% endif %}
     {% if multi_section and opening_summary %}
     {# The first screen (RM14 item 1): the results read from the file, then the inferred ones under a heading of
        their own, each marked (Anton, 2026-12-23), then every section's status, so a section with nothing to show

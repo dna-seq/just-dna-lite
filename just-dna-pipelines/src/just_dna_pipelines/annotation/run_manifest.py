@@ -205,6 +205,7 @@ def build_run_manifest(
     model_sections: Optional[list[dict]] = None,
     other_species: Optional[dict] = None,
     reference_genome: Optional[str] = None,
+    confirm_first: Optional[dict] = None,
 ) -> dict:
     """The manifest for one report. ``sections`` are the per-module view models the template rendered
     (generic, Longevity Map's pathway form, pharmacogenomics); ``registry_ids`` maps a module name to
@@ -253,6 +254,8 @@ def build_run_manifest(
         "steps_off": (other_species or {}).get("notes") or None,
         "modules": modules,
         "rows": rows,
+        # The results that would call for a step, as listed under the warning (`action_steps`).
+        "confirm_first": confirm_first or {"steps": [], "open_steps": []},
         # A module's own polygenic scores (its pgs.parquet), as its section showed them; RM16.
         "polygenic_scores": scores,
         # The heritability label beside each variant table, as shown (issue 44).
