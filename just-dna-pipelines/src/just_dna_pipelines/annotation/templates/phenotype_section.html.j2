@@ -112,7 +112,7 @@
             {% if gene.detailed_conclusions %}
         </p>
         <p><strong>The module's fuller text for this result, in the words of its source and written for prescribers:</strong></p>
-        <ul class="trait-detailed">{% for c in gene.detailed_conclusions %}<li>{{ c }}</li>{% endfor %}</ul>
+        <ul class="trait-detailed">{% for c in gene.detailed_conclusions %}<li>{% if gene.detailed_pairs and gene.detailed_pairs[c] %}<strong>For {{ gene.detailed_pairs[c] }}:</strong> {% endif %}{{ c }}</li>{% endfor %}</ul>
         <p>
             {% endif %}
             {% if gene.phased_sites %}

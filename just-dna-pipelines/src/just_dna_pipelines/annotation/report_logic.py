@@ -3635,6 +3635,22 @@ def detailed_conclusions(candidates: list[dict]) -> list[str]:
             out.append(text)
     return out
 
+
+def detailed_pairs(candidates: list[dict]) -> dict[str, str]:
+    """Which gene versions each detailed text belongs to, "*1 / *20 or *1 / *37", for a result that keeps more than one:
+    two prescriber texts stood in one fold without saying whose each was (statin 0.3.3's review, 2026-12-25)."""
+    texts = detailed_conclusions(candidates)
+    if len(texts) < 2:
+        return {}
+    pairs: dict[str, list[str]] = {t: [] for t in texts}
+    for c in candidates:
+        pair = f"{c.get('haplotype_a')} / {c.get('haplotype_b')}"
+        for text in detailed_conclusions([c]):
+            if pair not in pairs[text]:
+                pairs[text].append(pair)
+    return {t: " or ".join(p) for t, p in pairs.items()}
+
+
 # CPIC's clopidogrel indication codes in words (the model reviewer, 2026-12-20: "expand CVI ACS PCI, CVI non-ACS
 # non-PCI and NVI"); the code stays after them as the technical label.
 _CONTEXT_WORDS = {
@@ -3779,6 +3795,7 @@ def build_phenotype_report_data(
             gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
             gene["conclusion_parts"] = factor_conclusions(gene["called_conclusions"])
             gene["detailed_conclusions"] = detailed_conclusions(gene["candidates"])
+            gene["detailed_pairs"] = detailed_pairs(gene["candidates"])
             # Each pair once: a drug module repeats a pair per clinical context (the model reviewer, 2026-12-20).
             gene["pair_lines"] = list({(c["haplotype_a"], c["haplotype_b"], c.get("phenotype"), c.get("activity_score"),
                                         bool(c.get("not_assessable"))): c for c in gene["candidates"]}.values())

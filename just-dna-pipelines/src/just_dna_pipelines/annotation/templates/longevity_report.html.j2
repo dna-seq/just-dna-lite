@@ -1544,6 +1544,7 @@ function gridStatus(grid, shown) {
     const total = grid.rows.length;
     const noun = total === 1 ? " position" : " positions";
     grid.count.innerHTML = grid.narrowed ? "<strong>" + shown + "</strong> of " + total + noun + " match"
+        : total === 1 ? "This table holds <strong>1</strong> position"
         : shown === total ? "Showing all <strong>" + total + "</strong>" + noun
         : "Showing the <strong>" + shown + "</strong> that matter most of " + total + noun
           + ' <span class="grid-why" tabindex="0" role="note" aria-label="How chosen: Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects." data-tip="Read from a file, and, where the module marks higher risk or protection, among the strongest such results; or in this table\'s best evidence tier, or among its largest effects.">(how chosen)</span>';

@@ -169,3 +169,12 @@ def test_a_version_the_module_never_places_is_said_beside_its_pairs(tmp_path, mo
     monkeypatch.setattr(report_logic, "phenotype_rules", with_unplaced)
     html = _run(tmp_path / "more", monkeypatch, ["hfe_compound_het"], records)
     assert re.search(r"The module gives no position for [^.]*unplaced9, so no file can show", html)
+
+
+def test_each_of_several_detailed_texts_names_the_gene_versions_it_is_about() -> None:
+    """Two prescriber texts in one fold, neither saying whose (statin 0.3.3's review, 2026-12-25)."""
+    def row(a, b, text):
+        return {"haplotype_a": a, "haplotype_b": b, "conclusion": text, "conclusion_lay": "In plain words."}
+    two = [row("*1", "*20", "Prescribe as usual."), row("*1", "*37", "Prescribe as usual."), row("*19", "*20", "No advice.")]
+    assert report_logic.detailed_pairs(two) == {"Prescribe as usual.": "*1 / *20 or *1 / *37", "No advice.": "*19 / *20"}
+    assert report_logic.detailed_pairs(two[:2]) == {}          # one text needs no name
