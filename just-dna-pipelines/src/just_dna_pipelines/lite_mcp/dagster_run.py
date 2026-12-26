@@ -38,8 +38,11 @@ from just_dna_pipelines.annotation.run_progress import (
     collect_answer,
     listen_to_progress,
 )
+from just_dna_pipelines.annotation.species_assemblies import species_in_file
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, Progress, SampleRun, cancel_marker, job_dir_of, save_job, utc_now
+from just_dna_pipelines.lite_mcp.samples import SampleDetailsChange, read_details, write_details
 from just_dna_pipelines.lite_mcp.worker import SampleResolutionError, resolve_sample
+from just_dna_pipelines.species import SPECIES_BY_ID
 
 
 #: Reading a file: the first step of every analysis, and a job of its own after an upload.
@@ -113,6 +116,10 @@ def read_file(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -
         vcf, _, details = resolve_sample(sample_id, record.request.user)
     except SampleResolutionError:
         return RunOutcome(run_id=None, status="failed", error="its genome file is not on this machine")
+    if not read_details(sample_id).species and (named := species_in_file(vcf)) is not None:
+        # The header names a dog's assembly and nobody said it is a dog: the app says it, instead of refusing the file
+        # and sending the person away to set the species.
+        write_details(sample_id, SampleDetailsChange(species=SPECIES_BY_ID[named].scientific_name))
 
     def step(done: int, total: int, doing: Optional[str]) -> None:
         sample.progress = Progress(done=done, total=total, unit="steps", doing=doing)

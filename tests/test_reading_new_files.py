@@ -17,6 +17,7 @@ from just_dna_lite.api.app import create_app
 from just_dna_pipelines.annotation import module_prs, prs_assets
 from just_dna_pipelines.annotation.annotation_runner import failure_reason
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map
+from just_dna_pipelines.annotation.species_assemblies import ASSEMBLY_LENGTHS
 from just_dna_pipelines.kinship import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.lite_mcp import download_worker, examples, jobs, normalize_worker, prs_worker, reading, samples
 
@@ -74,6 +75,29 @@ def test_an_upload_is_read_at_once_as_the_species_it_was_given(client: TestClien
         assert (run.job_name, run.status, run.tags["dagster/partition"]) == ("normalize_vcf_job", DagsterRunStatus.SUCCESS, "alice/mom")
     listed = {s["sample_id"]: s for s in client.get("/api/samples").json()["samples"]}
     assert listed["alice/mom"]["normalized"] and listed["alice/mom"]["analysed_build"] == "GRCh38"
+
+
+def test_a_dogs_file_nobody_called_a_dog_is_read_as_one(client: TestClient, home: Path) -> None:
+    """Its header's chromosome lengths name the dog; without them read, the file was refused and the person told to set
+    the species. What a person has said is never written over."""
+    dog = {f"chr{name}": length for name, length in ASSEMBLY_LENGTHS["canis_lupus_familiaris"]["ROS_Cfam_1.0"].items()}
+    text = vcf_text(contigs=dog)
+    for name in ("rex", "said"):
+        assert client.post("/api/users/alice/samples", files={"file": (f"{name}.vcf", text)}).status_code == 201
+    samples.write_details("alice/said", samples.SampleDetailsChange(species="Homo sapiens"))
+    rex, said = (normalize_worker.run_normalize(jobs.job_dir(r.job_id)) for r in readings())
+    assert rex.status == "succeeded", rex.samples[0].error
+    assert samples.read_details("alice/rex").species == "Canis lupus familiaris"
+    assert client.get("/api/samples/alice/rex/qc").json()["species"] == "Canis lupus familiaris"
+    assert said.status == "failed" and samples.read_details("alice/said").species == "Homo sapiens"
+
+
+def test_a_human_file_shows_its_species_without_saving_it(client: TestClient, home: Path) -> None:
+    client.post("/api/users/alice/samples", files={"file": ("mom.vcf", vcf_text())})
+    normalize_worker.run_normalize(jobs.job_dir(readings()[0].job_id))
+    shown = client.get("/api/samples/alice/mom/qc").json()
+    assert shown["species"] == "Homo sapiens" and shown["sex"] is None and shown["sex_basis"]
+    assert samples.read_details("alice/mom").species == ""
 
 
 def test_a_worker_that_cannot_start_does_not_undo_the_upload(client: TestClient, home: Path,

@@ -848,6 +848,10 @@ export interface SampleQc {
   lifted_from: string | null;
   ancestry: string | null;
   ancestry_confidence: number | null;
+  /** What the file itself shows, for a sample whose details do not say; absent from an older server. */
+  sex?: string | null;
+  sex_basis?: string;
+  species?: string | null;
   records_in_vcf: number | null;
   records_passing: number | null;
   records_dropped: number | null;

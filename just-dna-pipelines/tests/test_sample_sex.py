@@ -1,0 +1,79 @@
+"""A sample's sex read from its normalized file (`annotation.sample_sex`), on synthetic calls whose truth is the
+construction: how many X chromosomes the depth and the heterozygous share were written for."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Optional
+
+import polars as pl
+import pytest
+
+from just_dna_pipelines.annotation.sample_sex import read_sex
+
+GENOME: dict[str, Any] = {"assembly_label": "GRCh38", "callset_type": "wgs"}
+ROWS = 1_500
+
+
+def _rows(chrom: str, first: int, depth: int, het_every: Optional[int], haploid: bool = False, rows: int = ROWS) -> list[dict]:
+    """*rows* A>G calls: one in *het_every* heterozygous (None: none), the rest carrying two copies."""
+    out = []
+    for i in range(rows):
+        het = het_every is not None and i % het_every == 0
+        gt = "1" if haploid else "0/1" if het else "1/1"
+        out.append({"chrom": chrom, "start": first + i * 1_000, "ref": "A", "alt": "G", "GT": gt, "DP": depth})
+    return out
+
+
+def _write(path: Path, *parts: list[dict]) -> Path:
+    schema = {"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String, "GT": pl.String,
+              "DP": pl.Int32}
+    pl.DataFrame([row for part in parts for row in part], schema=schema).write_parquet(path)
+    return path
+
+
+CHR20 = _rows("20", 1_000_000, 30, 2)
+WOMANS_X = _rows("X", 5_000_000, 30, 2)
+MANS_X = _rows("X", 5_000_000, 15, 100)
+
+
+def test_two_x_read_female_and_one_reads_male(tmp_path: Path) -> None:
+    assert read_sex(_write(tmp_path / "w", CHR20, WOMANS_X), GENOME).sex == "Female"
+    assert read_sex(_write(tmp_path / "m", CHR20, MANS_X), GENOME).sex == "Male"
+    assert read_sex(_write(tmp_path / "h", CHR20, _rows("X", 5_000_000, 15, None, haploid=True)), GENOME).sex == "Male"
+
+
+def test_reads_that_stray_onto_a_womans_y_do_not_change_the_answer(tmp_path: Path) -> None:
+    """A real two-X genome held 1,349 calls on Y at 1.2 times the depth of chromosome 20 after the quality filter."""
+    stray = _rows("Y", 7_000_000, 36, 2)
+    assert read_sex(_write(tmp_path / "w", CHR20, WOMANS_X, stray), GENOME).sex == "Female"
+
+
+def test_a_single_x_the_caller_wrote_is_never_read_as_two(tmp_path: Path) -> None:
+    """In a thin genome the filter keeps only the deepest calls of a single X, whose depth then looks like two."""
+    thin = _write(tmp_path / "t", _rows("20", 1_000_000, 12, 2), _rows("X", 5_000_000, 11, None, haploid=True))
+    found = read_sex(thin, GENOME)
+    assert found.sex is None and "its caller wrote one" in found.basis
+
+
+@pytest.mark.parametrize(("facet", "x"), [
+    (GENOME | {"callset_type": "wes"}, WOMANS_X),              # an exome's depths are not what the thresholds were set on
+    (GENOME | {"callset_type": None}, WOMANS_X),
+    ({"assembly_label": None, "callset_type": "wgs"}, WOMANS_X),
+    (GENOME | {"species": "canis_lupus_familiaris"}, WOMANS_X),
+    (GENOME, _rows("X", 5_000_000, 30, 2, rows=50)),           # too few calls
+    (GENOME, _rows("X", 5_000_000, 15, 2)),                    # one X by depth, two by its heterozygous calls
+    (GENOME, []),
+])
+def test_a_file_that_does_not_settle_it_gives_no_sex_and_says_why(tmp_path: Path, facet: dict, x: list[dict]) -> None:
+    found = read_sex(_write(tmp_path / "f", CHR20, x), facet)
+    assert found.sex is None and found.basis
+
+
+def test_a_chip_is_read_from_its_letters(tmp_path: Path) -> None:
+    chip = {"assembly_label": "GRCh38", "callset_type": "array"}
+    letters = [r | {"DP": None} for n in range(1, 6) for r in _rows(str(n), 1_000_000, 0, 3)]
+    x = [r | {"DP": None} for r in _rows("X", 5_000_000, 0, 3)]
+    one = [r | {"DP": None} for r in _rows("X", 5_000_000, 0, None)]
+    assert read_sex(_write(tmp_path / "w", letters, x), chip).sex == "Female"
+    assert read_sex(_write(tmp_path / "m", letters, one), chip).sex == "Male"

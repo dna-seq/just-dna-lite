@@ -235,19 +235,27 @@ export function SampleQualityTable(props: {
     const stored = () => { const text = c.details()?.[f.key] ?? ""; return EMPTY.includes(text) ? "" : text; };
     const note = () => c.saves()[f.key];
     const name = () => `${f.label} of ${c.label()}`;
+    // What the file shows stands where nobody has said; a choice made here is saved and wins.
+    const shown = () => (stored() !== "" ? null : f.key === "sex" ? c.ready()?.sex : f.key === "species" ? c.ready()?.species : null) ?? null;
+    const from = () => (
+      <small class="muted" title={f.key === "sex" ? `${c.ready()?.sex_basis} It counts X chromosomes only, so XXY reads Female.` : "The file's reference genome is this species'."}>
+        {f.key === "sex" ? "from the genome" : "from the file"}
+      </small>
+    );
     return (
       <Show when={!c.details.error && c.details()} fallback={<Show when={c.details.error} fallback={<span class="value-coming" />}><span class="muted">could not be read</span></Show>}>
-        <Show when={editable()} fallback={stored() || <span class="muted">not given</span>}>
+        <Show when={editable()} fallback={stored() || <Show when={shown()} fallback={<span class="muted">not given</span>}>{shown()} {from()}</Show>}>
           <Show when={choicesOf(f)} fallback={
             <input type="text" aria-label={name()} value={stored()} placeholder="not given" onChange={(e) => void c.save(f.key, e.currentTarget.value.trim())} />
           }>
             {(choices) => (
               <select aria-label={name()} onChange={(e) => void c.save(f.key, e.currentTarget.value)}>
-                <option value="" selected={stored() === ""}>not given</option>
+                <option value="" selected={stored() === ""}>{shown() ?? "not given"}</option>
                 <For each={[...new Set([...choices(), stored()])].filter(Boolean)}>{(o) => <option value={o} selected={o === stored()}>{o}</option>}</For>
               </select>
             )}
           </Show>
+          <Show when={shown()}>{from()}</Show>
           <Show when={note()}>
             <small class={note() === "saving" ? "muted" : note() === "saved" ? "field-saved" : "field-failed"} role="status">
               {note() === "saving" ? "Saving…" : note() === "saved" ? "Saved" : note()}
