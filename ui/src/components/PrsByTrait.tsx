@@ -155,7 +155,7 @@ export function PrsByTrait(props: {
 }
 
 /** The old PRS report's cards for one trait, a row per person: median percentile over the models that count, the
- * most reliable model, how many models, how far they spread, and the absolute risk or why there is none. */
+ * most reliable model, how many models, how far they spread, and the overall signal. */
 function TraitSummary(props: {
   pgsIds: string[];
   summary: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
@@ -193,7 +193,6 @@ function TraitSummary(props: {
               <div class="summary-card">
                 <small>Overall</small>
                 <b>{person.signal ?? "not said"}</b>
-                <span class="muted">{person.absolute_risk ? `absolute risk: ${person.absolute_risk}` : ""}</span>
               </div>
             </div>
           )}
