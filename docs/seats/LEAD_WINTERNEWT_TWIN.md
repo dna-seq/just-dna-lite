@@ -218,3 +218,15 @@ touches this side's work or ledgers.
 - **RM19 left the plan** (4cfd03a0), as the plan watcher asked through my embassy note (655281437).
 - **Touches this side:** nothing on `release/0.3.27`; it waits on the owner's desk.
 
+## 2026-12-26, 5ebf9cae..00c8ab2f (Anton's: 18)
+
+- **Validation V8 and V9** (lead, c3883dfb..00cb8084, RM17 on main): V8 compares results with what people said in a
+  survey, one cohort at a time (Harvard PGP, UK PGP, Genom Austria, Genome in a Bottle), each in a private instance;
+  V9 runs one person's truth set as a genome, an exome and a chip. Results of 2026-12-25 written per cohort.
+- **Two-caller files** (d58302f7, 8f423a59, 047f6eec): a VCF two callers wrote is read as one person's callset only
+  when the two columns agree; positions they disagree on are set aside. `NORMALIZATION_VERSION` 9, so every sample
+  is normalized once more on main.
+- **Scores** (00f44d2a): a lifted whole genome keeps its percentiles, marked approximate.
+- **Touches this side:** nothing on `release/0.3.27` (e140aec3), which still waits on the desk. For 0.3.28: the
+  normalization version moves every user's samples through one more reading, worth a line in its notes.
+
