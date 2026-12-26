@@ -99,6 +99,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   [#63](https://github.com/dna-seq/just-dna-lite/issues/63), a module's "no deletion here" row inferred from a file that
   cannot show large deletions (no published module has one today); the 0.15 ledger
   (docs/adoption/just-dna-format-0.15.md) is the pm's, three rows on the day.
+- **0.3.27, this side after the 0.14 merge (2026-12-26)**: rows 14 and 17 landed (a780508; 726d8db, dee073a), Why
+  update names 0.14 (db19c50). Fresh first start: 19 of 19 defaults installed from prod into an empty folder
+  (1011 s, root disk; /data sat in disk wait), all compiled by 0.14.0, discovered human GRCh38. gnomAD mixture
+  fetched its file and computed (216 s, CLI). Installer trial: release.yml dispatch run 51875355873 on f71d24f; post
+  its result to the pm in `#just-dna-lite>release 0.3.27`. Scratch under data/interim/fresh-start-0126 (gitignored;
+  remove after the cut).
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
   ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
   opens on it, release notes' known limit in the pm's words). Open: the real fix, telling the build from the data
