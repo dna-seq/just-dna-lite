@@ -5032,7 +5032,7 @@ def test_no_copy_on_x_is_no_copy_of_one() -> None:
     variant = _build_variant({"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["A", "A"],
                               "module": "m", "weight": 0.1, "state": "risk", "effect_allele": "G"}, {})
     html = " ".join(_render(other_modules=[_module_data([variant])]).split())
-    assert "0 of 2 (G) (0 of 1 for a person with a single X chromosome)" in html
+    assert "0 of 2 (G); 0 of 1 for a person with a single X chromosome" in html
 
 
 @pytest.mark.parametrize(("kind", "label"), [
