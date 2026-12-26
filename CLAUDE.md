@@ -2742,7 +2742,7 @@ annotation.
   so the launcher never loads Polars), and `pipelines install-defaults` runs it by hand. An installed module is never
   replaced; one the user removes in the Catalog is recorded (`decline_if_default`, the ledger
   `.default_modules.json` in the install folder) and never reinstalled; offline, each failure is printed and the app
-  starts with what is installed. `just-dna-seq/annotators` is in `module_config.RETIRED_SOURCES` and dropped at load
+  starts with what is installed. A default the store did not serve because it was away (`module_store.store_is_away`: 502, 503, 504, a dropped connection) is tried again after each of `RETRY_PAUSES_S`; after one module exhausts them the rest are tried once (issue 66). `just-dna-seq/annotators` is in `module_config.RETIRED_SOURCES` and dropped at load
   even from a working copy that lists it. Tests: `tests/test_module_store.py`.
 - Container: no GHCR image yet; `compose.yaml` builds locally. The `Containerfile` needs
   `chmod -R 777 .venv` (rootless Podman) and `UV_FROZEN=1`. Workshops live in `docs/workshops/`. Keep
