@@ -4,18 +4,18 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 17:43 CET; Anton away)
+## Now (2026-12-26, 18:35 CET; Anton present)
 
 - **On main since 15:30:** "How common is it" above a table, from the module's README (63d67553); a comparison's bars and an
   opened row name their unit (63d67553, f15e8f5a); one paper's same number for two outcomes takes the unit by the row's
   significance (83d9f4f8); the "By gene" tab (51f2da9d; desk question 250 withdrawn, default applied). Pictures: #just-dna-lite,
   topic "report steps".
-- **Waits on Anton:** "Worth acting on", a list at the top of the report of the few results that call for a specific step
-  (his request, 2026-12-26, #just-dna-curation "general"). Picture and options: #just-dna-lite, "report steps", 655301122;
-  default as drawn, with a second table for results a file cannot settle. Not built. Plan: read `actionability ==
-  "actionable"` per genotype (closed vocabulary, `VariantRow`; our report reads it nowhere yet), and for gene pairs the
-  drug rows with `recommendation_strength` strong or moderate; the step's text from `conclusion_concise`; never an inferred
-  genotype as read. The curator marks the rows; just-dna-curation's export does not write the column yet (its lead's).
+- **Landed (8f4fae3a, 18:30 CET):** "Worth confirming with a doctor", Anton's list with their red warning (D16,
+  `action_steps.py`). Drawn on all seven people with drug response 0.1.4 and Statin response 0.3.8, every link clicked,
+  posted to report steps (655311466). Next for it: the curation team marks Factor V Leiden, lipoprotein(a) and TCF4
+  `actionable`, and gives SLCO1B1 rows a direction (told the curator, 655311509); then redraw and post.
+- This machine's installed drug response is 0.1.2, which matches no CYP2C19 pair for five of the seven: use the
+  published 0.1.4 (`runs/title-pages/modules/confirm_first/`) when drawing. `runs/title-pages/confirm.sbatch` draws both.
 - **Cohort pages asked by just-dna-curation: the queue is empty.** All handed over and clicked at 1440 and 390 px. Waiting
   for a reviewer (the model-reviewer is back at 20:00 CET): eyes 0.3.9, coronary 2.4.13, bodybuilding 2.0.9.
 - **Open at coronary rs527052:** the A/A finding reads "cannot be told" while the effect line still says "carries no copy of
