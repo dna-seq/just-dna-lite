@@ -2638,6 +2638,17 @@ def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str
             "trait_efo_id": trait, "effect_unit": unit, "flags": flags or ["tier:B"]}
 
 
+def test_a_bar_is_scaled_to_its_own_table_not_to_another_of_the_same_trait() -> None:
+    """The model reviewer on thrombophilia: a carrier's bar was scaled to the largest effect of another table, though
+    the page calls a full bar the largest of "this table"."""
+    rows = [_build_variant({**_effect_row(rsid, ["T", "T"], size, "OR"), "category": table}, {})
+            for rsid, size, table in [("rs1", 1.2, "Common"), ("rs2", 1.1, "Common"), ("rs3", 14.0, "Rare")]]
+    apply_effect_bars(rows)
+    offsets = [r["effect_bar"]["offset"] for r in rows]
+    assert offsets[0] == offsets[2] == 1.0
+    assert offsets[1] == pytest.approx(math.log(1.1) / math.log(1.2), abs=1e-3)
+
+
 @pytest.mark.parametrize("unit, shown", [
     ("hours of sleep duration, per copy of G", "+0.013 hours of sleep duration per copy in the study"),
     ("per copy of the effect allele", "+0.013 per copy in the study; the module gives no unit"),

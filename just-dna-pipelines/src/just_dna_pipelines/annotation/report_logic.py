@@ -1823,9 +1823,11 @@ def _effect_per_copy(variant: dict) -> Optional[tuple[str, float]]:
 
 
 def _effect_scale_key(variant: dict, kind: str) -> tuple[str, ...]:
-    """Rows share a bar scale only when their numbers are on one scale: one trait, and for a beta one unit."""
-    trait = str(variant.get("trait_efo_id") or "")
-    return (kind, trait) if kind == "log-ratio" else (kind, trait, str(variant.get("effect_unit") or ""))
+    """Rows share a bar scale only when they stand in one table (a module has one per category, as for the study dots)
+    and their numbers are on one scale: one trait, and for a beta one unit. The page says a bar is relative to "the rows
+    of this table", while thrombophilia, whose tables share one trait, scaled a carrier's bar to another table's."""
+    table, trait = str(variant.get("category") or ""), str(variant.get("trait_efo_id") or "")
+    return (table, kind, trait) if kind == "log-ratio" else (table, kind, trait, str(variant.get("effect_unit") or ""))
 
 
 def _stated_near_one(value: float) -> str:
