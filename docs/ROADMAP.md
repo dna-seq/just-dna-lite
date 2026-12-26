@@ -278,25 +278,6 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
-## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
-
-**State:** done; the expression half landed 2026-12-26, the Ensembl half 2026-12-14 ·
-**Owner:** report-ui-builder (from the lead, 2026-12-21)
-
-**Landing (report-ui-builder, as of 2026-12-26):** the predicted kind of variant is on main. Gene activity as GTEx v8 measured it (`annotation/variant_expression.py`) is on main too, reviewed by a lay and a scientific reader on the rendered report. It shows only on a machine that fetched the data (`pipelines prepare-caches --lane gtex_eqtl`, about 900 MB).
-
-Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
-Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
-predictors (details) come from the local Ensembl snapshot at report time, the same for every module. Left: the
-expression effect, agreed (just-dna-curation and longevity-loci, 2026-12-14) to be computed here at report time
-from GTEx v8 by position and allele, labelled "measured (GTEx v8)", turned to the row's effect allele, "not
-tested" kept apart from "none", the module's `gene` column marking the effector; no format change. The data lane
-is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/main/docs/CONSUMER_SUGGESTIONS.md
-(S199). Their probe (https://github.com/dna-seq/just-dna-compiler/blob/main/docs/probes/RM555_EQTL_LANES.md,
-relayed 2026-12-15): of Longevity Map's 171 variants GTEx v8 has 97 significant, 36 tested and null, 38 untested,
-so the three states are real; and 3 of the "not in GTEx" are there under another dbSNP id, so the join is by
-position and allele, never rsID.
-
 ## RM17 — Validating published modules for the paper (checks V5 to V8)
 
 **Landing (the lead, as of 2026-12-25; rough):** V5 to V7 are on main. V8 and V9 (against what people report, and one person as genome, exome and chip) are built and under review fixes, landing by 27 December. The intelligence scores against openSNP's self-reported IQ, by 30 December. Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
