@@ -198,6 +198,15 @@ def decline_if_default(installed_key: str, modules_dir: Optional[Path] = None) -
     return False
 
 
+def count_line(report: dict[str, list[str]]) -> str:
+    """How many default modules this start has, in one line. The installer trials read it (macos/try_installer.sh,
+    windows/try-installer.ps1), so its opening words and "N of M" stay as they are."""
+    here = len(report["installed"]) + len(report["present"])
+    wanted = here + len(report["failed"])
+    removed = f" ({len(report['declined'])} more removed by you)" if report["declined"] else ""
+    return f"Default modules on this computer: {here} of {wanted}{removed}"
+
+
 def _main() -> int:
     """Install the defaults and say what happened, one line per kind; exit 0 even when some failed."""
     load_env()
@@ -207,6 +216,7 @@ def _main() -> int:
     if report["failed"]:
         print("Could not install some default modules (the app starts with what is installed): "
               + "; ".join(report["failed"]), flush=True)
+    print(count_line(report), flush=True)
     return 0
 
 

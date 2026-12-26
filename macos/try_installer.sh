@@ -52,6 +52,22 @@ install_app() {
     rmdir "$mnt" 2>/dev/null || true
 }
 
+# How many default modules this start has, from the app's own line. It reports and never fails the trial: a store away
+# for a moment is no fault of the installer, but it must not pass unseen (issue 66).
+report_modules() {
+    local n="$1" line have want
+    line="$(grep -oE 'Default modules on this computer: [0-9]+ of [0-9]+' "$LOGS/start-$n.log" | tail -n 1 || true)"
+    if [ -z "$line" ]; then
+        line="the app did not say how many default modules it has"
+        have=0 want=1
+    else
+        have="$(echo "$line" | awk '{print $(NF-2)}')" want="$(echo "$line" | awk '{print $NF}')"
+    fi
+    echo "start $n: $line"
+    if [ "$have" != "$want" ] && [ "${GITHUB_ACTIONS:-}" = true ]; then echo "::warning::start $n: $line"; fi
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "- start $n: $line" >>"$GITHUB_STEP_SUMMARY"; fi
+}
+
 PID=""
 start_app() {
     local n="$1" waited=0 code
@@ -64,6 +80,7 @@ start_app() {
         code="$(curl -s -o "$LOGS/page-$n.html" -w '%{http_code}' --max-time 10 http://localhost:3000/ || true)"
         if [ "$code" = 200 ] && grep -qi '<html' "$LOGS/page-$n.html"; then
             echo "start $n: the page answered 200 after ${waited}s"
+            report_modules "$n"
             return 0
         fi
         if [ "$waited" -ge "$TIMEOUT" ]; then
