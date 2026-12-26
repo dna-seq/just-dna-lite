@@ -111,6 +111,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/summary"),
     ("GET", "/api/samples/{user}/{sample}/prs/summary"),
     ("GET", "/api/store/stores"),
+    ("GET", "/api/store/missing-defaults"),
     ("GET", "/api/store/modules"),
     ("POST", "/api/store/modules/{namespace}/{name}/install"),
     ("DELETE", "/api/store/modules/{namespace}/{name}"),
