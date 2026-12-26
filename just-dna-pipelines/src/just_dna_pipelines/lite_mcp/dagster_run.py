@@ -16,7 +16,6 @@ from __future__ import annotations
 import traceback
 import uuid
 from collections.abc import Callable, Sequence
-from contextlib import nullcontext
 from typing import Any, Literal, Optional
 
 from dagster import DagsterEvent, DagsterInstance, DynamicPartitionsDefinition
@@ -34,12 +33,13 @@ from just_dna_pipelines.annotation.normalization import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.run_progress import (
     SHORTFALL_KEY,
-    ProgressListener,
+    StepStats,
     collect_answer,
     listen_to_progress,
+    step_stats,
 )
 from just_dna_pipelines.annotation.species_assemblies import species_in_file
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, Progress, SampleRun, cancel_marker, job_dir_of, save_job, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, SampleRun, cancel_marker, job_dir_of, progress_of, save_job, utc_now
 from just_dna_pipelines.lite_mcp.samples import SampleDetailsChange, read_details, write_details
 from just_dna_pipelines.lite_mcp.worker import SampleResolutionError, resolve_sample
 from just_dna_pipelines.species import SPECIES_BY_ID
@@ -57,6 +57,7 @@ class RunOutcome(BaseModel):
     status: Literal["succeeded", "failed", "canceled"]
     error: Optional[str] = None
     metadata: dict[str, Any] = Field(default_factory=dict, description="The asset's materialization, plain values")
+    steps: list[StepStats] = Field(default_factory=list)
 
 
 def open_instance() -> DagsterInstance:
@@ -96,7 +97,8 @@ def execute_run(record: Optional[JobRecord], instance: DagsterInstance, *, job: 
                           error=f"{type(exc).__name__}: {exc}")
     if result.success:
         metadata = result.asset_materializations_for_node(asset)[-1].metadata
-        return RunOutcome(run_id=run_id, status="succeeded", metadata={key: value.value for key, value in metadata.items()})
+        return RunOutcome(run_id=run_id, status="succeeded", steps=step_stats(result.all_events),
+                          metadata={key: value.value for key, value in metadata.items()})
     if record is not None and cancel_marker(job_dir_of(record)).exists():
         return RunOutcome(run_id=run_id, status="canceled")
     failures = [failure_words(event) for event in result.all_events if event.is_step_failure]
@@ -121,11 +123,7 @@ def read_file(record: JobRecord, sample: SampleRun, instance: DagsterInstance) -
         # and sending the person away to set the species.
         write_details(sample_id, SampleDetailsChange(species=SPECIES_BY_ID[named].scientific_name))
 
-    def step(done: int, total: int, doing: Optional[str]) -> None:
-        sample.progress = Progress(done=done, total=total, unit="steps", doing=doing)
-        save_job(record)
-
-    with sample_run_lock(get_user_output_dir() / sample_id), listen_to_progress(step):
+    with sample_run_lock(get_user_output_dir() / sample_id), listen_to_progress(progress_of(record, sample)):
         return execute_run(record, instance, job=NORMALIZE_JOB, asset=NORMALIZE_ASSET, partitions=user_vcf_partitions,
                            partition_key=sample_id, run_id=sample.run_id or str(uuid.uuid4()),
                            run_config={"ops": {NORMALIZE_ASSET: normalize_config(vcf, details.get("sex"))}})
@@ -149,10 +147,9 @@ def read_file_first(record: JobRecord, sample: SampleRun, instance: DagsterInsta
 
 def run_each_sample(record: JobRecord, instance: DagsterInstance, *, job: str, asset: str,
                     run_configs: Sequence[dict[str, Any]],
-                    listener: Optional[Callable[[SampleRun], ProgressListener]] = None,
                     read_first: bool = False) -> None:
     """One run of *job* per sample the job works on, in order. *run_configs* has one entry per sample that is not
-    ``skipped``. *listener* gives what hears a sample's progress. With *read_first* a sample whose file nothing has read
+    ``skipped``. What a run reports is kept on its sample. With *read_first* a sample whose file nothing has read
     yet is read before its run (:func:`read_file_first`)."""
     samples = [s for s in record.samples if s.status != "skipped"]
     configs = {id(s): config for s, config in zip(samples, run_configs, strict=True)}
@@ -162,7 +159,7 @@ def run_each_sample(record: JobRecord, instance: DagsterInstance, *, job: str, a
             return unread
         sample.status, sample.run_id = "running", str(uuid.uuid4())
         save_job(record)
-        with listen_to_progress(listener(sample)) if listener is not None else nullcontext():
+        with listen_to_progress(progress_of(record, sample)):
             return execute_run(record, instance, job=job, asset=asset, partitions=user_vcf_partitions,
                                partition_key=sample.sample_id or sample.requested, run_config=configs[id(sample)],
                                run_id=sample.run_id)
@@ -188,7 +185,7 @@ def work_through(record: JobRecord, work: Callable[[SampleRun], RunOutcome]) -> 
         save_job(record)
         outcome = work(sample)
         # A run that did its work but not all of it says what is missing, and the entry carries it.
-        sample.run_id, sample.status = outcome.run_id, outcome.status
+        sample.run_id, sample.status, sample.steps = outcome.run_id, outcome.status, outcome.steps
         sample.error = outcome.error or outcome.metadata.get(SHORTFALL_KEY)
         sample.finished_at = utc_now()
         save_job(record)

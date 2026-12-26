@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.assets import (
 )
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, species_refusal
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.annotation.run_progress import StepStats, step_stats
 from just_dna_pipelines.input_formats import sample_stem
 from just_dna_pipelines.module_config import _load_config
 
@@ -205,6 +206,9 @@ class AnnotationOutcome(BaseModel):
     failed_modules: dict[str, str] = Field(default_factory=dict)
     total_variants_annotated: Optional[int] = None
     total_variants_restored: Optional[int] = None
+    modules_read: Optional[int] = Field(None, description="Modules this run read, of `modules_asked`")
+    modules_asked: Optional[int] = None
+    steps: list[StepStats] = Field(default_factory=list, description="What Dagster recorded of each finished step")
     error: Optional[str] = None
     started_at: str
     finished_at: str
@@ -364,6 +368,7 @@ def run_annotation(
         sample_output_dir=str(sample_out),
         modules_dir=str(modules_dir),
         report_path=str(report) if report else None,
+        steps=step_stats(result.all_events) if result is not None else [],
         error=error,
         started_at=started.isoformat(),
         finished_at=_utc_now(),
@@ -376,4 +381,8 @@ def run_annotation(
         outcome.failed_modules = dict(manifest.failed_modules)
         outcome.total_variants_annotated = manifest.total_variants_annotated
         outcome.total_variants_restored = manifest.total_variants_restored
+        read = {m.module for m in manifest.modules}
+        # "<module> (haplotype pairs)" names a part of a module that was read, not one more module.
+        left_out = {name for name in (*manifest.skipped_modules, *manifest.failed_modules) if " (" not in name} - read
+        outcome.modules_read, outcome.modules_asked = len(read), len(read) + len(left_out)
     return outcome

@@ -206,6 +206,22 @@ export interface JobSample {
   progress?: JobProgress | null;
   /** When the work on this sample began. */
   started_at?: string | null;
+  /** What Dagster recorded of its run's finished steps. */
+  steps?: StepStats[];
+  /** An annotation's result, once it ended. */
+  modules_read?: number | null;
+  modules_asked?: number | null;
+  variants_annotated?: number | null;
+  variants_restored?: number | null;
+  skipped_modules?: Record<string, string>;
+  failed_modules?: Record<string, string>;
+}
+
+/** One finished Dagster step: its asset, its time and the most memory it held. */
+export interface StepStats {
+  name: string;
+  seconds: number;
+  peak_memory_mb: number | null;
 }
 
 export interface JobView {
@@ -218,6 +234,8 @@ export interface JobView {
   created_at?: string;
   started_at?: string | null;
   finished_at?: string | null;
+  /** The finished steps of the job's own run (a comparison, relatedness). */
+  steps?: StepStats[];
   /** The modules an annotation job runs; empty for the other kinds. */
   modules?: string[];
   /** What the worker is doing now, where the samples' own states do not say it (a comparison's steps). */
@@ -621,6 +639,11 @@ export async function uploadSample(user: string, file: File, replace: boolean, s
  * here before, or to try again. */
 export const startReading = (user: string, samples: string[]): Promise<JobView> =>
   request(`${userPath(user)}/readings`, { method: "POST", body: { samples } });
+
+/** Read every file of this folder and its cohorts that nothing has read yet, each in a run of its own; a paused or failed
+ * one is left as it is. The runs started, often none. */
+export const startWaitingReadings = (user: string): Promise<JobView[]> =>
+  request(`${userPath(user)}/readings/waiting`, { method: "POST" });
 
 /** Remove a sample's VCF; its outputs and reports stay. */
 export const deleteSample = (sample: SampleInfo): Promise<void> =>

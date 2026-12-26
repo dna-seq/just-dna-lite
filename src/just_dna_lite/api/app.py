@@ -826,6 +826,22 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
 
+    @app.post(
+        "/api/users/{user}/readings/waiting",
+        tags=["samples"],
+        operation_id="startWaitingReadings",
+        dependencies=[refuse_when_immutable("Reading a genome")],
+    )
+    def start_waiting_readings(user: str) -> list[JobView]:
+        """Read every file of this folder and its cohorts that nothing has read yet: the page asks when it finds one, so
+        a file copied into the folder needs no click. One job per file, so that each can be stopped on its own; a file
+        whose last reading was stopped or failed is left as it is. Answers with the jobs started, often none."""
+        with ops_errors():
+            started = reading.start_waiting_files(safe_component(user, "user"))
+        if started:
+            log_message(message_type="api:waiting_readings_started", job_ids=[r.job_id for r in started])
+        return [server._view(record) for record in started]
+
     @app.delete(
         "/api/samples/{user}/{sample}",
         tags=["samples"],

@@ -33,8 +33,9 @@ from just_dna_pipelines.annotation.compare_assets import (
     user_comparison_partitions,
 )
 from just_dna_pipelines.annotation.definitions import defs
+from just_dna_pipelines.annotation.run_progress import listen_to_progress, step_stats
 from just_dna_pipelines.lite_mcp.dagster_run import failure_words
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, SampleRun, progress_of, read_job_at, save_job, utc_now
 from just_dna_pipelines.lite_mcp.version_settling import Settled, settle_versions
 from just_dna_pipelines.runtime import load_env
 
@@ -42,15 +43,26 @@ from just_dna_pipelines.runtime import load_env
 def update_samples(record: JobRecord, instance: DagsterInstance) -> Optional[str]:
     """Bring everyone to the same module versions, noting on each sample's entry what was done. Returns why the
     comparison cannot go on (an annotation that failed), else None."""
+    annotated: Optional[SampleRun] = None     # whose annotation is going on: what it reports is about them
+
     def note(i: int, entry: Settled) -> None:
-        sample = record.samples[i]
-        record.step = f"Annotating {record.comparison.labels[i]} first"
+        nonlocal annotated
+        annotated = sample = record.samples[i]
+        which = f" ({entry.place} of {entry.needed} people)" if entry.needed > 1 else ""
+        record.step = f"Annotating {record.comparison.labels[i]} first{which}"
         sample.note, sample.run_id, sample.error = entry.note, entry.run_id, entry.error
+        if entry.outcome is not None:
+            sample.outcome, sample.steps, sample.progress = entry.outcome, entry.outcome.steps, None
         save_job(record)
 
+    def heard(done: int, total: int, unit: str, doing: Optional[str] = None) -> None:
+        if annotated is not None:
+            progress_of(record, annotated)(done, total, unit, doing)
+
     request = record.comparison
-    settled = settle_versions([s.sample_id or s.requested for s in record.samples],
-                              [Path(d) for d in request.sample_dirs], request.user, instance, note)
+    with listen_to_progress(heard):
+        settled = settle_versions([s.sample_id or s.requested for s in record.samples],
+                                  [Path(d) for d in request.sample_dirs], request.user, instance, note)
     failed = [f"{request.labels[i]} could not be annotated with the installed modules: {entry.error}"
               for i, entry in settled.items() if entry.error]
     return failed[0] if failed else None
@@ -117,7 +129,7 @@ def _compare(record: JobRecord, instance: DagsterInstance) -> None:
     else:
         if result.success:
             metadata = result.asset_materializations_for_node(COMPARISON_ASSET)[-1].metadata
-            record.status = "succeeded"
+            record.status, record.steps = "succeeded", step_stats(result.all_events)
             record.output_path = str(metadata["report_path"].value)
         else:
             failures = [failure_words(event) for event in result.all_events if event.is_step_failure]

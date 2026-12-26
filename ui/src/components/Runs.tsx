@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { cancelJob, comparisonUrl, dagsterRunUrl, finishedJob, runJobAgain, type JobView } from "../api/client";
-import { dagsterRuns, doing, kindOf, lasted } from "./jobWords";
+import { dagsterRuns, doing, doneSoFar, kindOf, lasted, shareDone } from "./jobWords";
 import { useJobs } from "./jobsFeed";
 
 /** A comparison's address from its output path: the report lies in the folder of the user who ran it
@@ -22,7 +22,6 @@ function noRun(job: JobView): string {
 
 /** The kinds that can be run again, with what a new run does (`lite_mcp.rerun.RERUN_KINDS`). */
 const AGAIN: Record<string, string> = {
-  normalize: "Reads the same people's files again from the start.",
   annotation: "Starts a new run with the same samples and modules. The file is not read again when its earlier reading is still current.",
   comparison: "Writes a new comparison report of the same people from their latest annotations. The earlier report stays.",
   prs: "Scores the same people for the same scores. A score already saved and still current is kept, not computed twice.",
@@ -41,8 +40,9 @@ function took(job: JobView, now: number): string {
 
 /** Every analysis run that touches the given samples (Anton, 2026-12-22: "why I do not have a tab on Analysis runs
  * ... where the dagster link and status are"): its kind, status, times, samples, modules, error, the end of its log,
- * and its run in Dagster (one per sample, or one for everyone: a comparison, relatedness), from the page's shared list
- * (`jobsFeed`). `onActive` tells the tab whether to show its running badge. */
+ * what it has done so far, and its run in Dagster (one per sample, or one for everyone: a comparison, relatedness), from
+ * the page's shared list (`jobsFeed`). A normalization is not one of them (Anton, 2026-12-26: "showing normalization runs
+ * is overkill"): its progress stands in the sample's own column. `onActive` tells the tab whether to show its running badge. */
 export function RunsTab(props: {
   sampleIds: string[];
   user: string;
@@ -62,7 +62,7 @@ export function RunsTab(props: {
     const has = (s: { sample_id: string | null; requested: string }) => wanted.has(s.sample_id ?? s.requested);
     return (jobs() ?? []).filter((job) => {
       const samples = job.samples ?? [];
-      return samples.length > 0 && (props.within ? samples.every(has) : samples.some(has));
+      return job.kind !== "normalize" && samples.length > 0 && (props.within ? samples.every(has) : samples.some(has));
     });
   };
   const active = () => mine().some((job) => !finishedJob(job));
@@ -110,7 +110,7 @@ export function RunsTab(props: {
           <p class="muted"><i class="notched circle loading icon" />Reading the runs…</p>
         </Match>
         <Match when={mine().length === 0}>
-          <p class="muted">No run yet for {props.sampleIds.length === 1 ? "this sample" : "these samples"}. <b>New analysis</b> starts one, and it shows here while it runs.</p>
+          <p class="muted">No run yet for {props.sampleIds.length === 1 ? "this sample" : "these samples"}.</p>
         </Match>
         <Match when={true}>
           <ul class="run-list">
@@ -174,7 +174,25 @@ export function RunsTab(props: {
                       <span class="muted"> · run {job.job_id}</span>
                     </div>
                     <Show when={doing(job, props.label)}>
-                      {(now) => <div class="run-row"><b>Now</b><span class="activity-now">{now()}</span></div>}
+                      {(now) => (
+                        <div class="run-row">
+                          <b>Now</b>
+                          <div class="run-now" role="status">
+                            <span class="activity-now">{now()}</span>
+                            <Show when={shareDone(job) !== null}>
+                              <div class="ui tiny teal progress active"><div class="bar" style={{ width: `${Math.round(100 * Math.max(0.02, shareDone(job) ?? 0))}%` }} /></div>
+                            </Show>
+                          </div>
+                        </div>
+                      )}
+                    </Show>
+                    <Show when={doneSoFar(job, props.label, title).length > 0}>
+                      <div class="run-row">
+                        <b>Done</b>
+                        <ul class="run-done">
+                          <For each={doneSoFar(job, props.label, title)}>{(line) => <li title={line.title}><b>{line.who}</b> {line.words}</li>}</For>
+                        </ul>
+                      </div>
                     </Show>
                     <div class="run-row">
                       <b>Samples</b>

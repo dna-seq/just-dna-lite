@@ -68,7 +68,11 @@ export function useJobs(): JobsFeed {
 export type Reading =
   | { state: "reading"; job: JobView }
   | { state: "queued"; job: JobView; ahead: number }
-  | { state: "failed"; job: JobView; reason: string };
+  | { state: "failed"; job: JobView; reason: string }
+  | { state: "paused" };
+
+/** Normalizing goes on, waits its turn, or neither. */
+export const underWay = (reading: Reading | null): boolean => reading?.state === "reading" || reading?.state === "queued";
 
 const entryOf = (job: JobView, sampleId: string): JobSample | undefined =>
   (job.samples ?? []).find((s) => (s.sample_id ?? s.requested) === sampleId);
@@ -78,7 +82,7 @@ export const runsOf = (jobs: JobView[] | undefined, sampleIds: string[]): JobVie
 const WAITING = ["queued", "preparing", "running"];
 
 /** The latest word on a sample's file, from the runs newest first; null when no run says anything about it (it was read,
- * or nothing has tried). Reading is a run of its own after an upload, and the first step of an analysis of a file
+ * or nothing has tried). Paused is a normalization that was stopped: it starts again from the beginning. Reading is a run of its own after an upload, and the first step of an analysis of a file
  * nothing has read yet. */
 export function readingOf(jobs: JobView[] | undefined, sampleId: string, isRead: boolean): Reading | null {
   for (const job of jobs ?? []) {
@@ -94,7 +98,7 @@ export function readingOf(jobs: JobView[] | undefined, sampleId: string, isRead:
     }
     if (entry.status === "succeeded") return null;
     if (job.kind !== "normalize") continue;
-    if (entry.status === "canceled" || job.status === "canceled") return null;
+    if (entry.status === "canceled" || job.status === "canceled") return isRead ? null : { state: "paused" };
     return { state: "failed", job, reason: entry.error ?? job.error ?? "no reason was given" };
   }
   return null;
@@ -107,12 +111,6 @@ export function readingWords(reading: Reading | null, isRead: boolean): string |
   if (reading?.state === "reading") return "Normalizing now";
   if (reading?.state === "queued") return reading.ahead > 0 ? `Waiting its turn, ${runs(reading.ahead)} first` : "Waiting its turn";
   if (reading?.state === "failed") return `Could not be normalized: ${reading.reason}`;
+  if (reading?.state === "paused") return "Normalization paused";
   return isRead ? null : "Not normalized yet";
 }
-
-/** What *Normalize* does, in the New analysis menu of a sample or a cohort, for *waiting* files nothing has read of *all*. */
-export const normalizeWords = (waiting: number, all: number): string => {
-  const what = "The step before every analysis: the file is read, filtered by quality and brought to GRCh38. It runs by itself after an upload.";
-  if (waiting === 0) return `${what} Done${all > 1 ? " for everyone" : ""}: this does it again from the start.`;
-  return waiting < all ? `${what} This does it for the ${waiting} of ${all} not normalized yet.` : what;
-};

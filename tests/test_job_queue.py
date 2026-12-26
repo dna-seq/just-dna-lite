@@ -308,7 +308,7 @@ def test_a_prs_job_reports_how_many_ids_are_settled_after_every_chunk(
     assert [s.progress for s in done.samples] == [at(5), at(5)]          # an unscorable id is settled too
     view = server._view(done)
     assert view.progress == jobs.Progress(done=10, total=10) and view.status == "partial"
-    assert [s["progress"] for s in view.samples] == [{"done": 5, "total": 5, "unit": "scores"}] * 2
+    assert [jobs.Progress(**s["progress"]) for s in view.samples] == [at(5), at(5)]
 
 
 def test_a_job_that_is_not_a_prs_job_has_no_progress(home: Path) -> None:

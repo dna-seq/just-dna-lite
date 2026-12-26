@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome
 from just_dna_pipelines.annotation.resources import get_workspace_root
+from just_dna_pipelines.annotation.run_progress import ProgressListener, StepStats
 from just_dna_pipelines.lite_mcp import turn
 from just_dna_pipelines.lite_mcp.catalog import lite_mcp_dir
 from just_dna_pipelines.lite_mcp.turn import (  # noqa: F401 - the queue's settings, named from here too
@@ -67,13 +68,13 @@ JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "
 
 
 class Progress(BaseModel):
-    """How far a sample's work has come, in whole units: a PRS job's ids settled out of the ids asked, the steps of a
-    normalization done out of all."""
+    """How far a sample's work has come, in whole units: a PRS job's ids settled out of the ids asked, an annotation's
+    modules read, the steps of a normalization done out of all."""
 
     done: int = Field(ge=0)
     total: int = Field(ge=0)
     unit: str = "scores"
-    doing: Optional[str] = Field(None, description="What is being done now: the step of a normalization")
+    doing: Optional[str] = Field(None, description="What is being done now: the step of a normalization, the module being read")
 
 
 class SampleRun(BaseModel):
@@ -88,8 +89,9 @@ class SampleRun(BaseModel):
                                 "not: a comparison that annotated it again first says so here")
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
-    progress: Optional[Progress] = Field(None, description="A PRS job: ids settled for this sample (cached, scored "
-                                         "or found unscorable) out of the ids asked, moving after each chunk")
+    progress: Optional[Progress] = Field(None, description="How far this sample's run has come: score ids settled "
+                                         "(cached, scored or found unscorable), modules read, a normalization's steps")
+    steps: list[StepStats] = Field(default_factory=list, description="What Dagster recorded of its run's finished steps")
 
 
 class JobRequest(BaseModel):
@@ -223,6 +225,7 @@ class JobRecord(BaseModel):
     step: Optional[str] = Field(
         None, description="What the worker is doing now, in words for the person waiting, where the samples' own states "
                           "do not say it: a comparison annotating somebody first, or writing the report")
+    steps: list[StepStats] = Field(default_factory=list, description="The finished steps of the job's own run (`run_id`)")
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, a built module's directory, or a VCF export's "
                           "folder, once written")
@@ -308,6 +311,14 @@ def list_jobs(limit: int = 20) -> list[JobRecord]:
     records = [read_job_at(d) for d in root.iterdir() if job_file(d).exists()]
     records.sort(key=lambda r: r.created_at, reverse=True)
     return [reconcile(r) for r in records[:limit]]
+
+
+def progress_of(record: JobRecord, sample: SampleRun) -> ProgressListener:
+    """A listener (`run_progress.listen_to_progress`) that keeps what a sample's run reports in ``job.json``."""
+    def write(done: int, total: int, unit: str, doing: Optional[str] = None) -> None:
+        sample.progress = Progress(done=done, total=total, unit=unit, doing=doing)
+        save_job(record)
+    return write
 
 
 def active_jobs() -> list[JobRecord]:

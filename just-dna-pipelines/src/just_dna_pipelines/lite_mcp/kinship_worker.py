@@ -87,7 +87,7 @@ def run_kinship(job_dir: Path, instance: Optional[DagsterInstance] = None) -> Jo
                 partition_key=comparison_partition_key(request.user, request.sample_ids),
                 run_config=kinship_run_config(request.sample_ids, request.sample_dirs, request.species, request.force),
                 run_id=record.run_id)
-        record.run_id, record.error = outcome.run_id, outcome.error
+        record.run_id, record.error, record.steps = outcome.run_id, outcome.error, outcome.steps
         unassessed: dict[str, list[str]] = {}
         for a, b, reason in outcome.metadata.get(UNASSESSED_PAIRS_KEY, []):
             unassessed.setdefault(a, []).append(f"with {b}: {reason}")

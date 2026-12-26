@@ -18,6 +18,7 @@ from dagster import DagsterInstance
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.definitions import defs
+from just_dna_pipelines.annotation.run_progress import step_stats
 from just_dna_pipelines.lite_mcp.dagster_run import failure_words
 from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at, save_job, utc_now
 from just_dna_pipelines.predictions.run_config import (
@@ -60,7 +61,7 @@ def run_prediction(job_dir: Path, instance: DagsterInstance) -> JobRecord:
     else:
         if result.success:
             metadata = result.asset_materializations_for_node(PREDICTION_ASSET)[-1].metadata
-            sample.status = "succeeded"
+            sample.status, sample.steps = "succeeded", step_stats(result.all_events)
             record.output_path = str(metadata["report_path"].value)
         else:
             failures = [failure_words(event) for event in result.all_events if event.is_step_failure]

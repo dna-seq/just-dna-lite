@@ -43,7 +43,7 @@ def run_build(job_dir: Path, instance: Optional[DagsterInstance] = None) -> JobR
     outcome = execute_run(record, instance or open_instance(), job=MODULE_BUILD_JOB, asset=MODULE_BUILD_ASSET,
                           partitions=custom_module_partitions, partition_key=request.module_name,
                           run_config=module_build_run_config(request.spec_dir), run_id=record.run_id)
-    record.run_id, record.status, record.error = outcome.run_id, outcome.status, outcome.error
+    record.run_id, record.status, record.error, record.steps = outcome.run_id, outcome.status, outcome.error, outcome.steps
     if outcome.status == "succeeded":
         record_own_build(request.module_name, Path(request.spec_dir))
         record.output_path = str(outcome.metadata["module_dir"])

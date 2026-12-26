@@ -42,9 +42,11 @@ from just_dna_pipelines.annotation.builds import (
     module_assembly_refusal,
     require_analysable,
 )
+from just_dna_pipelines.module_config import get_module_meta
 from just_dna_pipelines.species import capability_refusal, resolve_species, steps_off
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.annotation.run_progress import report_progress
 from just_dna_pipelines.annotation.indel_spelling import Respellings, find_respellings, with_respellings
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
 from just_dna_pipelines.annotation.model_caller import call_model_module, prediction_status_counts
@@ -831,8 +833,9 @@ def annotate_vcf_with_all_modules(
         model_predictions: dict[str, dict[str, int]] = {}
         total_models_predicted = 0
 
-        for module_name in selected_names:
+        for place, module_name in enumerate(selected_names):
             logger.info(f"Processing module: {module_name}")
+            report_progress(place, len(selected_names), "modules", get_module_meta(module_name).title)
             info = module_infos[module_name]
             # A side result an earlier run left (gene pairs, a prediction model) must not outlive a run that
             # fails to write its own: `get_results` reads whatever file is there, and a failure of the side
@@ -1090,6 +1093,7 @@ def annotate_vcf_with_all_modules(
                 if restored else ""
             )
             logger.info(f"  {module_name}: {num_weights} variants annotated{suffix}")
+        report_progress(len(selected_names), len(selected_names), "modules")
     
     # Get execution metrics from resource tracker
     from datetime import datetime, timezone

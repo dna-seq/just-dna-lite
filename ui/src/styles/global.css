@@ -253,29 +253,16 @@ body { background: var(--tint); }
 .more-comparisons { margin: 8px 0 4px !important; }
 
 /* New analysis: a menu in the banner, its runs explained in one line each. */
-.new-analysis { position: relative; }
-.new-analysis > .ui.button { margin: 0; background: #fff; color: #333; }
-.new-analysis-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  width: 25rem;
-  max-width: 80vw;
-  padding: 6px;
-  background: #fff;
-  color: #333;
-  font-size: 1rem;
-  border-radius: var(--round);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
-  z-index: 20;
-}
+/* New analysis, on top of the Analysis runs: the choices in a row, the opened one's form over the full width below. */
+.new-analysis-button.ui.button { margin: 0; background: #fff; color: #333; }
+.new-analysis { margin-bottom: 22px; }
+.new-analysis-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 10px; }
 .new-analysis-item {
   display: flex;
   gap: 12px;
-  width: 100%;
   padding: 12px;
-  border: none;
-  background: none;
+  border: 1px solid #d4d4d5;
+  background: #fff;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -283,6 +270,7 @@ body { background: var(--tint); }
   cursor: pointer;
 }
 .new-analysis-item:hover:not(:disabled), .new-analysis-item:focus-visible { background: #f3f4f5; }
+.new-analysis-item.open { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); background: #f6fffd; }
 .new-analysis-item:disabled { opacity: 0.55; cursor: default; }
 .new-analysis-item > .icon { font-size: 1.5rem; color: var(--teal); }
 .new-analysis-item small { display: block; color: #767676; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }
@@ -560,6 +548,10 @@ body { background: var(--tint); }
 .run-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
 .run-row > b { flex: 0 0 5.5rem; color: #555; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
 .run-row .ui.label, .run-row .ui.button { margin: 0; }
+.run-now { flex: 1 1 16rem; min-width: 0; }
+.run-now .ui.progress { margin: 4px 0 0; max-width: 34rem; }
+.run-done { flex: 1 1 16rem; min-width: 0; list-style: none; margin: 0; padding: 0; }
+.run-done li + li { margin-top: 3px; }
 .run-error.ui.message { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .run-log { margin-top: 8px; }
 .run-log summary { cursor: pointer; color: #2185d0; }
@@ -882,6 +874,48 @@ body:has(.faq-page) { background: #f9fafb; }
 .kinship-intro { max-width: 70em; }
 .kinship-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .kinship-summary.disagree { color: #db2828; font-weight: 700; }
+/* Everyone against everyone: one hue, darker the closer two people are; a disagreement keeps the only red. */
+.kinship-map-scroll { overflow-x: auto; margin: 0 0 10px; }
+.kinship-map { border-collapse: separate; border-spacing: 2px; }
+.kinship-map th { font-weight: 700; padding: 4px 8px; text-align: left; vertical-align: bottom; max-width: 9rem; overflow-wrap: anywhere; }
+.kinship-map tbody th { position: sticky; left: 0; background: #fff; z-index: 1; vertical-align: middle; }
+.kinship-map td { padding: 0; height: 3.6rem; min-width: 6.2rem; }
+.kinship-map td.self { background: #f3f4f5; border-radius: 4px; }
+.kinship-cell {
+  display: block; width: 100%; height: 100%; padding: 4px 6px; border: 2px solid transparent; border-radius: 4px;
+  background: #fff; color: #1b1c1d; font: inherit; line-height: 1.2; text-align: center; cursor: pointer;
+}
+.kinship-cell b, .kinship-cell small { display: block; }
+.kinship-cell:hover { filter: brightness(0.96); }
+.kinship-cell:focus-visible, .kinship-cell[aria-pressed="true"] { outline: 3px solid #1b1c1d; outline-offset: -1px; }
+.kinship-cell.disagrees { border-color: #db2828; }
+.kinship-cell.disagrees .icon { color: #db2828; background: #fff; border-radius: 3px; margin: 0; }
+.kinship-cell.no-answer { background: repeating-linear-gradient(135deg, #f7f7f8 0 6px, #ececee 6px 12px); color: #5a5a5f; }
+.closeness-0 { background: #f3effa; }
+.closeness-1 { background: #d9ccf0; }
+.closeness-2 { background: #b79de0; }
+.closeness-3 { background: #7a4fbf; color: #fff; }
+.closeness-4 { background: #43207f; color: #fff; }
+.kinship-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; color: #52606d; font-size: 0.92rem; }
+.kinship-legend i.swatch { display: inline-block; width: 1rem; height: 1rem; margin-right: 6px; border-radius: 3px; vertical-align: -2px; }
+.kinship-legend i.swatch.disagrees { border: 2px solid #db2828; background: #fff; box-sizing: border-box; }
+.kinship-detail { max-width: 60rem; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #d4d4d5; border-radius: var(--round); }
+.kinship-detail.disagrees { border-color: #db2828; background: #fff6f6; }
+.kinship-detail.disagrees .kinship-agreement { color: #b21e1e; font-weight: 700; }
+.kinship-detail dl { display: grid; grid-template-columns: 9rem 1fr; gap: 6px 12px; margin: 8px 0 0; }
+.kinship-detail dt { font-weight: 700; color: #52606d; }
+.kinship-detail dd { margin: 0; }
+.kinship-list > summary { cursor: pointer; color: #2185d0; margin-bottom: 8px; }
+@media (max-width: 600px) {
+  /* The colour says the relation, so that a family fits the width: names upright, the words in the pair below. */
+  .kinship-map td { min-width: 2.2rem; height: 2.4rem; }
+  .kinship-map th { padding: 2px 4px 2px 0; font-size: 0.85rem; max-width: 5rem; }
+  .kinship-map thead th { writing-mode: vertical-rl; transform: rotate(180deg); padding: 4px 0; max-width: none; max-height: 7rem; }
+  .kinship-cell { padding: 0; font-size: 0.8rem; }
+  .kinship-cell small { display: none; }
+  .kinship-detail dl { grid-template-columns: 1fr; gap: 2px; }
+  .kinship-detail dd { margin-bottom: 6px; }
+}
 .kinship-table.ui.table tr.kinship-disagrees > td { background: #fff0f0; }
 .kinship-table.ui.table tr.kinship-disagrees > td:first-child { box-shadow: inset 4px 0 0 #db2828; }
 .kinship-table.ui.table tr.kinship-disagrees .kinship-agreement { color: #b21e1e; font-weight: 700; }

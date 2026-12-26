@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Optional
 
 from dagster import DagsterInstance
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from just_dna_pipelines.annotation.annotation_runner import AnnotationRequest, run_annotation
+from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome, AnnotationRequest, run_annotation
 from just_dna_pipelines.annotation.compare_update import plan_updates
 from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
@@ -30,6 +30,9 @@ class Settled(BaseModel):
     note: str
     run_id: Optional[str] = None
     error: Optional[str] = None
+    place: int = Field(0, description="Which of the annotations needed this is, from 1; 0 where none is made")
+    needed: int = Field(0, description="How many samples are annotated in all")
+    outcome: Optional[AnnotationOutcome] = Field(None, description="Set once the annotation has ended")
 
 
 def settle_versions(sample_ids: Sequence[Optional[str]], sample_dirs: Sequence[Path], user: str,
@@ -62,14 +65,14 @@ def settle_versions(sample_ids: Sequence[Optional[str]], sample_dirs: Sequence[P
     if blocked:
         requests = {i: request for i, request in requests.items() if plan.updates[i].first}
 
-    for i, request in requests.items():
+    for place, (i, request) in enumerate(requests.items(), start=1):
         changes = plan.updates[i].changes
-        entry = settled[i] = Settled(run_id=str(uuid.uuid4()), note=(
+        entry = settled[i] = Settled(run_id=str(uuid.uuid4()), place=place, needed=len(requests), note=(
             "Nothing had been run on this sample yet: it was annotated first." if plan.updates[i].first else
             "Annotated again with the installed modules first, so that everyone is compared on the same versions"
             + (f" ({', '.join(changes)})" if changes else "") + "."))
         on_change(i, entry)
-        outcome = run_annotation(request, instance, defs, run_id=entry.run_id)
+        outcome = entry.outcome = run_annotation(request, instance, defs, run_id=entry.run_id)
         left_out = {**outcome.skipped_modules, **outcome.failed_modules}
         if left_out:
             entry.note += " Not read this time: " + "; ".join(f"{name}: {why}" for name, why in left_out.items()) + "."
