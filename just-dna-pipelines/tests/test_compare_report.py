@@ -346,6 +346,10 @@ def test_a_comparison_s_bar_names_its_unit_in_each_person_s_cell_and_a_ratio_s_d
         beta, ratio = sorted((cells["first", who], cells["second", who]), key=lambda c: "the odds" in c)
         assert "+0.078, 1 copy" in beta and "Unit: health problems out of the 49 counted</small>" in beta
         assert "1.2× the odds, 1 copy" in ratio and "Unit:" not in ratio
+    # The opened row says it too, once for the genotype both share (the model reviewer, 2026-12-26), a ratio's never.
+    details = re.findall(r"<th>Effect for this genotype</th>\s*<td>(.*?)</td>", html)
+    beta, ratio = sorted(details, key=lambda c: "the odds" in c)
+    assert "+0.078" in beta and "Unit: health problems out of the 49 counted</small>" in beta and "Unit:" not in ratio
     assert html.count('data-commonness="found"') == 1 and "half at age 80" in html
 
 
