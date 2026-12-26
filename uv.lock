@@ -2474,7 +2474,7 @@ wheels = [
 
 [[package]]
 name = "just-prs"
-version = "0.12.6"
+version = "0.12.7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -2497,9 +2497,9 @@ dependencies = [
     { name = "typer" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fd/80/5a661f894004b43a3397e4e9a7abb90b5e58f6414090aad6700b2b03bcb1/just_prs-0.12.6.tar.gz", hash = "sha256:be0014a4b62802006060824a7ed146d7da58ee4b1f5d5e9df3549a6ad741c7ce", size = 528922, upload-time = "2026-12-25T10:40:01.774Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6b/7b/d56725d4a88859b944aee72f3c6902c1a02d4a7452ee18121944d957c3f0/just_prs-0.12.7.tar.gz", hash = "sha256:e68f1faf8d656804ebf6b4c3dc70088f631da37d622792945a2840c05c622ec0", size = 532411, upload-time = "2026-12-26T02:03:03.911Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b2/89/fb7ce313aa5db7cbc103e78544071523900dded4a25fc29584c636a8ef15/just_prs-0.12.6-py3-none-any.whl", hash = "sha256:f7f4de497920caa762c7ac513808e8bcff1d45b3dd2307606d4776a09d348fb0", size = 575810, upload-time = "2026-12-25T10:40:00.119Z" },
+    { url = "https://files.pythonhosted.org/packages/40/37/76ed86ec91a7eb7f0ceed6f81156e54ab639d7c2e7ccf6991094d0928423/just_prs-0.12.7-py3-none-any.whl", hash = "sha256:df4e4a96a2803c8e34f4bdfefcd43bee6d1efc18f6ac525ae6e265b33043ccae", size = 579282, upload-time = "2026-12-26T02:03:01.934Z" },
 ]
 
 [[package]]
@@ -3246,7 +3246,7 @@ wheels = [
 
 [[package]]
 name = "prs-ui"
-version = "0.5.4"
+version = "0.5.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "just-prs" },
@@ -3256,9 +3256,9 @@ dependencies = [
     { name = "reflex-components-radix" },
     { name = "reflex-mui-datagrid" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6b/73/c2a2687fe0600ec54e230e02c53654e1a013b23911883ac743ad2fdbe5b0/prs_ui-0.5.4.tar.gz", hash = "sha256:1d9eabee07ee65d0016faa33296563fba36b90861aaa3309aa70f922274b6bf7", size = 197192, upload-time = "2026-12-21T20:10:39.322Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/77/dc/96cf57bc920d60fbd12be3b3054c53d6c0bbf46cb9a2d7c40a5bd7989dbb/prs_ui-0.5.6.tar.gz", hash = "sha256:72df510fb1126568b0e85ec7b4ab147b537f5a2a25b9f8cb8c6f21311f36d755", size = 198079, upload-time = "2026-12-26T02:03:07.232Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/63/38/ceee2f2b7236f3e7d099b4363a8ea1b62a5f7c80b43c52a5cb4b44694921/prs_ui-0.5.4-py3-none-any.whl", hash = "sha256:b8b96a1ad8a7bc02b7a924b9908d500345b19aad44354dd7cd0356b242b0ce24", size = 120378, upload-time = "2026-12-21T20:10:38.173Z" },
+    { url = "https://files.pythonhosted.org/packages/b1/51/fd753ff71b3180c21bd08f6f17cbd65c9002cab9cce9414ce23a1c82038c/prs_ui-0.5.6-py3-none-any.whl", hash = "sha256:09e7cbd1ff9068ff7d43c363ab238621ff8cbc5d1db320d27357b668b6c754a5", size = 121160, upload-time = "2026-12-26T02:03:05.903Z" },
 ]
 
 [[package]]
