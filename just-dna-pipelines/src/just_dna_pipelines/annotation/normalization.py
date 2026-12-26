@@ -295,7 +295,7 @@ def normalize_vcf(
     column to read in a file of several. `species_liftover` are the inputs of the species' own lift to its
     analysis build (default: where `prepare-liftover --species` puts them).
     """
-    report_progress(0, PROGRESS_STEPS, "Reading the file")
+    report_progress(0, PROGRESS_STEPS, "steps", "Reading the file")
     ensure_just_vcf_cache_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
     sample = resolve_species(species)
@@ -385,7 +385,7 @@ def _write(
     """`normalize_vcf` from the loaded file on: the build, the frame, the filter and the four files."""
     output_path = output_dir / NORMALIZED_PARQUET_NAME
 
-    report_progress(1, PROGRESS_STEPS, "Checking the genome build")
+    report_progress(1, PROGRESS_STEPS, "steps", "Checking the genome build")
     input_format, input_kind, chip_table = _input_kind(vcf_path, loaded)
     if chip_table and has_table(sample.species_id):
         raise UnsupportedInputError(
@@ -416,7 +416,7 @@ def _write(
         loaded, lift, chip, conflicting = _chip_calls(loaded, liftover, vcf_path.name)
         source_label = chip["stated_build"]
     elif own_build is None and build_action(source_label) == "lift":
-        report_progress(1, PROGRESS_STEPS, f"Converting from {source_label} to GRCh38")
+        report_progress(1, PROGRESS_STEPS, "steps", f"Converting from {source_label} to GRCh38")
         loaded, lift = _lift(loaded, source_label, liftover)
     facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
     facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
@@ -443,7 +443,7 @@ def _write(
         lf = lf.with_columns(
             pl.col("chrom").map_batches(_rename_batch(renames), return_dtype=pl.String, is_elementwise=True)
         )
-    report_progress(2, PROGRESS_STEPS, "Applying the quality filter")
+    report_progress(2, PROGRESS_STEPS, "steps", "Applying the quality filter")
     rows_before_filter: int | None = None
     # A chip export states no FILTER at all, so the FILTER list has nothing to judge there (a list without
     # "." would drop every row); the thresholds stay, and judge only what a record states.

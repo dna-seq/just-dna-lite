@@ -143,10 +143,41 @@ def test_a_file_that_is_gone_by_its_turn_is_named_and_the_rest_are_read(home: Pa
     assert done.samples[0].run_id is None                                         # no run was made, so none is linked
 
 
+def test_files_nothing_has_tried_start_by_themselves_and_a_stopped_or_failed_one_does_not(client: TestClient, home: Path) -> None:
+    """Anton, 2026-12-26: "normalize should start automatically by default without the manual button pushing but you can
+    pause if needed"."""
+    url = "/api/users/alice/readings/waiting"
+    assert client.post(url).json() == []                                          # an empty folder
+    for name in ("mom", "dad"):
+        write_vcf(home, "alice", name)
+    write_vcf(home, "bob", "uncle")                                               # in a cohort of alice's
+    write_vcf(home, "bob", "stranger")
+    assert client.post("/api/users/alice/cohorts", json={"name": "Us", "members": ["alice/mom", "bob/uncle"]}).status_code == 201
+    started = client.post(url)
+    assert started.status_code == 200, started.text
+    assert sorted([s["sample_id"] for s in job["samples"]] for job in started.json()) == [["alice/dad"], ["alice/mom"], ["bob/uncle"]]
+    assert client.post(url).json() == []                                          # they are waiting their turn
+
+    by_sample = {r.samples[0].requested: r for r in readings()}
+    normalize_worker.run_normalize(jobs.job_dir(by_sample["alice/mom"].job_id))
+    paused = by_sample["alice/dad"]
+    jobs.cancel_marker(jobs.job_dir(paused.job_id)).touch()
+    assert normalize_worker.run_normalize(jobs.job_dir(paused.job_id)).samples[0].status == "canceled"
+    write_vcf(home, "bob", "uncle", GRCH36_CONTIGS)
+    assert normalize_worker.run_normalize(jobs.job_dir(by_sample["bob/uncle"].job_id)).samples[0].status == "failed"
+    assert client.post(url).json() == []
+
+    resumed = client.post("/api/users/alice/readings", json={"samples": ["alice/dad"]}).json()       # Resume
+    assert normalize_worker.run_normalize(jobs.job_dir(resumed["job_id"])).status == "succeeded"
+    normalized(home, "alice/dad").unlink()                                        # read once, then lost: read again
+    assert [[s["sample_id"] for s in job["samples"]] for job in client.post(url).json()] == [["alice/dad"]]
+
+
 def test_the_public_demo_reads_nothing(client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     write_vcf(home, "public", "mom")
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
     assert client.post("/api/users/public/readings", json={"samples": ["public/mom"]}).status_code == 403
+    assert client.post("/api/users/public/readings/waiting").status_code == 403
     assert readings() == []
 
 

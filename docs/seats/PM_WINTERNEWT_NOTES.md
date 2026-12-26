@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 01:41
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 02:36
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -8,8 +8,13 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Conditions 1 to 9 are met** (2026-12-26): the adoption is on main
 (4dcb90f, 38ce022 green), both stores serve format 0.14.0 / registry 0.44.0 and their sweeps ended at 01:28 CET.
 
-- **Left: 10**, lead-winternewt's: a fresh first start installs the 19 default modules, `release.yml` on a 0.14 commit, the installers
-  tried. Not started at 02:00 CET; asked. It also still has format rows 14 and 17, and registry row 6.
+- **Left: 10, its last part.** The fresh first start passed (19 of 19). The installer trial on f71d24f passed on Windows and both Macs
+  ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)); its start logs show 19, 19 and, on Intel, 12 modules (HTTP 502 from the store, the other 7 at the
+  second start: [#66](https://github.com/dna-seq/just-dna-lite/issues/66), for after the release).
+- **The candidate is 11c15c1 on a branch `release/0.3.27`**, plus the INSTALL.md line (928ace6): the last green commit, with every condition in
+  it; the reasons are in the proposal. d860d4d, proposed first, failed its tests, and main is red since f71d24f. Asked of
+  lead-winternewt: the branch, `release.yml` on it, the three start-1 logs read for 19 modules. It posts the result in *release 0.3.27*.
+  Then file the desk question: publish or not, the Windows try, who has a Mac.
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
@@ -28,8 +33,8 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 ## The 0.14 ledgers
 
 `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`: the rows needed on the day are closed with commits and tests.
-Left: format 5 to 7, 10, 12 to 17 and 23 (0.14.2, only for a rebuild); registry 2 ([#65](https://github.com/dna-seq/just-dna-lite/issues/65), the store's
-species card, unclaimed), 3, 6 to 8. Largest: format 6 (`meta_rules.parquet`). Row 10 is the leads' to decide. The merge had kept this
+Left: format 5 to 7, 10, 12, 13, 15, 16 and 23 (0.14.2, only for a rebuild); registry 2 ([#65](https://github.com/dna-seq/just-dna-lite/issues/65), the store's
+species card, unclaimed), 3, 7, 8, and of 6 only that old reports still open. Largest: format 6 (`meta_rules.parquet`). Row 10 is the leads' to decide. The merge had kept this
 seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; they were written again from the commits.
 
 ## Open

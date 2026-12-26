@@ -17,6 +17,7 @@ import {
   type SampleInfo,
   type SampleListing,
   buildText,
+  startWaitingReadings,
 } from "../api/client";
 import { CohortCard, cohortTitle, CohortView, samplesWord } from "./CohortPanel";
 import { Notice } from "./Fomantic";
@@ -62,6 +63,9 @@ function StatusLabel(props: { sample: SampleInfo }) {
       <Match when={reading()?.state === "failed"}>
         <span class="ui small red label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>could not be normalized</span>
       </Match>
+      <Match when={reading()?.state === "paused"}>
+        <span class="ui small grey label" title="Resume it on the sample's Files tab"><i class="pause icon" aria-hidden="true" />paused</span>
+      </Match>
       <Match when={reading()}>
         <span class="ui small teal label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>
           <i class="sync alternate loading icon" aria-hidden="true" />{reading()?.state === "reading" ? "normalizing" : "waiting to be normalized"}
@@ -81,7 +85,7 @@ function StatusLabel(props: { sample: SampleInfo }) {
         <span class="ui small blue label" title="The file is normalized; no module has run yet">normalized</span>
       </Match>
       <Match when={true}>
-        <span class="ui small grey label" title="Normalize it on its Files tab, or run an analysis, which does it first">not normalized yet</span>
+        <span class="ui small grey label" title="It starts by itself, or with the first analysis">not normalized yet</span>
       </Match>
     </Switch>
   );
@@ -286,6 +290,15 @@ export default function SampleBrowser() {
     .filter((job) => job.kind === "normalize" || job.kind === "download")
     .flatMap((job) => (job.samples ?? []).filter((s) => s.status === "succeeded").map((s) => `${job.job_id} ${s.requested}`)).join("\n")));
   createEffect(on(arrivals, (now, before) => { if (before !== undefined && now !== before) afterDownload(); }));
+  // A file copied into the folder is normalized without a click, like an uploaded one (Anton, 2026-12-26); the server says
+  // which nothing has tried. Asked once for each list of such files, so one it leaves alone is not asked about again.
+  const untried = createMemo(() => (status()?.immutable_mode !== false || feed.jobs() === undefined || cohortUser() === null ? "" : samples()
+    .filter((s) => !s.normalized && readingOf(feed.jobs(), s.sample_id, false) === null).map((s) => s.sample_id).join("\n")));
+  createEffect(on(untried, (ids) => {
+    const user = cohortUser();
+    if (ids === "" || user === null) return;
+    void startWaitingReadings(user).then((started) => { if (started.length > 0) void feed.refetch(); }, () => undefined);
+  }));
   const adopt = async (exampleId: string) => {
     const user = cohortUser();
     if (user === null) return;

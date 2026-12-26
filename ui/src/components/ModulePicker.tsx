@@ -122,7 +122,7 @@ export function ModulePicker(props: {
           <i class="play icon" aria-hidden="true" />
           Run {chosen().length} {chosen().length === 1 ? "module" : "modules"} on {props.who}
         </button>
-        <span class="muted">A whole genome takes a few minutes. The run shows on the Analysis runs tab, and its report on Reports.</span>
+        <span class="muted">A whole genome takes a few minutes. The run shows below, and its report on Reports.</span>
       </div>
     </div>
   );

@@ -1,9 +1,9 @@
 import { createMemo, createResource, createSignal, For, mapArray, Match, Show, Switch, type JSX } from "solid-js";
 import {
-  changeSampleDetails, finishedJob, getSampleDetails, getSampleQc, listSpecies, type QcSpread, type SampleDetails, type SampleInfo, type SampleQc,
+  cancelJob, changeSampleDetails, finishedJob, getSampleDetails, getSampleQc, listSpecies, type JobView, type QcSpread, type SampleDetails, type SampleInfo, type SampleQc,
 } from "../api/client";
 import { lasted } from "./jobWords";
-import { readingOf, readingWords, useJobs } from "./jobsFeed";
+import { readingOf, readingWords, underWay, useJobs } from "./jobsFeed";
 import { SEXES, SPECIES, TISSUES } from "./sampleOptions";
 
 const NOT_RECORDED = "not recorded";
@@ -201,17 +201,29 @@ export function SampleQualityTable(props: {
       }
     };
     const ready = () => (!qc.error && qc.latest?.status === "ready" ? qc.latest : undefined);
-    const coming = () => (reading() !== null && reading()?.state !== "failed") || qc.loading;
+    const coming = () => underWay(reading()) || qc.loading;
     return { id, label, sample, reading, qc, details, saves, save, ready, coming };
   }));
   type Column = ReturnType<typeof columns>[number];
 
+  const [pausing, setPausing] = createSignal<string | null>(null);
+  const pause = async (id: string, job: JobView) => {
+    setPausing(id);
+    try {
+      await cancelJob(job.job_id);
+    } finally {
+      setPausing(null);
+      void feed.refetch();
+    }
+  };
+
   const bar = (c: Column): JSX.Element => {
-    const entry = () => (c.reading()?.job.samples ?? []).find((s) => (s.sample_id ?? s.requested) === c.id);
+    const job = () => { const now = c.reading(); return now?.state === "reading" || now?.state === "queued" ? now.job : undefined; };
+    const entry = () => (job()?.samples ?? []).find((s) => (s.sample_id ?? s.requested) === c.id);
     const steps = () => (entry()?.progress?.unit === "steps" ? entry()?.progress : null);
     const going = () => c.reading()?.state === "reading";
     const share = () => (going() ? Math.round((100 * ((steps()?.done ?? 0) + 0.5)) / (steps()?.total ?? 4)) : 0);
-    const since = () => entry()?.started_at ?? c.reading()?.job.started_at;
+    const since = () => entry()?.started_at ?? job()?.started_at;
     return (
       <div class="normalizing" role="status">
         <div class="ui tiny teal progress" classList={{ active: going() }}><div class="bar" style={{ width: `${share()}%` }} /></div>
@@ -221,6 +233,15 @@ export function SampleQualityTable(props: {
             Step {(steps()?.done ?? 0) + 1} of {steps()?.total ?? 4}<Show when={since()}>{(from) => <>, {lasted(from(), feed.now())}</>}</Show>
           </small>
         </Show>
+        <Show when={props.onNormalize && job()}>
+          {(now) => (
+            <button type="button" class="ui mini basic button" aria-label={`Pause ${c.label()}`} disabled={pausing() === c.id}
+                    title="Stops normalizing this file. Resume starts it from the beginning, about a minute for a whole genome."
+                    onClick={() => void pause(c.id, now())}>
+              <i class="pause icon" aria-hidden="true" />Pause
+            </button>
+          )}
+        </Show>
       </div>
     );
   };
@@ -229,7 +250,6 @@ export function SampleQualityTable(props: {
       <button type="button" class="ui mini teal button" aria-label={`${words} ${c.label()}`} onClick={() => props.onNormalize?.([c.id])}>{words}</button>
     </Show>
   );
-  const waiting = () => columns().filter((c) => c.sample() && !c.sample()!.normalized && c.reading() === null).map((c) => c.id);
 
   const field = (c: Column, f: (typeof FIELDS)[number]): JSX.Element => {
     const stored = () => { const text = c.details()?.[f.key] ?? ""; return EMPTY.includes(text) ? "" : text; };
@@ -281,18 +301,16 @@ export function SampleQualityTable(props: {
             <tr>
               <td title="The step before every analysis: the file is read, filtered by quality and brought to GRCh38. It starts by itself after an upload.">
                 Normalized
-                <Show when={waiting().length > 1 && props.onNormalize}>
-                  <br /><button type="button" class="ui mini basic teal button" onClick={() => props.onNormalize?.(waiting())}>Normalize all {waiting().length}</button>
-                </Show>
               </td>
               <For each={columns()}>
                 {(c) => (
                   <td data-label={columns().length > 1 ? c.label() : undefined}>
                     <Switch>
                       <Match when={c.reading()?.state === "failed"}><span class="field-failed">{readingWords(c.reading(), false)}</span><br />{normalizeButton(c, "Try again")}</Match>
-                      <Match when={c.reading()}>{bar(c)}</Match>
+                      <Match when={underWay(c.reading())}>{bar(c)}</Match>
                       <Match when={c.sample()?.normalized}><i class="green check icon" aria-hidden="true" />Yes</Match>
-                      <Match when={true}>Not yet<br />{normalizeButton(c, "Normalize")}</Match>
+                      <Match when={c.reading()?.state === "paused"}>Paused<br />{normalizeButton(c, "Resume")}</Match>
+                      <Match when={true}>Not yet</Match>
                     </Switch>
                   </td>
                 )}

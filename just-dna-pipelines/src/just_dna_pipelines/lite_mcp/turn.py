@@ -47,7 +47,8 @@ UNFINISHED_SAMPLE: frozenset[str] = frozenset({"queued", "preparing", "running"}
 #: The kinds that wait for a slot, each for what it holds while it runs:
 #: `annotation` normalizes a whole-genome VCF (the reason jobs queued in the first place: two at once is how a
 #: laptop swaps); `prs` peaks near 3 GB per batch whatever its size (measured, 2026-12-25); `prediction` holds
-#: 3.3 GB and every core for minutes a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
+#: 3.3 GB (KronGenome F) to 7.3 GB (KronGenome 64bp 10x6h, 8.8 GB while its session is first built) and every
+#: core it is allowed for about a minute a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
 #: `ancestry` and `comparison` each read whole samples and hold a core for minutes; `module_build` resolves a spec
 #: against the Ensembl snapshot in DuckDB (not measured: counted as heavy to stay safe).
 #: `kinship` reads every member's whole normalized file, one after another, and compares each pair (seconds a

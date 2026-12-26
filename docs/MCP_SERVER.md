@@ -118,6 +118,17 @@ A job's view says what it is doing: `step` in words where the samples do not sho
 first, then writing the report), `samples[].status` `preparing` while an unread file is read before its analysis, and
 `queue_position` with `queued_behind` while it waits.
 
+How far a genome's run has come is in `samples[].progress` (`done` of `total`, the `unit`, and what is being done now
+under `doing`): an annotation counts its modules, a scoring job its score ids, a normalization its steps.
+
+```json
+{"done": 7, "total": 19, "unit": "modules", "doing": "Longevity Map"}
+```
+
+Once a run has ended well, `samples[].steps` lists its Dagster steps with `seconds` and `peak_memory_mb`; a job that is one
+run for everyone (a comparison, relatedness, a module build) has them in its own `steps`. An annotated genome also has
+`modules_read` of `modules_asked`, `variants_annotated` and `variants_restored`.
+
 ### Every job is a run in Dagster
 
 Whatever a job computes, it computes as a Dagster asset, so each run shows in the Dagster UI with its log, its

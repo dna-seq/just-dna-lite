@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import sys
+import threading
+
 from eliot import write_traceback
 
-from just_dna_pipelines.lite_mcp import jobs
+from just_dna_pipelines.lite_mcp import cohorts, jobs
+from just_dna_pipelines.lite_mcp.catalog import list_samples
 from just_dna_pipelines.lite_mcp.cohort_ops import Invalid, listed_sample, parse_sample_id, plain_component
 from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.prediction_ops import Busy
@@ -29,6 +33,29 @@ def start_reading(user: str, sample_ids: list[str]) -> JobRecord:
     if not wanted:
         raise Busy(f"{', '.join(ids)}: already being read")
     return jobs.create_normalize_job(user, wanted)
+
+
+_starting = threading.Lock()
+
+
+def start_waiting_files(user: str) -> list[JobRecord]:
+    """Read every file of *user*'s folder and cohorts that nothing has read yet, each in a job of its own, so that
+    normalizing never waits for a click (Anton, 2026-12-26). A file whose last reading was stopped or failed is left as
+    it is: stopping it is how a person pauses it, and the same file would fail the same way."""
+    plain_component(user, "user")
+    with _starting:         # two windows ask at the same moment
+        members = {m for cohort in cohorts.read_cohorts(user).cohorts for m in cohort.members}
+        waiting = [s.sample_id for s in list_samples().samples
+                   if not s.normalized and s.vcf_path and (s.user == user or s.sample_id in members)]
+        if not waiting:
+            return []       # the usual case: no job record is read
+        busy = {s.sample_id or s.requested for job in jobs.active_jobs() for s in job.samples}
+        read: dict[str, bool] = {}      # how the latest reading of each file ended
+        for job in reversed(jobs.list_jobs(limit=sys.maxsize)):
+            if job.kind == "normalize":
+                read.update({s.sample_id or s.requested: s.status == "succeeded" for s in job.samples})
+        return [jobs.create_normalize_job(user, [sample_id]) for sample_id in waiting
+                if sample_id not in busy and read.get(sample_id, True)]
 
 
 def read_new_files(user: str, sample_ids: list[str]) -> None:

@@ -102,8 +102,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
 - **0.3.27, this side after the 0.14 merge (2026-12-26)**: rows 14 and 17 landed (a780508; 726d8db, dee073a), Why
   update names 0.14 (db19c50). Fresh first start: 19 of 19 defaults installed from prod into an empty folder
   (1011 s, root disk; /data sat in disk wait), all compiled by 0.14.0, discovered human GRCh38. gnomAD mixture
-  fetched its file and computed (216 s, CLI). Installer trial: release.yml dispatch run 51875355873 on f71d24f; post
-  its result to the pm in `#just-dna-lite>release 0.3.27`. Scratch under data/interim/fresh-start-0126 (gitignored;
+  fetched its file and computed (216 s, CLI). Installer trial passed on f71d24f (run 51875355873: all three builds and
+  trials green, data and settings kept); told the pm (655158175). This side's part of 0.3.27 is done; the cut,
+  the first launch past Gatekeeper/SmartScreen and old reports in a browser are not this seat's. Scratch under data/interim/fresh-start-0126 (gitignored;
   remove after the cut).
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
   ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report

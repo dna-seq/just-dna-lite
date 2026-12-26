@@ -16,7 +16,8 @@ from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome, A
 from just_dna_pipelines.annotation.compare_update import installed_module
 from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, ModuleInfo, ModuleOutputMapping
-from just_dna_pipelines.lite_mcp import jobs, server, version_settling
+from just_dna_pipelines.annotation.run_progress import StepStats, report_progress
+from just_dna_pipelines.lite_mcp import compare_worker, jobs, server, version_settling
 
 
 @pytest.fixture
@@ -99,3 +100,37 @@ def test_stopping_a_comparison_ends_its_dagster_run(home: Path) -> None:
     assert jobs.read_job(record.job_id).status == "canceled"
     with DagsterInstance.get() as instance:
         assert instance.get_run_by_id(run_id).status == DagsterRunStatus.CANCELED
+
+
+def test_a_comparison_says_whom_it_annotates_how_far_that_has_come_and_what_it_did(
+        home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anton, 2026-12-26: "give some stats on dagster in analysis runs so the user will not have to open it"."""
+    monkeypatch.setattr(version_settling, "MODULE_INFOS", {"m": _info("m", "1.1.0")})
+    monkeypatch.setattr(version_settling, "annotation_request", lambda sample_id, user, modules, **_: AnnotationRequest(
+        vcf_path=home / "x.vcf", user_name=user, sample_name=sample_id.split("/")[1], modules=modules))
+    names = ["mom", "dad", "aunt"]
+    folders = [_sample(home / "output" / "alice" / name, version) for name, version in zip(names, ("1.0.0", "1.0.0", "1.1.0"))]
+    record = jobs.new_comparison_job([f"alice/{n}" for n in names], jobs.ComparisonRequest(
+        sample_dirs=[str(f) for f in folders], labels=names, out_dir=str(home / "out"), user="alice"))
+    record.status = "running"
+    for sample in record.samples:
+        sample.status = "running"
+    seen: list[tuple[str | None, list[jobs.Progress | None]]] = []
+
+    def run(asked: AnnotationRequest, instance: DagsterInstance, defs: object, run_id: str) -> AnnotationOutcome:
+        report_progress(4, 13, "modules", "Longevity Map")
+        now = jobs.read_job(record.job_id)
+        seen.append((now.step, [s.progress for s in now.samples]))
+        return AnnotationOutcome(run_id=run_id, success=True, job_name="j", partition_key=asked.partition_key, normalized_reused=True,
+                                 sample_output_dir="", modules_dir="", started_at="", finished_at="", modules_read=12, modules_asked=13,
+                                 total_variants_annotated=4398, steps=[StepStats(name="user_hf_module_annotations", seconds=51, peak_memory_mb=2560)])
+
+    monkeypatch.setattr(version_settling, "run_annotation", run)
+    assert compare_worker.update_samples(record, DagsterInstance.ephemeral()) is None
+    at = jobs.Progress(done=4, total=13, unit="modules", doing="Longevity Map")
+    assert seen == [("Annotating mom first (1 of 2 people)", [at, None, None]),
+                    ("Annotating dad first (2 of 2 people)", [None, at, None])]          # the first one's is over
+    view = server._view(jobs.read_job(record.job_id), instance=DagsterInstance.ephemeral())
+    assert [(s.get("modules_read"), s.get("modules_asked"), s.get("variants_annotated")) for s in view.samples] == [
+        (12, 13, 4398), (12, 13, 4398), (None, None, None)]
+    assert [[step["seconds"] for step in s["steps"]] for s in view.samples] == [[51], [51], []]

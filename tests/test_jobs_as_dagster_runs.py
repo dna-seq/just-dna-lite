@@ -167,6 +167,10 @@ def test_a_spawned_worker_makes_a_dagster_run_that_the_job_links(home: Path, kin
             assert [r.run_id for r in written] == [run_id]
             assert "peak_memory_mb" in " ".join(written[0].asset_materialization.metadata)   # the resource chart's number
         assert {r.run_id for r in instance.get_runs()} == set(run_ids)                # no run is left unlinked
+    # What the page says of each run instead of sending the person to Dagster: the asset's time and memory.
+    recorded = [s.steps for s in done.samples if s.run_id] or [done.steps]
+    assert [[(step.name, step.seconds > 0, (step.peak_memory_mb or 0) > 0) for step in steps if step.name == asset]
+            for steps in recorded] == [[(asset, True, True)]] * len(run_ids)
 
     if kind == "prs":       # what a run could not do is on the person's entry, as before
         assert [s.error for s in done.samples] == ["not scored: PGS999999 (no scoring file)"] * 2

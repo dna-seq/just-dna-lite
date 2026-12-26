@@ -18,6 +18,7 @@ from just_dna_format.integrity import build_artifact
 from just_dna_format.manifest import Display, Identity, ModuleManifest, Weighting, write_manifest
 
 from just_dna_pipelines.annotation.normalization import normalize_vcf
+from just_dna_pipelines.annotation.run_progress import listen_to_progress
 from just_dna_pipelines.module_config import QualityFilters, find_lead_table, has_lead_table
 from just_dna_pipelines.annotation.hf_modules import (
     _attested_files,
@@ -1218,7 +1219,7 @@ class TestOneBadModuleDoesNotSinkTheRun:
         monkeypatch.setattr(hf_modules, "DISCOVERED_MODULES", ["good", "bad"])
         monkeypatch.setattr(hf_logic, "MODULE_INFOS", {
             "good": ModuleInfo(
-                name="good", repo_id="org/repo", path=str(tmp_path), weights_url=str(good_table)
+                name="good", repo_id="org/repo", path=str(tmp_path / "installed"), weights_url=str(good_table)
             ),
             "bad": ModuleInfo(
                 name="bad", repo_id="org/repo", path=str(tmp_path),
@@ -1232,18 +1233,25 @@ class TestOneBadModuleDoesNotSinkTheRun:
         }).write_parquet(vcf)
 
         out_dir = tmp_path / "modules"
+        (tmp_path / "installed").mkdir()
+        (tmp_path / "installed" / "manifest.json").write_text('{"display": {"title": "Its own title"}}', encoding="utf-8")
         # "bad" first: an exception there must not stop "good" from being reached
-        manifest, metadata = hf_logic.annotate_vcf_with_all_modules(
-            logging.getLogger(__name__),
-            vcf_path=vcf,
-            config=HfModuleAnnotationConfig(
-                modules=["bad", "good"], output_dir=str(out_dir), user_name="u"
-            ),
-            user_name="u",
-            sample_name="s",
-            normalized_parquet_path=vcf,
-        )
+        heard: list[tuple[int, int, str, str | None]] = []
+        with listen_to_progress(lambda *said: heard.append(said)):
+            manifest, metadata = hf_logic.annotate_vcf_with_all_modules(
+                logging.getLogger(__name__),
+                vcf_path=vcf,
+                config=HfModuleAnnotationConfig(
+                    modules=["bad", "good"], output_dir=str(out_dir), user_name="u"
+                ),
+                user_name="u",
+                sample_name="s",
+                normalized_parquet_path=vcf,
+            )
 
+        # the page counts every module the run was asked for, the one it had to leave out too
+        assert [(done, total, unit) for done, total, unit, _ in heard] == [(0, 2, "modules"), (1, 2, "modules"), (2, 2, "modules")]
+        assert [name for *_, name in heard] == ["Bad", "Its own title", None]
         assert [m.module for m in manifest.modules] == ["good"]
         assert manifest.total_variants_annotated == 1
         assert "bad" in manifest.skipped_modules

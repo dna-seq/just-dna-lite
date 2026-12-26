@@ -37,6 +37,7 @@ from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
 from just_dna_pipelines.annotation.model_caller import prediction_status_counts, prediction_summaries
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.annotation.run_progress import StepStats
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog, turn
@@ -257,6 +258,9 @@ class JobView(BaseModel):
     step: Optional[str] = Field(
         None, description="What the job is doing now, in words, where the samples' states do not say it (a comparison's "
                           "steps); null once it ends")
+    steps: list[StepStats] = Field(
+        default_factory=list, description="The finished steps of the job's own run, with their time and peak memory; a "
+                                          "sample's own run has them on the sample")
     queue_position: Optional[int] = Field(
         None, description="Set while the job is `queued` behind other heavy jobs (at most JUST_DNA_MAX_HEAVY_JOBS, "
                           "default 1, run at once): 1 when it is the next to start. Null once it runs or ends, and "
@@ -314,6 +318,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
             "note": s.note,
             "started_at": s.started_at,
             "progress": s.progress.model_dump() if s.progress is not None else None,
+            "steps": [step.model_dump() for step in s.steps],
         }
         if s.status == "running" and s.run_id:
             instance = instance or DagsterInstance.get()
@@ -327,6 +332,8 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
                 "failed_modules": s.outcome.failed_modules,
                 "variants_annotated": s.outcome.total_variants_annotated,
                 "variants_restored": s.outcome.total_variants_restored,
+                "modules_read": s.outcome.modules_read,
+                "modules_asked": s.outcome.modules_asked,
             })
         samples.append(row)
     return JobView(
@@ -342,6 +349,7 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
         log_path=record.log_path,
         log_tail=_tail(Path(record.log_path), log_lines),
         step=record.step if record.status == "running" else None,
+        steps=record.steps,
         dagster_ui=resolve_dagster_web_public_url(),
         run_id=record.run_id,
         output_path=record.output_path,

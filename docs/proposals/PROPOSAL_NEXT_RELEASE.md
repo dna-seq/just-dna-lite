@@ -15,8 +15,15 @@ install then gets no default modules at all. So:
 - **9. The adoption's rows needed on the day are closed**: format ledger 1 to 4 and 11, registry ledger 1, 2 and 4.
 - **10. Tried against the real stores after they move**: a fresh first start installs all 19 default modules, and the
   installers are built and tried again on that commit.
-- **State, 2026-12-26:** 1 to 9 are met. The adoption is on main (4dcb90f, green at 38ce022), both stores serve 0.14 and have
-  rebuilt every module. **Left: 10**, the fresh first start and the installers on a 0.14 commit.
+- **State, 2026-12-26:** 1 to 9 are met. The adoption is on main (4dcb90f), both stores serve 0.14 and have rebuilt every
+  module. Of 10, the fresh first start passed (19 of 19) and the installers passed on all three systems, at f71d24f.
+- **Cut from 11c15c1, on a branch `release/0.3.27`**, with one change on top: the corrected first-start time in INSTALL.md
+  (928ace6). 11c15c1 is the last commit with green tests, and holds every condition. After it, 79 code files changed the same
+  night (3,157 lines added: new files read by themselves, run progress, sex and species read from the file), and no commit since has
+  passed its tests: f71d24f a stale test, d860d4d a route missing from the documented list, 111815f a click-through step past its limit.
+  - **What it costs:** those changes wait for 0.3.28.
+  - **Not taken: waiting for a green main.** It moves many times a day, so each trial would be of another app.
+  - **Left:** the installers built and tried on that branch, their logs read for 19 installed modules.
 - The release notes' *Why update* then names format 0.14.
 - **Not taken: publishing on 0.13 tonight and again tomorrow.** Whoever downloads the first gets an app that loses the store
   overnight, which is the fault this release exists to fix.
