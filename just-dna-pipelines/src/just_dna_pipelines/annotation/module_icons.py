@@ -121,6 +121,7 @@ def module_logo(module_dir: Optional[Path]) -> Optional[str]:
 # The tabs that are no module's.
 SECTION_ICONS: dict[str, tuple[str, str]] = {
     "overview": ("clipboard list", "#0a6e69"), "gene_types": ("puzzle piece", "#0a6e69"),
+    "by_gene": ("layer group", "#0a6e69"),
     "ancestry": ("globe", "#0a6e69"), "scores": ("chart bar", "#0a6e69"),
 }
 

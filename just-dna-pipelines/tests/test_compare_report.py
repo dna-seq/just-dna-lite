@@ -1883,6 +1883,8 @@ def test_a_gene_two_modules_read_is_gathered_once_with_every_line_of_both(monkey
                                           if next(p for p in r["people"].values() if p)["gene"] == "APOE")
     section = html.split('id="by-gene"')[1].split("</section>")[0]
     assert 'data-tab-label="By gene"' in section and "ALONE" not in section and "ELSE" not in section
+    assert 'class="module-icon"' in section.split("</h2>")[0]           # an icon like every other tab's
+    assert "<strong>2</strong>: A · B" in section                      # a module's own name may hold commas
     # Every line leads to a row that is on the page, once.
     assert re.findall(r"revealRow\(event, '([^']+)'\)", section) and all(
         html.count(f'id="{t}"') == 1 for t in re.findall(r"revealRow\(event, '([^']+)'\)", section))
