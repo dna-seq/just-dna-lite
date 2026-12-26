@@ -323,6 +323,9 @@ def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequir
     if isinstance(card, Mapping) and _stated(manifest, "species") is None:
         # The store looked and could not tell: unknown fits no sample, and is never read as human.
         return ModuleRequirement(species=UNKNOWN_SPECIES, assembly=_stated_assembly(manifest) or "", source="unknown")
+    if (isinstance(card, Mapping) and card.get("source") == "pre_0_14_default" and config is not None
+            and _stated(config, "species") is not None):
+        manifest = None    # a module from before 0.14 states no species: `modules.yaml` may, as for an installed one
     if manifest is not None:
         # The manifest is one holder, its top level before its `identity`: a species stated under `identity`
         # takes the `genome_build` the top level states (where format 0.13 already puts it), never the species'

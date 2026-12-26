@@ -81,11 +81,13 @@ def test_every_known_species_has_an_icon_and_a_heading_states_species_and_refere
     """Anton, 2026-12-26: "modules should have an icon of the species"."""
     assert set(module_icons._species_drawings()) == {s.id for s in SPECIES}
     macro = report_environment().get_template("longevity_report.html.j2").module.module_for
+    made_for = lambda species, assembly: {"made_for": module_icons.made_for(species, assembly)}
     text = lambda html: re.sub(r"<[^>]+>", "", html).strip()
-    dog = macro(module_icons.made_for("canis_lupus_familiaris", "CanFam3.1"))
+    dog = macro(made_for("canis_lupus_familiaris", "CanFam3.1"))
     assert text(dog) == "Dog · CanFam3.1" and "#c27c2c" in dog and "<path" in dog
-    assert text(macro(module_icons.made_for("homo_sapiens", "GRCh38"))) == "Human · GRCh38"
+    assert text(macro(made_for("homo_sapiens", "GRCh38"))) == "Human · GRCh38"
     # Unknown is said, never drawn as human; a module this machine no longer has states nothing.
-    unknown = macro(module_icons.made_for("", "XYZ1"))
+    unknown = macro(made_for("", "XYZ1"))
     assert text(unknown) == "Species not known · XYZ1" and "<svg" not in unknown
-    assert "<b>" not in macro(module_icons.made_for("<b>x</b>", "")) and macro(None).strip() == ""
+    assert "<b>" not in macro(made_for("<b>x</b>", "")) and macro(None).strip() == ""
+    assert macro({}).strip() == ""

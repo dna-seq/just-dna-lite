@@ -2365,7 +2365,7 @@ window.addEventListener("scroll", function() {
 {# The module's own icon (`module_icons`), decoration beside its name. Drawings: Font Awesome Free, CC BY 4.0. #}
 {% macro module_icon_svg(icon) %}{% if icon and icon.logo %}<img class="module-icon module-logo" alt="" src="{{ icon.logo }}">{% elif icon %}<svg class="module-icon" aria-hidden="true" focusable="false" data-icon="{{ icon.name }}" viewBox="0 0 {{ icon.width }} {{ icon.height }}" style="fill:{{ icon.colour }}"><path d="{{ icon.path }}"/></svg>{% endif %}{% endmacro %}
 {# Under a module's heading: its species' icon, the species and the reference genome (`module_icons.made_for`). #}
-{% macro module_for(m) %}{% if m %}<p class="module-for">{% if m.body %}<svg aria-hidden="true" focusable="false" viewBox="{{ m.box }}" style="color:{{ m.colour }};background:{{ m.colour }}22" {% if m.stroke %}fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"{% else %}fill="currentColor"{% endif %}>{{ m.body | safe }}</svg>{% endif %}{{ m.name }}{% if m.assembly %} · {{ m.assembly }}{% endif %}</p>{% endif %}{% endmacro %}
+{% macro module_for(holder) %}{% set m = holder.made_for if holder else none %}{% if m %}<p class="module-for">{% if m.body %}<svg aria-hidden="true" focusable="false" viewBox="{{ m.box }}" style="color:{{ m.colour }};background:{{ m.colour }}22" {% if m.stroke %}fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"{% else %}fill="currentColor"{% endif %}>{{ m.body | safe }}</svg>{% endif %}{{ m.name }}{% if m.assembly %} · {{ m.assembly }}{% endif %}</p>{% endif %}{% endmacro %}
 {# One <symbol> per assistant is emitted once by `ai_assistant_icon_defs`; every row then
    costs a short <use> reference instead of a repeated path. Inlining the paths per row cost
    about 5 kB a variant - 1 MB of a 206-variant report - for four identical copies of the
@@ -3426,7 +3426,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="variants" data-tab-label="{{ module_display_names.get("longevitymap", "Longevity Variants") }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ module_icon_svg(longevity.icon) }}{{ module_display_names.get("longevitymap", "Longevity Variants") }}</h2>
-        {{ module_for(longevity.icon.made_for) }}
+        {{ module_for(longevity.icon) }}
         {% set files_module = "longevitymap" %}{% include "files_mismatch.html.j2" %}
         <p class="section-intro">
             Longevity is a complex phenotype influenced by genetics, environment, and lifestyle.
@@ -3488,7 +3488,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Module results</p>
         <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
-        {{ module_for(mod.icon.made_for) }}
+        {{ module_for(mod.icon) }}
         {# The module's own description. A single-module report already has it in the page header; a tabbed report
            and a comparison had it nowhere (the module seat's reviewer, 2026-12-24). #}
         {% if mod.description and (multi_section or mod.people) %}<p class="section-intro module-description">{{ mod.description }}</p>{% endif %}
@@ -3639,7 +3639,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
         <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
-        {{ module_for(mod.icon.made_for) }}
+        {{ module_for(mod.icon) }}
         <p class="section-intro">
             How each person's DNA reads at the places ClinPGx links to a medicine: {{ mod.drugs }} medicines, one row
             for each place and kind of effect, a column for each person. Under each medicine's name stands the kind of
@@ -3655,7 +3655,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.tab_label or mod.display_name }}">
         <p class="section-kicker">Pharmacogenomics</p>
         <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
-        {{ module_for(mod.icon.made_for) }}
+        {{ module_for(mod.icon) }}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {% if mod.drugs %}
         <p class="section-intro">

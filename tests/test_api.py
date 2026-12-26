@@ -3652,6 +3652,13 @@ def test_the_store_s_card_states_its_species_as_an_object(client: TestClient, st
     assert names(species=HUMAN, assembly="CanFam3.1") == []
     # The store is asked for the species itself, so its total and pages hold; never for every species' page.
     assert FakeRegistry.species_asked == [None, 9606, 9615, 9615, 9606]
+    # A taxon that is no number is unknown; a module from before 0.14, human by default, yields to `modules.yaml`.
+    read = species_vocab.module_requirement
+    assert read({"species": {"species": True, "source": "odd"}, "genome_build": "GRCh38"}).species == species_vocab.UNKNOWN_SPECIES
+    old = {"species": {"species": 9606, "source": "pre_0_14_default"}, "genome_build": "GRCh38"}
+    assert (read(old).species, read(old).assembly) == (HUMAN, "GRCh38")
+    configured = read(old, ModuleMetadata(species="cat", assembly="Felis_catus_9.0"))
+    assert (configured.species, configured.assembly, configured.source) == ("felis_catus", "Felis_catus_9.0", "config")
     # A species `modules.yaml` states is one the store cannot know: then nothing is asked of it.
     monkeypatch.setitem(module_config.MODULES_CONFIG.module_metadata, module_store.local_key("vets", "riddle"),
                         ModuleMetadata(species="cat"))
