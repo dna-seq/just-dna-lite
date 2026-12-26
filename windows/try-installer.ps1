@@ -52,6 +52,23 @@ function Install-App([int]$N) {
     return $where.TrimEnd('\')
 }
 
+# How many default modules this start has, from the app's own line. It reports and never fails the trial: a store away
+# for a moment is no fault of the installer, but it must not pass unseen (issue 66).
+function Report-Modules([int]$N) {
+    $found = Select-String -Path (Join-Path $LogDir "start-$N.log") -Pattern 'Default modules on this computer: (\d+) of (\d+)' -ErrorAction SilentlyContinue |
+        Select-Object -Last 1
+    if ($found) {
+        $line = $found.Matches[0].Value
+        $all = $found.Matches[0].Groups[1].Value -eq $found.Matches[0].Groups[2].Value
+    } else {
+        $line = 'the app did not say how many default modules it has'
+        $all = $false
+    }
+    Write-Host "start ${N}: $line"
+    if (-not $all -and $env:GITHUB_ACTIONS -eq 'true') { Write-Host "::warning::start ${N}: $line" }
+    if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- start ${N}: $line" }
+}
+
 function Start-App([string]$App, [int]$N) {
     $bat = Join-Path $App 'just-dna-lite.bat'
     $log = Join-Path $LogDir "start-$N.log"
@@ -64,6 +81,7 @@ function Start-App([string]$App, [int]$N) {
             $r = Invoke-WebRequest -Uri 'http://localhost:3000/' -UseBasicParsing -TimeoutSec 10
             if ($r.StatusCode -eq 200 -and $r.Content -match '(?i)<html') {
                 Write-Host "start ${N}: the page answered 200 after ${waited}s"
+                Report-Modules $N
                 return $proc
             }
         } catch { }

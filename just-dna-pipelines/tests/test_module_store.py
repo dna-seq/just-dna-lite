@@ -8,6 +8,11 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import re
+import shutil
+import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -177,3 +182,29 @@ def test_a_default_with_no_published_version_fails_with_that_reason(store) -> No
     modules_dir, _ = store
     report = module_store.install_default_modules(["just-dna-seq/not_published"], url="https://store", modules_dir=modules_dir)
     assert report["failed"] == ["just-dna-seq/not_published: just-dna-seq/not_published has no published version"]
+
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize(("report", "said", "warns"), [
+    ({"installed": ["a"] * 12, "present": [], "declined": [], "failed": ["b"] * 7}, "12 of 19", True),
+    ({"installed": ["a"] * 7, "present": ["b"] * 12, "declined": [], "failed": []}, "19 of 19", False),
+    ({"installed": [], "present": ["b"] * 18, "declined": ["c"], "failed": []}, "18 of 18", False),
+    (None, "did not say", True),
+], ids=["store-away", "repaired", "one-removed", "no-line"])
+@pytest.mark.skipif(shutil.which("bash") is None or sys.platform == "win32", reason="the Mac trial is a bash script")
+def test_the_installer_trial_reports_how_many_defaults_a_start_has(report, said, warns, tmp_path: Path) -> None:
+    """Issue 66: 7 of 19 defaults were missing in a trial that passed. The script's own function reads the app's line."""
+    line = module_store.count_line(report) if report else "Starting"
+    (tmp_path / "start-1.log").write_text(f"some output\n{line}\nmore output\n", encoding="utf-8")
+    script = (REPO / "macos" / "try_installer.sh").read_text(encoding="utf-8")
+    function = re.search(r"^report_modules\(\) \{.*?^\}", script, re.S | re.M).group(0)
+    summary = tmp_path / "summary.md"
+    ran = subprocess.run(["bash", "-c", f"set -euo pipefail\n{function}\nreport_modules 1"], capture_output=True, text=True,
+                         check=True, env={"PATH": os.environ["PATH"], "LOGS": str(tmp_path), "GITHUB_ACTIONS": "true",
+                                          "GITHUB_STEP_SUMMARY": str(summary)})
+    assert said in ran.stdout and said in summary.read_text(encoding="utf-8")
+    assert ("::warning::" in ran.stdout) is warns
+    pattern = re.search(r"-Pattern '([^']+)'", (REPO / "windows" / "try-installer.ps1").read_text(encoding="utf-8")).group(1)
+    assert bool(re.search(pattern, line)) is (report is not None)    # the Windows trial reads the same line
