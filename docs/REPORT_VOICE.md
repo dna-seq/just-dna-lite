@@ -33,7 +33,12 @@ including the text that matters. So, without exception in layout:
 - **Inside a result, the order is the same**: the result, what it means, then its limits. A caveat
   goes last in the conclusion, never first.
 
-Two narrow exceptions, and neither may become a paragraph or sit above a result:
+**One section is the exception to all of this: *Worth confirming with a doctor*** (Anton, 2026-12-26, D16). It lists the
+few results that call for a specific step, and it opens on a large red warning to have the result confirmed first, above
+the list, never folded and never shortened. There the warning is the message: a reader who acts on an unconfirmed result
+can be harmed. Do not copy the box to other sections, or it stops being read.
+
+Two narrow exceptions elsewhere, and neither may become a paragraph or sit above a result:
 
 1. **A warning that changes what this result means is part of the result, not a disclaimer.**
    *"This cannot be read from your DNA file; a lab test settles it"* belongs in that result's card,

@@ -241,3 +241,21 @@ letter, which would have left the border-region Russians and Slovaks out of the 
 
 **What still holds:** every source is named with its date and its papers where the model's details are
 shown; data under controlled access is said to be so, since that decides whether we can get it.
+
+## D16 — The report lists first the few results that call for a specific step, under a very strong warning to confirm them (2026-12-26)
+
+**Decided:** a report opens on the results that call for a specific step (tell the prescriber, have one blood test), with
+the people who have each. A large red warning stands above them: do not act before a medical laboratory has confirmed the
+result, and the advice itself can change.
+
+**Their words** (Anton Kulaga, `#just-dna-lite > report steps`, of the first picture): "It is ok but maybe we have to give
+huge warnings that they have to first revalidate the results and that we say it not to be safe but we actually mean it,
+as we are research grade and it can fully happen that with additional data the conclusions of recommendations can change".
+
+**Why:** they had asked for recommendations beyond "leave healthy, exercise, eat healthy", and nearly all advice in the
+modules was of that kind; the few specific steps were lost among hundreds of small effects.
+
+**What follows:** the list never appears without the warning, and `check-report` fails a page where it does. A result is
+listed only where its module marks it, never from the size of an effect.
+
+**The alternative rejected:** the list with one sentence saying that a doctor decides, as first drawn.

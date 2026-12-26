@@ -1195,6 +1195,17 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   guideline-level drug with inferred results only (`inferred_drugs`); a comparison gives them its last row. One
   variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+- **Results that call for a step come first, under a warning** (`annotation/action_steps.py`,
+  `confirm_first_section.html.j2`; Anton, 2026-12-26, D16): *Worth confirming with a doctor*, at the top of a single
+  report and of a comparison, where people with the same result and step share a line. Listed only by the module's word: a
+  read genotype with `actionability: actionable` (the step is `conclusion_concise`), or a called gene pair's medicine row
+  with a strong or moderate `recommendation_strength` **and** `direction: risk`. The strength alone listed people with a
+  normal result, whose strong advice is the ordinary dose; an empty direction is never guessed. `DrugRow.direction` carries
+  it, so a run from before it lists no medicine until it is annotated again. An undecided gene is listed apart where the
+  file shows a change that is a risk on two copies and that no neutral version carries
+  (`phenotype_caller.open_medicines`). Results resting only on unlisted positions stay out, and no list means no section,
+  never "nothing to act on". The red warning is never folded, and `check-report` ("steps") fails a list without it or one
+  that differs from the manifest's `confirm_first`. Tests: `tests/test_action_steps.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
   empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing
