@@ -4,20 +4,28 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 17:25 CET; Anton away)
+## Now (2026-12-26, 17:43 CET; Anton away)
 
 - **On main since 15:30:** "How common is it" above a table, from the module's README (63d67553); a comparison's bars and an
   opened row name their unit (63d67553, f15e8f5a); one paper's same number for two outcomes takes the unit by the row's
   significance (83d9f4f8); the "By gene" tab (51f2da9d; desk question 250 withdrawn, default applied). Pictures: #just-dna-lite,
   topic "report steps".
-- **Cohort pages asked by just-dna-curation:** handed over and clicked at 1440 and 390 px: thrombophilia 3.0.10, gut 0.3.12,
-  bones 0.1.8, cognition 3.0.6, eyes 0.3.8, brain ageing 0.1.4, skin 0.4.12. Still to come, in this order: coronary 2.4.13
-  (rs527052 A/A must read "cannot be told"; ten new positions), gut again with the two dental units, statin 0.3.8 (say if
-  any person's result differs from 0.3.7), Big Five 3.2.18, bodybuilding 2.0.9 (a digest may differ without a change in
-  content since the registries compile with 0.14.2: compare the content signature, ef12504adb13).
+- **Waits on Anton:** "Worth acting on", a list at the top of the report of the few results that call for a specific step
+  (his request, 2026-12-26, #just-dna-curation "general"). Picture and options: #just-dna-lite, "report steps", 655301122;
+  default as drawn, with a second table for results a file cannot settle. Not built. Plan: read `actionability ==
+  "actionable"` per genotype (closed vocabulary, `VariantRow`; our report reads it nowhere yet), and for gene pairs the
+  drug rows with `recommendation_strength` strong or moderate; the step's text from `conclusion_concise`; never an inferred
+  genotype as read. The curator marks the rows; just-dna-curation's export does not write the column yet (its lead's).
+- **Cohort pages asked by just-dna-curation: the queue is empty.** All handed over and clicked at 1440 and 390 px. Waiting
+  for a reviewer (the model-reviewer is back at 20:00 CET): eyes 0.3.9, coronary 2.4.13, bodybuilding 2.0.9.
+- **Open at coronary rs527052:** the A/A finding reads "cannot be told" while the effect line still says "carries no copy of
+  G". The module seat chooses: empty effect allele and size on that row (no code here), or a new flag built here.
+- **CYP2C9 is undecided for all seven people** because rs1304490498 is missing in every file; the curator was asked whether
+  that rare place must be read before the common pairs are named (655301155).
 - **How a page is made and checked:** `runs/title-pages/batch3.tsv` lists the jobs, `watch.sh` reports each end once, and
   `look/full.sh LOG SHORT NEW OLD` copies a page to the hand-over folder (never over one), compares every person's rows with
-  the old page and clicks links, folds, rows, searches and sorting. A job that "FAILED" with exit 4 only lacked a browser.
+  the old page and clicks tabs, links, folds, rows, searches and sorting (a page with many links outlasts its two minutes:
+  run `clickall.py` alone in the background). A module needs its own `<module>.yaml` there; `render3.sbatch` says so. A job that "FAILED" with exit 4 only lacked a browser.
 
 ## Earlier on 2026-12-26 (14:55 CET)
 
