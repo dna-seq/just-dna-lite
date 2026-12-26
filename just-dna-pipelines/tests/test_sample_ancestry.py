@@ -108,7 +108,7 @@ def test_the_report_marks_each_row_and_counts_read_rows(tmp_path: Path) -> None:
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert "Of the 2 results read from your file whose studies carry ancestry codes, 1 includes your ancestry, European (EUR)" in text
     assert "For 1, no population is given." in text
-    assert "confidence 100%" in text and "not about whether a result applies to you" in text
+    assert "confidence 100%" in text and "Whether a result applies to you is a separate question" in text
     assert "✓ studies include your ancestry (EUR)" in text and "⚠ no study in your ancestry (EUR)" in text
     assert "? ancestry match unknown" in text
 
