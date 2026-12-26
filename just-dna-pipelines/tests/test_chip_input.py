@@ -546,7 +546,10 @@ def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypa
     [genome_row] = module_prs.just_prs_scorer(genome.output_path, ["PGS000001"], "EUR")
     assert asked == [False, True]
     # Half of the score's variants: a genome's row keeps what just-prs gave, a chip's has no percentile to show.
-    assert (genome_row["percentile"], genome_row["score"], genome_row["percentile_reliable"]) == (50.0, 1.0, True)
+    # The synthetic genome is written on GRCh37 and lifted, so its percentile is kept and marked approximate.
+    assert module_prs.lifted_from(genome.output_path) == "GRCh37"
+    assert (genome_row["percentile"], genome_row["score"], genome_row["percentile_reliable"]) == (50.0, 1.0, False)
+    assert genome_row["percentile_caveat"] == module_prs.LIFTED_CAVEAT.format(source="GRCh37")
     assert (chip_row["percentile"], chip_row["score"], chip_row["pct_EUR"]) == (None, None, None)
     assert chip_row["match_rate"] == 0.5 and "genotyping chip" in chip_row["percentile_caveat"]
 
@@ -740,7 +743,14 @@ def test_the_prs_tab_s_saved_rows_pass_the_chip_rule_where_the_report_reads_them
     assert whole == saved[2]
     [section] = report_logic.build_prs_section([under])
     assert section["scores"][0]["percentile"] == "" and "genotyping chip" in section["scores"][0]["caveat"]
-    assert report_logic.load_prs_results(genome.output_path.parent) == saved       # a sequenced genome: as saved
+    # A sequenced genome never meets the chip rule: this one was lifted from GRCh37, so each percentile is as saved
+    # and marked approximate, and nothing else of the row changes.
+    lifted = report_logic.load_prs_results(genome.output_path.parent)
+    caveat = module_prs.LIFTED_CAVEAT.format(source="GRCh37")
+    marked = {"percentile_reliable", "percentile_caveat"}
+    assert [{k: v for k, v in row.items() if k not in marked} for row in lifted] == [
+        {k: v for k, v in row.items() if k not in marked} for row in saved]
+    assert all(row["percentile_reliable"] is False and row["percentile_caveat"].startswith(caveat) for row in lifted)
     assert module_prs.variants_share({"match_rate": 0.404}) == 0.404              # the report's own rows are shares
     assert module_prs.variants_share({"match_rate": 40.4}) == pytest.approx(0.404)
 
