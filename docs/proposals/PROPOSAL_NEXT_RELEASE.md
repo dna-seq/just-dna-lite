@@ -34,8 +34,8 @@ install then gets no default modules at all. So:
   "(draft)", the Tests workflow passes on the branch (it runs by itself on main and develop only), and the installers are tried on that last commit.
   **Met, 2026-12-26, at e140aec3:** [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/51895968600) and
   [installers](https://github.com/dna-seq/just-dna-lite/actions/runs/51895971330), 19 of 19 modules on each system.
-- **Every condition is met. Publish or not is on the owner's desk** ([#1344](https://github.com/fogbank-isles/desk/issues/1344)); no tag before the answer, and
-  the commit to tag is 05a71d0f: e140aec3, the one tried, plus two lines of the release notes.
+- **Every condition is met. Publish or not is on the owner's desk** ([#1344](https://github.com/fogbank-isles/desk/issues/1344)); **there is no answer yet, so no tag**, and
+  the commit to tag after a yes is 05a71d0f: e140aec3, the one tried, plus two lines of the release notes.
 - **Not taken into this release:** just-prs 0.12.7 (absolute risk withheld, [#56](https://github.com/dna-seq/just-dna-lite/issues/56)), which needs its score review first; the store retry
   ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)), since a second start already repairs that. Both go into 0.3.28.
 - The release notes' *Why update* then names format 0.14.
