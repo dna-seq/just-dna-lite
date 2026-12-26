@@ -3139,6 +3139,27 @@ def _unit_study(pmid: str, allele: str, size: float, measure: str, unit: str, pr
             "proxy_rsid": proxy}
 
 
+@pytest.mark.parametrize("turned", [False, True], ids=["as-exported", "reversed"])
+@pytest.mark.parametrize(("row_says", "studies_say", "unit"), [
+    ("significant", ("significant", "not_significant"), "SD of the combined dental score per copy"),
+    ("not_significant", ("significant", "not_significant"), "SD of DMFS per copy"),
+    ("significant", ("significant", "significant"), ""),      # not settled: no unit, never the first study's
+    ("", ("significant", "not_significant"), ""),
+    ("significant", ("", ""), ""),
+], ids=["combined", "exam-alone", "still-a-tie", "row-silent", "studies-silent"])
+def test_one_paper_s_same_number_for_two_outcomes_is_told_apart_by_the_row_s_significance(
+        row_says, studies_say, unit, turned) -> None:
+    """Gut 0.3.11, rs263771 and rs55769264: one paper prints 0.018 for the combined dental score and for the teeth
+    examined alone (just-dna-curation's model reviewer, 2026-12-26)."""
+    studies = [{"effect_unit": u, "effect_allele": "A", "effect_size": 0.018, "effect_measure": "beta", "pmid": "31235808",
+                "stat_significance": said}
+               for u, said in zip(("SD of the combined dental score per copy", "SD of DMFS per copy"), studies_say)]
+    v = _build_variant({"rsid": "rs263771", "gene": "G", "genotype": ["A", "A"], "module": "m", "weight": 0.0,
+                        "effect_allele": "A", "effect_size": 0.018, "effect_measure": "beta", "stat_significance": row_says},
+                       {"rs263771": studies[::-1] if turned else studies})
+    assert v["effect_unit"] == unit
+
+
 def test_a_row_carrying_a_studys_estimate_for_the_other_allele_takes_its_per_copy_unit() -> None:
     """Coronary 2.4.1, MECOM rs11721038 (the model reviewer, 2026-12-18): the row's OR 0.956 per C copy is
     PMID 36474045's 1.046 per T copy, inverted; the other study is a proxy's beta on another allele. The row read

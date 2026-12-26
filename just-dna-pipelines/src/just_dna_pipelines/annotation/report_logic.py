@@ -2616,13 +2616,16 @@ def standout_rows(variants: list[dict], module_label: str = "", limit: int = STA
 
 
 def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: object = None,
-                       effect_measure: str = "") -> str:
+                       effect_measure: str = "", stat_significance: str = "") -> str:
     """The unit of the study whose estimate the row carries, for the row's effect allele; else "".
 
     First the studies whose `effect_size` and `effect_measure` equal the row's own: the row's number is
     theirs, so their unit is its unit (the model reviewer, Skin 0.3.1: rs12913832's OR 0.74 is the tanning
     study's, beside a hair-colour beta and two skin betas in other units). Without such a study, every study
     naming the row's allele. A study naming another allele is never read, and two different units mean none.
+    One paper can print the row's number for two outcomes (gut 0.3.11, rs263771: 0.018 for the dental score with
+    dentures and for the examined teeth alone); the row's own ``stat_significance`` then says which it carries, never
+    the order of the studies, and a tie it does not settle stays without a unit (the model reviewer, 2026-12-26).
     """
     if not effect_allele:
         return ""
@@ -2632,6 +2635,8 @@ def _study_effect_unit(studies: list[dict], effect_allele: str, effect_size: obj
                if isinstance(s.get("effect_size"), (int, float)) and math.isclose(s["effect_size"], effect_size)
                and (s.get("effect_measure") or "") == (effect_measure or "")]
         own_units = {s["effect_unit"] for s in own}
+        if len(own_units) > 1 and stat_significance:
+            own_units = {s["effect_unit"] for s in own if s.get("stat_significance") == stat_significance} or own_units
         if len(own_units) == 1:
             return own_units.pop()
         # The row may carry a study's estimate turned to the other allele: OR 0.956 per C copy is 1/1.046 per T
@@ -2968,7 +2973,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     variant["evidence_summary"] = _evidence_summary(variant["studies"])
     if not variant["effect_unit"]:
         variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"],
-                                                    row.get("effect_size"), row.get("effect_measure") or "")
+                                                    row.get("effect_size"), row.get("effect_measure") or "",
+                                                    str(row.get("stat_significance") or ""))
     # The meta-table's per-row facts (format 0.8, `meta_resolved.parquet`), absent on every module
     # without a `meta.csv`. `tradeoff` is true or null, never false: null renders nothing.
     for target in _META_RESOLVED_COLUMNS.values():
@@ -3114,6 +3120,8 @@ def load_studies_for_variants(
                 "effect_allele": (row.get("effect_allele") or "").strip() if isinstance(row.get("effect_allele"), str) else "",
                 # The study's own estimate: a row's unit is taken from the study whose estimate it is.
                 "effect_size": row.get("effect_size"),
+                # Not shown: it tells two outcomes of one paper with the same number apart (`_study_effect_unit`).
+                "stat_significance": str(row.get("stat_significance") or ""),
                 "effect_measure": (row.get("effect_measure") or "").strip() if isinstance(row.get("effect_measure"), str) else "",
                 # Structured ancestry, the collapsed row's population when `population` is blank.
                 "ancestry": [a for a in (row.get("ancestry") or []) if isinstance(a, str)]
