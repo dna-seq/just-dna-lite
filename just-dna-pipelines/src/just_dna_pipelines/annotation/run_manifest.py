@@ -230,12 +230,14 @@ def build_run_manifest(
     rows: list[dict] = []
     scores: list[dict] = []
     heritability: list[dict] = []
+    commonness: list[dict] = []
     for section in sections:
         module = section["module_name"]
         rows.extend(_variant_record(module, v) for v in _module_rows(section))
         rows.extend(_uncovered_record(module, c) for c in section.get("uncovered") or [])
         scores.extend(_score_record(module, s) for s in section.get("pgs_scores") or [])
-        heritability.extend(_heritability_records(module, section))
+        heritability.extend(_label_records(module, section, "heritability"))
+        commonness.extend(_label_records(module, section, "commonness"))
     return {
         "manifest_version": RUN_MANIFEST_VERSION,
         "report": report_path.name,
@@ -255,21 +257,27 @@ def build_run_manifest(
         "polygenic_scores": scores,
         # The heritability label beside each variant table, as shown (issue 44).
         "heritability": heritability,
+        # How common each table's condition is, as shown, for the modules that say it; [] where none does.
+        "commonness": commonness,
         # Each prediction model a module's section showed, with its probabilities and inputs (RM24).
         "predictions": [r for section in model_sections or [] for r in _prediction_records(section)],
     }
 
 
-def _heritability_records(module: str, section: dict) -> list[dict]:
-    """One record per variant table the section showed with a heritability label: its title, and the README
-    row the label read, or ``found: False`` where it said \"not yet found\"."""
+def _label_records(module: str, section: dict, label: str) -> list[dict]:
+    """One record per variant table the section showed with this label (``heritability`` or ``commonness``): its
+    title, and the README row the label read, or ``found: False`` where it said that the module gives none. A
+    module without a "How common is it" table shows no such label, so it has no record."""
+    if label == "commonness" and not any(
+            t.get(label) for t in [section, *(section.get("groups") or [])]):
+        return []
     if section.get("categories"):
-        return [{"module": module, "table": c["title"], **(section.get("heritability") or {"found": False})}
+        return [{"module": module, "table": c["title"], **(section.get(label) or {"found": False})}
                 for c in section["categories"].values() if c.get("total_count", 0) > 0]
     if not section.get("variants"):
         return []
-    tables = [(g["title"], g.get("heritability")) for g in section.get("groups") or []] or [
-        (section.get("display_name") or module, section.get("heritability"))]
+    tables = [(g["title"], g.get(label)) for g in section.get("groups") or []] or [
+        (section.get("display_name") or module, section.get(label))]
     return [{"module": module, "table": title, **(h or {"found": False})} for title, h in tables]
 
 

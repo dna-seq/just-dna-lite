@@ -322,6 +322,33 @@ def test_effect_bars_share_one_scale_across_people() -> None:
     assert len(rs1) == 2 and rs1[0]["effect_bar"]["width"] == rs1[1]["effect_bar"]["width"] < 50
 
 
+def test_a_comparison_s_bar_names_its_unit_in_each_person_s_cell_and_a_ratio_s_does_not(monkeypatch, tmp_path) -> None:
+    """Bones 0.1.7 read "+0.078, 1 copy" in a person's column, the unit standing only in a column scrolled out of
+    sight (just-dna-curation's module seat, 2026-12-26). How common the condition is comes over with its section."""
+    def row(rsid, measure, size, unit):
+        return _build_variant({"rsid": rsid, "gene": "G", "genotype": ["C", "T"], "module": "m", "weight": 0.0,
+                               "state": "significant", "direction": "risk", "effect_size": size, "effect_measure": measure,
+                               "effect_allele": "T", "trait_efo_id": f"EFO_{rsid}", "effect_unit": unit,
+                               "flags": ["tier:B"]}, {})
+    def person():
+        rows = [row("rs1", "beta", 0.078, "health problems out of the 49 counted per copy of the effect allele"),
+                row("rs2", "OR", 1.2, "per copy of the effect allele")]
+        report_logic.apply_effect_bars(rows)
+        return {**_module(rows), "commonness": {"found": True, "section": "Frailty", "common": "half at age 80",
+                                                "population": "Great Britain", "source": "", "pmids": ["25474696"]}}
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = iter([_built([person()], same), _built([person()], same)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    cells = {(r, who): html.split(f'data-person="{who}" data-label="Effect"')[i + 1].split("</td>")[0]
+             for who in ("Anton", "Livia") for i, r in enumerate(("first", "second"))}
+    for who in ("Anton", "Livia"):
+        beta, ratio = sorted((cells["first", who], cells["second", who]), key=lambda c: "the odds" in c)
+        assert "+0.078, 1 copy" in beta and "Unit: health problems out of the 49 counted</small>" in beta
+        assert "1.2× the odds, 1 copy" in ratio and "Unit:" not in ratio
+    assert html.count('data-commonness="found"') == 1 and "half at age 80" in html
+
+
 def test_a_row_read_for_one_person_says_why_the_other_has_none(tmp_path) -> None:
     """Blocker 3: the missing person's reason comes from their own run's per-position record, in the single report's
     words; a run written before the record says it was not recorded, never guesses."""

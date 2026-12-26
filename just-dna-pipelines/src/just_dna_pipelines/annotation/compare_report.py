@@ -318,6 +318,7 @@ def merge_module(mods: list[dict], labels: list[str],
         g["title"] = src.get("title", g["title"])
         g["description"] = src.get("description", [])
         g["heritability"] = src.get("heritability", {"found": False})
+        g["commonness"] = src.get("commonness")
         g["positions"] = compare_positions(g["variants"], len(labels), labels)
     people = [{"label": label, "mod": {**m, "coverage_key": f"{m['module_name']}@{label}"}}
               for m, label in zip(mods, labels)]
@@ -560,7 +561,8 @@ def longevity_as_module(longevity: dict, display_name: str) -> dict:
     cats = longevity["categories"]
     variants = [v for c in cats.values() for v in c["variants"]]
     groups = [{"category": key, "title": c["title"], "description": [c["description"]] if c.get("description") else [],
-               "heritability": longevity.get("heritability", {"found": False}), "variants": c["variants"]}
+               "heritability": longevity.get("heritability", {"found": False}), "commonness": longevity.get("commonness"),
+               "variants": c["variants"]}
               for key, c in cats.items() if c["variants"]]
     summary = {**longevity["summary"], "risk_authored": any(v.get("direction") == "risk" for v in variants),
                "clinvar_panel_positions": None}

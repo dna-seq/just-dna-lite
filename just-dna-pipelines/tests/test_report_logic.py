@@ -3710,6 +3710,57 @@ def test_a_one_table_module_takes_its_only_row_and_a_grouped_one_does_not(tmp_pa
     assert report_logic.readme_heritability(None) == []
 
 
+_COMMONNESS_README = """# Bones
+
+## How common is it
+
+Each figure is for the people named beside it.
+
+| Report section | How common | Population | Source |
+|---|---|---|---|
+| Migraine headaches | 43 in 100 women get it | households in the United States | PMID 18644028 |
+| Breaking a hip | 12 in 100 women, from age 50 on | Canada; twice that in Malmö | PMID 21557096, PMID 11095169 |
+| Grip (weak) | half at age 80 | Great Britain | a national register, 2015 |
+| No figure | | nobody | PMID 1 |
+
+## Limits
+
+| Another table | of | four | cells |
+"""
+
+
+@pytest.mark.parametrize(("names", "common", "pmids", "source"), [
+    (["Migraine headaches"], "43 in 100 women get it", ["18644028"], ""),
+    (["Breaking a hip"], "12 in 100 women, from age 50 on", ["21557096", "11095169"], ""),
+    (["grip"], "half at age 80", [], "a national register, 2015"),   # expansion set aside; a source that is no paper
+    (["Back pain"], None, None, None),                                # no row: said as no figure, never a neighbour's
+    (["No figure"], None, None, None),                                # an empty cell is no figure
+    (["Another table"], None, None, None),
+], ids=["one-paper", "two-papers", "no-paper", "absent", "empty-cell", "other-table"])
+def test_each_section_reads_how_common_its_condition_is(tmp_path, names, common, pmids, source) -> None:
+    """Anton, 2026-12-24: an odds figure beside nothing says little."""
+    (tmp_path / "README.md").write_text(_COMMONNESS_README, encoding="utf-8")
+    c = report_logic.commonness_for(report_logic.readme_commonness(tmp_path), names, only_table=False)
+    assert c["found"] is (common is not None)
+    assert (c.get("common"), c.get("pmids"), c.get("source")) == (common, pmids, source)
+
+
+def test_how_common_a_condition_is_stands_above_its_table_and_only_where_the_module_says_it(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_COMMONNESS_README, encoding="utf-8")
+    table = report_logic.readme_commonness(tmp_path)
+    page = lambda c: _render(other_modules=[{**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]),  # noqa: E731
+                                             "commonness": c}])
+    html = page(report_logic.commonness_for(table, ["Breaking a hip"], only_table=False))
+    label = html.split('data-commonness="found">')[1].split("</div>")[0]
+    assert "12 in 100 women, from age 50 on" in label and "Who was counted: Canada; twice that in Malmö." in label
+    assert all(f'href="https://pubmed.ncbi.nlm.nih.gov/{i}/"' in label for i in ("21557096", "11095169"))
+    assert html.index('data-commonness="found"') < html.index('class="table-shell')
+    assert 'data-commonness="missing"' in page(report_logic.commonness_for(table, ["Back pain"], only_table=False))
+    # A module with no such table shows no label at all, rather than an absence on every section.
+    assert report_logic.commonness_for(report_logic.readme_commonness(None), ["Back pain"], only_table=True) is None
+    assert "data-commonness=" not in page(None)
+
+
 @pytest.mark.parametrize(("genes", "spots", "parts", "none"), [
     ("about 66 %", "about 6 %", ["genes overall about 66 %", "common DNA spots about 6 %"], []),
     ("about 66 %", "not yet found", ["genes overall about 66 %"], ["common DNA spots"]),
@@ -3916,7 +3967,7 @@ def test_the_manifest_records_each_tables_heritability(tmp_path) -> None:
     variants = [_build_variant({**_trait_row(f"rs{i}", 0.0, "risk"), "category": c}, {})
                 for i, c in enumerate(["LDL cholesterol", "Triglycerides"])]
     section = {**_module_data(variants), "groups": report_logic.describe_groups(report_logic.group_by_category(variants), tmp_path)}
-    records = run_manifest._heritability_records("synthetic", section)
+    records = run_manifest._label_records("synthetic", section, "heritability")
     assert [(r["table"], r["found"], r.get("genes")) for r in records] == [
         ("LDL cholesterol", True, "about 66 % (adult twins)"), ("Triglycerides", False, None)]
 

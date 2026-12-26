@@ -422,7 +422,7 @@
         <div class="pair-section-intro" id="about-{{ module_name }}-{{ s.slug }}">
             <h4>{{ s.title }}</h4>
             {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
-            {{ heritability_label(s.heritability) }}
+            {{ commonness_label(s.commonness) }}{{ heritability_label(s.heritability) }}
         </div>
 {% endmacro %}
 

@@ -51,6 +51,7 @@ button { font: inherit; }
 .study-estimate { display: flex; flex-direction: column; gap: 0.15rem; min-width: 10.5rem; }
 .effect-bar.inferred { background: transparent; outline: 1px dashed var(--muted, #6b7280); outline-offset: -1px; }
 .effect-bar.inferred .effect-bar-fill { opacity: 0.45; }
+.effect-bar-unit { color: var(--muted, #6b7280); }
 .effect-bar-inferred-note { color: var(--muted, #6b7280); font-style: italic; }
 .effect-bar-fill.tone-risk { background: #dc2626; }
 .effect-bar-fill.tone-protective { background: #16a34a; }
@@ -2322,6 +2323,11 @@ window.addEventListener("scroll", function() {
 {# Heritability beside every variant table, visible with its rows closed (issue 44; the maintainer, 2026-12-20:
    "users see 5x higher odds but do not know if it is 1% or 70% heritable"). Read from the README's
    "How heritable is it" table (`report_logic.readme_heritability`); a section with no row keeps the label. #}
+{# How common the condition is, beside its table (Anton, 2026-12-24: an odds figure beside nothing says little), from the
+   README's "How common is it" table (`report_logic.readme_commonness`); nothing where the module has no such table. #}
+{% macro commonness_label(c) %}{% if c %}{% if c.found %}<div class="heritability-label commonness-label" data-commonness="found"><p><strong>How common is it:</strong> <span class="her-meaning">{{ c.common }}</span></p>
+<p><small>{% if c.population %}Who was counted: {{ c.population }}. {% endif %}{% if c.source %}Source: {{ c.source }}. {% endif %}{% for p in c.pmids %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ p }}/" target="_blank" rel="noopener">PubMed {{ p }}</a>{% if not loop.last %}, {% else %}. {% endif %}{% endfor %}This is a figure for those people, not for anyone in this report, and multiplying it by the odds of a row gives a wrong answer.</small></p></div>
+{% else %}<p class="heritability-label commonness-label" data-commonness="missing"><strong>How common is it:</strong> this module gives no figure for this section</p>{% endif %}{% endif %}{% endmacro %}
 {# Higher-risk rows read from the file, each linked to its row (issue 46; the maintainer, 2026-12-20: "highlight
    stuff with red which are high risk and we should give them first"). `revealRow` opens a folded or previewed row. #}
 {% macro risk_chip(r, show_module) %}{% set v = r.v if r.v is defined else r %}{% set a = v.risk_anchor %}<li><a href="#{{ a }}" onclick="revealRow(event, '{{ a }}')" title="{% if show_module %}{{ r.module }}: {% endif %}{{ v.phenotype or '' }}">{{ v.gene or v.rsid }}{% if v.gene %} <small>{{ v.rsid }}</small>{% endif %}</a></li>{% endmacro %}
@@ -2434,7 +2440,9 @@ window.addEventListener("scroll", function() {
 {% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}
 {% macro col_info(tip) %}<span class="col-info" tabindex="0" role="note" aria-label="{{ tip }}" data-tip="{{ tip }}"></span>{% endmacro %}
 {% macro measure_cell(v) %}<td class="measure-cell" data-label="How it was measured">{% set m = v.measure_note %}{% if m and m.stated %}{{ m.how }}<small class="measure-versus">{{ m.versus }}</small>{% else %}<small class="muted-note">no size given by the module</small>{% endif %}</td>{% endmacro %}
-{% macro effect_bar(v) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing | without_field_names or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D, the weakest on its own scale.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
+{# `show_unit`: a comparison's person columns scroll away from the column naming the unit, so "+0.078, 1 copy" stood alone
+   (just-dna-curation's module seat, bones 0.1.7, 2026-12-26); a single report's row keeps the two side by side. #}
+{% macro effect_bar(v, show_unit=false) %}{% set bar = v.effect_bar %}{% if bar %}<div class="effect-bar-cell"{% if bar.inferred %} data-inferred="1"{% endif %}><span class="effect-bar{% if bar.inferred %} inferred{% endif %}" role="img" aria-label="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}" title="{% if bar.inferred %}From an inferred genotype, not read from the file: {% endif %}{{ bar.text }}"><span class="effect-bar-centre"></span>{% if bar.width > 0 %}<span class="effect-bar-fill tone-{{ bar.tone }}" style="left:{{ bar.left }}%;width:{{ bar.width }}%;background:{{ bar.colour }}"></span>{% endif %}</span><span class="effect-bar-ends"><span>{{ bar.ends[0] }}</span><span>{{ bar.ends[1] }}</span></span><small>{{ bar.text }}</small>{% if show_unit and bar.key_unit and bar.key_unit not in bar.text %}<small class="effect-bar-unit">Unit: {{ bar.key_unit }}</small>{% endif %}{% if bar.inferred %}<small class="effect-bar-inferred-note">inferred genotype, so a weaker reading</small>{% endif %}</div>{% elif v.effect_study %}{{ study_estimate(v) }}{% elif v.effect_reported %}<small title="The study's value as it reported it, not multiplied by your copies: {{ v.effect_missing | without_field_names or 'no bar' }}.">{{ v.effect_reported }}</small>{% elif v.effect_missing and v.effect_missing.startswith("no estimate given") %}<small class="muted-note" title="The module gives no effect size for evidence it rates tier D, the weakest on its own scale.">no estimate: evidence tier D</small>{% else %}<small class="muted-note" title="The module's data gives this row no effect size, even where its finding text quotes one.">no size in the module's data</small>{% endif %}{% endmacro %}
 
 {# A row's supporting studies; in a comparison once per position, under everyone's results. #}
 {% macro studies_table(v, study_tbody_id) %}
@@ -2707,7 +2715,7 @@ window.addEventListener("scroll", function() {
         {% if c %}
         <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
         {% if show_result %}<td class="finding-cell person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
-        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect">{{ effect_bar(c) }}</td>{% endif %}
+        {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect">{{ effect_bar(c, true) }}</td>{% endif %}
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
            module has no entry for that genotype, so no finding and no effect. #}
@@ -2777,7 +2785,7 @@ window.addEventListener("scroll", function() {
                     {% if show_tier %}<th class="tier-head" rowspan="2" title="How well supported the link is, in this module's own letters; How to read this section says what they mean, or that the module does not explain them. It grades the evidence, not the size of the effect.">Evidence tier</th>{% endif %}
                     {% if show_phenotype %}<th class="phenotype-head" rowspan="2">{{ phenotype_head }}</th>{% endif %}
                     {% if show_evidence %}<th class="evidence-head" rowspan="2" title="The studies' population; papers counted by PubMed id; whether the evidence rests on one source; whose ancestry the studies include.">Evidence</th>{% endif %}
-                    {% if show_measure %}<th class="measure-head" rowspan="2" title="What kind of number the effect is (odds, risk, or a shift in a measured value), for how many copies, and which people it is compared with. It does not say how common the condition is to begin with: the modules do not record that yet.">How it was measured</th>{% endif %}
+                    {% if show_measure %}<th class="measure-head" rowspan="2" title="What kind of number the effect is (odds, risk, or a shift in a measured value), for how many copies, and which people it is compared with. It does not say how common the condition is to begin with: where the module gives that, it stands above the table.">How it was measured</th>{% endif %}
                     {% for p in people %}<th class="person-group person-start person-{{ loop.index0 }}" colspan="{{ per }}"{% if p.facts and p.facts.short %} data-facts="{{ p.facts.short }}" data-facts-hover="{{ p.facts.lines | join('. ') }}."{% if p.facts.warn %} data-facts-warn="1"{% endif %}{% endif %}><span class="person-name">{{ p.label }}</span>{% if p.facts and p.facts.short %}<small class="person-facts{% if p.facts.warn %} facts-warn{% endif %}" title="{{ p.facts.lines | join('. ') }}.">{% if p.facts.warn %}&#9888; {% endif %}{{ p.facts.short }}</small>{% endif %}</th>{% endfor %}
                 </tr>
                 <tr>
@@ -2873,7 +2881,7 @@ window.addEventListener("scroll", function() {
                     {% if show_bar %}<th>Effect{{ col_info("The study's effect for your copies of the letter it counted, drawn from no effect in the middle. See the key above the table.") }}{% if header_units | length == 1 %}<br><small class="effect-scale">{{ header_units[0] }}; + is toward the scale's higher end</small>{% endif %}</th>{% endif %}
                     {% if show_weight %}<th>Weight</th>{% endif %}
                     {% if show_evidence %}<th>Evidence{{ col_info("Whom the studies looked at, how many papers (one paper can report several analyses), and whether the studies include your ancestry.") }}</th>{% endif %}
-                    {% if show_measure %}<th class="measure-head">How it was measured{{ col_info("What kind of number the effect is (odds, risk, or a shift in a measured value), for how many copies, and which people it is compared with. It does not say how common the condition is to begin with: the modules do not record that yet.") }}</th>{% endif %}
+                    {% if show_measure %}<th class="measure-head">How it was measured{{ col_info("What kind of number the effect is (odds, risk, or a shift in a measured value), for how many copies, and which people it is compared with. It does not say how common the condition is to begin with: where the module gives that, it stands above the table.") }}</th>{% endif %}
                     <th>AI explain{{ col_info("Opens an assistant with a question about this one result already written. Nothing is sent until you click.") }}</th>
                 </tr>
             </thead>
@@ -3485,7 +3493,7 @@ window.addEventListener("scroll", function() {
             <div class="module-panel-heading"><h3>{{ cat.title }}</h3></div>
             <div class="module-panel-body">
                 <p class="pathway-description">{{ cat.description }}</p>
-                {{ heritability_label(longevity.heritability) }}
+                {{ commonness_label(longevity.commonness) }}{{ heritability_label(longevity.heritability) }}
                 {{ variant_table(cat.variants, cat_key ~ "TBody", none) }}
             </div>
         </article>
@@ -3600,13 +3608,13 @@ window.addEventListener("scroll", function() {
         {% for g in mod.groups %}
         <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{# In a comparison the count is the positions, never the rows of every person added up (40 "variants" over 6 positions: the module seat's reviewer, 2026-12-24). #}{% set group_count = ((g.positions | length) + (g.unread_count or 0)) if (mod.people and g.positions is defined) else (g.variants | length) %}{{ g.title }} · {{ group_count }} {{ "position" if (mod.people and g.positions is defined) else "variant" }}{% if group_count != 1 %}s{% endif %}{% if g.unread_count %}, {{ g.unread_count }} with no result for anyone{% endif %}</h3>
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
-        {{ heritability_label(g.heritability) }}
+        {{ commonness_label(g.commonness) }}{{ heritability_label(g.heritability) }}
         {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
         {% if g.scores %}<p class="section-intro trait-scores">A polygenic score adds up many positions for this trait: {% for s in g.scores %}<a href="#{{ s.anchor }}">see {{ "each person's" if mod.people else "your" }} percentile on {{ s.pgs_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
         {% if mod.people and g.positions is defined %}{% if g.positions %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% endif %}{{ unread_fold(g.unread or [], g.unread_count or 0) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
         {% endfor %}
         {% else %}
-        {{ heritability_label(mod.heritability) }}
+        {{ commonness_label(mod.commonness) }}{{ heritability_label(mod.heritability) }}
         {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{{ unread_fold(mod.unread or [], mod.unread_count or 0) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
         {% endif %}
         {# A comparison lists no per-person "genotypes the module does not cover" (Anton, 2026-12-22, of 180 such rows under

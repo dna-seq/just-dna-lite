@@ -3269,6 +3269,9 @@ def build_longevity_report_data(
             "heritability": heritability_for(
                 readme_heritability(local_module_dir(module_info)),
                 ["Longevity", get_module_display_name(module_name)], only_table=True),
+            "commonness": commonness_for(
+                readme_commonness(local_module_dir(module_info)),
+                ["Longevity", get_module_display_name(module_name)], only_table=True),
         }
 
 
@@ -3363,6 +3366,12 @@ def build_module_report_data(
             # The one table's label; a grouped module labels each group instead (describe_groups).
             "heritability": heritability_for(
                 readme_heritability(local_module_dir(module_info)),
+                [*dict.fromkeys(v["category"] for v in variants if v.get("category")),
+                 get_module_display_name(module_name)],
+                only_table=True,
+            ),
+            "commonness": commonness_for(
+                readme_commonness(local_module_dir(module_info)),
                 [*dict.fromkeys(v["category"] for v in variants if v.get("category")),
                  get_module_display_name(module_name)],
                 only_table=True,
@@ -3833,7 +3842,7 @@ def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dic
     for s in sections:
         s["genes"] = rows.filter(pl.col("category") == s["title"])["gene"].to_list()
         s["slug"] = re.sub(r"[^a-z0-9]+", "-", s["title"].lower()).strip("-")
-    return [s for s in sections if s["description"] or s["heritability"].get("found")]
+    return [s for s in sections if s["description"] or s["heritability"].get("found") or (s["commonness"] or {}).get("found")]
 
 
 def build_phenotype_report_data(
@@ -4525,11 +4534,12 @@ def readme_section_lines(module_dir: Optional[Path], heading: str) -> list[str]:
 
 def describe_groups(groups: Optional[list[dict]], module_dir: Optional[Path]) -> Optional[list[dict]]:
     """Each trait group with its README explanation (`readme_trait_text`), empty where the module states none,
-    and its heritability label (`heritability_for`)."""
-    table = readme_heritability(module_dir)
+    its heritability label (`heritability_for`) and how common its condition is (`commonness_for`)."""
+    table, common = readme_heritability(module_dir), readme_commonness(module_dir)
     for g in groups or []:
         g["description"] = readme_trait_text(module_dir, [g.get("category") or "", g["title"]])
         g["heritability"] = heritability_for(table, [g.get("category") or "", g["title"]], only_table=False)
+        g["commonness"] = commonness_for(common, [g.get("category") or "", g["title"]], only_table=False)
     return groups
 
 
@@ -4698,6 +4708,32 @@ def _heritability_part(name: str, cell: str) -> str:
     return f"{name}: {HERITABILITY_NO_ESTIMATE_HERE}{joined}"
 
 
+COMMONNESS_HEADING = "How common is it"
+_PMID = re.compile(r"\bPMID:?\s*(\d+)", re.IGNORECASE)
+
+
+def readme_commonness(module_dir: Optional[Path]) -> list[dict]:
+    """The rows of the README's ``## How common is it`` table: how many people have or get each condition, so that
+    "higher odds" means something (Anton, 2026-12-24; just-dna-curation's shape: ``| Report section | How common |
+    Population | Source |``, its first cell a ``category``, as in the heritability table). A section the module has no
+    defensible figure for has no row there. ``source`` keeps the cell's words, ``pmids`` its PubMed ids, linked."""
+    rows: list[dict] = []
+    for line in readme_section_lines(module_dir, COMMONNESS_HEADING):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
+        if len(cells) < 4 or set("".join(cells)) <= set("-: ") or cells[0].lower() == "report section" or not cells[1]:
+            continue
+        source = _PMID.sub("", cells[3]).strip(" ,;.")
+        rows.append({"section": cells[0], "common": cells[1], "population": cells[2],
+                     "source": cells[3] if source else "", "pmids": _PMID.findall(cells[3])})
+    return rows
+
+
+def commonness_for(table: list[dict], names: list[str], *, only_table: bool) -> Optional[dict]:
+    """One section's row of `readme_commonness`, matched as the heritability label is (`readme_row_for`); ``found:
+    False`` where the module gives other sections a figure and this one none; None where it has no such table."""
+    return readme_row_for(table, names, only_table=only_table) if table else None
+
+
 def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
     """The rows of the README's ``## How heritable is it`` table, one per report section.
 
@@ -4821,7 +4857,12 @@ def estimate_bar(line: dict) -> dict:
 
 
 def heritability_for(table: list[dict], names: list[str], *, only_table: bool) -> dict:
-    """One section's heritability label: its README row matched by name, else ``found: False``.
+    """One section's heritability label: its row of `readme_heritability` (`readme_row_for`)."""
+    return readme_row_for(table, names, only_table=only_table)
+
+
+def readme_row_for(table: list[dict], names: list[str], *, only_table: bool) -> dict:
+    """One section's row of a README table keyed by report section, matched by name, else ``found: False``.
 
     Matched exactly first, then with a trailing expansion such as "(IBS)" set aside and case ignored, as the
     trait descriptions are; two matches are ambiguous and read as not found, never a guess. ``only_table``: the
@@ -4836,7 +4877,7 @@ def heritability_for(table: list[dict], names: list[str], *, only_table: bool) -
         if len(found) == 1:
             return {"found": True, **found[0]}
         if len(found) > 1:
-            log_message(message_type="report:heritability_ambiguous", names=wanted, matches=len(found))
+            log_message(message_type="report:readme_row_ambiguous", names=wanted, matches=len(found))
             return {"found": False}
     if only_table and len(table) == 1:
         return {"found": True, **table[0]}

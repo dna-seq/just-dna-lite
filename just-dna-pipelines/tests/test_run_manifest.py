@@ -141,3 +141,14 @@ def test_the_commit_is_the_checkout_the_code_runs_from_not_the_workspace_root(tm
     monkeypatch.setenv("JUST_DNA_PIPELINES_ROOT", str(tmp_path / "elsewhere"))
     here = run_manifest._code_checkout()
     assert here is not None and Path(run_manifest.__file__).resolve().is_relative_to(here)
+
+
+def test_how_common_each_table_s_condition_is_is_recorded_only_for_a_module_that_says_it(tmp_path: Path) -> None:
+    group = lambda title, c: {"title": title, "variants": [], "commonness": c}  # noqa: E731
+    told = {"found": True, "section": "Hip", "common": "12 in 100", "population": "Canada", "source": "", "pmids": ["1"]}
+    row = _build_variant({"rsid": "rs1", "gene": "G", "genotype": ["A", "G"], "module": "m", "weight": 0.0}, {})
+    with_table = {**_section([row]), "groups": [group("Hip", told), group("Knee", {"found": False})]}
+    without = {**_section([row]), "groups": [group("Hip", None)]}
+    assert run_manifest._label_records("m", with_table, "commonness") == [
+        {"module": "m", "table": "Hip", **told}, {"module": "m", "table": "Knee", "found": False}]
+    assert run_manifest._label_records("m", without, "commonness") == []

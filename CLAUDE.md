@@ -1235,6 +1235,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   found" read as "no genes were found")). One sentence per section (`heritability_note`) says it describes a population, not the reader,
   and is not what the panel explains. The run manifest lists each table's label under `heritability`. Tests:
   `tests/test_report_logic.py`.
+- **Above a table, how common its condition is** (`readme_commonness`, `commonness_for`; Anton, 2026-12-24: an odds figure
+  beside nothing says little): the README's `## How common is it` table (`| Report section | How common | Population |
+  Source |`), matched as heritability is (`readme_row_for`). A module without that table shows no label (`None`); a
+  section it gives no figure for says so. Never derived from case counts, and never multiplied by a row's odds: many of
+  these conditions are common, where that sum is wrong. The manifests list it under `commonness`. A comparison's bar names its
+  unit in each person's cell (`effect_bar(c, true)`), whose column scrolls away from the one naming it.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
   Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").
   `report_logic.apply_risk_order` marks a read row of a directional module higher risk by the summary card's own rule
