@@ -35,6 +35,7 @@ from just_dna_pipelines.species import (
     Species,
     capability_refusal,
     no_modules_refusal,
+    our_assembly,
     resolve_species,
 )
 
@@ -199,19 +200,32 @@ def _species_refusal(found: Species, parquet: ParquetBuild | None) -> str:
 def module_assembly_refusal(species: str | None, parquet: ParquetBuild | None, module_assembly: str) -> str:
     """Why a module on `module_assembly` cannot be matched to this sample's positions, or `""`.
 
-    Asked for samples of another species only: there is no conversion between a species' assemblies here, so
-    a module on CanFam3.1 and a sample on ROS_Cfam_1.0 share no coordinate. A human sample is always on
-    `TARGET_BUILD` after normalization, as every human module is, and is not asked (`species.annotation_refusal`
-    explains why a human module's stated assembly is shown, not checked).
+    The one rule for a module on another assembly than the sample is analysed on (format 0.14: match only the
+    same species and build): that module is left out of the run with this reason, and the others run. There
+    is no conversion between a species' assemblies here, so a module on CanFam3.1 and a sample on ROS_Cfam_1.0
+    share no coordinate. A human sample is always on `TARGET_BUILD` after normalization (a GRCh37 file is
+    lifted), so a human module is compared with that, never with the build the file declared: a module written
+    on GRCh37 or T2T would be joined by position on the wrong reference. The two labels meet in
+    `species.our_assembly` (the format's `T2T-CHM13` is our `T2T-CHM13v2.0`).
     """
     found = resolve_species(species).species
-    if found is None or found.id == HUMAN_ID or parquet is None or not parquet.assembly_label:
+    if found is not None and found.id != HUMAN_ID:
+        if parquet is None or not parquet.assembly_label:
+            return ""
+        on = parquet.assembly_label
+    else:
+        on = TARGET_BUILD
+    stated = our_assembly(module_assembly)
+    if stated == our_assembly(on):
         return ""
-    if module_assembly == parquet.assembly_label:
-        return ""
+    if found is None or found.id == HUMAN_ID:
+        return (
+            f"the module's positions are on {stated or 'an assembly it does not state'} and a human genome is "
+            f"analysed on {on} here (a GRCh37 file is converted to it); the module was not matched to this file"
+        )
     return (
-        f"the module's positions are on {module_assembly or 'an assembly it does not state'} and this "
-        f"{found.common_name} genome is on {parquet.assembly_label}; there is no conversion between "
+        f"the module's positions are on {stated or 'an assembly it does not state'} and this "
+        f"{found.common_name} genome is on {on}; there is no conversion between "
         f"{found.common_name} assemblies here, so the module was not matched to this file"
     )
 

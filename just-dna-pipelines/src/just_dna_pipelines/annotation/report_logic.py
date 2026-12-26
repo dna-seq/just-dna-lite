@@ -1503,6 +1503,14 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
         "called": f"Result: {gene.get('phenotype')}",
         "ambiguous": f"Result: not fully determined{possible}",
         "not_assessable": f"Result: could not be read from my DNA file{possible}",
+    }
+    if gene.get("definition_unread"):
+        # The fault is the module's, not the file's: its own description of the gene could not be applied.
+        status_words["not_assessable"] = (
+            "Result: not decided. This is not about my DNA file: the module's own definition of this gene could not "
+            "be applied (" + "; ".join(gene["definition_unread"]) + "), so the app gives no result for it"
+        )
+    status_words |= {
         "no_match": "Result: my DNA shows a combination this module does not list",
     }
     sites = [
@@ -3739,6 +3747,8 @@ def build_phenotype_report_data(
                 "compiler_warnings": row["compiler_warnings"],
                 # Required sites the file left unread that would change the answer (issue 48); absent on older parquets.
                 "undecided_sites": row.get("undecided_sites") or [],
+                # An open position of the module that could not be applied (format 0.14); absent on older parquets.
+                "definition_unread": row.get("definition_unread") or [],
                 "markers_seen": row.get("markers_seen") or [],
                 "tested_change_found": row.get("tested_change_found"),
                 "readings": phenotype_readings(row["candidates"], row["gene"]),
@@ -4145,7 +4155,10 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
     The phenotype counterpart of a variant module's table: per position, the gene, what the file
     showed and how it was read, and which gene versions the module recognises by a letter other than
     the reference there (``marks``), taken from the module's own allele definitions so the table and
-    the rule cannot disagree. A position no version marks reads as the reference for every version.
+    the rule cannot disagree. A position no version marks reads as the reference for every version, unless
+    a version may carry either of several letters there (``either``, from two `haplotypes` lines or the 0.14
+    open-positions table): that never marks the version, and it is not the reference in every version either,
+    which is what a real drug_response page said of CYP2C19 *2 at rs3758581 (2026-12-25).
     """
     rows: list[dict] = []
     for gene in genes:
@@ -4157,7 +4170,12 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
                 if str(d["chrom"]) == str(site["chrom"]) and d["start"] == site["start"] and d["allele"] != site["ref"]
                 and not d.get("either")  # a position where a version may carry either letter does not mark it
             ]
-            rows.append({**site, "gene": gene["gene"], "marks": marks})
+            either = [
+                f"{name} ({d['allele']})"
+                for name, d in defined
+                if str(d["chrom"]) == str(site["chrom"]) and d["start"] == site["start"] and d.get("either")
+            ]
+            rows.append({**site, "gene": gene["gene"], "marks": marks, "either": either})
     return rows
 
 
@@ -5357,11 +5375,16 @@ def build_opening_summary(
 
     # Every gene the file could not decide is said, so the summary never falls back to "no drug with a prescribing
     # guideline" over an undecided pharmacogene (the model reviewer, statin 0.2.0/0.2.1, 2026-12-19).
-    phenotype_calls, inferred_calls, phenotype_undecided = [], [], []
+    phenotype_calls, inferred_calls, phenotype_undecided, phenotype_unapplied = [], [], [], []
     for mod in phenotype_modules:
         for g in mod["genes"]:
             if g["status"] == "called" and g["phenotype"]:
                 (inferred_calls if _all_assumed(g) else phenotype_calls).append(_call(mod, g))
+            elif g["status"] == "not_assessable" and g.get("definition_unread"):
+                # Not the file's doing: the module's own definition of the gene could not be applied (an open
+                # position that could not be placed). Said apart, never under "Not decided from your file".
+                phenotype_unapplied.append({"gene": g["gene"], "display_name": mod["display_name"],
+                                            "anchor": _phenotype_anchor(mod), "reasons": list(g["definition_unread"])})
             elif g["status"] in ("ambiguous", "not_assessable", "unknown"):
                 phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
                                             "anchor": _phenotype_anchor(mod), "status": g["status"],
@@ -5373,6 +5396,7 @@ def build_opening_summary(
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),
         "phenotype_calls": phenotype_calls,
         "phenotype_undecided": phenotype_undecided,
+        "phenotype_unapplied": phenotype_unapplied,
         "inferred_strong": list(inferred_strong.values()),
         "inferred_calls": inferred_calls,
         "inferred_drugs": sorted(inferred_drugs, key=lambda d: (d["evidence"], d["drug"])),

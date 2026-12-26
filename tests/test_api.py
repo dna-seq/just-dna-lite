@@ -57,7 +57,7 @@ import chip_files  # noqa: E402 - the synthetic chip exports and their two-assem
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic, restoration
+from just_dna_pipelines.annotation import builds, hf_modules, module_prs, report_logic, restoration
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
@@ -85,6 +85,7 @@ from webui.species_choices import species_options
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = "hfe_compound_het"
 MODULE_SPEC = REPO_ROOT / "just-dna-pipelines" / "tests" / "fixtures" / "phenotypes" / MODULE
+DOG_SPEC = REPO_ROOT / "just-dna-pipelines" / "tests" / "fixtures" / "species" / "canine_coat"
 JOB_ID = "20260926T000000Z-deadbeef"
 POLL_SECONDS = 0.05
 
@@ -3027,9 +3028,10 @@ def test_every_species_the_sample_form_offers_is_answered_in_its_own_words() -> 
 def test_each_module_states_its_species_and_the_listing_filters_by_it(client: TestClient, module: str,
                                                                       dog_module: str) -> None:
     listed = {m["name"]: m for m in client.get("/api/modules").json()}
-    # Its manifest states `genome_build` and no species: the assembly's source is the manifest's, the species human.
+    # Its manifest states `genome_build` and no species, and the 0.14 compiler stamped it: human by its build, in the
+    # format's own words for that reading.
     assert (listed[module]["species"], listed[module]["assembly"], listed[module]["species_source"]) == (
-        HUMAN, "GRCh38", "manifest")
+        HUMAN, "GRCh38", "genome_build")
     assert (listed[dog_module]["species"], listed[dog_module]["assembly"], listed[dog_module]["species_source"]) == (
         DOG, "ROS_Cfam_1.0", "config")
 
@@ -3108,12 +3110,73 @@ def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated(
     assert read({"assembly": "  "}, {"assembly": ""}).source == "default"
 
 
-def test_a_module_s_assembly_is_shown_and_never_compared(module: str) -> None:
-    """Only the species decides, the build is `builds`' call. The behaviour is a pin (it held before the review
-    too); what the review asked for is that the field says so."""
-    on_another_build = {module: species_vocab.ModuleRequirement(species=HUMAN, assembly="GRCh37", source="config")}
-    assert species_vocab.annotation_refusal("Homo sapiens", on_another_build) == ""
-    assert "Shown, not checked" in (species_vocab.ModuleRequirement.model_fields["assembly"].description or "")
+def test_a_module_is_matched_only_to_a_sample_analysed_on_its_assembly(module: str) -> None:
+    """Format 0.14's rule: the same species and the same build. A person's sample is analysed on GRCh38 whatever
+    build its file was written on (a GRCh37 file is lifted at normalization), so that is what a module is held to.
+    One rule, in the engine: the module is left out of the run with both builds named, and the others run
+    (`builds.module_assembly_refusal`); the species check never refuses a run for a build."""
+    def on(assembly: str) -> dict[str, species_vocab.ModuleRequirement]:
+        return {module: species_vocab.ModuleRequirement(species=HUMAN, assembly=assembly, source="config")}
+
+    lifted = builds.ParquetBuild(assembly_label="GRCh38", lifted_from="GRCh37")
+    assert builds.module_assembly_refusal("Homo sapiens", lifted, "GRCh38") == ""
+    for assembly, named in (("GRCh37", "GRCh37"), ("T2T-CHM13v2.0", "T2T-CHM13v2.0"), ("T2T-CHM13", "T2T-CHM13v2.0"),
+                            ("", "an assembly it does not state")):
+        assert species_vocab.annotation_refusal("Homo sapiens", on(assembly)) == ""
+        for sample in ("Homo sapiens", None):
+            left_out = builds.module_assembly_refusal(sample, lifted, assembly)
+            assert f"positions are on {named}" in left_out and "analysed on GRCh38" in left_out, (assembly, left_out)
+    assert "Checked" in (species_vocab.ModuleRequirement.model_fields["assembly"].description or "")
+
+
+def test_the_listing_serves_the_format_s_own_reading_of_a_module_s_species(
+        client: TestClient, home: Path, module: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Format 0.14: a manifest states `species` (an NCBI taxon id) and `genome_build`, read through the format's
+    `module_species`, whose `source` the listing serves. A module compiled by 0.14 that states no species on a
+    build the format does not know has none: it is listed, under no species, and starts on no sample."""
+    dog_dir = tmp_path / "canine_coat"
+    dog_dir.mkdir()
+    assert compile_module(DOG_SPEC, dog_dir, resolve_with_ensembl=True, ensembl_cache=None).success
+    unknown_dir = tmp_path / "unstated_rat"
+    shutil.copytree(dog_dir, unknown_dir)
+    manifest = json.loads((unknown_dir / "manifest.json").read_text(encoding="utf-8"))
+    del manifest["species"], manifest["species_name"]
+    manifest["genome_build"] = "mRatBN7.2"
+    manifest["compilation"]["compiler_version"] = "just-dna-compiler 0.14.0"
+    (unknown_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    for folder in (dog_dir, unknown_dir):
+        info = hf_modules._probe_module_at_path(LocalFileSystem(), str(folder), "file", folder.name, str(folder), str(folder))
+        assert info is not None
+        monkeypatch.setitem(hf_modules.MODULE_INFOS, folder.name, info)
+
+    listed = {m["name"]: (m["species"], m["assembly"], m["species_source"]) for m in client.get("/api/modules").json()}
+    assert listed["canine_coat"] == (DOG, "ROS_Cfam_1.0", "stated")
+    assert listed["unstated_rat"] == ("", "mRatBN7.2", "unknown")
+    assert listed[module] == (HUMAN, "GRCh38", "genome_build")
+    by_species = {s.id: {m["name"] for m in client.get("/api/modules", params={"species": s.id}).json()}
+                  for s in species_vocab.SPECIES}
+    assert by_species[DOG] == {"canine_coat"} and module in by_species[HUMAN]
+    assert {name for names in by_species.values() for name in names} == set(listed) - {"unstated_rat"}
+    assert _mcp("list_modules", {"species": "dog"})["result"][0]["species_source"] == "stated"
+
+    started: list[jobs.JobRequest] = []
+    monkeypatch.setattr(jobs, "create_job", lambda request: started.append(request) or write_job(home))
+    add_sample(home, "alice", "anna.vcf")
+    add_sample(home, "alice", "ratty.vcf")
+    set_species(client, "alice/ratty", "Rattus norvegicus")
+
+    def start(sample: str, *modules: str) -> httpx.Response:
+        return client.post("/api/annotations", json={"samples": [sample], "modules": list(modules), "user": "alice"})
+
+    dog_on_a_person = start("alice/anna", module, "canine_coat")
+    assert dog_on_a_person.status_code == 400
+    said = dog_on_a_person.json()["detail"]
+    assert "human (Homo sapiens)" in said and "canine_coat is for dog (Canis lupus familiaris)" in said
+    unknown_on_a_person = start("alice/anna", "unstated_rat")
+    assert unknown_on_a_person.status_code == 400
+    assert "unstated_rat is for a species its manifest does not state" in unknown_on_a_person.json()["detail"]
+    assert start("alice/ratty", "unstated_rat").status_code == 400
+    assert started == []
 
 
 class _Untouched:
@@ -3523,6 +3586,11 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     assert key == "vets__whiskers"
     installed = store_home / "custom_modules" / key
     shutil.copytree(compiled_module, installed)
+    # Compiled before 0.14: the only kind of module whose species `modules.yaml` may state. One the 0.14 compiler
+    # stamped reads by its own manifest (`genome_build` here), whatever `modules.yaml` says.
+    manifest = json.loads((installed / "manifest.json").read_text(encoding="utf-8"))
+    manifest["compilation"]["compiler_version"] = "just-dna-compiler 0.13.1"
+    (installed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS",
                         [*STORE_CARDS, {"namespace": "vets", "name": "whiskers", "latest_version": "1.0.0"}])
 
@@ -3536,8 +3604,8 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
         return ((card["species"], card["assembly"], card["species_source"]),
                 (found.species, found.assembly, found.species_source))
 
-    # The store's card states nothing; the installed manifest states its `genome_build`, so discovery's source is it.
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "manifest"))
+    # The store's card states nothing; the installed manifest is from before 0.14, which the format reads as human.
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
     # The configuration as a refresh leaves it (`hf_modules.refresh_modules`, run by every install): a new object
     # in `module_config`, which discovery reads. The store listing must read that one too, not the one it imported.
     in_force = module_config.MODULES_CONFIG.model_copy(deep=True)
@@ -3547,7 +3615,7 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     # (Set in the object the store module imported as well, where the lookup by bare name used to find it.)
     for config in (in_force, store_api.MODULES_CONFIG):
         monkeypatch.setitem(config.module_metadata, "whiskers", ModuleMetadata(species="cat"))
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "manifest"))
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
     # Stated under the install key: both say cat, and the species filter follows.
     monkeypatch.setitem(in_force.module_metadata, key, ModuleMetadata(species="Felis catus", assembly="Felis_catus_9.0"))
     cat = ("felis_catus", "Felis_catus_9.0", "config")

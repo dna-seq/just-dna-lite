@@ -1,0 +1,4 @@
+haplotype_name,rsid,chrom,start,ref,allele,gene
+*1,rs3758581,10,94842866,A,G,CYP2C19
+*2,rs4244285,10,94781859,G,A,CYP2C19
+*38,rs3758581,10,94842866,A,A,CYP2C19

@@ -330,9 +330,9 @@ class ModuleSummary(BaseModel):
     version: Optional[str] = None
     digest: Optional[str] = None
     weighting: Optional[str] = None
-    species: str = Field("homo_sapiens", description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
-    assembly: str = Field("GRCh38", description="The reference assembly the module's positions are on. Shown, not checked: only the species decides whether a module may run on a sample")
-    species_source: RequirementSource = Field("default", description="Where the requirement was stated: the module's manifest, modules.yaml, or the default (human on GRCh38)")
+    species: str = Field("homo_sapiens", description="The species the module is for: a vocabulary id (GET /api/species), the stated text when it names no known species, or empty when unknown (the module then runs on no sample)")
+    assembly: str = Field("GRCh38", description="The reference assembly the module's positions are on. A module runs only on a sample of its species analysed on this assembly (a human sample is analysed on GRCh38)")
+    species_source: RequirementSource = Field("default", description="Where the species was stated. From the module's manifest, in the format's words: stated, pre_0_14_default (human, compiled before format 0.14), genome_build (read off its build) or unknown. Else manifest (raw keys), config (modules.yaml) or default (human on GRCh38)")
 
 
 class _Ledger(BaseModel):

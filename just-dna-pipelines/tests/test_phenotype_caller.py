@@ -10,15 +10,19 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
 import polars as pl
 import pytest
+from just_dna_compiler.compiler import ARTIFACT_PARQUETS, compile_module
 
 from phenotype_fixtures import FIXTURES_DIR, compile_fixture, probe_local
 
 from just_dna_pipelines.annotation import report_logic
+from just_dna_pipelines.annotation.hf_modules import ModuleInfo, ModuleTable, get_module_table_url
+from just_dna_pipelines.annotation import phenotype_caller
 from just_dna_pipelines.annotation.phenotype_caller import (
     PHENOTYPE_CALL_SCHEMA,
     Candidate,
@@ -1532,6 +1536,479 @@ class TestEitherAsTwoLines:
         assert either_letters(gene.haplotype_alleles[single["haplotype_name"]][key]) == {single["allele"], other}
         assert {single["allele"], other, single["ref"]} <= gene.site_meta[key]["alleles"]
         assert not any(len(a) == 1 and a not in "ACGT" for a in gene.site_meta[key]["alleles"])   # no code among letters
+
+
+@pytest.fixture(scope="module")
+def c19_open_dir(tmp_path_factory) -> Path:
+    """The synthetic CYP2C19 open-position panel, compiled once with the installed compiler."""
+    return compile_fixture(TestOpenPositionsTable.NAME, tmp_path_factory.mktemp("c19_open"))
+
+
+@pytest.fixture(scope="module")
+def c19_open_info(c19_open_dir: Path) -> ModuleInfo:
+    return probe_local(c19_open_dir, TestOpenPositionsTable.NAME)
+
+
+class TestOpenPositionsTable:
+    """Format 0.14 states "either letter" in a table of its own, `haplotype_open_positions` (RM669, RM694).
+
+    The fixture is a synthetic CYP2C19 panel compiled at test time: *2 is `rs4244285 A`, its line at rs3758581 is
+    dropped from `haplotypes.csv`, and the open table says *2 may carry A or G there. *1 carries G, *38 the
+    reference A. A reader that skips the table takes *2 as A at rs3758581, so a carrier who is G/G fits no pair.
+    """
+
+    NAME = "cyp2c19_open_position"
+    # What a file shows at rs3758581 and rs4244285, and the one pair that explains it.
+    CARRIERS = [
+        ({C19_3758581: ["G", "G"], C19_4244285: ["A", "G"]}, ("*1", "*2")),
+        ({C19_3758581: ["G", "G"], C19_4244285: ["A", "A"]}, ("*2", "*2")),
+    ]
+
+    def _gene(self, c19_open_info: ModuleInfo) -> GeneDefinition:
+        return load_phenotype_definition(self.NAME, c19_open_info).genes["CYP2C19"]
+
+    def _two_line_module(self, tmp_path: Path, lines: str = "AG") -> Path:
+        """The same panel the way a 0.13 module states it: one `haplotypes.csv` line per letter, no open table."""
+        spec = tmp_path / "spec"
+        shutil.copytree(FIXTURES_DIR / self.NAME, spec)
+        (spec / "haplotype_open_positions.csv").unlink()
+        with (spec / "haplotypes.csv").open("a", encoding="utf-8") as table:
+            for letter in lines:
+                table.write(f"*2,rs3758581,10,94842866,A,{letter},CYP2C19\n")
+        result = compile_module(spec, tmp_path / "out", resolve_with_ensembl=True, ensembl_cache=None)
+        assert result.success, result.errors
+        return tmp_path / "out"
+
+    def _with_haplotype_lines(self, c19_open_dir: Path, tmp_path: Path, letters: str) -> ModuleInfo:
+        """The compiled module with *2's rs3758581 lines put back beside the open table, one per letter.
+
+        Written to the parquet: the 0.14 compiler refuses a spec stating one position both ways.
+        """
+        copy = tmp_path / "both"
+        shutil.copytree(c19_open_dir, copy)
+        table = pl.read_parquet(copy / "haplotypes.parquet")
+        line = table.filter(pl.col("haplotype_name") == "*1").row(0, named=True)
+        added = [{**line, "haplotype_name": "*2", "allele": letter} for letter in letters]
+        pl.concat([table, pl.DataFrame(added, schema=table.schema)]).write_parquet(copy / "haplotypes.parquet")
+        return probe_local(copy, self.NAME)
+
+    def test_the_module_drops_the_lines_and_discovery_finds_the_table(self, c19_open_dir: Path, c19_open_info: ModuleInfo) -> None:
+        haplotypes = pl.read_parquet(c19_open_dir / "haplotypes.parquet")
+        assert haplotypes.filter(pl.col("haplotype_name") == "*2")["rsid"].to_list() == ["rs4244285"]
+        opened = pl.read_parquet(c19_open_dir / "haplotype_open_positions.parquet")
+        assert opened.select("haplotype_name", "rsid", "allowed").rows() == [("*2", "rs3758581", "A,G")]
+        table = ModuleTable.HAPLOTYPE_OPEN_POSITIONS
+        assert f"{table.value}.parquet" in ARTIFACT_PARQUETS
+        assert c19_open_info.haplotype_open_positions_url == str(c19_open_dir / f"{table.value}.parquet")
+        assert get_module_table_url(self.NAME, table, module_info=c19_open_info) == c19_open_info.haplotype_open_positions_url
+        assert c19_open_info.lead_table == "diplotypes"                      # the open table never leads beside the others
+
+    def test_an_open_position_is_the_either_allele(self, c19_open_info: ModuleInfo) -> None:
+        gene = self._gene(c19_open_info)
+        assert gene.haplotype_alleles["*2"] == {C19_4244285: "A", C19_3758581: "[AG]"}
+        assert gene.site_meta[C19_3758581]["alleles"] == {"A", "G"}            # letters, never the spelling itself
+
+    @pytest.mark.parametrize(("observed", "pair"), CARRIERS)
+    def test_a_star2_carrier_who_is_g_at_the_open_position_is_named(self, c19_open_info: ModuleInfo, observed, pair) -> None:
+        gene = self._gene(c19_open_info)
+        call = call_gene(self.NAME, gene, _evidence(gene, observed))
+        assert call.status == "called"
+        assert (_pairs(call), call.phenotype) == ({pair}, "/".join(pair))
+
+    @pytest.mark.parametrize(("observed", "pair"), CARRIERS)
+    def test_a_reader_that_ignores_the_table_finds_no_pair(self, c19_open_info: ModuleInfo, observed, pair) -> None:
+        """The fault being fenced: without the table *2 is the reference A at rs3758581, and G/G rules it out."""
+        gene = self._gene(c19_open_info.model_copy(update={"haplotype_open_positions_url": None}))
+        assert C19_3758581 not in gene.haplotype_alleles["*2"]
+        call = call_gene(self.NAME, gene, _evidence(gene, observed))
+        assert (call.status, call.candidates) == ("no_match", [])
+
+    def test_the_table_and_two_lines_are_one_definition(self, c19_open_info: ModuleInfo, tmp_path: Path) -> None:
+        """A 0.13-style module (two lines, no table) reads as before, and exactly as the table does."""
+        old_info = probe_local(self._two_line_module(tmp_path), self.NAME)
+        old, new = self._gene(old_info), self._gene(c19_open_info)
+        assert old.haplotype_alleles == new.haplotype_alleles
+        assert old_info.haplotype_open_positions_url is None
+        assert {k: m["alleles"] for k, m in old.site_meta.items()} == {k: m["alleles"] for k, m in new.site_meta.items()}
+        for observed, pair in self.CARRIERS:
+            assert _pairs(call_gene(self.NAME, old, _evidence(old, observed))) == {pair}
+
+    def test_a_module_without_the_table_and_without_the_lines_is_read_as_before(self, tmp_path: Path) -> None:
+        """No table and one plain line: *2 keeps the letter it states, as on every module before 0.14."""
+        gene = self._gene(probe_local(self._two_line_module(tmp_path, lines="G"), self.NAME))
+        assert gene.haplotype_alleles["*2"][C19_3758581] == "G"
+        assert _pairs(call_gene(self.NAME, gene, _evidence(gene, self.CARRIERS[0][0]))) == {("*1", "*2")}
+        a_at_the_position = {C19_3758581: ["A", "A"], C19_4244285: ["A", "G"]}
+        assert call_gene(self.NAME, gene, _evidence(gene, a_at_the_position)).status == "no_match"
+
+    def test_both_forms_with_the_same_letters_read_as_one(self, c19_open_dir: Path, c19_open_info: ModuleInfo, tmp_path: Path) -> None:
+        both = self._gene(self._with_haplotype_lines(c19_open_dir, tmp_path, "AG"))
+        assert both.haplotype_alleles == self._gene(c19_open_info).haplotype_alleles
+        for observed, pair in self.CARRIERS:
+            assert _pairs(call_gene(self.NAME, both, _evidence(both, observed))) == {pair}
+
+    @pytest.mark.parametrize(("letters", "stated"), [("GT", "G or T"), ("G", "G"), ("A", "A")])
+    def test_both_forms_with_different_letters_refuse_the_module(
+        self, c19_open_dir: Path, tmp_path: Path, letters: str, stated: str
+    ) -> None:
+        """Two choices that differ, or one required letter beside a choice: no order says which to follow."""
+        clashing = self._with_haplotype_lines(c19_open_dir, tmp_path, letters)
+        with pytest.raises(phenotype_caller.OpenPositionConflict) as refused:
+            load_phenotype_definition(self.NAME, clashing)
+        reason = str(refused.value)
+        assert "CYP2C19 *2 at rs3758581" in reason and f"is {stated} in the haplotypes table" in reason
+        assert "A or G in haplotype_open_positions" in reason
+        vcf = _vcf([("10", 94842866, "A", "G", "1/1"), ("10", 94781859, "G", "A", "0/1")])
+        with pytest.raises(phenotype_caller.OpenPositionConflict):                      # the engine records it as the module's failure
+            call_phenotype_module(vcf, self.NAME, clashing, _wgs(vcf), tmp_path / "calls.parquet")
+
+    def test_the_module_is_called_from_a_callset(self, c19_open_info: ModuleInfo, tmp_path: Path) -> None:
+        """Through `call_phenotype_module`, the path a sample's run takes: G/G at rs3758581, one copy of rs4244285 A."""
+        vcf = _vcf([("10", 94842866, "A", "G", "1/1"), ("10", 94781859, "G", "A", "0/1")])
+        path, called = call_phenotype_module(vcf, self.NAME, c19_open_info, _wgs(vcf), tmp_path / "calls.parquet")
+        row = pl.read_parquet(path).row(0, named=True)
+        assert called == 1 and (row["status"], row["phenotype"]) == ("called", "*1/*2")
+        ignoring = c19_open_info.model_copy(update={"haplotype_open_positions_url": None})
+        path, called = call_phenotype_module(vcf, self.NAME, ignoring, _wgs(vcf), tmp_path / "ignored.parquet")
+        assert called == 0 and pl.read_parquet(path).row(0, named=True)["status"] == "no_match"
+
+    def test_the_open_position_counts_among_a_letters_carriers(self, c19_open_info: ModuleInfo) -> None:
+        observed = self.CARRIERS[0][0]
+        gene = self._gene(c19_open_info)
+        seen = phenotype_caller._markers_seen(gene, {f"{e.chrom}:{e.start}": e for e in _evidence(gene, observed)})
+        assert seen == ["rs4244285 A on 1 copy, which marks *2", "rs3758581 G on 2 copies, carried by *1 and *2"]
+        blind = self._gene(c19_open_info.model_copy(update={"haplotype_open_positions_url": None}))
+        seen = phenotype_caller._markers_seen(blind, {f"{e.chrom}:{e.start}": e for e in _evidence(blind, observed)})
+        assert seen[1] == "rs3758581 G on 2 copies, which marks *1"      # the claim issue 49 removed
+
+    def test_the_positions_table_shows_either_and_never_marks_the_version_by_it(self, c19_open_info: ModuleInfo) -> None:
+        rules = report_logic.phenotype_rules(self.NAME, c19_open_info)["CYP2C19"]
+        star2 = next(a for a in rules["alleles"] if a["name"] == "*2")
+        at_open = next(d for d in star2["defined_by"] if d["rsid"] == "rs3758581")
+        assert (at_open["allele"], at_open["either"]) == ("A or G", True)
+        gene = self._gene(c19_open_info)
+        sites = [{"chrom": k.split(":")[0], "start": int(k.split(":")[1]), "ref": m["ref"], "rsid": m["rsid"]}
+                 for k, m in gene.site_meta.items()]
+        members = report_logic.phenotype_members([{"gene": "CYP2C19", "rules": rules, "sites": sites}])
+        marks = {m["rsid"]: m["marks"] for m in members}
+        assert marks == {"rs3758581": ["*1 (G)"], "rs4244285": ["*2 (A)"]}
+        assert {m["rsid"]: m["either"] for m in members} == {"rs3758581": ["*2 (A or G)"], "rs4244285": []}
+
+    @pytest.mark.parametrize("form", ["table", "two_lines"])
+    def test_the_marks_column_says_either_letter_and_never_reference_in_every_version(
+        self, c19_open_info: ModuleInfo, tmp_path: Path, form: str
+    ) -> None:
+        """A panel where only *2 has anything at rs3758581, and that is "A or G": the page said of such a
+        position "reference in every version" (a real drug_response page, 2026-12-25). Both forms."""
+        info = c19_open_info if form == "table" else probe_local(self._two_line_module(tmp_path), self.NAME)
+        rules = report_logic.phenotype_rules(self.NAME, info)["CYP2C19"]
+        rules["alleles"] = [a for a in rules["alleles"] if a["name"] == "*2"]        # no other version at rs3758581
+        gene = self._gene(info)
+        sites = [{"chrom": k.split(":")[0], "start": int(k.split(":")[1]), "ref": m["ref"], "rsid": m["rsid"]}
+                 for k, m in gene.site_meta.items()]
+        members = report_logic.phenotype_members([{"gene": "CYP2C19", "rules": rules, "sites": sites}])
+        at_open = next(m for m in members if m["rsid"] == "rs3758581")
+        assert (at_open["marks"], at_open["either"]) == ([], ["*2 (A or G)"])
+        # The template's own cell, taken from the file so the test cannot drift from the page.
+        template = (Path(report_logic.__file__).parent / "templates" / "phenotype_section.html.j2").read_text(encoding="utf-8")
+        cell = template[template.index('{% if site.marks %}{{ site.marks|join(", ") }}'):]
+        cell = cell[:cell.index("</td>")]
+        env = report_logic.report_environment()
+        shown = {m["rsid"]: env.from_string(cell).render(site=m) for m in members}
+        assert shown == {"rs3758581": "either letter in *2 (A or G)", "rs4244285": "*2 (A)"}
+        both = env.from_string(cell).render(site={"marks": ["*1 (G)"], "either": ["*2 (A or G)"]})
+        assert both == "*1 (G); either letter in *2 (A or G)"
+        assert env.from_string(cell).render(site={"marks": [], "either": []}) == "reference in every version"
+
+
+class TestOpenPositionRows:
+    """`_apply_open_positions` on rows the compiled fixture does not hold: where a row lands, and when it is left out."""
+
+    KEY = "10:100"
+
+    def _definition(self) -> tuple[dict[str, dict[str, str]], dict[str, dict]]:
+        haplotypes = {"*1": {}, "*2": {self.KEY: "T"}, "*3": {}}
+        site_meta = {self.KEY: {"rsid": "rs1", "ref": "C", "requires_callable": True, "alleles": {"C", "T"}}}
+        return haplotypes, site_meta
+
+    def _row(self, **cells) -> dict:
+        return {"haplotype_name": "*3", "gene": "G", "rsid": None, "chrom": None, "start": None, "ref": None,
+                "allowed": "C,T"} | cells
+
+    def test_a_row_with_only_an_rsid_lands_on_the_gene_s_position_of_that_rsid(self) -> None:
+        haplotypes, site_meta = self._definition()
+        phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, site_meta)
+        assert haplotypes["*3"] == {self.KEY: "[CT]"} and list(site_meta) == [self.KEY]
+
+    def test_the_name_is_matched_as_the_compiler_keys_it(self) -> None:
+        haplotypes, site_meta = self._definition()
+        haplotypes["E 3"] = haplotypes.pop("*3")
+        phenotype_caller._apply_open_positions("m", "G", [self._row(haplotype_name="e3", rsid="rs1")], haplotypes, site_meta)
+        assert haplotypes["E 3"] == {self.KEY: "[CT]"}
+
+    @pytest.mark.parametrize("row", [
+        {"haplotype_name": "*9", "rsid": "rs1"},                              # a version nothing defines
+        {"chrom": "10", "start": 300, "ref": "A", "allowed": "A,G"},          # a position no haplotypes line names
+    ])
+    def test_a_row_about_no_position_of_the_gene_leaves_the_definition_as_it_was(self, row: dict) -> None:
+        haplotypes, site_meta = self._definition()
+        before = ({n: dict(s) for n, s in haplotypes.items()}, {k: dict(m) for k, m in site_meta.items()})
+        assert phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta) == []
+        assert (haplotypes, site_meta) == before
+
+    @pytest.mark.parametrize(("row", "said"), [
+        ({"rsid": "rs404"}, "at rs404, which the module gives no place for"),     # it may be rs1 under another id
+        ({"chrom": "10", "start": 100, "ref": "G"}, "two reference letters (C and G)"),
+    ])
+    def test_a_row_that_may_be_about_a_position_the_gene_reads_is_returned_not_only_logged(self, row: dict, said: str) -> None:
+        haplotypes, site_meta = self._definition()
+        before = {n: dict(s) for n, s in haplotypes.items()}
+        unread = phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta)
+        assert len(unread) == 1 and unread[0].startswith("*3 may carry any of C,T") and said in unread[0]
+        assert haplotypes == before
+
+    @pytest.mark.parametrize("row", [{"rsid": "rs1"}, {"chrom": "10", "start": 100, "ref": "C"}],
+                             ids=["by-rsid", "by-coordinate"])
+    def test_a_row_at_a_position_the_gene_reads_as_another_event_withholds_the_gene(self, row: dict) -> None:
+        """The gene's line at the position is a deletion (`CA>C`), so *3's open letters cannot be written into that
+        site. Skipped with a log line, *3 read as "no deletion, reference" there: the missed carrier (the second
+        reader, 2026-12-25)."""
+        haplotypes, site_meta = self._definition()
+        site_meta[self.KEY]["ref"] = "CA"
+        haplotypes["*2"][self.KEY] = "C"
+        unread = phenotype_caller._apply_open_positions("m", "G", [self._row(**row)], haplotypes, site_meta)
+        assert len(unread) == 1 and "*3 may carry any of C,T at rs1" in unread[0] and "another change" in unread[0]
+        assert haplotypes["*3"] == {}
+        gene = GeneDefinition(gene="G", haplotype_alleles=haplotypes, site_meta=site_meta, structural_alleles=set(),
+                              diplotypes=[{"haplotype_a": "*1", "haplotype_b": "*3", "phenotype": "x"}],
+                              definition_unread=unread)
+        call = call_gene("m", gene, _evidence(gene, {self.KEY: "restored"}))
+        assert (call.status, call.candidates, call.definition_unread) == ("not_assessable", [], unread)
+
+    def test_an_rsid_two_positions_of_the_gene_carry_is_not_placed_on_the_last_of_them(self) -> None:
+        """One key per rsID, the last winning, lost a site: a one-letter position and an indel under one rsID."""
+        haplotypes, site_meta = self._definition()
+        site_meta["10:99"] = {"rsid": "rs1", "ref": "GC", "requires_callable": None, "alleles": {"GC", "G"}}
+        for order in (site_meta, dict(reversed(list(site_meta.items())))):
+            unread = phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, order)
+            assert len(unread) == 1 and "2 positions G is read at carry that name (10:100, 10:99)" in unread[0]
+            assert haplotypes["*3"] == {}
+        # With its coordinate the same row is placed, whatever else carries the rsID.
+        placed = self._row(rsid="rs1", chrom="10", start=100, ref="C")
+        assert phenotype_caller._apply_open_positions("m", "G", [placed], haplotypes, site_meta) == []
+        assert haplotypes["*3"] == {self.KEY: "[CT]"}
+
+    def test_a_structural_allele_on_the_anchor_is_kept(self) -> None:
+        haplotypes, site_meta = self._definition()
+        haplotypes["*3"][self.KEY] = "<DEL:500>"
+        phenotype_caller._apply_open_positions("m", "G", [self._row(rsid="rs1")], haplotypes, site_meta)
+        assert haplotypes["*3"][self.KEY] == "<DEL:500>"
+
+    def test_two_rows_opening_one_position_differently_are_refused(self) -> None:
+        haplotypes, site_meta = self._definition()
+        rows = [self._row(rsid="rs1"), self._row(chrom="10", start=100, allowed="C,G")]
+        with pytest.raises(phenotype_caller.OpenPositionConflict, match="C or T in another row of haplotype_open_positions and C or G in haplotype_open_positions"):
+            phenotype_caller._apply_open_positions("m", "G", rows, haplotypes, site_meta)
+
+
+class TestAHaplotypeLineWithoutAReferenceLetter:
+    """Issue 61: a `haplotypes` line may leave `ref` empty (the compiler warns `haplotype_site_without_ref`), and
+    `len(None)` failed the whole module. A haplotype not listed at a position carries the reference letter, so a
+    position whose reference no line states cannot be read: the letter comes from another line of the same
+    position, else the gene is withheld with the reason. Never a guess, never a crash.
+
+    The two modules are the compiler's own 0.14 reference examples, vendored as specs and compiled at test time.
+    """
+
+    @pytest.fixture(scope="class", params=["cpic_gene_pairs", "cyp2c9_warfarin_grch37"])
+    @classmethod
+    def example(cls, request, tmp_path_factory) -> tuple[str, Path]:
+        return request.param, compile_fixture(request.param, tmp_path_factory.mktemp(request.param))
+
+    def test_the_compilers_examples_load_and_each_gene_is_called_or_withheld_by_its_own_lines(
+        self, example: tuple[str, Path], tmp_path: Path
+    ) -> None:
+        name, module_dir = example
+        table = pl.read_parquet(module_dir / "haplotypes.parquet").with_columns(
+            (pl.col("chrom") + ":" + pl.col("start").cast(pl.String)).alias("site"))
+        assert table["ref"].null_count() > 0                                  # the example still has such lines
+        # Ground truth from the compiled table: a gene is withheld exactly when one of its positions has no line
+        # stating the reference letter.
+        per_site = table.group_by("gene", "site").agg(pl.col("ref").drop_nulls().len().alias("stated"),
+                                                      pl.col("rsid").first())
+        unstated = {gene: sorted(rows.filter(pl.col("stated") == 0)["site"].to_list())
+                    for (gene,), rows in per_site.group_by("gene")}
+        info = probe_local(module_dir, name)
+        definition = load_phenotype_definition(name, info)
+        assert set(definition.genes) == set(unstated)
+        for gene, sites in unstated.items():
+            loaded = definition.genes[gene]
+            assert len(loaded.definition_unread) == len(sites)
+            assert all("does not state the reference letter" in why for why in loaded.definition_unread)
+            assert not set(sites) & set(loaded.site_meta)                     # no guessed letter anywhere
+            assert all(meta["ref"] for meta in loaded.site_meta.values())
+            assert set(loaded.haplotype_alleles) == set(table.filter(pl.col("gene") == gene)["haplotype_name"])
+        # Through the path a sample's run takes, on a callset with nothing at these genes.
+        vcf = _vcf([("1", 1000, "A", "G", "0/1")])
+        path, called = call_phenotype_module(vcf, name, info, _wgs(vcf), tmp_path / "calls.parquet")
+        calls = {row["gene"]: row for row in pl.read_parquet(path).iter_rows(named=True)}
+        withheld = {gene for gene, sites in unstated.items() if sites}
+        assert withheld, "the example no longer has a position without a reference letter"
+        for gene in withheld:
+            row = calls[gene]
+            assert (row["status"], row["phenotype"], row["candidates"], row["drug_rows"]) == ("not_assessable", None, [], [])
+            assert row["definition_unread"] == definition.genes[gene].definition_unread
+        assert all(not calls[gene]["definition_unread"] for gene in set(calls) - withheld)
+        assert called == sum(row["status"] == "called" for row in calls.values())
+        EXPECTED_WITHHELD = {"cpic_gene_pairs": {"NUDT15", "TPMT"}, "cyp2c9_warfarin_grch37": {"CYP2C9"}}
+        assert withheld == EXPECTED_WITHHELD[name]                            # as the examples stand at 0.14.1
+
+    def _blanked(self, c19_open_dir: Path, into: Path, where: pl.Expr) -> ModuleInfo:
+        shutil.copytree(c19_open_dir, into)
+        table = pl.read_parquet(into / "haplotypes.parquet")
+        blank = table.with_columns(pl.when(where).then(None).otherwise(pl.col("ref")).alias("ref"))
+        assert blank["ref"].null_count() > 0
+        blank.write_parquet(into / "haplotypes.parquet")
+        return probe_local(into, "cyp2c19_open_position")
+
+    def test_a_reference_letter_another_line_of_the_position_states_is_used_and_the_gene_called_as_before(
+        self, c19_open_dir: Path, c19_open_info: ModuleInfo, tmp_path: Path
+    ) -> None:
+        """*1's line at rs3758581 loses its `ref`; *38's line at the same position still states A."""
+        info = self._blanked(c19_open_dir, tmp_path / "one", (pl.col("haplotype_name") == "*1"))
+        whole = load_phenotype_definition("cyp2c19_open_position", c19_open_info).genes["CYP2C19"]
+        gene = load_phenotype_definition("cyp2c19_open_position", info).genes["CYP2C19"]
+        assert gene.definition_unread == []
+        assert (gene.haplotype_alleles, gene.site_meta) == (whole.haplotype_alleles, whole.site_meta)
+        for observed, pair in TestOpenPositionsTable.CARRIERS:
+            call = call_gene("m", gene, _evidence(gene, observed))
+            assert (call.status, _pairs(call)) == ("called", {pair})
+
+    def test_a_position_no_line_states_the_reference_of_withholds_the_gene(
+        self, c19_open_dir: Path, tmp_path: Path
+    ) -> None:
+        """rs4244285 has one line, *2's, and it loses its `ref`: whether *1 is G there was never said."""
+        info = self._blanked(c19_open_dir, tmp_path / "none", (pl.col("rsid") == "rs4244285"))
+        gene = load_phenotype_definition("cyp2c19_open_position", info).genes["CYP2C19"]
+        assert len(gene.definition_unread) == 1
+        assert "reference letter at rs4244285, where it describes *2" in gene.definition_unread[0]
+        assert C19_4244285 not in gene.site_meta and set(gene.haplotype_alleles) == {"*1", "*2", "*38"}
+        call = call_gene("m", gene, _evidence(gene, {C19_3758581: ["G", "G"]}))
+        assert (call.status, call.candidates, call.definition_unread) == ("not_assessable", [], gene.definition_unread)
+
+
+class TestAnOpenRowThatCannotBePlaced:
+    """An open row the compiler could not place (no coordinates) under an rsID no position of the gene carries.
+
+    The 0.14.0 compiler writes such a row when `resolution.csv` does not place its rsID
+    (`positional_rows_unjoinable`). It may be a position the gene reads under another rsID, where *2 would then
+    read as the reference letter and a carrier be ruled out: the gene is withheld, with the reason.
+    """
+
+    NAME = "cyp2c19_open_position"
+
+    def _module(self, tmp_path: Path, rsid: str) -> ModuleInfo:
+        spec = tmp_path / "spec"
+        shutil.copytree(FIXTURES_DIR / self.NAME, spec)
+        (spec / "haplotype_open_positions.csv").write_text(
+            f'haplotype_name,gene,rsid,allowed\n*2,CYP2C19,{rsid},"A,G"\n', encoding="utf-8")
+        result = compile_module(spec, tmp_path / "out", resolve_with_ensembl=True, ensembl_cache=None)
+        assert result.success, result.errors
+        opened = pl.read_parquet(tmp_path / "out" / "haplotype_open_positions.parquet")
+        assert opened.select("rsid", "chrom", "start").rows() == [(rsid, None, None)]     # as the compiler left it
+        return probe_local(tmp_path / "out", self.NAME)
+
+    def test_the_gene_is_withheld_with_the_reason(self, tmp_path: Path) -> None:
+        info = self._module(tmp_path, "rs58973490")          # no position of the panel carries this rsID
+        gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
+        assert len(gene.definition_unread) == 1 and "rs58973490" in gene.definition_unread[0]
+        vcf = _vcf([("10", 94842866, "A", "G", "1/1"), ("10", 94781859, "G", "A", "0/1")])
+        path, called = call_phenotype_module(vcf, self.NAME, info, _wgs(vcf), tmp_path / "calls.parquet")
+        row = pl.read_parquet(path).row(0, named=True)
+        assert called == 0 and (row["status"], row["phenotype"], row["candidates"], row["drug_rows"]) == (
+            "not_assessable", None, [], [])
+        assert row["definition_unread"] == gene.definition_unread
+        assert row["markers_seen"] == ["rs4244285 A on 1 copy, which marks *2", "rs3758581 G on 2 copies, which marks *1"]
+
+    def test_the_same_row_under_the_position_s_own_rsid_is_placed_by_it(self, tmp_path: Path) -> None:
+        info = self._module(tmp_path, "rs3758581")
+        gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
+        assert gene.definition_unread == [] and gene.haplotype_alleles["*2"][C19_3758581] == "[AG]"
+        call = call_gene(self.NAME, gene, _evidence(gene, {C19_3758581: ["G", "G"], C19_4244285: ["A", "G"]}))
+        assert (call.status, _pairs(call), call.definition_unread) == ("called", {("*1", "*2")}, [])
+
+
+class TestAnOpenPositionNoLineNames:
+    """An open position no `haplotypes` line names tells no haplotype apart, so it constrains nothing.
+
+    Made a site of the gene, every other version had to show the reference letter there, and a *1/*2 carrier
+    with another letter at it fitted no pair (the independent review, 2026-12-25).
+    """
+
+    NAME = "cyp2c19_open_position"
+
+    def test_a_carrier_with_another_letter_there_keeps_their_pair(self, tmp_path: Path) -> None:
+        spec = tmp_path / "spec"
+        shutil.copytree(FIXTURES_DIR / self.NAME, spec)
+        # *2 is open at rs12248560 (C or T), a position neither *1, *2 nor *38 has a line for.
+        (spec / "haplotype_open_positions.csv").write_text(
+            'haplotype_name,gene,rsid,chrom,start,ref,allowed\n*2,CYP2C19,rs12248560,10,94761900,C,"C,T"\n',
+            encoding="utf-8")
+        result = compile_module(spec, tmp_path / "out", resolve_with_ensembl=True, ensembl_cache=None)
+        assert result.success, result.errors
+        info = probe_local(tmp_path / "out", self.NAME)
+        assert info.haplotype_open_positions_url is not None
+        gene = load_phenotype_definition(self.NAME, info).genes["CYP2C19"]
+        assert C19_12248560 not in gene.site_meta and gene.haplotype_alleles["*2"] == {C19_4244285: "A"}
+        # One copy of *1's G at rs3758581, one of *2's A at rs4244285, and T on both copies at the open position.
+        vcf = _vcf([("10", 94842866, "A", "G", "0/1"), ("10", 94781859, "G", "A", "0/1"),
+                    ("10", 94761900, "C", "T", "1/1")])
+        path, called = call_phenotype_module(vcf, self.NAME, info, _wgs(vcf), tmp_path / "calls.parquet")
+        row = pl.read_parquet(path).row(0, named=True)
+        assert called == 1 and (row["status"], row["phenotype"]) == ("called", "*1/*2")
+
+
+class TestAnOpenRowNamingNoGene:
+    """A row of the open table may leave its gene out; two genes can both have a `*2`."""
+
+    ROW = {"haplotype_name": "*2", "gene": None, "rsid": "rs1", "chrom": "10", "start": 100, "ref": "C", "allowed": "C,T"}
+
+    def test_it_goes_to_the_one_gene_with_a_haplotype_of_that_name(self) -> None:
+        by_gene = phenotype_caller._open_rows_by_gene(
+            "m", [self.ROW], {"CYP2C19": ["*1", "* 2"], "CYP2C9": ["*1", "*3"]})
+        assert by_gene == {"CYP2C19": [self.ROW], "CYP2C9": []}
+
+    def test_it_is_left_out_where_several_genes_have_that_name(self) -> None:
+        stated = {**self.ROW, "gene": "cyp2c9", "haplotype_name": "*3"}
+        by_gene = phenotype_caller._open_rows_by_gene(
+            "m", [self.ROW, stated], {"CYP2C19": ["*1", "*2"], "CYP2C9": ["*2", "*3"]})
+        assert by_gene == {"CYP2C19": [], "CYP2C9": [stated]}      # a row stating its gene is not touched
+
+    def test_a_name_no_gene_has_and_a_gene_nothing_defines_are_left_out(self) -> None:
+        rows = [{**self.ROW, "haplotype_name": "*9"}, {**self.ROW, "gene": "NAT2"}]
+        assert phenotype_caller._open_rows_by_gene("m", rows, {"CYP2C19": ["*2"]}) == {"CYP2C19": []}
+
+    @pytest.mark.parametrize(("second_gene", "star2_at_open"), [(False, "[AG]"), (True, None)])
+    def test_through_the_loader_on_a_compiled_module(
+        self, c19_open_dir: Path, tmp_path: Path, second_gene: bool, star2_at_open: str | None
+    ) -> None:
+        """The compiled CYP2C19 panel with its open row's gene blanked, alone and beside a CYP2C9 with its own *2."""
+        copy = tmp_path / "geneless"
+        shutil.copytree(c19_open_dir, copy)
+        opened = pl.read_parquet(copy / "haplotype_open_positions.parquet")
+        opened.with_columns(pl.lit(None, dtype=pl.String).alias("gene")).write_parquet(
+            copy / "haplotype_open_positions.parquet")
+        if second_gene:
+            table = pl.read_parquet(copy / "haplotypes.parquet")
+            pl.concat([table, table.with_columns(pl.lit("CYP2C9").alias("gene"))]).write_parquet(
+                copy / "haplotypes.parquet")
+            pairs = pl.read_parquet(copy / "diplotypes.parquet")
+            pl.concat([pairs, pairs.with_columns(pl.lit("CYP2C9").alias("gene"))]).write_parquet(
+                copy / "diplotypes.parquet")
+        genes = load_phenotype_definition("cyp2c19_open_position", probe_local(copy, "cyp2c19_open_position")).genes
+        assert set(genes) == ({"CYP2C19", "CYP2C9"} if second_gene else {"CYP2C19"})
+        for gene in genes.values():
+            assert gene.haplotype_alleles["*2"].get(C19_3758581) == star2_at_open
 
 
 class TestASetAsideReadingIsShownNotUsed:
