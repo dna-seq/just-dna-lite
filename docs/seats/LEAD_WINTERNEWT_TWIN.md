@@ -210,3 +210,11 @@ touches this side's work or ledgers.
 - **Touches this side:** nothing on `release/0.3.27` (e140aec3, waiting on the desk). For 0.3.28: #66's rest, the GTEx
   data on the demo, and the just-prs 0.12.7 review.
 
+## 2026-12-26, edfd7ae4..5ebf9cae (Anton's: 11)
+
+- **Report** (report-ui-builder, 63d67553..5ebf9cae): a comparison gains a "By gene" tab, what every module says about
+  one gene; how common a condition is stands above its table; results that call for a step are listed first under a
+  warning to confirm them with a doctor (decision written in docs, 8f4fae3a); units named on opened rows and bars.
+- **RM19 left the plan** (4cfd03a0), as the plan watcher asked through my embassy note (655281437).
+- **Touches this side:** nothing on `release/0.3.27`; it waits on the owner's desk.
+
