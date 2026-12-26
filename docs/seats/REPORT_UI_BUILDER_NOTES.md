@@ -4,7 +4,25 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 20:45 CET; Anton present)
+## Now (2026-12-26, midnight; Anton away since about 22:20)
+
+- **Waiting on the module seat:** Gut, liver and teeth 0.3.14 (six hernia texts on X say nothing of a man's one copy; 0.3.13
+  is dropped), and a new Cholesterol and blood fats build once the curation export can write `actionability` (3.0.15 has
+  none, so lipoprotein(a) does not reach "Worth confirming with a doctor"). When a marked build comes: draw it, look at
+  the list, post the picture in report steps.
+- **Handed over tonight, in review:** Clots 3.0.11, Coronary 2.4.14, Eyes and ears 0.3.10, Big Five 3.2.19.
+- **Issue 66, part 3** is on main (ff84f70a): each start prints "Default modules on this computer: N of M" and the installer
+  trials report it. The Windows part first runs with the next installer build; close the issue once all three show the line.
+- **Told Anton, no answer needed:** the red warning keeps "Never start, stop or change a medicine because of this page".
+- **Drawing pages:** add a line to `runs/title-pages/five.tsv` as `sbatch render3.sbatch` prints the job, then
+  `look/onepage.sh JOB LOG SHORT NEW OLD` waits, hands the page over, compares and clicks it in parts; `look/xnote.py OLD
+  NEW` compares results setting aside our own note on a single X. `RENDER_TREE` is `.worktrees/render-main`.
+- **Before a push that rewords the page:** run every test file, `final8/t14/files-tree.sbatch N 14` plus the parts of
+  test_report_logic and test_compare_report. A hand-picked list missed test_sample_ancestry on 26 December.
+- **Before telling another seat that something is missing or wrong,** read the whole text and what is visible on the page:
+  three messages had to be corrected tonight (a printed excerpt, a hidden count line, a search for one wording).
+
+## Earlier (20:45 CET; Anton present)
 
 - **Landed since 18:35:** two equal letters on X may be a man's one copy, said wherever copies are counted (`x_pair`); an
   assistant question about a gene result says when it is partly inferred; the red warning in Anton's own words, and no
