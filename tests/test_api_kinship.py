@@ -289,7 +289,7 @@ def test_a_stored_pair_that_cannot_be_read_is_served_as_not_computed(client: Tes
     assert [p["status"] for p in client.get(url).json()["pairs"]] == ["computed", "computed", "computed"]
 
 
-def test_a_member_not_prepared_is_skipped_and_its_pairs_stay_not_computed(client: TestClient, home: Path) -> None:
+def test_a_member_whose_file_cannot_be_read_fails_alone_and_its_pairs_stay_not_computed(client: TestClient, home: Path) -> None:
     add_sample(home, "alice", "dad", "father")
     add_sample(home, "alice", "kid", "child")
     add_sample(home, "alice", "late", None)
@@ -299,12 +299,12 @@ def test_a_member_not_prepared_is_skipped_and_its_pairs_stay_not_computed(client
     done = run(client, url)
     assert done.status == "partial"
     assert [(s.requested, s.status) for s in done.samples] == [
-        ("alice/dad", "succeeded"), ("alice/late", "skipped"), ("alice/kid", "succeeded")]
-    assert "not prepared yet" in done.samples[1].error and done.kinship.sample_ids == ["alice/dad", "alice/kid"]
+        ("alice/dad", "succeeded"), ("alice/late", "failed"), ("alice/kid", "succeeded")]
+    assert done.samples[1].error.startswith("Its file could not be read: ") and done.samples[1].run_id != done.run_id
     pairs = {(p["a"], p["b"]): p for p in client.get(url).json()["pairs"]}
     assert pairs[("alice/dad", "alice/kid")]["estimated_relation"] == "parent_child"
     assert pairs[("alice/dad", "alice/late")]["status"] == pairs[("alice/late", "alice/kid")]["status"] == "not_computed"
-    assert "not prepared" in pairs[("alice/dad", "alice/late")]["reason"]
+    assert "read" in pairs[("alice/dad", "alice/late")]["reason"]
 
 
 def test_what_the_routes_refuse(client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -312,8 +312,10 @@ def test_what_the_routes_refuse(client: TestClient, home: Path, monkeypatch: pyt
     add_sample(home, "alice", "late", None)
     cohort_id = client.post("/api/users/alice/cohorts", json={"members": ["alice/dad", "alice/late"]}).json()["cohort_id"]
     url = f"/api/users/alice/cohorts/{cohort_id}/kinship"
+    (home / "input" / "alice" / "late.vcf").unlink()
     refused = client.post(url)
-    assert refused.status_code == 400 and "two prepared members" in refused.json()["detail"]
+    assert refused.status_code == 400 and "two members on this machine" in refused.json()["detail"]
+    assert "alice/late: its file is not on this machine" in refused.json()["detail"]
     assert client.get("/api/users/alice/cohorts/c-00000000/kinship").status_code == 404
     assert client.post("/api/users/alice/cohorts/c-00000000/kinship").status_code == 404
     assert client.get("/api/users/alice/cohorts/not-an-id/kinship").status_code == 404

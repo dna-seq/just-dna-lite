@@ -149,7 +149,11 @@ Example: `data/output/users/anonymous/other_livia/user_vcf_normalized.parquet`
 - `annotate_ensembl_only_job`: Ensembl only (normalize → Ensembl DuckDB, no HF modules or report)
 
 **When normalize runs:**
-- On upload: the Web UI runs `normalize_vcf_job` in a **compute child** (see below) after each VCF upload.
+- On upload: the Reflex web UI runs `normalize_vcf_job` in a **compute child** (see below) after each VCF upload. The new
+  UI's API starts a job of kind `normalize` for every file that arrives (upload, public genome, Zenodo import), a run
+  per sample in the queue of heavy jobs, and `POST /api/users/{user}/readings` does it for files that were here before.
+- Before an analysis: scores, ancestry and relatedness started from the app read an unread file first, in a run of its
+  own that the job's sample entry links while it goes.
 - With full pipeline: `annotate_and_report_job` materializes `user_vcf_normalized` first, then downstream assets.
 
 **If normalized parquet is missing:**
@@ -178,7 +182,8 @@ whatever order the samples were given in. It depends on `user_hf_module_annotati
 its config and metadata. The page and its manifest go to `data/output/users/{user}/comparisons/`.
 
 Started from the app, the comparison's worker first brings the samples to the same module versions: each one that is
-behind is annotated again with the installed modules, a run of its own on that sample's partition. Launched from the
+behind is annotated again with the installed modules, a run of its own on that sample's partition, and one nothing was
+run on yet is annotated for the first time. Launched from the
 Dagster UI, the asset compares the annotations as they are. Either way a version that still differs is marked in the
 module's section and in the run's `versions_differ` metadata.
 
@@ -211,17 +216,20 @@ What a person starts beside an annotation is an asset with a job of its own. The
   IO manager: without the normalized genome the per-module files are still written and the combined one is left out,
   with a warning. `combined: false` leaves it out on purpose.
 - The web UI's PRS tab keeps its own results under the runless asset key `prs_results`; the two never mix.
+- **From the command line**, `pipelines ancestry run` and `pipelines kinship pairs` make the same runs and print the
+  run's address. A folder that is not one of this app's samples has no partition, so it is computed without a run.
 
 ### 5. Genome prediction models (user_variant_effect_predictions)
 
 `predict_variant_effects_job` selects `grch38_reference_fasta` and `user_variant_effect_predictions`
 (`just_dna_pipelines/predictions/`). The first is the Ensembl GRCh38 FASTA in the cache: fetched and
 indexed the first time (about 900 MB download, 3.1 GB on disk), only checked afterwards. The second reads the existing `user_vcf_normalized.parquet` through the
-IO manager and scores a sample's variants with a sequence model (today one entry, KronGenome F, ONNX
+IO manager and scores a sample's variants with a sequence model (the entries of `predictions/models.py`: KronGenome 64bp 10x6h, the default, and KronGenome F, superseded; ONNX
 on ONNX Runtime). Run config names only the prediction asset (`predictions.run_config.prediction_run_config`).
 It needs a normalized sample; the default variant set also needs a finished annotation run.
 
-**Output:**
+**Output** (named after the model's `output_stem`: `krongenome_64bp_10x6h_variant_effects` for the default,
+`krongenome_variant_effects` for KronGenome F, shown here):
 ```
 data/output/users/{user}/{sample}/krongenome_variant_effects.parquet   # one row per variant and allele
 data/output/users/{user}/{sample}/krongenome_variant_effects.json      # what the run did
@@ -274,8 +282,17 @@ state). The daemon-submission attempt and the placeholder-run-id reconciliation 
 runs still appear in the Dagster UI as before.
 
 **Still true:** runs created this way are `execute_in_process` runs, so re-executing them
-from the Dagster UI is not supported (no `remote_job_origin`). Cleaning up orphans is
-unchanged: `uv run pipelines cleanup-runs --status STARTED`.
+from the Dagster UI is not supported (no `remote_job_origin`).
+
+### Runs whose process was killed
+
+A run whose process is killed or crashes stays `STARTED` in Dagster, because nobody is left to end it. The app ends such
+runs by itself: a job's run as soon as its worker is found dead, any other one at the next start of the API, the MCP
+server or the web UI. It goes by the process ids on the run's events, so a run still at work is never ended, whoever
+started it.
+
+`uv run pipelines cleanup-runs` does the same by hand, at any time, and `--dry-run` only says what each run's process is
+doing. `--never-started` also cancels runs that were created or queued and never started, after asking.
 
 ### Keeping the event log from filling the disk
 

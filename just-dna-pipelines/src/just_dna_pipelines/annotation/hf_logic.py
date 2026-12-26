@@ -22,6 +22,7 @@ from just_dna_pipelines.runtime import resource_tracker
 from just_dna_pipelines.annotation.hf_modules import (
     MODULE_INFOS,
     ModuleTable,
+    local_module_dir,
     local_module_path,
     ModuleOutputMapping,
     AnnotationManifest,
@@ -33,6 +34,7 @@ from just_dna_pipelines.annotation.hf_modules import (
     read_module_provenance,
     check_module_files,
     require_modules_fit,
+    species_refusal,
     ModuleInfo,
 )
 from just_dna_pipelines.annotation.builds import (
@@ -41,10 +43,13 @@ from just_dna_pipelines.annotation.builds import (
     module_assembly_refusal,
     require_analysable,
 )
+from just_dna_pipelines.module_config import get_module_meta
 from just_dna_pipelines.species import capability_refusal, resolve_species, steps_off
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.resources import get_user_output_dir
+from just_dna_pipelines.annotation.run_progress import report_progress
 from just_dna_pipelines.annotation.indel_spelling import Respellings, find_respellings, with_respellings
+from just_dna_pipelines.annotation.module_icons import manifest_display
 from just_dna_pipelines.annotation.phenotype_caller import call_phenotype_module
 from just_dna_pipelines.annotation.model_caller import call_model_module, prediction_status_counts
 from just_dna_pipelines.annotation.restoration import (
@@ -702,6 +707,15 @@ def _evaluate_side_model(
     return n_predicted
 
 
+def _title(module_name: str, info: ModuleInfo) -> str:
+    """The module's own title, as the page's list of modules has it: a store module's install key is no name to read."""
+    try:
+        own = manifest_display(local_module_dir(info)).get("title")
+    except (ValueError, OSError):       # a manifest that cannot be read costs its title, never the run
+        own = None
+    return own or get_module_meta(module_name).title
+
+
 def annotate_vcf_with_all_modules(
     logger,
     vcf_path: Path,
@@ -755,7 +769,16 @@ def annotate_vcf_with_all_modules(
                 "user_vcf_normalized parquet, never the raw VCF. Normalize the sample first."
             )
         parquet_build = require_analysable(config.species, config.reference_genome, normalized_parquet_path.parent)
-        require_modules_fit(config.species, selected_names)
+        # A module of another species, or of a species its manifest does not state, never runs on this sample.
+        # Named by the caller, it refuses the run with the reason. In a run that names no modules (every
+        # installed one, `annotate` without `-m`) it is left out by itself with that reason, as a module on
+        # another build is: one installed dog module, or one manifest without a species, must not stop the rest.
+        not_for_this_species: dict[str, str] = {}
+        if config.modules is None:
+            not_for_this_species = {name: why for name in selected_names if (why := species_refusal(config.species, [name]))}
+            selected_names = [name for name in selected_names if name not in not_for_this_species]
+        else:
+            require_modules_fit(config.species, selected_names)
         logger.info(f"Using normalized parquet: {normalized_parquet_path}")
         vcf_lf = pl.scan_parquet(str(normalized_parquet_path))
         # What the quality filter dropped: emitted by the caller, so never restored (GitHub issue 39).
@@ -812,7 +835,7 @@ def annotate_vcf_with_all_modules(
         module_outputs: list[ModuleOutputMapping] = []
         total_annotated = 0
         total_restored = 0
-        skipped: dict[str, str] = {}
+        skipped: dict[str, str] = dict(not_for_this_species)
         failed: dict[str, str] = {}
         restored_by_module: dict[str, int] = {}
         withheld_by_module: dict[str, int] = {}
@@ -821,9 +844,10 @@ def annotate_vcf_with_all_modules(
         model_predictions: dict[str, dict[str, int]] = {}
         total_models_predicted = 0
 
-        for module_name in selected_names:
+        for place, module_name in enumerate(selected_names):
             logger.info(f"Processing module: {module_name}")
             info = module_infos[module_name]
+            report_progress(place, len(selected_names), "modules", _title(module_name, info))
             # A side result an earlier run left (gene pairs, a prediction model) must not outlive a run that
             # fails to write its own: `get_results` reads whatever file is there, and a failure of the side
             # result is recorded under another key than the module's, so the old predictions read as this run's.
@@ -863,6 +887,17 @@ def annotate_vcf_with_all_modules(
                     "phenotype-shaped module (has a haplotypes table) but no usable combiner — needs "
                     "diplotypes, or both allele_function and activity_phenotype; the diplotypes/activity "
                     "table may have failed to attest"
+                )
+                logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
+                continue
+
+            # A directory holding only a haplotype's open positions (format 0.14): nothing defines the
+            # haplotypes they belong to, so there is nothing to call.
+            if kind == "unsupported" and info.lead_table == "haplotype_open_positions":
+                skipped[module_name] = (
+                    "the module holds only haplotype_open_positions, the positions a named gene version leaves "
+                    "open, without the haplotypes table that defines those versions; the haplotypes table may "
+                    "have failed to attest"
                 )
                 logger.warning(f"  Skipping {module_name}: {skipped[module_name]}")
                 continue
@@ -1069,6 +1104,7 @@ def annotate_vcf_with_all_modules(
                 if restored else ""
             )
             logger.info(f"  {module_name}: {num_weights} variants annotated{suffix}")
+        report_progress(len(selected_names), len(selected_names), "modules")
     
     # Get execution metrics from resource tracker
     from datetime import datetime, timezone

@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.resources import (
     list_default_sample_alias_map,
     resolve_default_sample,
 )
+from just_dna_pipelines.annotation.run_progress import listen_to_progress
 from just_dna_pipelines.lite_mcp.catalog import RESULT_KINDS, SampleInfo, find_sample, list_samples
 from just_dna_pipelines.lite_mcp.samples import vcf_species
 from just_dna_pipelines.lite_mcp.jobs import (
@@ -35,6 +36,7 @@ from just_dna_pipelines.lite_mcp.jobs import (
     SampleRun,
     cancel_marker,
     job_dir_of,
+    progress_of,
     read_job_at,
     results_dir,
     save_job,
@@ -138,9 +140,10 @@ def run_sample(record: JobRecord, sample: SampleRun, instance: DagsterInstance) 
     sample.sample_id = request.partition_key
     sample.status = "running"
     save_job(record)
-    outcome = run_annotation(request, instance, defs, run_id=sample.run_id)
+    with listen_to_progress(progress_of(record, sample)):
+        outcome = run_annotation(request, instance, defs, run_id=sample.run_id)
     snapshot_results(job_dir_of(record), request.partition_key, Path(outcome.modules_dir), record.request.modules)
-    sample.outcome = outcome
+    sample.outcome, sample.steps = outcome, outcome.steps
     sample.run_id = outcome.run_id or sample.run_id
     sample.status = "succeeded" if outcome.success else "failed"
     sample.error = outcome.error

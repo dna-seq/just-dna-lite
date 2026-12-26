@@ -23,6 +23,7 @@ from just_dna_pipelines.ancestry import compute
 from just_dna_pipelines.ancestry.compute import Outcome
 from just_dna_pipelines.annotation import (
     ancestry_assets,
+    assets,
     kinship_assets,
     module_build_assets,
     module_prs,
@@ -35,11 +36,12 @@ from just_dna_pipelines.lite_mcp.jobs import read_job_at
 GATE_ENV = "DAGSTER_JOB_TEST_GATE"
 GATE_TIMEOUT_SECONDS = 240.0
 WORKERS = {"prs": "prs_worker", "ancestry": "ancestry_worker", "kinship": "kinship_worker",
-           "vcf_export": "vcf_export_worker", "module_build": "module_build_worker"}
+           "vcf_export": "vcf_export_worker", "module_build": "module_build_worker",
+           "normalize": "normalize_worker"}
 #: Where each kind's asset does its work: the module and the name it calls.
 WORK = {"prs": (module_prs, "just_prs_scorer"), "ancestry": (ancestry_assets, "run_models"),
         "kinship": (kinship_assets, "cohort_kinship"), "vcf_export": (vcf_export_assets, "export_sample_vcfs"),
-        "module_build": (module_build_assets, "register_custom_module")}
+        "module_build": (module_build_assets, "register_custom_module"), "normalize": (assets, "normalize_vcf")}
 
 
 def _gated(work: Callable[..., Any], gate: Path, job_id: str) -> Callable[..., Any]:

@@ -1,14 +1,10 @@
-import { createResource, For, Match, Show, Switch, type JSX } from "solid-js";
-import { getSampleQc, type QcSpread, type SampleQc } from "../api/client";
-import { Notice } from "./Fomantic";
-
-/** One person's column: their quality record, or why there is none. */
-interface QcColumn {
-  id: string;
-  label: string;
-  qc: SampleQc | null;
-  error: string | null;
-}
+import { createMemo, createResource, createSignal, For, mapArray, Match, Show, Switch, type JSX } from "solid-js";
+import {
+  cancelJob, changeSampleDetails, finishedJob, getSampleDetails, getSampleQc, listSpecies, type JobView, type QcSpread, type SampleDetails, type SampleInfo, type SampleQc,
+} from "../api/client";
+import { lasted } from "./jobWords";
+import { readingOf, readingWords, underWay, useJobs } from "./jobsFeed";
+import { SEXES, SPECIES, TISSUES } from "./sampleOptions";
 
 const NOT_RECORDED = "not recorded";
 
@@ -144,79 +140,215 @@ const ROWS: QcRow[] = [
   },
 ];
 
-async function loadColumns(members: { id: string; label: string }[]): Promise<QcColumn[]> {
-  const read = await Promise.allSettled(members.map((m) => getSampleQc(m.id)));
-  return members.map((m, i) => {
-    const r = read[i];
-    return r.status === "fulfilled"
-      ? { ...m, qc: r.value, error: null }
-      : { ...m, qc: null, error: String((r.reason as Error)?.message ?? r.reason) };
-  });
+/** What a person writes about a sample, edited in its column; the rest (family, own fields) is in the Sample editor. */
+type Field = "subject_id" | "sex" | "species" | "tissue" | "study_name" | "notes";
+const FIELDS: { key: Field; label: string; choices?: string[] }[] = [
+  { key: "subject_id", label: "Person" },
+  { key: "sex", label: "Sex", choices: SEXES.filter((s) => s !== "N/A") },
+  { key: "species", label: "Species", choices: SPECIES },
+  { key: "tissue", label: "Sample taken from", choices: TISSUES.filter((s) => s !== "Sample tissue") },
+  { key: "study_name", label: "Study" },
+  { key: "notes", label: "Notes" },
+];
+const EMPTY = ["", "N/A", "Sample tissue"];
+
+/** Brings a sample's column into view: called when a file has just joined the cohort. */
+export function showColumn(id: string | undefined): void {
+  if (id === undefined) return;
+  requestAnimationFrame(() => document.querySelector(`[data-sample="${CSS.escape(id)}"]`)
+    ?.scrollIntoView({ behavior: "smooth", block: "center", inline: "end" }));
 }
 
-/** Sequencing quality (Anton, 2026-12-22: "technical info on sample: depth, number of variants and so on, what
- * geneticists might need"): a row per measure, a column per person, each measure named in plain words with the term a
- * geneticist looks for and what is usual on hover. A value the file does not state reads "not recorded". */
-export function SampleQualityTable(props: { members: { id: string; label: string }[]; heading?: string }) {
-  const [columns] = createResource(() => props.members.map((m) => ({ ...m })), loadColumns);
+/** The table of a cohort's samples, or of one: a column per sample, a row per field and per measure (Anton, 2026-12-22:
+ * "technical info on sample: depth, number of variants and so on, what geneticists might need"). A sample that has just
+ * been added has its column at once, with the progress of its normalization at the top; its values follow, and its fields
+ * can be edited in place (Anton, 2026-12-26: "it should start normalizing to show what is there with some progress
+ * indication, and I then would be able to edit the fields"). A value the file does not state reads "not recorded". */
+export function SampleQualityTable(props: {
+  members: { id: string; label: string }[];
+  sampleOf: (id: string) => SampleInfo | undefined;
+  /** Normalizes these samples; undefined where nothing may be changed (an example, a public demo). */
+  onNormalize?: (ids: string[]) => void;
+  /** After a field was saved: the lists that show it are read again. */
+  onChanged: () => void;
+}) {
+  const feed = useJobs();
+  const [known] = createResource(listSpecies);
+  const editable = () => props.onNormalize !== undefined;
+  const choicesOf = (field: { key: Field; choices?: string[] }): string[] | undefined =>
+    field.key === "species" && !known.error && (known()?.length ?? 0) > 0 ? [...known()!.map((s) => s.scientific_name), "Other"] : field.choices;
+
+  const columns = createMemo(mapArray(() => props.members.map((m) => m.id), (id) => {
+    const sample = () => props.sampleOf(id);
+    const label = () => props.members.find((m) => m.id === id)?.label ?? id;
+    const reading = () => readingOf(feed.jobs(), id, sample()?.normalized === true);
+    // The values are read once the file is normalized, and again after each later normalization of it.
+    const lastRead = createMemo(() => (feed.jobs() ?? []).find((job) => job.kind === "normalize" && finishedJob(job)
+      && (job.samples ?? []).some((s) => (s.sample_id ?? s.requested) === id && s.status === "succeeded"))?.job_id ?? "before");
+    const [qc] = createResource(() => (sample()?.normalized && (feed.jobs() !== undefined || feed.error()) ? lastRead() : undefined), () => getSampleQc(id));
+    const [details, { mutate }] = createResource(() => (sample() ? id : undefined), () => getSampleDetails(sample()!));
+    const [saves, setSaves] = createSignal<Partial<Record<Field, "saving" | "saved" | string>>>({});
+    const save = async (key: Field, text: string) => {
+      const before = details()?.[key] ?? "";
+      if (!sample() || text === before || (text === "" && EMPTY.includes(before))) return;
+      setSaves({ ...saves(), [key]: "saving" });
+      try {
+        mutate(await changeSampleDetails(sample()!, { [key]: text }));
+        setSaves({ ...saves(), [key]: "saved" });
+        props.onChanged();
+      } catch (problem) {
+        setSaves({ ...saves(), [key]: `Not saved: ${String((problem as Error).message)}` });
+      }
+    };
+    const ready = () => (!qc.error && qc.latest?.status === "ready" ? qc.latest : undefined);
+    const coming = () => underWay(reading()) || qc.loading;
+    return { id, label, sample, reading, qc, details, saves, save, ready, coming };
+  }));
+  type Column = ReturnType<typeof columns>[number];
+
+  const [pausing, setPausing] = createSignal<string | null>(null);
+  const pause = async (id: string, job: JobView) => {
+    setPausing(id);
+    try {
+      await cancelJob(job.job_id);
+    } finally {
+      setPausing(null);
+      void feed.refetch();
+    }
+  };
+
+  const bar = (c: Column): JSX.Element => {
+    const job = () => { const now = c.reading(); return now?.state === "reading" || now?.state === "queued" ? now.job : undefined; };
+    const entry = () => (job()?.samples ?? []).find((s) => (s.sample_id ?? s.requested) === c.id);
+    const steps = () => (entry()?.progress?.unit === "steps" ? entry()?.progress : null);
+    const going = () => c.reading()?.state === "reading";
+    const share = () => (going() ? Math.round((100 * ((steps()?.done ?? 0) + 0.5)) / (steps()?.total ?? 4)) : 0);
+    const since = () => entry()?.started_at ?? job()?.started_at;
+    return (
+      <div class="normalizing" role="status">
+        <div class="ui tiny teal progress" classList={{ active: going() }}><div class="bar" style={{ width: `${share()}%` }} /></div>
+        <Show when={going()} fallback={<span>{readingWords(c.reading(), false)}</span>}>
+          <span>{steps()?.doing ?? "Starting"}</span>
+          <small class="muted">
+            Step {(steps()?.done ?? 0) + 1} of {steps()?.total ?? 4}<Show when={since()}>{(from) => <>, {lasted(from(), feed.now())}</>}</Show>
+          </small>
+        </Show>
+        <Show when={props.onNormalize && job()}>
+          {(now) => (
+            <button type="button" class="ui mini basic button" aria-label={`Pause ${c.label()}`} disabled={pausing() === c.id}
+                    title="Stops normalizing this file. Resume starts it from the beginning, about a minute for a whole genome."
+                    onClick={() => void pause(c.id, now())}>
+              <i class="pause icon" aria-hidden="true" />Pause
+            </button>
+          )}
+        </Show>
+      </div>
+    );
+  };
+  const normalizeButton = (c: Column, words: string) => (
+    <Show when={props.onNormalize}>
+      <button type="button" class="ui mini teal button" aria-label={`${words} ${c.label()}`} onClick={() => props.onNormalize?.([c.id])}>{words}</button>
+    </Show>
+  );
+
+  const field = (c: Column, f: (typeof FIELDS)[number]): JSX.Element => {
+    const stored = () => { const text = c.details()?.[f.key] ?? ""; return EMPTY.includes(text) ? "" : text; };
+    const note = () => c.saves()[f.key];
+    const name = () => `${f.label} of ${c.label()}`;
+    // What the file shows stands where nobody has said; a choice made here is saved and wins.
+    const shown = () => (stored() !== "" ? null : f.key === "sex" ? c.ready()?.sex : f.key === "species" ? c.ready()?.species : null) ?? null;
+    const from = () => (
+      <small class="muted" title={f.key === "sex" ? `${c.ready()?.sex_basis} It counts X chromosomes only, so XXY reads Female.` : "The file's reference genome is this species'."}>
+        {f.key === "sex" ? "from the genome" : "from the file"}
+      </small>
+    );
+    return (
+      <Show when={!c.details.error && c.details()} fallback={<Show when={c.details.error} fallback={<span class="value-coming" />}><span class="muted">could not be read</span></Show>}>
+        <Show when={editable()} fallback={stored() || <Show when={shown()} fallback={<span class="muted">not given</span>}>{shown()} {from()}</Show>}>
+          <Show when={choicesOf(f)} fallback={
+            <input type="text" aria-label={name()} value={stored()} placeholder="not given" onChange={(e) => void c.save(f.key, e.currentTarget.value.trim())} />
+          }>
+            {(choices) => (
+              <select aria-label={name()} onChange={(e) => void c.save(f.key, e.currentTarget.value)}>
+                <option value="" selected={stored() === ""}>{shown() ?? "not given"}</option>
+                <For each={[...new Set([...choices(), stored()])].filter(Boolean)}>{(o) => <option value={o} selected={o === stored()}>{o}</option>}</For>
+              </select>
+            )}
+          </Show>
+          <Show when={shown()}>{from()}</Show>
+          <Show when={note()}>
+            <small class={note() === "saving" ? "muted" : note() === "saved" ? "field-saved" : "field-failed"} role="status">
+              {note() === "saving" ? "Saving…" : note() === "saved" ? "Saved" : note()}
+            </small>
+          </Show>
+        </Show>
+      </Show>
+    );
+  };
+
   return (
     <div class="sample-quality">
-      <div class="list-heading">{props.heading ?? "Sequencing quality"}</div>
-      <Switch>
-        <Match when={columns.loading}>
-          <Notice icon="notched circle loading" kind="info">
-            <p>Reading the {props.members.length === 1 ? "file" : "files"}: the first time takes about ten seconds a genome.</p>
-          </Notice>
-        </Match>
-        <Match when={columns.error}>
-          <Notice icon="exclamation circle" kind="negative"><p>The quality could not be read: {String(columns.error?.message)}</p></Notice>
-        </Match>
-        {/* No file read yet: a sentence, never a table of empty cells (a new cohort's fresh uploads, 2026-12-25). */}
-        <Match when={columns()?.every((c) => !c.error && c.qc && c.qc.status !== "ready")}>
-          <p class="muted">Not read yet. Each file is read before its first analysis, and its quality shows here after that.</p>
-        </Match>
-        <Match when={columns()}>
-          {(cols) => (
-            <div class="table-scroll-x">
-              <table class="ui celled compact definition table quality-table phone-labelled">
-                <thead>
-                  <tr>
-                    <th />
-                    <For each={cols()}>{(c) => <th>{c.label}</th>}</For>
-                  </tr>
-                </thead>
-                <tbody>
-                  <For each={ROWS}>
-                    {(row, i) => (
-                      <tr>
-                        <td title={row.help}>
-                          {row.label}
-                          <Show when={row.term}><br /><small class="muted">{row.term}</small></Show>
-                        </td>
-                        <For each={cols()}>
-                          {(c) => (
-                            // Stacked on a phone, each cell names its person (with more than one) and a cell with
-                            // nothing in it is left out: a member not read says so on the first measure only.
-                            <td classList={{ muted: !c.qc || c.qc.status !== "ready" }}
-                                data-label={cols().length > 1 ? c.label : undefined}
-                                data-empty={i() > 0 && (c.error || (c.qc && c.qc.status !== "ready")) ? "" : undefined}>
-                              <Switch>
-                                <Match when={c.error}>{i() === 0 ? `Could not be read: ${c.error}` : ""}</Match>
-                                <Match when={c.qc && c.qc.status !== "ready"}>{i() === 0 ? "Not read yet: the file has not been normalized" : ""}</Match>
-                                <Match when={c.qc}>{(qc) => row.value(qc())}</Match>
-                              </Switch>
-                            </td>
-                          )}
-                        </For>
-                      </tr>
+      <div class="list-heading">Samples and sequencing quality</div>
+      <div class="table-scroll-x">
+        <table class="ui celled compact definition table quality-table phone-labelled">
+          <thead>
+            <tr>
+              <th />
+              <For each={columns()}>{(c) => <th data-sample={c.id}>{c.label()}</th>}</For>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td title="The step before every analysis: the file is read, filtered by quality and brought to GRCh38. It starts by itself after an upload.">
+                Normalized
+              </td>
+              <For each={columns()}>
+                {(c) => (
+                  <td data-label={columns().length > 1 ? c.label() : undefined}>
+                    <Switch>
+                      <Match when={c.reading()?.state === "failed"}><span class="field-failed">{readingWords(c.reading(), false)}</span><br />{normalizeButton(c, "Try again")}</Match>
+                      <Match when={underWay(c.reading())}>{bar(c)}</Match>
+                      <Match when={c.sample()?.normalized}><i class="green check icon" aria-hidden="true" />Yes</Match>
+                      <Match when={c.reading()?.state === "paused"}>Paused<br />{normalizeButton(c, "Resume")}</Match>
+                      <Match when={true}>Not yet</Match>
+                    </Switch>
+                  </td>
+                )}
+              </For>
+            </tr>
+            <For each={FIELDS}>
+              {(f) => (
+                <tr class="field-row">
+                  <td>{f.label}</td>
+                  <For each={columns()}>{(c) => <td data-label={columns().length > 1 ? c.label() : undefined}>{field(c, f)}</td>}</For>
+                </tr>
+              )}
+            </For>
+            <For each={ROWS}>
+              {(row, i) => (
+                <tr>
+                  <td title={row.help}>
+                    {row.label}
+                    <Show when={row.term}><br /><small class="muted">{row.term}</small></Show>
+                  </td>
+                  <For each={columns()}>
+                    {(c) => (
+                      // Stacked on a phone, each cell names its person (with more than one) and a cell with nothing in it is left out.
+                      <td data-label={columns().length > 1 ? c.label() : undefined} data-empty={c.ready() || (i() === 0 && c.qc.error) ? undefined : ""}>
+                        <Switch>
+                          <Match when={c.ready()}>{(qc) => row.value(qc())}</Match>
+                          <Match when={c.coming()}><span class="value-coming" /></Match>
+                          <Match when={c.qc.error}>{i() === 0 ? `Could not be read: ${String((c.qc.error as Error).message)}` : ""}</Match>
+                        </Switch>
+                      </td>
                     )}
                   </For>
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Match>
-      </Switch>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </div>
       <p class="muted quality-note">Hover a measure to see what it means and what is usual. "Not recorded" means the file or its reading does not state it.</p>
     </div>
   );

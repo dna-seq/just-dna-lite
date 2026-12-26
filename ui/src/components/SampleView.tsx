@@ -2,7 +2,7 @@ import { AncestryTab } from "./AncestryTab";
 import { SpeciesIcon } from "./SpeciesIcon";
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import LocalModelSettings from "./LocalModelSettings";
-import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
+import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startReading, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { PredictionPanel } from "./PredictionPanel";
@@ -11,6 +11,7 @@ import { AnnotatedTables } from "./AnnotatedTables";
 import { SampleFiles } from "./SampleFiles";
 import { Notice } from "./Fomantic";
 import { SampleQualityTable } from "./SampleQuality";
+import { readingOf, underWay, useJobs } from "./jobsFeed";
 
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -34,48 +35,57 @@ function reportSize(report: ReportFile): string {
   return report.size_bytes >= 1e6 ? `${(report.size_bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(report.size_bytes / 1e3)} kB`;
 }
 
-/** One run the New analysis menu offers: what it gives in one line, and the tab its result lands in. A run with
- * `disabled` set says why instead of running. */
+/** One analysis on offer: what it gives in one line, and the tab its result lands in. One with `disabled` set says why
+ * instead of running. */
 export interface AnalysisItem {
   icon: string;
   title: string;
   description: string;
-  /** The tab the result appears in, named in the item so the link between the menu and the tabs is visible. */
+  /** The tab the result appears in, named in the item so the link between the two is visible. */
   tab: string;
   disabled?: string;
+  /** Set where the item opens its form in the panel instead of starting at once: whether the form is open. */
+  open?: boolean;
   run?: () => void;
 }
 
-/** New analysis: the runs a sample or a cohort can start, each saying what it gives and which tab it fills. */
-export function NewAnalysisMenu(props: { items: AnalysisItem[] }) {
-  const [open, setOpen] = createSignal(false);
+/** What a sample or a cohort can start, on top of its Analysis runs (Anton, 2026-12-26: "maybe be on top of analysis runs
+ * ... as choosing the modules needs space"): the form of the chosen one opens over the full width, and the run it starts
+ * shows right below. */
+export function NewAnalysisPanel(props: { items: AnalysisItem[]; children?: JSX.Element }) {
   return (
-    <div class="new-analysis" onFocusOut={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
-    }}>
-      <button type="button" class="ui white button" aria-haspopup="menu" aria-expanded={open()} onClick={() => setOpen(!open())}>
-        <i class="plus icon" aria-hidden="true" />
-        New analysis
-        <i class="dropdown icon" aria-hidden="true" />
-      </button>
-      <Show when={open()}>
-        <div class="new-analysis-menu" role="menu">
-          <For each={props.items}>
-            {(item) => (
-              <button type="button" role="menuitem" class="new-analysis-item" disabled={item.disabled !== undefined}
-                      onClick={() => { setOpen(false); item.run?.(); }}>
-                <i class={`${item.icon} icon`} aria-hidden="true" />
-                <span>
-                  <b>{item.title}</b>
-                  <small>{item.disabled ?? item.description}</small>
-                  <span class="ui mini basic teal label lands-in"><i class="arrow right icon" aria-hidden="true" />{item.tab} tab</span>
-                </span>
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
-    </div>
+    <section class="new-analysis" aria-label="New analysis">
+      <div class="list-heading">New analysis</div>
+      <div class="new-analysis-choices">
+        <For each={props.items}>
+          {(item) => (
+            <button type="button" class="new-analysis-item" classList={{ open: item.open === true }} aria-expanded={item.open}
+                    disabled={item.disabled !== undefined} onClick={() => item.run?.()}>
+              <i class={`${item.icon} icon`} aria-hidden="true" />
+              <span>
+                <b>{item.title}</b>
+                <small>{item.disabled ?? item.description}</small>
+                <span class="ui mini basic teal label lands-in"><i class="arrow right icon" aria-hidden="true" />{item.tab} tab</span>
+              </span>
+            </button>
+          )}
+        </For>
+      </div>
+      {props.children}
+    </section>
+  );
+}
+
+/** The banner's way to it. */
+export function NewAnalysisButton(props: { onOpen: () => void }) {
+  const open = () => {
+    props.onOpen();
+    requestAnimationFrame(() => document.querySelector(".new-analysis")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
+  return (
+    <button type="button" class="ui white button new-analysis-button" onClick={open}>
+      <i class="plus icon" aria-hidden="true" />New analysis
+    </button>
   );
 }
 
@@ -198,15 +208,27 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
   const problem = () => speciesProblem(props.sample);
   const items = (): AnalysisItem[] => allItems().filter((item) => item.shown !== false);
   const showPrs = () => canDo(props.sample, "prs");
+  const feed = useJobs();
+  const reading = () => readingOf(feed.jobs(), props.sample.sample_id, props.sample.normalized);
+  const [readProblem, setReadProblem] = createSignal<string | null>(null);
+  const readFile = async () => {
+    setReadProblem(null);
+    try {
+      await startReading(props.sample.user, [props.sample.sample_id]);
+    } catch (error) {
+      setReadProblem(String((error as Error).message));
+    }
+  };
   const allItems = (): (AnalysisItem & { shown?: boolean })[] => [
     {
       shown: canDo(props.sample, "annotation_modules"),
       icon: "tasks",
       title: "Choose annotation modules",
       description: "Pick modules, run them, get a report.",
-      tab: "Analysis runs",
+      tab: "Reports",
+      open: picking(),
       disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand." : undefined,
-      run: () => { setPredicting(false); setPicking(true); },
+      run: () => { setPredicting(false); setPicking(!picking()); },
     },
     {
       shown: canDo(props.sample, "predictions"),
@@ -214,10 +236,11 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
       title: "Run a prediction",
       description: "Score variants with a genome model.",
       tab: "Reports",
+      open: predicting(),
       disabled: props.readOnly
         ? "Turned off on this public demo: a run holds a CPU for many minutes. Install locally to run one."
         : undefined,
-      run: () => { setPicking(false); setPredicting(true); },
+      run: () => { setPicking(false); setPredicting(!predicting()); },
     },
   ];
   return (
@@ -226,7 +249,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
         <i class="dna icon" aria-hidden="true" />
         <span>Results for <strong>{sampleTitle(props.sample)}</strong></span>
         <span class="spacer" />
-        <Show when={items().length > 0}><NewAnalysisMenu items={items()} /></Show>
+        <Show when={items().length > 0}><NewAnalysisButton onOpen={() => setTab("runs")} /></Show>
       </div>
       <p class="view-meta">
         <span class="ui basic label"><i class="folder icon" aria-hidden="true" />Folder {props.sample.user}</span>
@@ -253,14 +276,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           <p>The modules, polygenic scores and prediction models here are all for human genomes. The file can be kept, read and looked at under Files.</p>
         </Notice>
       </Show>
-      <Show when={picking()}>
-        <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
-                      onClose={() => setPicking(false)}
-                      onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
-      </Show>
-      <Show when={predicting()}>
-        <PredictionPanel sample={props.sample} who={sampleTitle(props.sample)} onClose={() => setPredicting(false)}
-                         onStarted={() => { setPredicting(false); setRunsActive(true); setTab("runs"); }} />
+      <Show when={readProblem()}>
+        <Notice icon="exclamation circle" kind="negative"><p>The normalization did not start: {readProblem()}</p></Notice>
       </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Sample views">
         <TabButton id="reports" current={tab()} onSelect={setTab} icon="file alternate outline" label="Reports"
@@ -276,7 +293,8 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
                      count={props.sample.annotated_modules.length} colour="teal" title="Modules with a table" />
         </Show>
         <TabButton id="files" current={tab()} onSelect={setTab} icon="folder open outline" label="Files"
-                   count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated" />
+                   count={props.sample.annotated_modules.length} colour="grey" title="Modules annotated"
+                   running={underWay(reading())} />
         <TabButton id="runs" current={tab()} onSelect={setTab} icon="history" label="Analysis runs" colour="blue"
                    running={runsActive()} />
       </nav>
@@ -284,9 +302,22 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
         {/* Always mounted, shown on its tab: it watches the runs, so a run that ends while another tab is open still
             refreshes the reports and the badge. */}
         <div hidden={tab() !== "runs"}>
+          <Show when={items().length > 0}>
+            <NewAnalysisPanel items={items()}>
+              <Show when={picking()}>
+                <ModulePicker genomes={[props.sample]} user={props.sample.user} who={sampleTitle(props.sample)}
+                              onClose={() => setPicking(false)}
+                              onStarted={() => { setPicking(false); setRunsActive(true); }} />
+              </Show>
+              <Show when={predicting()}>
+                <PredictionPanel sample={props.sample} who={sampleTitle(props.sample)} onClose={() => setPredicting(false)}
+                                 onStarted={() => { setPredicting(false); setRunsActive(true); }} />
+              </Show>
+            </NewAnalysisPanel>
+          </Show>
             <RunsTab sampleIds={[props.sample.sample_id]} user={props.sample.user}
                      label={(id) => (id === props.sample.sample_id ? sampleTitle(props.sample) : id.split("/").pop() ?? id)}
-                     onActive={setRunsActive} onFinished={() => props.onChanged?.()} />
+                     moduleTitle={props.moduleTitle} onActive={setRunsActive} onFinished={() => props.onChanged?.()} />
         </div>
         <Switch>
           <Match when={tab() === "reports"}>
@@ -324,32 +355,23 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           </Match>
           <Match when={tab() === "prs" && showPrs()}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
-                          label={() => sampleTitle(props.sample)} readOnly={props.readOnly || !props.sample.normalized}
+                          label={() => sampleTitle(props.sample)} readOnly={props.readOnly}
                           load={() => getSamplePrs(props.sample)}
                           chart={(ids) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample))}
                           summary={(ids) => getPrsSummary(`/api/samples/${encodeURIComponent(props.sample.user)}/${encodeURIComponent(props.sample.sample)}`, ids)}
                           score={(ids) => startSamplePrs(props.sample, ids)}
-                          emptyHint={props.sample.normalized
-                            ? "No score has been computed for this sample yet."
-                            : "Scores are computed once this sample's file has been read (normalized)."} />
+                          emptyHint="No score has been computed for this sample yet." />
           </Match>
           <Match when={tab() === "ancestry" && canDo(props.sample, "ancestry")}>
             <AncestryTab target={{ sample: props.sample }} members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]}
-                         readOnly={props.readOnly || !props.sample.normalized} />
+                         readOnly={props.readOnly} />
           </Match>
           <Match when={tab() === "tables"}>
             <AnnotatedTables people={[{ sample: props.sample, label: sampleTitle(props.sample) }]} moduleTitle={props.moduleTitle} />
           </Match>
           <Match when={tab() === "files"}>
-            <Show when={props.sample.normalized}>
-              <SampleQualityTable members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} />
-            </Show>
-            <Show when={!props.sample.normalized}>
-              <Notice icon="hourglass half" kind="warning">
-                <div class="header">Not read yet</div>
-                <p>This sample has not been read yet: it is analysed once its file is normalized.</p>
-              </Notice>
-            </Show>
+            <SampleQualityTable members={[{ id: props.sample.sample_id, label: sampleTitle(props.sample) }]} sampleOf={() => props.sample}
+                                onNormalize={props.readOnly ? undefined : () => void readFile()} onChanged={() => props.onChanged?.()} />
             <Show when={props.sample.normalized}>
               <SampleFiles sample={props.sample} readOnly={props.readOnly} />
             </Show>

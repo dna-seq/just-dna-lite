@@ -308,7 +308,7 @@ def test_a_prs_job_reports_how_many_ids_are_settled_after_every_chunk(
     assert [s.progress for s in done.samples] == [at(5), at(5)]          # an unscorable id is settled too
     view = server._view(done)
     assert view.progress == jobs.Progress(done=10, total=10) and view.status == "partial"
-    assert [s["progress"] for s in view.samples] == [{"done": 5, "total": 5, "unit": "scores"}] * 2
+    assert [jobs.Progress(**s["progress"]) for s in view.samples] == [at(5), at(5)]
 
 
 def test_a_job_that_is_not_a_prs_job_has_no_progress(home: Path) -> None:
@@ -448,6 +448,33 @@ def test_the_index_follows_a_job_from_recorded_to_ended(home: Path) -> None:
     assert not (index / record.job_id).exists() and jobs.active_jobs() == []
 
 
+def test_a_person_whose_step_a_stop_interrupted_is_stopped_not_failed(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stop reaches the step as an exception, and the worker, still alive, records that person as failed: a run
+    stopped on a whole genome stood on the page as "failed" in red (2026-12-26). A failure from before the stop stays."""
+    record = _prs_record(home, "one")
+    record.status = "running"
+    record.samples = [record.samples[0].model_copy(update=changed) for changed in
+                      ({"status": "failed", "error": "its own reason"}, {"status": "running"}, {"status": "queued"})]
+    jobs.save_job(record)
+
+    class Interrupted:
+        """The worker's process, which writes what it caught before it ends."""
+
+        def children(self, recursive: bool) -> list["Interrupted"]:
+            return []
+
+        def terminate(self) -> None:
+            record.samples[1].status, record.samples[1].error = "failed", "step: DagsterExecutionInterruptedError"
+            record.status, record.error = "failed", "step: DagsterExecutionInterruptedError"
+            jobs.save_job(record)
+
+    monkeypatch.setattr(turn, "may_signal", lambda directory, raw: Interrupted())
+    monkeypatch.setattr(jobs.psutil, "wait_procs", lambda procs, timeout: (procs, []))
+    stopped = jobs.cancel_job(record.job_id)
+    assert (stopped.status, stopped.error) == ("canceled", None)
+    assert [(s.status, s.error) for s in stopped.samples] == [("failed", "its own reason"), ("canceled", None), ("canceled", None)]
+
+
 def test_the_waiting_process_loads_none_of_the_heavy_libraries() -> None:
     """A job that waits must cost almost nothing: what waits is `lite_mcp.turn`, which imports the standard
     library and psutil only."""
@@ -467,6 +494,8 @@ def test_a_queued_job_s_process_is_small_until_its_turn_comes(home: Path) -> Non
               "the first scores and the second waits", [a, b])
         time.sleep(1.0)                                                  # whatever it would import, it has by now
         waiting = psutil.Process(jobs.worker_pid(jobs.read_job(b)))
+        if sys.platform != "win32":      # the job that runs lets the page and other programs go first
+            assert psutil.Process(jobs.worker_pid(jobs.read_job(a))).nice() == max(turn.HEAVY_NICENESS, os.nice(0))
         rss_mib, threads = waiting.memory_info().rss / 2**20, waiting.num_threads()
         print(f"a waiting job: {rss_mib:.0f} MiB, {threads} thread(s)")
         assert rss_mib < 64 and threads == 1

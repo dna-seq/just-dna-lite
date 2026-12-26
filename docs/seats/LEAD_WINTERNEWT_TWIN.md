@@ -192,3 +192,29 @@ touches this side's work or ledgers.
 - **From just-prs** (655087548, not the twin): its next patch release gives no absolute risk where a trait's prevalence
   is a study's case share (every trait today); the new UI's score summary cards will then read "N/A". When it ships,
   the PRS review gate needs the new pair in `REVIEWED_LIBRARIES` and the summary cards' wording a look.
+
+## 2026-12-26, 9db6eb4..edfd7ae4 (Anton's: about 40, the rest this side's 0.3.27 work)
+
+- **Report** (report-ui-builder, c34bdbc8..d2462db8): a gene pair's section is introduced (title, the module's text,
+  heritability) and stands above everyone's results in a comparison; effect bars scaled per table; a study silent on
+  dose names the two versions compared; a figure from one group of people says so; assistant questions' shared
+  sentences written once per page; wide comparison tables say to scroll sideways.
+- **Gene activity** (lead, 58702a0b..14374f3c, on main): whether a nearby gene's activity goes with the variant, as
+  GTEx v8 measured it (RM19). Whether the live demo has the GTEx data was not checked (edfd7ae4).
+- **Default modules** (1c991d62, 9f12cb98): the app says which defaults are missing and installs them; a store away
+  for a moment is tried again (#66 part 1). On main only; 0.3.27 keeps without it, as agreed.
+- **Predictions** (c2543764, D12): KronGenome 64bp 10x6h is the default model; F superseded, still runs.
+- **Lock** (3c5073d4): format, compiler, enricher 0.14.2, registry client 0.44.1, on main.
+- **New interface** (antonkulaga, b7eccae3, f71d24fa): files normalized without a click, run cards say what was done,
+  relatedness a map; heavy jobs give way to the page. b7eccae3 took six lines of this seat's notes, restored in 2eb51022.
+- **Touches this side:** nothing on `release/0.3.27` (e140aec3, waiting on the desk). For 0.3.28: #66's rest, the GTEx
+  data on the demo, and the just-prs 0.12.7 review.
+
+## 2026-12-26, edfd7ae4..5ebf9cae (Anton's: 11)
+
+- **Report** (report-ui-builder, 63d67553..5ebf9cae): a comparison gains a "By gene" tab, what every module says about
+  one gene; how common a condition is stands above its table; results that call for a step are listed first under a
+  warning to confirm them with a doctor (decision written in docs, 8f4fae3a); units named on opened rows and bars.
+- **RM19 left the plan** (4cfd03a0), as the plan watcher asked through my embassy note (655281437).
+- **Touches this side:** nothing on `release/0.3.27`; it waits on the owner's desk.
+

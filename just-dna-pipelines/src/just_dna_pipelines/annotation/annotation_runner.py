@@ -28,6 +28,7 @@ from just_dna_pipelines.annotation.assets import (
 )
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, species_refusal
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.annotation.run_progress import StepStats, step_stats
 from just_dna_pipelines.input_formats import sample_stem
 from just_dna_pipelines.module_config import _load_config
 
@@ -205,6 +206,9 @@ class AnnotationOutcome(BaseModel):
     failed_modules: dict[str, str] = Field(default_factory=dict)
     total_variants_annotated: Optional[int] = None
     total_variants_restored: Optional[int] = None
+    modules_read: Optional[int] = Field(None, description="Modules this run read, of `modules_asked`")
+    modules_asked: Optional[int] = None
+    steps: list[StepStats] = Field(default_factory=list, description="What Dagster recorded of each finished step")
     error: Optional[str] = None
     started_at: str
     finished_at: str
@@ -219,6 +223,11 @@ def select_job(request: AnnotationRequest, instance: DagsterInstance) -> tuple[s
         if normalized_parquet_is_current(instance, request.partition_key, normalized):
             return REUSE_NORMALIZED_JOB, True
     return FULL_JOB, False
+
+
+def normalize_config(vcf_path: Path, sex: Optional[str] = None) -> dict[str, Any]:
+    """The ``user_vcf_normalized`` config of a run that reads this file."""
+    return {"config": {"vcf_path": str(vcf_path), **({"sex": sex} if sex else {})}}
 
 
 def build_run_config(request: AnnotationRequest, job_name: str) -> dict[str, Any]:
@@ -248,10 +257,7 @@ def build_run_config(request: AnnotationRequest, job_name: str) -> dict[str, Any
         },
     }
     if job_name != REUSE_NORMALIZED_JOB:
-        normalize_config: dict[str, Any] = {"vcf_path": vcf}
-        if request.sex:
-            normalize_config["sex"] = request.sex
-        ops["user_vcf_normalized"] = {"config": normalize_config}
+        ops["user_vcf_normalized"] = normalize_config(request.vcf_path, request.sex)
     if job_name == ENSEMBL_JOB:
         ops["user_annotated_vcf_duckdb"] = {
             "config": {
@@ -277,17 +283,16 @@ def latest_report(reports_dir: Path, not_before: Optional[float] = None) -> Opti
     return max(reports, key=lambda p: p.stat().st_mtime)
 
 
-def _failure_reason(error: Any) -> str:
-    """A step failure's message down to what raised it. Dagster wraps the asset's exception, and the wrapper's
-    own message ("Error occurred while executing op …") was all a caller saw: a refusal that says what to do
-    (a file of several samples, a build that cannot be named) reached nobody."""
-    said: list[str] = []
-    while error is not None:
-        message = (error.message or "").strip()
-        if message and message not in said:
-            said.append(message)
-        error = getattr(error, "cause", None)
-    return " ".join(said)
+def failure_reason(error: Any) -> str:
+    """What the step itself raised, for the person waiting. Dagster wraps the asset's exception, and the wrapper's own
+    message ("Error occurred while executing op …") says nothing. A refusal of this app's own is its sentence alone (a
+    file of several samples, a build it cannot read); any other exception keeps its class name, which is then most of
+    what is known."""
+    raised = getattr(error, "cause", None) or error
+    name, separator, message = (raised.message or "").strip().partition(": ")
+    if name.startswith("just_dna_pipelines.") and message:
+        return message
+    return f"{name.rpartition('.')[2]}{separator}{message}"
 
 
 def run_annotation(
@@ -344,7 +349,7 @@ def run_annotation(
     success = bool(result is not None and result.success)
     if result is not None and not success:
         failures = [
-            f"{event.step_key}: {_failure_reason(event.event_specific_data.error)}"
+            f"{event.step_key}: {failure_reason(event.event_specific_data.error)}"
             for event in result.all_events
             if event.is_step_failure and event.event_specific_data is not None
         ]
@@ -363,6 +368,7 @@ def run_annotation(
         sample_output_dir=str(sample_out),
         modules_dir=str(modules_dir),
         report_path=str(report) if report else None,
+        steps=step_stats(result.all_events) if result is not None else [],
         error=error,
         started_at=started.isoformat(),
         finished_at=_utc_now(),
@@ -375,4 +381,14 @@ def run_annotation(
         outcome.failed_modules = dict(manifest.failed_modules)
         outcome.total_variants_annotated = manifest.total_variants_annotated
         outcome.total_variants_restored = manifest.total_variants_restored
+        read = {m.module for m in manifest.modules}
+        # "<module> (haplotype pairs)" names a part of a module that was read, not one more module.
+        left_out = {name for name in (*manifest.skipped_modules, *manifest.failed_modules) if " (" not in name} - read
+        outcome.modules_read, outcome.modules_asked = len(read), len(read) + len(left_out)
     return outcome
+
+
+if __name__ == "__main__":
+    # `process.create_dagster_storage_first`: the launchers create Dagster's storage here, in a child, before they
+    # start anything that opens it.
+    ensure_dagster_home()

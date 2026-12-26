@@ -33,6 +33,7 @@ from just_dna_pipelines.module_compiler import CompilationResult
 
 import dagster_job_worker
 from test_api_kinship import PEOPLE
+from tiny_vcf import write_vcf
 
 WORKER_MODULE = "dagster_job_worker"
 TESTS_DIR = Path(__file__).resolve().parent
@@ -105,6 +106,12 @@ def _build_job(home: Path) -> jobs.JobRecord:
     return jobs.new_module_build_job("hfe_compound_het", staged)
 
 
+def _normalize_job(home: Path) -> jobs.JobRecord:
+    for name in ("dad", "kid"):
+        write_vcf(home, "alice", name)
+    return jobs.new_normalize_job("alice", ["alice/dad", "alice/kid"])
+
+
 #: Per kind: the job, its Dagster job and asset, the partition of each run (in order), whether the runs are the
 #: samples' own or the job's, how the job ends, and a file the work leaves.
 KINDS: dict[str, tuple[Callable[[Path], jobs.JobRecord], str, str, list[str], str, str, str]] = {
@@ -118,6 +125,8 @@ KINDS: dict[str, tuple[Callable[[Path], jobs.JobRecord], str, str, list[str], st
                    "output/alice/dad/vcf_exports/all_annotations.vcf.gz"),
     "module_build": (_build_job, "build_module_job", "registered_custom_module", ["hfe_compound_het"], "job", "succeeded",
                      "output/registered_modules/hfe_compound_het/manifest.json"),
+    "normalize": (_normalize_job, "normalize_vcf_job", "user_vcf_normalized", ["alice/dad", "alice/kid"], "samples",
+                  "succeeded", "output/alice/kid/user_vcf_normalized.parquet"),
 }
 
 
@@ -158,6 +167,10 @@ def test_a_spawned_worker_makes_a_dagster_run_that_the_job_links(home: Path, kin
             assert [r.run_id for r in written] == [run_id]
             assert "peak_memory_mb" in " ".join(written[0].asset_materialization.metadata)   # the resource chart's number
         assert {r.run_id for r in instance.get_runs()} == set(run_ids)                # no run is left unlinked
+    # What the page says of each run instead of sending the person to Dagster: the asset's time and memory.
+    recorded = [s.steps for s in done.samples if s.run_id] or [done.steps]
+    assert [[(step.name, step.seconds > 0, (step.peak_memory_mb or 0) > 0) for step in steps if step.name == asset]
+            for steps in recorded] == [[(asset, True, True)]] * len(run_ids)
 
     if kind == "prs":       # what a run could not do is on the person's entry, as before
         assert [s.error for s in done.samples] == ["not scored: PGS999999 (no scoring file)"] * 2

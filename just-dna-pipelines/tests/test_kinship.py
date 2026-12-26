@@ -501,7 +501,7 @@ def test_samples_that_cannot_be_matched_say_why(family: Family, tmp_path: Path) 
     dog = pair_kinship(prepare_sample(father), prepare_sample(family.folder("kid1"), species="Canis lupus familiaris"))
     assert dog.status == "not_assessed" and "22 human autosomes" in dog.reason
     missing = estimate(father, tmp_path / "nobody")
-    assert missing.status == "not_assessed" and "not prepared yet" in missing.reason
+    assert missing.status == "not_assessed" and "has not been read yet" in missing.reason
     # Stated as human, or not stated, the same pair is read.
     assert pair_kinship(prepare_sample(father, species="Homo sapiens"),
                         prepare_sample(family.folder("kid1"))).relation == "parent_child"

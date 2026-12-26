@@ -3040,9 +3040,14 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: A file whose header does not show its build is read as GRCh38. A GRCh37 file read so would match few module
-    rows, since almost every position differs between the two builds, and its results would be unusable rather than
-    slightly off. Users should check their file's build.
+  now: "A file whose header does not show its build is read as GRCh38, and nothing is inferred for it. A GRCh37 file
+    read so gives wrong results, not slightly shifted ones. In a trial on three simulated genomes, drawn from public
+    allele frequencies, such a file lost about 99% of its true results and showed about 47 false ones per person,
+    nearly all of them marked pathogenic or likely pathogenic (`docs/probes/BUILD_FROM_DATA.md` in the repository).
+    A common variant of one build can lie at the position number of a rare disease variant of the other, with the
+    same letters, so the check of the reference letters does not catch it. No real person's file was read in that
+    trial. A report on a file that names no build opens with a warning that says this. Users should check their
+    file's build."
   why: 'The sentence says how bad a build mismatch is (results unusable, not slightly off) and is updated to the
     code: since commit 5e31431 the web interface refuses a sample that names another build. Applied by the reviser.'
   category: Claims and evidence

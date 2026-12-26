@@ -69,7 +69,7 @@ def family_labels(sample_ids: list[str]) -> dict[str, FamilyLabels]:
 
 def cohort_kinship(user: str, cohort_id: str) -> CohortKinship:
     """What is stored for each pair of the cohort's members, beside what their labels imply. A pair nobody has
-    estimated for these files, or with a member not prepared yet, is ``not_computed``."""
+    estimated for these files, or with a member whose file has not been read, is ``not_computed``."""
     members = _stored_cohort(user, cohort_id).members
     stored = [stored_pair(cohort_prs.sample_dir(a), cohort_prs.sample_dir(b), a, b)
               for a, b in combinations(members, 2)]
@@ -79,13 +79,13 @@ def cohort_kinship(user: str, cohort_id: str) -> CohortKinship:
 
 
 def start_cohort_kinship(user: str, cohort_id: str, body: KinshipStart) -> JobRecord:
-    """One job over every pair of the cohort's prepared members; a member not prepared yet keeps its entry,
-    skipped with the reason. `Invalid` when fewer than two members are prepared."""
+    """One job over every pair of the cohort's members; one whose file is not on this machine keeps its entry, skipped
+    with the reason, and one whose file nothing has read yet is read first. `Invalid` for fewer than two members."""
     members = _stored_cohort(user, cohort_id).members
-    skipped = {m: reason for m in members if (reason := cohort_prs.not_ready_reason(m)) is not None}
+    skipped = {m: reason for m in members if (reason := cohort_prs.cannot_run_reason(m)) is not None}
     run = [m for m in members if m not in skipped]
     if len(run) < 2:
-        raise Invalid("Relatedness needs two prepared members; "
+        raise Invalid("Relatedness needs two members on this machine; "
                       + ("; ".join(f"{m}: {r}" for m, r in skipped.items()) or "the cohort has fewer than two"))
     species = samples.member_species(run)
     return jobs.create_kinship_job(members, KinshipRequest(

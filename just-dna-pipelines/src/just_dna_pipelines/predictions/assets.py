@@ -34,7 +34,7 @@ from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.utils import resource_summary_hook
 from just_dna_pipelines.predictions.download import ensure_model_files
-from just_dna_pipelines.predictions.models import DEFAULT_PREDICTION_MODEL, get_prediction_model
+from just_dna_pipelines.predictions.models import DEFAULT_PREDICTION_MODEL, HEAD_NTV3, get_prediction_model
 from just_dna_pipelines.predictions.reference import ReferenceGenome, ensure_reference_fasta, resolve_reference_fasta
 from just_dna_pipelines.predictions.report import PredictionRun, render_prediction_report, report_filename
 from just_dna_pipelines.predictions.run_config import (
@@ -149,7 +149,7 @@ def user_variant_effect_predictions(
         model_dir = ensure_model_files(model)
         fasta = resolve_reference_fasta()  # grch38_reference_fasta ran first in this job
         reference = ReferenceGenome(fasta)
-        session = ModelSession(model_dir / model.onnx_file)
+        session = ModelSession(model_dir / model.onnx_file, outputs=model.heads)
         scoring_started = time.perf_counter()
         results = rank_results(
             score_variants(
@@ -182,7 +182,7 @@ def user_variant_effect_predictions(
             reference_fasta=str(fasta),
             splice_span_bp=SPLICE_SPAN_BP,
             track_bin_bp=TRACK_BIN_BP,
-            top_tracks=TOP_TRACKS,
+            top_tracks=TOP_TRACKS if model.has_head(HEAD_NTV3) else None,
             candidates=candidates,
             scored=results.filter(results["status"] == STATUS_SCORED).height,
             not_assessed=results.filter(results["status"] == STATUS_NOT_ASSESSED).height,
@@ -200,6 +200,7 @@ def user_variant_effect_predictions(
             "partition_key": MetadataValue.text(partition_key),
             "model": MetadataValue.text(model.id),
             "model_revision": MetadataValue.text(model.revision),
+            "model_heads": MetadataValue.text(", ".join(model.heads)),
             "provider": MetadataValue.text(run.provider),
             "variant_set": MetadataValue.text(run.variant_set),
             "scored": MetadataValue.int(run.scored),

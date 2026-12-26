@@ -12,17 +12,27 @@ from eliot import log_message, start_action
 from huggingface_hub import HfFileSystem, get_token
 
 from just_dna_pipelines.annotation.resources import get_cache_dir
-from just_dna_pipelines.predictions.models import PredictionModel
+from just_dna_pipelines.predictions.models import ModelNotPublishedError, PredictionModel, unpublished_reason
 
 
 def model_dir(model: PredictionModel, cache_dir: Path | None = None) -> Path:
-    """Where this model's files live for its pinned revision (may not exist yet)."""
+    """Where this model's files live for its pinned revision (may not exist yet).
+
+    A model with no pinned revision has no such place: ``ModelNotPublishedError``.
+    """
+    if not model.is_published:
+        raise ModelNotPublishedError(unpublished_reason(model))
     base = cache_dir if cache_dir is not None else get_cache_dir()
     return base / "models" / model.repo_id / model.revision
 
 
 def model_files_present(model: PredictionModel, cache_dir: Path | None = None) -> bool:
-    """True when every file the model needs is on disk (sizes are checked by ``ensure_model_files``)."""
+    """True when every file the model needs is on disk (sizes are checked by ``ensure_model_files``).
+
+    Never true of an unpublished model, whatever a directory holds.
+    """
+    if not model.is_published:
+        return False
     directory = model_dir(model, cache_dir)
     return all((directory / name).is_file() for name in model.files)
 
@@ -32,6 +42,8 @@ def ensure_model_files(model: PredictionModel, cache_dir: Path | None = None) ->
 
     A file only lands under its own name once complete (it is fetched to ``.downloading`` and renamed),
     so when every file is present nothing is asked of HuggingFace and a cached model runs offline.
+    A model with no pinned revision is refused before anything is asked of HuggingFace
+    (``ModelNotPublishedError``): a branch name would fetch whatever the repository holds that day.
     """
     directory = model_dir(model, cache_dir)
     if model_files_present(model, cache_dir):

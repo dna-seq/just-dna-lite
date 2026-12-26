@@ -25,16 +25,18 @@ import {
   type SampleInfo,
   type SpeciesCapabilities,
   canDo,
+  startReading,
 } from "../api/client";
 import { CohortPrsTab, seriesNames } from "./CohortPrs";
 import { Notice } from "./Fomantic";
-import { SampleQualityTable } from "./SampleQuality";
+import { SampleQualityTable, showColumn } from "./SampleQuality";
 import { ModulePicker } from "./ModulePicker";
+import { readingOf, readingWords, useJobs } from "./jobsFeed";
 import { AncestryTab } from "./AncestryTab";
 import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
 import { AnnotatedTables } from "./AnnotatedTables";
-import { dateFormat, NewAnalysisMenu, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
+import { dateFormat, NewAnalysisButton, NewAnalysisPanel, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 /** How many comparisons the Reports tab lists before *Show older*. */
 const SHOWN_COMPARISONS = 3;
@@ -67,6 +69,8 @@ export function CohortCard(props: {
   icon: string;
   selected: boolean;
   toDownload: number;
+  /** A run is going on or waiting for one of its people. */
+  busy: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -77,6 +81,9 @@ export function CohortCard(props: {
         <b>{props.title}</b>
         <small>{props.subtitle}</small>
       </span>
+      <Show when={props.busy}>
+        <i class="sync alternate loading icon card-busy" title="A run is going on for this cohort's people" aria-label="A run is going on" />
+      </Show>
       <Show when={props.toDownload > 0}>
         <i class="cloud download icon to-download"
            title={`${samplesWord(props.toDownload)} not on this machine yet: Download on its About cohort tab`}
@@ -258,18 +265,41 @@ export function CohortView(props: ViewProps) {
     if (lacking("annotation_modules").length > 0)
       return `No modules exist yet for the species of ${namedWithSpecies(lacking("annotation_modules"))}, so there is nothing to compare.`;
     if (speciesIds().length > 1) return "The samples are not of one species: a comparison needs samples of one species.";
-    if (shared().length === 0) return "No module was run on every sample yet: a comparison needs one they all have.";
     if (running()) return "A comparison is running: its progress is on the Analysis runs tab.";
     return undefined;
   };
+  // People nothing was run on yet are annotated by the comparison itself, with the modules the others have.
+  const withoutResults = () => members().filter((id) => sampleOf(id) !== undefined && modulesOf(id).length === 0);
+  const namesOf = (ids: string[]) => ids.map(memberLabel).join(", ");
+  const compareWords = () =>
+    withoutResults().length === members().length ? "One report with a column for each sample. Nobody has results yet: every installed module is run on everyone first."
+    : withoutResults().length > 0 ? `One report with a column for each sample. ${namesOf(withoutResults())}: no results yet, so the modules the others have are run on them first.`
+    : `One report with a column for each sample: ${sharedWords() || "the modules the samples share"}.`;
+  const feed = useJobs();
+  const readingFor = (id: string) => { const s = sampleOf(id); return s ? readingOf(feed.jobs(), id, s.normalized) : null; };
+  const chipTitle = (id: string) => [`Open ${id}`, readingWords(readingFor(id), sampleOf(id)?.normalized ?? true)].filter(Boolean).join(". ");
+  const readFiles = async (ids: string[]) => {
+    setStartError(null);
+    try {
+      await startReading(props.user, ids);
+    } catch (error) {
+      setStartError(String((error as Error).message));
+    }
+  };
   const items = (): AnalysisItem[] => [
     {
-      icon: "columns",
-      title: "Compare everyone",
-      description: `One report with a column for each sample: ${sharedWords() || "the modules every sample has"}.`,
+      icon: "tasks",
+      title: "Choose annotation modules",
+      description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
+        ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
+        : "Pick modules and run them on every sample in the cohort.",
       tab: "Reports",
-      disabled: compareBlocker(),
-      run: () => void compare(),
+      open: picking(),
+      disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
+        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
+        : undefined,
+      run: () => setPicking(!picking()),
     },
     {
       icon: "chart bar",
@@ -288,17 +318,12 @@ export function CohortView(props: ViewProps) {
       },
     },
     {
-      icon: "tasks",
-      title: "Choose annotation modules",
-      description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
-        ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
-        : "Pick modules and run them on every sample in the cohort.",
-      tab: "Analysis runs",
-      disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
-        : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
-        : undefined,
-      run: () => setPicking(true),
+      icon: "columns",
+      title: "Compare everyone",
+      description: compareWords(),
+      tab: "Reports",
+      disabled: compareBlocker(),
+      run: () => void compare(),
     },
   ];
 
@@ -318,14 +343,17 @@ export function CohortView(props: ViewProps) {
         <i class="users icon" aria-hidden="true" />
         <span>Cohort <strong>{title()}</strong></span>
         <span class="spacer" />
-        <NewAnalysisMenu items={items()} />
+        <NewAnalysisButton onOpen={() => setTab("runs")} />
       </div>
       <p class="view-meta">
         <For each={members()}>
           {(id) => (
-            <button type="button" class="ui basic label chip-button" title={`Open ${id}`} onClick={() => props.onOpenSample(id)}>
+            <button type="button" class="ui basic label chip-button" title={chipTitle(id)} onClick={() => props.onOpenSample(id)}>
               <SpeciesIcon id={sampleOf(id)?.species_id ?? null} label={sampleOf(id)?.species || null} size={22} />{memberLabel(id)}
               <FamilyLabel sample={sampleOf(id)} />
+              <Show when={readingFor(id)}>
+                {(r) => <i class={`${r().state === "failed" ? "red exclamation circle" : r().state === "paused" ? "grey pause" : "teal sync alternate loading"} icon chip-state`} aria-hidden="true" />}
+              </Show>
               <Show when={members().filter((m) => memberLabel(m) === memberLabel(id)).length > 1}>
                 <span class="chip-folder">{id.split("/")[0]}</span>
               </Show>
@@ -350,10 +378,8 @@ export function CohortView(props: ViewProps) {
           <span class="muted">No sample in this cohort yet: add samples on the About cohort tab.</span>
         </Show>
       </p>
-      <Show when={picking()}>
-        <ModulePicker sampleIds={canAnnotate()} user={props.user} who={samplesWord(canAnnotate().length)}
-                      onClose={() => setPicking(false)}
-                      onStarted={() => { setPicking(false); setRunsActive(true); setTab("runs"); }} />
+      <Show when={startError() && tab() !== "about" && tab() !== "reports"}>
+        <Notice icon="exclamation circle" kind="negative"><p>The run did not start: {startError()}</p></Notice>
       </Show>
       <nav class="ui top attached tabular menu sample-tabs" role="tablist" aria-label="Cohort views">
         <TabButton id="about" current={tab()} onSelect={setTab} icon="info circle" label="About cohort"
@@ -379,6 +405,13 @@ export function CohortView(props: ViewProps) {
       </nav>
       <div class="ui bottom attached segment tab-body sample-tab-body">
         <div hidden={tab() !== "runs"}>
+          <NewAnalysisPanel items={items()}>
+            <Show when={picking()}>
+              <ModulePicker genomes={canAnnotate().map(sampleOf).filter((s): s is SampleInfo => s !== undefined)} user={props.user} who={samplesWord(canAnnotate().length)}
+                            onClose={() => setPicking(false)}
+                            onStarted={() => { setPicking(false); setRunsActive(true); }} />
+            </Show>
+          </NewAnalysisPanel>
             <RunsTab sampleIds={members()} user={props.user} within label={memberLabel} moduleTitle={props.moduleTitle}
                      onActive={setRunsActive}
                      onFinished={() => { props.onCompared(); props.onDownloaded(); }}
@@ -392,6 +425,7 @@ export function CohortView(props: ViewProps) {
             <AboutCohort {...props} members={members()} allIds={allIds()} pending={pending()} gone={gone()}
                          memberLabel={memberLabel} download={download()} downloading={downloading()}
                          onDownload={() => void startDownload()} startError={startError()} shared={shared()}
+                         onRead={(ids) => void readFiles(ids)}
                          editable={editable()} adding={adding()} onAdding={setAdding} draft={draft} />
           </Match>
           <Match when={tab() === "reports"}>
@@ -473,7 +507,7 @@ export function CohortView(props: ViewProps) {
                 </Notice>
               </Match>
               <Match when={ownComparisons().length === 0}>
-                <p class="muted">No comparison of these samples yet. <b>New analysis → Compare everyone</b> writes one here.</p>
+                <p class="muted">No comparison of these samples yet. <b>New analysis, Compare everyone</b> writes one here.</p>
               </Match>
               <Match when={true}>
                 <div class="ui divided relaxed selection list">
@@ -615,6 +649,8 @@ function AboutCohort(props: ViewProps & {
   downloading: boolean;
   onDownload: () => void;
   startError: string | null;
+  /** Normalizes these samples' files. */
+  onRead: (ids: string[]) => void;
   shared: string[];
   editable: boolean;
   adding: boolean;
@@ -763,8 +799,7 @@ function AboutCohort(props: ViewProps & {
                       <span class="muted">
                         {props.members.length < 2
                           ? "Add at least two samples to compare them."
-                          : "None yet: a comparison needs a module every sample was annotated with. " +
-                            "Run one on everyone with New analysis, Choose annotation modules."}
+                          : "None yet: New analysis, Choose annotation modules, runs some on everyone."}
                       </span>
                     }>
                 <details class="shared-modules">
@@ -922,6 +957,7 @@ function AboutCohort(props: ViewProps & {
                            const cohort = props.cohort;
                            const joined = cohort !== null && props.onJoin !== undefined
                              && await props.onJoin(cohort.cohort_id, placed.map((s) => s.sample_id));
+                           if (joined) showColumn(placed.at(-1)!.sample_id);
                            return joined ? ` to ${cohort?.name || "this cohort"}` : null;
                          }} />
           <div class="add-samples-head">
@@ -994,7 +1030,8 @@ function AboutCohort(props: ViewProps & {
         </div>
       </Show>
       <Show when={props.members.length > 0}>
-        <SampleQualityTable members={props.members.map((id) => ({ id, label: props.memberLabel(id) }))} />
+        <SampleQualityTable members={props.members.map((id) => ({ id, label: props.memberLabel(id) }))} sampleOf={sampleOf}
+                            onNormalize={props.editable ? props.onRead : undefined} onChanged={props.onDownloaded} />
       </Show>
     </div>
   );

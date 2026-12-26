@@ -20,8 +20,23 @@ corners a little rounder (about 10px):
   reports), Polygenic scores, Files (the input and the annotated files, last). The open tab is white with a 2px teal
   outline and no line under it, running into a content box with the same outline; closed tabs are grey and flat.
   Each badge counts what its own tab lists.
-- **Running something is one menu, not a tab**: *New analysis* in the banner, holding *Choose annotation modules*
-  and *Run a prediction*, each with one line saying what it gives, or why it is off (a prediction on the public demo).
+- **Work going on is always in sight** (Anton, 2026-12-26: "if any work is happening as a user I should be informed about
+  it in ui"): the top bar's right end says on every page how many runs go and wait, blue while something goes; a click lists
+  them with what each is doing and what failed. A new sample has its column in the table of samples at once, with a
+  progress bar, then its values; its fields are edited in the same table. No notices are laid over the page for it.
+- **The steps are a person's to take one by one** (Anton, 2026-12-26): annotate, score, compare, in that order.
+  Normalizing is not one of them: it starts by itself for every new file and is paused and resumed in the file's own
+  column. Comparing is never the way to get an annotation, only able to do what is missing.
+- **Running something starts on top of the runs** (Anton, 2026-12-26: "maybe be on top of analysis runs which we executed as
+  choosing the modules needs space"): *New analysis* in the banner opens the **Analysis runs** tab, whose top holds the
+  choices, each with one line saying what it gives, or why it is off, and the tab its result lands in. A choice that needs
+  settings (modules, a prediction) opens its form under them over the full width, and the run it starts shows right below.
+  In the Reflex app *New analysis* is still a menu in the banner.
+- **A run's card saves a visit to Dagster**: while it goes, whom and what it works on with a bar; once done, a line per
+  person (modules read, variants matched, time, memory). Normalizations are not listed among the runs.
+- **Everyone against everyone is a map**: relatedness is a number in every cell, one hue from pale (unrelated) to dark (the
+  same person), red only where the DNA contradicts the family labels, hatched where there is no answer. A cell opens its
+  pair below; the same pairs are in a list under it.
 
 Where it lives: the new UI in `ui/src/styles/global.css` and `SampleBrowser.tsx`; the Reflex app in
 `webui/components/layout.py` (`_TAB_LOOK_CSS`, `topbar`, `two_column_layout(..., joined=True)`, whose left scroller

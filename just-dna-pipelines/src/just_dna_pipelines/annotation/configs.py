@@ -340,6 +340,8 @@ class KinshipConfig(Config):
     sample_dirs: list[str]  # each one's output folder, in the same order
     species: list[str] = []  # each one's species text, "" where none is stated; empty: none is
     force: bool = False  # estimate again the pairs already stored for these files
+    names: list[str] = []  # what each is called in the log and the answer; empty: its sample id
+    regions: Optional[str] = None  # a capture kit's targets (BED); its pairs are kept in the run's log only
 
 
 class ModuleBuildConfig(Config):

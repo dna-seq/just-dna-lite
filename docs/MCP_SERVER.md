@@ -98,12 +98,12 @@ cohort made here shows in the web UI at once, and a refusal reads the same words
 | `list_cohorts` / `get_cohort` | A user's cohorts, newest first: id, name, About text, members, and which members are not downloaded yet or gone. |
 | `create_cohort` / `change_cohort` / `delete_cohort` | Make, rename, describe, set the members of, or remove a cohort. Deleting one keeps its genomes and comparisons. |
 | `list_example_cohorts` / `add_example_cohort` | The configured cohorts of public genomes, and copying one into a user's list. |
-| `download_public_samples` | A job that fetches the public genomes a cohort lists as not downloaded. |
+| `download_public_samples` | A job that fetches the public genomes a cohort lists as not downloaded. Each is then read by itself, in a job of kind `normalize`. |
 | `search_prs_scores` | PGS Catalog scores by name, trait or curated concept, each saying whether it gives a population percentile. |
-| `score_cohort` / `score_sample` | A job that scores PGS ids for every member (or one genome), each against their own inferred ancestry. |
+| `score_cohort` / `score_sample` | A job that scores PGS ids for every member (or one genome), each against their own inferred ancestry. A file nothing has read yet is read first. |
 | `get_cohort_scores` / `get_sample_scores` | The scores already computed, side by side and grouped by trait. Reading scores nothing. |
 | `get_score_chart` | just-prs's distribution chart as a Vega-Lite spec, one series per person. |
-| `start_comparison` / `list_comparisons` | A job writing one report for several genomes (a Dagster run, the job's `run_id`), and the reports written. Genomes annotated with different module versions are annotated again with the installed modules first; each sample's `note` says so. |
+| `start_comparison` / `list_comparisons` | A job writing one report for several genomes (a Dagster run, the job's `run_id`), and the reports written. Genomes annotated with different module versions are annotated again with the installed modules first; each sample's `note` says so. A genome nothing was run on yet is annotated first, with the modules the others have. |
 | `get_sample_quality` | Depth, GQ, SNVs and indels, het/hom, Ti/Tv, callset scope, calls per chromosome and chrX heterozygosity of a genome's normalized file. |
 | `get_sample_details` / `change_sample_details` | The genome's details as either UI saved them. |
 
@@ -114,6 +114,21 @@ process (`python -m just_dna_pipelines.lite_mcp.worker`) that runs the genomes o
 through the same Dagster jobs as the web UI. The worker is its own process, so a job keeps running after
 the agent session that started it ends, and a later session can still ask about it.
 
+A job's view says what it is doing: `step` in words where the samples do not show it (a comparison annotating somebody
+first, then writing the report), `samples[].status` `preparing` while an unread file is read before its analysis, and
+`queue_position` with `queued_behind` while it waits.
+
+How far a genome's run has come is in `samples[].progress` (`done` of `total`, the `unit`, and what is being done now
+under `doing`): an annotation counts its modules, a scoring job its score ids, a normalization its steps.
+
+```json
+{"done": 7, "total": 19, "unit": "modules", "doing": "Longevity Map"}
+```
+
+Once a run has ended well, `samples[].steps` lists its Dagster steps with `seconds` and `peak_memory_mb`; a job that is one
+run for everyone (a comparison, relatedness, a module build) has them in its own `steps`. An annotated genome also has
+`modules_read` of `modules_asked`, `variants_annotated` and `variants_restored`.
+
 ### Every job is a run in Dagster
 
 Whatever a job computes, it computes as a Dagster asset, so each run shows in the Dagster UI with its log, its
@@ -122,6 +137,7 @@ resource use and what it wrote. The job names its runs: `{dagster_ui}/runs/{run_
 | Kind | Dagster job | One run per | Where the run id is |
 |------|-------------|-------------|---------------------|
 | `annotation` | `annotate_and_report_job` and its variants | sample | `samples[].run_id` |
+| `normalize` (a file that arrived is read) | `normalize_vcf_job` | sample | `samples[].run_id` |
 | `prs` | `score_prs_job` | sample | `samples[].run_id` |
 | `ancestry` | `compute_ancestry_job` | sample | `samples[].run_id` |
 | `vcf_export` | `export_vcf_job` | sample | `samples[].run_id` |
@@ -161,6 +177,9 @@ its status is `queued` and the job says where it stands:
 neither wait nor make another job wait. `uv run annotate` takes no turn: the command line runs at once, beside the
 queue.
 
+A heavy job runs at a lower priority than the page and your other programs (nice 10; "below normal" on Windows), so
+they stay responsive while it uses the cores nobody else wants.
+
 A waiting job is a small process (17 MiB and one thread, measured): it loads the pipeline libraries only when its turn
 comes, so a long queue costs little memory. A job whose worker process died is marked failed the next time the queue
 or a listing looks at it, so it does not hold the queue. A worker is recognised by its process id together with the
@@ -168,7 +187,8 @@ time that process started, so a stale record whose process id now belongs to ano
 cancelling a job never signals a process that is not that job's worker.
 
 Raise `JUST_DNA_MAX_HEAVY_JOBS` only on a machine with memory to spare: two scoring jobs side by side took 2.9 GB
-each and ran 2.2 times slower each than one alone (4 cores, a whole genome).
+each and ran 2.2 times slower each than one alone (4 cores, a whole genome), and three normalizations side by side took
+152 s where one took 63 s (12 cores, 4.3 GB together).
 
 ### Polygenic scores in bounded batches
 

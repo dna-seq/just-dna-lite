@@ -54,7 +54,7 @@ design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
-**Landing (the lead, as of 2026-12-25; rough):** the ancient mixture, the continental sum and the download of model files by 26 December; the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share and the closest ancient individuals by 31 December. Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
+**Landing (the lead, as of 2026-12-25; rough; the first part checked by pm-winternewt 2026-12-26):** on main: the ancient mixture (61fe3a9), the continental sum (2336f25) and the download of published model files (edbe098); the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share and the closest ancient individuals by 31 December. Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
 
 **State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on main since 07070a8 after an
 independent review (2026-12-24): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
@@ -176,7 +176,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 **State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
-**Landing (report-ui-builder, as of 2026-12-25; rough):** most items are on main. Left: the introduction each assistant question repeats (item 10), by 31 December. **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 228](https://github.com/longevity-genie/desk/issues/228).
+**Landing (report-ui-builder, as of 2026-12-25; rough):** every item we can build is on main; the last, the sentences each assistant question repeats, landed 2026-12-26 (d2462db8). **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 228](https://github.com/longevity-genie/desk/issues/228).
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
@@ -278,30 +278,11 @@ Module content, for the curators rather than this repository: MTHFR C677T presen
 conclusions that say "single-study signal" and "well established" at once (about 500 rows), Superhuman
 claims stated as facts, and (one reading) coronary study rows citing another row's PMID.
 
-## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
+## RM17 — Validating published modules for the paper (checks V5 to V9)
 
-**State:** parked, until just-dna-compiler S199 ends (a GTEx v8 lane in the enricher, for the expression half; the Ensembl half landed 2026-12-14) ·
-**Owner:** report-ui-builder (from the lead, 2026-12-21)
+**Landing (the lead, as of 2026-12-26):** V5 to V9 are on main, V8 (against what people report) and V9 (one person as genome, exome and chip) since 26 December; results and open faults in `docs/VALIDATION.md`. The intelligence scores against openSNP's self-reported IQ, by 30 December. Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
 
-**Landing (report-ui-builder, as of 2026-12-25):** the predicted kind of variant is on main. **Blocked:** the expression effect needs the enricher's GTEx lane (just-dna-compiler S199); report-ui-builder checks it at each new format release, next at 0.14 on 26 December, and builds within two days of its release.
-
-Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
-Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
-predictors (details) come from the local Ensembl snapshot at report time, the same for every module. Left: the
-expression effect, agreed (just-dna-curation and longevity-loci, 2026-12-14) to be computed here at report time
-from GTEx v8 by position and allele, labelled "measured (GTEx v8)", turned to the row's effect allele, "not
-tested" kept apart from "none", the module's `gene` column marking the effector; no format change. The data lane
-is the enricher's: filed as https://github.com/dna-seq/just-dna-compiler/blob/main/docs/CONSUMER_SUGGESTIONS.md
-(S199). Their probe (https://github.com/dna-seq/just-dna-compiler/blob/main/docs/probes/RM555_EQTL_LANES.md,
-relayed 2026-12-15): of Longevity Map's 171 variants GTEx v8 has 97 significant, 36 tested and null, 38 untested,
-so the three states are real; and 3 of the "not in GTEx" are there under another dbSNP id, so the join is by
-position and allele, never rsID.
-
-## RM17 — Validating published modules for the paper (checks V5 to V8)
-
-**Landing (the lead, as of 2026-12-25; rough):** V5 to V7 are on main. V8 and V9 (against what people report, and one person as genome, exome and chip) are built and under review fixes, landing by 27 December. The intelligence scores against openSNP's self-reported IQ, by 30 December. Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
-
-**State:** waits until 2026-12-28: then check whether just-dna-curation added eye colour to skin_looks, which V8 needs. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
+**State:** V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) landed 2026-12-26; the eye-colour model comparison still waits until 2026-12-28: then check whether just-dna-curation added an eye-colour model to skin_looks. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V8 waits until just-dna-curation adds eye colour to skin_looks. V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
 counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
@@ -315,4 +296,25 @@ weights of our processed catalog, never a fresh download), V7 (known-answer synt
 pipeline) and V8 (eye colour on open PGP genomes, IrisPlex inputs). One command per published artifact,
 `pipelines validate-module NS/NAME@VERSION`, prints per check n, agreeing, disagreeing, unknown and a Wilson 95%
 interval, and says `not_assessed` with the reason where a check does not fit the module.
+
+**V8 and V9, 2026-12-24** (branch `validation-phenotypes`; Anton: "the validation code must be in one of our repo
+and must be more or less production quality (just have a folder path configurable) ... At least we can validate
+some modules where we have phenotypes", and "are there ways to make synthetic exomes and chips (like 23andme)
+formats from full genome to compare results?"). V8 became wider than the eye-colour check planned above and no
+longer waits for an eye-colour model: `pipelines validate-phenotypes` compares a report's result with a person's
+own survey answer on the Personal Genome Project's public participants, for every trait of
+`validation/phenotype_traits.yaml` (lactase persistence, blood group O, blue or brown eyes from the one HERC2 row,
+red hair, sex), three-valued, with "people answered" and "got a result" printed beside every agreement and the
+sensitivity analysis "absent positions read as reference" apart. V9 is new: `pipelines validate-file-types` makes an
+exome and a chip from one Genome in a Bottle truth set and requires that no position two of the three files both
+read states another genotype. Both run each file through `run_annotation` in a private instance under a work
+folder. What each check shows and how to run it with only a data folder: [VALIDATION.md](VALIDATION.md); results:
+`docs/validation/`. Results of 2026-12-25 are in `docs/validation/v8_*` and `v9_*` and summarised in VALIDATION.md; cohorts are
+adapters (`validation/cohorts.py`: Harvard, Genome in a Bottle, UK, Austria) and are never pooled. Found on the
+way and not fixed here: the ABO insertion spelled `TA>TCA` by freeBayes matches no module row spelled `T>TC`; a
+headerless hg19 file is read as GRCh38; an exome or chip-like file gets a polygenic percentile at a match rate near
+1 that is a median of 19 to 26 points from the genome's; ties in `user_vcf_filtered_out_calls.parquet` come out in
+another order on each run.
+Still open: the eye-colour *model* comparison (IrisPlex) once a module carries `model_terms`;
+the full ABO group once an ABO module is published; chip upload itself, which V9 goes around with an all-sites VCF.
 

@@ -25,7 +25,7 @@ ANCESTRY_FILE_VERSION = 1
 RecordStatus = Literal["computed", "not_assessed"]
 StateStatus = Literal["computed", "not_computed", "not_installed", "not_assessed"]
 
-NOT_PREPARED = "not prepared yet: annotate it first (download it first if the cohort lists it as not downloaded)"
+NOT_PREPARED = "its file has not been read yet: the app reads it before its first analysis"
 
 
 class NormalizedFile(BaseModel):

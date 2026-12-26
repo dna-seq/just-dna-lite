@@ -17,6 +17,7 @@
 <section class="report-section" id="{{ mod.anchor }}" data-tab-label="{{ mod.tab_label }}">
     <p class="section-kicker">Prediction from a statistical model</p>
     <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
+    {{ module_for(mod.icon) }}
     {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
     {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
 

@@ -67,7 +67,7 @@ def user_prs_scores(context: AssetExecutionContext, config: PrsScoresConfig) -> 
 
     def settled(done: int, total: int) -> None:
         context.log.info(f"{done} of {total} scores settled")
-        report_progress(done, total)
+        report_progress(done, total, "scores")
 
     with resource_tracker("Polygenic scores", context=context):
         ancestry = usable_superpopulation(sample_ancestry(sample_dir)) or DEFAULT_ANCESTRY

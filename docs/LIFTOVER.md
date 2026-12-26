@@ -34,7 +34,7 @@ by. Such a file was read as GRCh38. For a GRCh37 genome that meant about 47 fals
 [the probe](probes/BUILD_FROM_DATA.md)). The position join's check of `ref` does not help: a common variant
 of one build often lies at the number of a rare one on the other, with the same letters.
 
-Since normalization version 9 nothing is read as GRCh38 on trust. A person's file is counted against a small
+Since normalization version 10 nothing is read as GRCh38 on trust. A person's file is counted against a small
 table shipped with the app, and the count decides:
 
 | The header says | The rows say | What happens |

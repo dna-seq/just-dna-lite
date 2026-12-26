@@ -215,7 +215,9 @@ person as one, child when one of the person's parents is matched.
 ## Where it shows
 
 - `pipelines kinship pairs SAMPLE_DIR SAMPLE_DIR... [-l NAME ...] [--regions BED] [--force]` prints the pairs table
-  and exits 1 when a label and the DNA disagree.
+  and exits 1 when a label and the DNA disagree. For samples of this app it is a run of the Dagster job
+  `estimate_kinship_job`; with `--regions` the pairs are in that run's log and stored nowhere else. Folders elsewhere are
+  read without a run.
 - `GET /api/kinship/vocabulary`: the roles, relations and agreement values with their words.
 - `GET /api/users/{user}/cohorts/{cohort_id}/kinship`: every pair of the cohort's members as stored, computing
   nothing. `{cohort_id, members, disagreements, pairs}`; each pair carries `a`, `b` (sample ids), `status`
@@ -224,9 +226,9 @@ person as one, child when one of the person's parents is matched.
   `family_roles` or empty), `agreement`, `agreement_words`, `region`, `notes`, `computed_at`.
 - `POST` on the same path, body `{"force": false}` or none: 202 with a job of kind `kinship` (followed at
   `/api/jobs/{id}` like any job), run in a worker process as one run of the Dagster job `estimate_kinship_job` for the
-  whole group (its id is the job's `run_id`). A member not prepared yet is skipped with its reason;
-  the job is `partial` when a pair could not be assessed. 400 with fewer than two prepared members, 403 on the
-  public demo.
+  whole group (its id is the job's `run_id`). A file nothing has read yet is read first. A member whose file is not on
+  this machine, or cannot be read, is left out with its reason; the job is `partial` when somebody was left out or a
+  pair could not be assessed. 400 with fewer than two members on this machine, 403 on the public demo.
 - The comparison report: *How the people are related, by their DNA* under *Who is compared*, with the labelled
   relation beside the estimate when any sample is labelled, and a warning at the top of the page when they
   disagree. **The report reads what is stored and estimates nothing**: a pair nobody has estimated for these files

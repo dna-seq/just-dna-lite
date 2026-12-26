@@ -8,12 +8,12 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from just_dna_pipelines.ancestry.cli import saved_species
+from just_dna_pipelines.ancestry.cli import saved_species, say_run
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
-from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.family import FamilyLabels, parse_pedigree
-from just_dna_pipelines.kinship import cohort_kinship, read_regions, with_labels
+from just_dna_pipelines.kinship import PairKinship, cohort_kinship, read_regions, with_labels
 from just_dna_pipelines.lite_mcp import kinship_ops
+from just_dna_pipelines.lite_mcp.samples import sample_id_of
 from just_dna_pipelines.runtime import load_env
 
 app = typer.Typer(name="kinship", help="How samples are related, by their DNA, beside their family labels.",
@@ -21,12 +21,29 @@ app = typer.Typer(name="kinship", help="How samples are related, by their DNA, b
 console = Console()
 
 
-def _sample_id(sample_dir: Path) -> Optional[str]:
-    """``user/sample`` for a sample folder of this installation, else None (a folder elsewhere has no labels)."""
-    resolved = sample_dir.resolve()
-    if resolved.parent.parent != get_user_output_dir().resolve():
-        return None
-    return f"{resolved.parent.name}/{resolved.name}"
+def _run_in_dagster(sample_ids: list[str], sample_dirs: list[Path], names: list[str], regions: Optional[Path],
+                    force: bool) -> list[PairKinship]:
+    """The pairs from one run of ``estimate_kinship_job`` for the whole group; exits when the run fails."""
+    # The Dagster definitions run module discovery, seconds no other command should pay (as `annotate` does).
+    from just_dna_pipelines.annotation.compare_assets import comparison_partition_key
+    from just_dna_pipelines.annotation.kinship_assets import (
+        KINSHIP_ASSET,
+        KINSHIP_JOB,
+        kinship_run_config,
+        user_kinship_partitions,
+    )
+    from just_dna_pipelines.lite_mcp.dagster_run import run_for_command
+
+    outcome, estimated = run_for_command(
+        job=KINSHIP_JOB, asset=KINSHIP_ASSET, partitions=user_kinship_partitions,
+        partition_key=comparison_partition_key(sample_ids[0].split("/")[0], sample_ids),
+        run_config=kinship_run_config(sample_ids, [str(d.resolve()) for d in sample_dirs],
+                                      [saved_species(d) for d in sample_dirs], force, names, regions))
+    say_run(console, outcome.run_id)
+    if outcome.status != "succeeded":
+        console.print(f"[red]Not estimated:[/red] {outcome.error}")
+        raise typer.Exit(1)
+    return estimated
 
 
 @app.command("pairs")
@@ -40,7 +57,8 @@ def pairs(
 ) -> None:
     """Estimate the kinship of every pair (KING-robust) and print it beside what the samples' family labels say.
 
-    A relatedness estimate from the files and a check against swapped files; not a paternity test.
+    A relatedness estimate from the files and a check against swapped files; not a paternity test. When every folder is
+    a sample of this app it is a Dagster run, the one a cohort's Family tab makes.
     """
     load_env()
     if len(sample_dirs) < 2:
@@ -48,10 +66,16 @@ def pairs(
     if label and len(label) != len(sample_dirs):
         raise typer.BadParameter("one --label per sample folder")
     names = list(label) if label else [d.name for d in sample_dirs]
+    if regions is not None and not regions.is_file():
+        raise typer.BadParameter(f"no file at {regions}", param_hint="--regions")
     started = time.monotonic()
-    estimated = cohort_kinship(sample_dirs, names=names, species=[saved_species(d) for d in sample_dirs],
-                               regions=read_regions(regions) if regions else None, force=force)
-    ids = [_sample_id(d) for d in sample_dirs]
+    ids = [sample_id_of(d) for d in sample_dirs]
+    if all(ids):
+        estimated = _run_in_dagster([i for i in ids if i], sample_dirs, names, regions, force)
+    else:
+        console.print("[dim]Not all of these are samples of this app, so Dagster keeps no run of them.[/dim]")
+        estimated = cohort_kinship(sample_dirs, names=names, species=[saved_species(d) for d in sample_dirs],
+                                   regions=read_regions(regions) if regions else None, force=force)
     labels: dict[str, FamilyLabels] = {}
     if all(ids):
         ensure_dagster_home()

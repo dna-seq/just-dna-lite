@@ -1,5 +1,7 @@
-import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import { cancelJob, comparisonUrl, dagsterRunUrl, finishedJob, listJobs, onJobStarted, runJobAgain, type JobView } from "../api/client";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import { cancelJob, comparisonUrl, dagsterRunUrl, finishedJob, runJobAgain, type JobView } from "../api/client";
+import { dagsterRuns, doing, doneSoFar, kindOf, lasted, shareDone } from "./jobWords";
+import { useJobs } from "./jobsFeed";
 
 /** A comparison's address from its output path: the report lies in the folder of the user who ran it
  * (`.../users/<user>/comparisons/<file>`), which need not be the folder open now. */
@@ -10,21 +12,6 @@ function reportAddress(job: JobView, fallbackUser: string): string {
 }
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
-
-const KIND: Record<string, { words: string; icon: string }> = {
-  annotation: { words: "Annotation", icon: "tasks" },
-  comparison: { words: "Comparison report", icon: "columns" },
-  prs: { words: "Polygenic scores", icon: "chart bar" },
-  download: { words: "Download of public genomes", icon: "download" },
-  vcf_export: { words: "Export to VCF", icon: "file export" },
-  prediction: { words: "Prediction", icon: "microchip" },
-  ancestry: { words: "Ancestry", icon: "globe" },
-  kinship: { words: "Relatedness", icon: "sitemap" },
-  module_build: { words: "Module build", icon: "cubes" },
-};
-
-/** A run a job makes for all its people at once, in words; the other kinds make one per sample, linked by its name. */
-const JOB_RUN: Record<string, string> = { comparison: "Comparison in Dagster", kinship: "Relatedness in Dagster" };
 
 /** What stands where a run card has no run to link. Every kind is a Dagster run except a download, which only waits
  * on the network; a run finished before its kind became one has none either. */
@@ -48,16 +35,14 @@ const STATUS_COLOUR: Record<string, string> = {
 
 function took(job: JobView, now: number): string {
   if (!job.started_at) return "not started yet";
-  const end = job.finished_at ? Date.parse(job.finished_at) : now;
-  const seconds = Math.max(0, Math.round((end - Date.parse(job.started_at)) / 1000));
-  const words = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-  return job.finished_at ? `took ${words}` : `running for ${words}`;
+  return job.finished_at ? `took ${lasted(job.started_at, Date.parse(job.finished_at))}` : `running for ${lasted(job.started_at, now)}`;
 }
 
 /** Every analysis run that touches the given samples (Anton, 2026-12-22: "why I do not have a tab on Analysis runs
  * ... where the dagster link and status are"): its kind, status, times, samples, modules, error, the end of its log,
- * and its run in Dagster (one per sample, or one for everyone: a comparison, relatedness). Read from `GET /api/jobs` and read again every few seconds
- * while a run is queued or running. `onActive` tells the tab whether to show its running badge. */
+ * what it has done so far, and its run in Dagster (one per sample, or one for everyone: a comparison, relatedness), from
+ * the page's shared list (`jobsFeed`). A normalization is not one of them (Anton, 2026-12-26: "showing normalization runs
+ * is overkill"): its progress stands in the sample's own column. `onActive` tells the tab whether to show its running badge. */
 export function RunsTab(props: {
   sampleIds: string[];
   user: string;
@@ -71,14 +56,13 @@ export function RunsTab(props: {
    * that touched it. */
   within?: boolean;
 }) {
-  const [jobs, { refetch }] = createResource(() => listJobs());
-  const [now, setNow] = createSignal(Date.now());
+  const { jobs, error, loading, now, refetch } = useJobs();
   const mine = (): JobView[] => {
     const wanted = new Set(props.sampleIds);
     const has = (s: { sample_id: string | null; requested: string }) => wanted.has(s.sample_id ?? s.requested);
-    return (jobs.latest ?? []).filter((job) => {
+    return (jobs() ?? []).filter((job) => {
       const samples = job.samples ?? [];
-      return samples.length > 0 && (props.within ? samples.every(has) : samples.some(has));
+      return job.kind !== "normalize" && samples.length > 0 && (props.within ? samples.every(has) : samples.some(has));
     });
   };
   const active = () => mine().some((job) => !finishedJob(job));
@@ -89,16 +73,6 @@ export function RunsTab(props: {
     if (wasActive && !now) props.onFinished?.();
     wasActive = now;
   });
-  // Read again every 3 s while a run is active, every 15 s otherwise (a run started elsewhere, by the MCP or another
-  // window, still shows), and at once when this page starts a job.
-  let ticks = 0;
-  const timer = setInterval(() => {
-    setNow(Date.now());
-    ticks += 1;
-    if ((active() || ticks % 5 === 0) && !jobs.loading) void refetch();
-  }, 3000);
-  const stopListening = onJobStarted(() => void refetch());
-  onCleanup(() => { clearInterval(timer); stopListening(); });
   const title = (name: string) => props.moduleTitle?.(name) ?? name;
   // Stop and Run again (the old app's run list had both). Stop asks once more in place, since a stopped run's
   // unfinished samples must be started again; `asking` and `busy` hold the run concerned, `problems` what the API said.
@@ -125,30 +99,25 @@ export function RunsTab(props: {
       <div class="runs-head">
         <span class="list-heading">Analysis runs</span>
         <button type="button" class="ui mini basic button" onClick={() => void refetch()}>
-          <i class="sync alternate icon" classList={{ loading: jobs.loading }} aria-hidden="true" />Refresh
+          <i class="sync alternate icon" classList={{ loading: loading() }} aria-hidden="true" />Refresh
         </button>
       </div>
       <Switch>
-        <Match when={jobs.error}>
-          <div class="ui negative message">The runs could not be read: {String(jobs.error?.message)}</div>
+        <Match when={error()}>
+          <div class="ui negative message">The runs could not be read: {error()}</div>
         </Match>
-        <Match when={jobs.latest === undefined}>
+        <Match when={jobs() === undefined}>
           <p class="muted"><i class="notched circle loading icon" />Reading the runs…</p>
         </Match>
         <Match when={mine().length === 0}>
-          <p class="muted">No run yet for {props.sampleIds.length === 1 ? "this sample" : "these samples"}. <b>New analysis</b> starts one, and it shows here while it runs.</p>
+          <p class="muted">No run yet for {props.sampleIds.length === 1 ? "this sample" : "these samples"}.</p>
         </Match>
         <Match when={true}>
           <ul class="run-list">
             <For each={mine()}>
               {(job) => {
-                const kind = () => KIND[job.kind] ?? { words: job.kind, icon: "cog" };
-                // A run is linked by its own page, never by Dagster's front page, which says nothing about this job.
-                const dagsterRuns = () => [
-                  ...(job.samples ?? []).flatMap((s) => (s.run_id
-                    ? [{ run_id: s.run_id, words: `${props.label(s.sample_id ?? s.requested)} in Dagster` }] : [])),
-                  ...(job.run_id ? [{ run_id: job.run_id, words: JOB_RUN[job.kind] ?? "This run in Dagster" }] : []),
-                ];
+                const kind = () => kindOf(job);
+                const inDagster = () => dagsterRuns(job, props.label);
                 return (
                   <li class="run-card" classList={{ "run-active": !finishedJob(job) }}>
                     <div class="run-top">
@@ -204,6 +173,27 @@ export function RunsTab(props: {
                       {job.created_at ? `Started ${when.format(new Date(job.created_at))}` : "Start time not recorded"} · {took(job, now())}
                       <span class="muted"> · run {job.job_id}</span>
                     </div>
+                    <Show when={doing(job, props.label)}>
+                      {(now) => (
+                        <div class="run-row">
+                          <b>Now</b>
+                          <div class="run-now" role="status">
+                            <span class="activity-now">{now()}</span>
+                            <Show when={shareDone(job) !== null}>
+                              <div class="ui tiny teal progress active"><div class="bar" style={{ width: `${Math.round(100 * Math.max(0.02, shareDone(job) ?? 0))}%` }} /></div>
+                            </Show>
+                          </div>
+                        </div>
+                      )}
+                    </Show>
+                    <Show when={doneSoFar(job, props.label, title).length > 0}>
+                      <div class="run-row">
+                        <b>Done</b>
+                        <ul class="run-done">
+                          <For each={doneSoFar(job, props.label, title)}>{(line) => <li title={line.title}><b>{line.who}</b> {line.words}</li>}</For>
+                        </ul>
+                      </div>
+                    </Show>
                     <div class="run-row">
                       <b>Samples</b>
                       <For each={job.samples ?? []}>
@@ -232,11 +222,11 @@ export function RunsTab(props: {
                     </div>
                     <div class="run-row">
                       <b>Dagster</b>
-                      <Show when={dagsterRuns().length > 0}
+                      <Show when={inDagster().length > 0}
                             fallback={
                               <span class="muted">{noRun(job)}</span>
                             }>
-                        <For each={dagsterRuns()}>
+                        <For each={inDagster()}>
                           {(run) => (
                             <a class="ui small basic blue button" href={dagsterRunUrl(job, run.run_id)} target="_blank" rel="noopener">
                               <i class="external alternate icon" aria-hidden="true" />{run.words}

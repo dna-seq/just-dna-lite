@@ -57,7 +57,7 @@ import chip_files  # noqa: E402 - the synthetic chip exports and their two-assem
 from just_dna_lite.api.app import UI_DIST_ENV, create_app, default_ui_dist, resolve_comparison_file, resolve_report_file
 from just_dna_lite.api.cli import API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_pipelines.annotation import hf_modules, module_prs, report_logic, restoration
+from just_dna_pipelines.annotation import builds, hf_modules, module_prs, report_logic, restoration
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
@@ -85,6 +85,7 @@ from webui.species_choices import species_options
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = "hfe_compound_het"
 MODULE_SPEC = REPO_ROOT / "just-dna-pipelines" / "tests" / "fixtures" / "phenotypes" / MODULE
+DOG_SPEC = REPO_ROOT / "just-dna-pipelines" / "tests" / "fixtures" / "species" / "canine_coat"
 JOB_ID = "20260926T000000Z-deadbeef"
 POLL_SECONDS = 0.05
 
@@ -110,6 +111,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/summary"),
     ("GET", "/api/samples/{user}/{sample}/prs/summary"),
     ("GET", "/api/store/stores"),
+    ("GET", "/api/store/missing-defaults"),
     ("GET", "/api/store/modules"),
     ("POST", "/api/store/modules/{namespace}/{name}/install"),
     ("DELETE", "/api/store/modules/{namespace}/{name}"),
@@ -142,6 +144,8 @@ EXPECTED_ROUTES = {
     ("POST", "/api/users/{user}/downloads"),
     ("POST", "/api/users/{user}/zenodo-imports"),
     ("POST", "/api/users/{user}/samples"),
+    ("POST", "/api/users/{user}/readings"),
+    ("POST", "/api/users/{user}/readings/waiting"),
     ("DELETE", "/api/samples/{user}/{sample}"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/prs"),
@@ -197,6 +201,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (tmp_path / folder).mkdir()
         monkeypatch.setenv(name, str(tmp_path / folder))
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
+    monkeypatch.setattr(jobs, "create_normalize_job", jobs.new_normalize_job)   # an upload records its reading; nothing is spawned
     return tmp_path
 
 
@@ -604,6 +609,7 @@ def annotated(home: Path, user: str, sample: str) -> Path:
     add_sample(home, user, f"{sample}.vcf")
     folder = home / "output" / user / sample
     (folder / "modules").mkdir(parents=True, exist_ok=True)
+    _annotated_with(folder)
     return folder
 
 
@@ -1318,12 +1324,16 @@ def test_a_cohort_prs_job_scores_each_person_and_the_table_shows_where_each_cell
     assert alone.status_code == 202, alone.text
     assert prs_worker.run_prs(jobs.job_dir(alone.json()["job_id"])).status == "succeeded"
     assert "PGS000011" in {r["pgs_id"] for r in client.get("/api/samples/alice/s1/prs").json()["scores"]}
-    assert client.post("/api/samples/alice/raw/prs", json={"pgs_ids": ["PGS000011"]}).status_code == 400
 
+    # A member whose file nothing has read yet is scored too, its file read first; one not on this machine is refused.
     with_raw = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/raw"]}).json()
+    scoring = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
+    assert [(s["sample_id"], s["status"]) for s in scoring.json()["samples"]] == [("alice/s1", "queued"), ("alice/raw", "queued")]
+    assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
+    for vcf in (home / "input" / "alice").glob("raw.vcf*"):
+        vcf.unlink()
     refused = client.post(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs", json={"pgs_ids": ["PGS000018"]})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"]
-    assert client.get(f"/api/users/alice/cohorts/{with_raw['cohort_id']}/prs").json()["not_ready"].keys() == {"alice/raw"}
 
 
 def _distributions(pgs_ids: list[str]) -> pl.DataFrame:
@@ -1642,12 +1652,12 @@ def test_a_user_that_is_not_one_path_component_is_refused(client: TestClient, ho
     assert not any(home.rglob("cohorts.json"))
 
 
-def test_a_comparison_of_samples_not_annotated_starts_no_job(client: TestClient, home: Path) -> None:
+def test_a_comparison_that_cannot_be_made_starts_no_job(client: TestClient, home: Path) -> None:
     annotated(home, "alice", "s1")
     add_sample(home, "alice", "s2.vcf")                       # listed, never annotated
     cases = [
-        ({"samples": ["alice/s1", "alice/s2"]}, "alice/s2 has no annotations"),
-        ({"samples": ["alice/s1", "nobody/ghost"]}, "nobody/ghost has no annotations"),
+        ({"samples": ["alice/s1", "alice/s2"], "allow_mismatch": True}, "alice/s2 has no annotations"),   # as they are
+        ({"samples": ["alice/s1", "nobody/ghost"]}, "nobody/ghost has no annotations to compare, and its file is not on"),
         ({"samples": ["alice/s1", "alice/s1"]}, "more than once"),
         ({"samples": ["alice/s1", "alice"]}, "is not a sample id"),
         ({"samples": ["alice/s1", "alice/.."]}, "not a valid sample"),
@@ -1756,6 +1766,7 @@ def annotator(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, li
     def run(request: AnnotationRequest, instance: DagsterInstance, defs: object, run_id: str) -> AnnotationOutcome:
         ran.append((request.partition_key, request.modules))
         folder = home / "output" / request.partition_key
+        (folder / "modules").mkdir(parents=True, exist_ok=True)
         _annotated_with(folder, **{m: version_settling.MODULE_INFOS[m].manifest_version for m in request.modules})
         return AnnotationOutcome(run_id=run_id, success=True, job_name="j", partition_key=request.partition_key,
                                  normalized_reused=True, sample_output_dir=str(folder),
@@ -1837,6 +1848,59 @@ def test_versions_that_cannot_be_settled_are_marked_in_the_report_and_never_an_e
     assert (said in done.samples[0].note) if said else done.samples[0].note is None
 
 
+@pytest.mark.parametrize(("others", "wanted"), [
+    ({"m": "1.0.0", "other": "3.1.0"}, ["m", "other"]),            # the modules the other person has, as installed now
+    (None, ["m", "other", "third"]),                                # nobody has any: every installed module
+])
+def test_a_person_nothing_was_run_on_is_annotated_first_and_then_compared(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]],
+    others: dict[str, str] | None, wanted: list[str]
+) -> None:
+    """Anton, 2026-12-26: five genomes were added to a cohort, and *Compare everyone* was switched off until each had
+    been annotated by hand."""
+    monkeypatch.setattr(jobs, "create_comparison_job", jobs.new_comparison_job)
+    _installed(monkeypatch, m="1.1.0", other="3.1.0", third="1.0.0")
+    if others is None:
+        add_sample(home, "alice", "s1.vcf")
+    else:
+        _annotated_with(annotated(home, "alice", "s1"), **others)
+    add_sample(home, "alice", "new.vcf")
+    started = client.post("/api/users/alice/comparisons", json={"samples": ["alice/s1", "alice/new"], "labels": ["Anton", "Mum"]})
+    assert started.status_code == 202, started.text
+    done = compare_worker.run_comparison(jobs.job_dir(started.json()["job_id"]), DagsterInstance.ephemeral())
+    assert (done.status, done.error) == ("succeeded", None)
+    # The other one is behind on `m`, so both end on the version installed now.
+    assert sorted(annotator) == [("alice/new", wanted), ("alice/s1", wanted)]
+    assert done.samples[1].note.startswith("Nothing had been run on this sample yet") and done.samples[1].run_id
+    assert client.get("/api/users/alice/comparisons").json()[0]["versions_differ"] == {}
+
+
+def test_a_first_annotation_is_made_although_another_sample_cannot_be_brought_up_to_date(
+    home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]]
+) -> None:
+    """The one behind would lose the results of a module no longer installed, so it stays; the new person still needs
+    results, or there is nothing to compare. One whose file is gone ends the comparison, saying so."""
+    _installed(monkeypatch, m="1.1.0")
+    dirs = [annotated(home, "alice", "s1"), home / "output" / "alice" / "new"]
+    _annotated_with(dirs[0], m="1.0.0", gone="1.0.0")
+    add_sample(home, "alice", "new.vcf")
+
+    def compare() -> jobs.JobRecord:
+        record = jobs.new_comparison_job(["alice/s1", "alice/new"], jobs.ComparisonRequest(
+            sample_dirs=[str(d) for d in dirs], labels=["Anton", "Mum"], out_dir=str(cohorts.comparisons_dir("alice")), user="alice"))
+        return compare_worker.run_comparison(jobs.job_dir(record.job_id), DagsterInstance.ephemeral())
+
+    done = compare()
+    assert done.status == "succeeded" and annotator == [("alice/new", ["m"])]
+    assert "gone is no longer installed" in done.samples[0].note
+
+    (dirs[1] / "modules" / "manifest.json").unlink()
+    (home / "input" / "alice" / "new.vcf").unlink()
+    refused = compare()
+    assert refused.status == "failed" and annotator == [("alice/new", ["m"])]
+    assert refused.error == "Mum could not be annotated with the installed modules: its genome file is no longer on this machine"
+
+
 def _no_file(*args: object, **kw: object) -> None:
     raise SampleResolutionError("not a listed sample id")
 
@@ -1850,7 +1914,7 @@ def test_an_annotation_that_fails_ends_the_comparison_with_its_reason(
         update={"success": False, "error": "the file is cut short"}))
     done = _compared(home, {"m": "1.0.0"}, {"m": "1.1.0"})
     assert done.status == "failed" and done.output_path is None and done.run_id is None
-    assert done.error == "Anton could not be annotated again with the installed modules: the file is cut short"
+    assert done.error == "Anton could not be annotated with the installed modules: the file is cut short"
 
 
 def test_the_comparison_asset_run_from_dagster_itself_marks_the_versions_that_differ(
@@ -2276,12 +2340,16 @@ class FakeRegistry:
         return None
 
     filters: list[tuple] = []
+    species_asked: list[int | None] = []
 
     def list_modules(self, *, q: str | None = None, group: str | None = None, namespace: str | None = None,
-                     sort: str = "name", page: int = 1, per_page: int = 20) -> dict:
+                     sort: str = "name", page: int = 1, per_page: int = 20, species: int | None = None) -> dict:
+        """*species* as the store answers it: only cards whose `species` object holds that taxon."""
+        FakeRegistry.species_asked.append(species)
         FakeRegistry.asked.append(("list", self.url, q, page, per_page))
         FakeRegistry.filters.append((group, namespace, sort))
-        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])]
+        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])
+                 and (species is None or not isinstance(c.get("species"), dict) or c["species"]["species"] == species)]
         return {"items": items, "total": len(items), "page": page, "per_page": per_page}
 
     def get_module(self, namespace: str, name: str) -> dict:
@@ -2318,6 +2386,25 @@ def store_home(home: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(store_api, "install_registry_module", fake_install)
     monkeypatch.setattr(store_api, "unregister_custom_module", fake_unregister)
     return modules
+
+
+def test_the_app_names_its_default_modules_that_are_not_installed(client: TestClient, store_home: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """Issue 66: a start during a store outage installed 12 of 19, and nothing in the interface said so."""
+    defaults = [module_store.parse_default(e) for e in MODULES_CONFIG.default_modules]
+
+    def missing() -> list[tuple[str, str]]:
+        return [(m["namespace"], m["name"]) for m in client.get("/api/store/missing-defaults").json()]
+    assert missing() == [(ns, name) for ns, name, _ in defaults]
+    (ns, name, _), (other_ns, other, _) = defaults[:2]
+    monkeypatch.setitem(sys.modules[__name__].__dict__, "STORE_CARDS",
+                        [{"namespace": ns, "name": name, "latest_version": "9.9.9"}])
+    assert client.post(f"/api/store/modules/{ns}/{name}/install", json={}).status_code == 201
+    module_store.decline_default(other_ns, other, store_home)     # removed by the user: not missed
+    assert missing() == [(n, m) for n, m, _ in defaults[2:]]
+    assert all(m["title"] for m in client.get("/api/store/missing-defaults").json())
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+    assert client.get("/api/store/missing-defaults").json() == []
 
 
 def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_defaults(
@@ -3035,9 +3122,10 @@ def test_every_species_the_sample_form_offers_is_answered_in_its_own_words() -> 
 def test_each_module_states_its_species_and_the_listing_filters_by_it(client: TestClient, module: str,
                                                                       dog_module: str) -> None:
     listed = {m["name"]: m for m in client.get("/api/modules").json()}
-    # Its manifest states `genome_build` and no species: the assembly's source is the manifest's, the species human.
+    # Its manifest states `genome_build` and no species, and the 0.14 compiler stamped it: human by its build, in the
+    # format's own words for that reading.
     assert (listed[module]["species"], listed[module]["assembly"], listed[module]["species_source"]) == (
-        HUMAN, "GRCh38", "manifest")
+        HUMAN, "GRCh38", "genome_build")
     assert (listed[dog_module]["species"], listed[dog_module]["assembly"], listed[dog_module]["species_source"]) == (
         DOG, "ROS_Cfam_1.0", "config")
 
@@ -3116,12 +3204,73 @@ def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated(
     assert read({"assembly": "  "}, {"assembly": ""}).source == "default"
 
 
-def test_a_module_s_assembly_is_shown_and_never_compared(module: str) -> None:
-    """Only the species decides, the build is `builds`' call. The behaviour is a pin (it held before the review
-    too); what the review asked for is that the field says so."""
-    on_another_build = {module: species_vocab.ModuleRequirement(species=HUMAN, assembly="GRCh37", source="config")}
-    assert species_vocab.annotation_refusal("Homo sapiens", on_another_build) == ""
-    assert "Shown, not checked" in (species_vocab.ModuleRequirement.model_fields["assembly"].description or "")
+def test_a_module_is_matched_only_to_a_sample_analysed_on_its_assembly(module: str) -> None:
+    """Format 0.14's rule: the same species and the same build. A person's sample is analysed on GRCh38 whatever
+    build its file was written on (a GRCh37 file is lifted at normalization), so that is what a module is held to.
+    One rule, in the engine: the module is left out of the run with both builds named, and the others run
+    (`builds.module_assembly_refusal`); the species check never refuses a run for a build."""
+    def on(assembly: str) -> dict[str, species_vocab.ModuleRequirement]:
+        return {module: species_vocab.ModuleRequirement(species=HUMAN, assembly=assembly, source="config")}
+
+    lifted = builds.ParquetBuild(assembly_label="GRCh38", lifted_from="GRCh37")
+    assert builds.module_assembly_refusal("Homo sapiens", lifted, "GRCh38") == ""
+    for assembly, named in (("GRCh37", "GRCh37"), ("T2T-CHM13v2.0", "T2T-CHM13v2.0"), ("T2T-CHM13", "T2T-CHM13v2.0"),
+                            ("", "an assembly it does not state")):
+        assert species_vocab.annotation_refusal("Homo sapiens", on(assembly)) == ""
+        for sample in ("Homo sapiens", None):
+            left_out = builds.module_assembly_refusal(sample, lifted, assembly)
+            assert f"positions are on {named}" in left_out and "analysed on GRCh38" in left_out, (assembly, left_out)
+    assert "Checked" in (species_vocab.ModuleRequirement.model_fields["assembly"].description or "")
+
+
+def test_the_listing_serves_the_format_s_own_reading_of_a_module_s_species(
+        client: TestClient, home: Path, module: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Format 0.14: a manifest states `species` (an NCBI taxon id) and `genome_build`, read through the format's
+    `module_species`, whose `source` the listing serves. A module compiled by 0.14 that states no species on a
+    build the format does not know has none: it is listed, under no species, and starts on no sample."""
+    dog_dir = tmp_path / "canine_coat"
+    dog_dir.mkdir()
+    assert compile_module(DOG_SPEC, dog_dir, resolve_with_ensembl=True, ensembl_cache=None).success
+    unknown_dir = tmp_path / "unstated_rat"
+    shutil.copytree(dog_dir, unknown_dir)
+    manifest = json.loads((unknown_dir / "manifest.json").read_text(encoding="utf-8"))
+    del manifest["species"], manifest["species_name"]
+    manifest["genome_build"] = "mRatBN7.2"
+    manifest["compilation"]["compiler_version"] = "just-dna-compiler 0.14.0"
+    (unknown_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    for folder in (dog_dir, unknown_dir):
+        info = hf_modules._probe_module_at_path(LocalFileSystem(), str(folder), "file", folder.name, str(folder), str(folder))
+        assert info is not None
+        monkeypatch.setitem(hf_modules.MODULE_INFOS, folder.name, info)
+
+    listed = {m["name"]: (m["species"], m["assembly"], m["species_source"]) for m in client.get("/api/modules").json()}
+    assert listed["canine_coat"] == (DOG, "ROS_Cfam_1.0", "stated")
+    assert listed["unstated_rat"] == ("", "mRatBN7.2", "unknown")
+    assert listed[module] == (HUMAN, "GRCh38", "genome_build")
+    by_species = {s.id: {m["name"] for m in client.get("/api/modules", params={"species": s.id}).json()}
+                  for s in species_vocab.SPECIES}
+    assert by_species[DOG] == {"canine_coat"} and module in by_species[HUMAN]
+    assert {name for names in by_species.values() for name in names} == set(listed) - {"unstated_rat"}
+    assert _mcp("list_modules", {"species": "dog"})["result"][0]["species_source"] == "stated"
+
+    started: list[jobs.JobRequest] = []
+    monkeypatch.setattr(jobs, "create_job", lambda request: started.append(request) or write_job(home))
+    add_sample(home, "alice", "anna.vcf")
+    add_sample(home, "alice", "ratty.vcf")
+    set_species(client, "alice/ratty", "Rattus norvegicus")
+
+    def start(sample: str, *modules: str) -> httpx.Response:
+        return client.post("/api/annotations", json={"samples": [sample], "modules": list(modules), "user": "alice"})
+
+    dog_on_a_person = start("alice/anna", module, "canine_coat")
+    assert dog_on_a_person.status_code == 400
+    said = dog_on_a_person.json()["detail"]
+    assert "human (Homo sapiens)" in said and "canine_coat is for dog (Canis lupus familiaris)" in said
+    unknown_on_a_person = start("alice/anna", "unstated_rat")
+    assert unknown_on_a_person.status_code == 400
+    assert "unstated_rat is for a species its manifest does not state" in unknown_on_a_person.json()["detail"]
+    assert start("alice/ratty", "unstated_rat").status_code == 400
+    assert started == []
 
 
 class _Untouched:
@@ -3409,9 +3558,10 @@ def test_a_cohort_with_a_member_of_another_species_scores_and_shows_its_human_me
     assert after["PGS000018"]["alice/ben"]["percentile"] == 61.0 and after["PGS000018"]["alice/rex"]["reason"] == why
     # The MCP says the same.
     assert _mcp("get_cohort_scores", {"user": "alice", "cohort_id": cohort})["not_for_species"] == {"alice/rex": why}
-    # A member not prepared is still refused by name, and a cohort of people alone has nobody skipped.
+    # A member whose file is gone is still refused by name, and a cohort of people alone has nobody skipped.
     add_sample(home, "alice", "raw.vcf")
     with_raw = client.post("/api/users/alice/cohorts", json={"members": ["alice/rex", "alice/raw"]}).json()["cohort_id"]
+    (home / "input" / "alice" / "raw.vcf").unlink()
     refused = client.post(f"/api/users/alice/cohorts/{with_raw}/prs", json={"pgs_ids": ["PGS000018"]})
     assert refused.status_code == 400 and "alice/raw" in refused.json()["detail"] and "alice/rex" not in refused.json()["detail"]
     set_species(client, "alice/rex", "Homo sapiens")
@@ -3507,6 +3657,43 @@ def test_the_store_states_each_module_s_species_and_filters_by_it(client: TestCl
     assert ([i["name"] for i in dogs["items"]], dogs["filtered_out"]) == (["coat"], 3)
 
 
+def test_the_store_s_card_states_its_species_as_an_object(client: TestClient, store_home: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """Registry 0.44 writes `{"species": 9615, ...}`; read as nothing, a dog module was listed as human (issue 65)."""
+    def card(name: str, taxon: int | None, build: str) -> dict:
+        return {"namespace": "vets", "name": name, "latest_version": "1.0.0", "genome_build": build,
+                "species": {"species": taxon, "name": None, "source": "stated" if taxon else "unknown"}}
+    cards = [card("person", 9606, "GRCh38"), card("coat", 9615, "ROS_Cfam_1.0"), card("old_coat", 9615, "CanFam3.1"),
+             card("riddle", None, "XYZ1")]
+    monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS", cards)
+    monkeypatch.setattr(FakeRegistry, "species_asked", [])
+
+    def names(**asked: str) -> list[str]:
+        page = client.get("/api/store/modules", params=asked).json()
+        assert page["total"] - page["filtered_out"] == len(page["items"])
+        return [i["name"] for i in page["items"]]
+    listed = {i["name"]: (i["species"], i["assembly"]) for i in client.get("/api/store/modules").json()["items"]}
+    assert listed == {"person": (HUMAN, "GRCh38"), "coat": (DOG, "ROS_Cfam_1.0"), "old_coat": (DOG, "CanFam3.1"),
+                      "riddle": (species_vocab.UNKNOWN_SPECIES, "XYZ1")}
+    assert names(species=HUMAN) == ["person"]
+    assert names(species=DOG) == ["coat", "old_coat"]
+    assert names(species=DOG, assembly="CanFam3.1") == ["old_coat"]
+    assert names(species=HUMAN, assembly="CanFam3.1") == []
+    # The store is asked for the species itself, so its total and pages hold; never for every species' page.
+    assert FakeRegistry.species_asked == [None, 9606, 9615, 9615, 9606]
+    # A taxon that is no number is unknown; a module from before 0.14, human by default, yields to `modules.yaml`.
+    read = species_vocab.module_requirement
+    assert read({"species": {"species": True, "source": "odd"}, "genome_build": "GRCh38"}).species == species_vocab.UNKNOWN_SPECIES
+    old = {"species": {"species": 9606, "source": "pre_0_14_default"}, "genome_build": "GRCh38"}
+    assert (read(old).species, read(old).assembly) == (HUMAN, "GRCh38")
+    configured = read(old, ModuleMetadata(species="cat", assembly="Felis_catus_9.0"))
+    assert (configured.species, configured.assembly, configured.source) == ("felis_catus", "Felis_catus_9.0", "config")
+    # A species `modules.yaml` states is one the store cannot know: then nothing is asked of it.
+    monkeypatch.setitem(module_config.MODULES_CONFIG.module_metadata, module_store.local_key("vets", "riddle"),
+                        ModuleMetadata(species="cat"))
+    assert names(species=DOG) == ["coat", "old_coat"] and FakeRegistry.species_asked[-1] is None
+
+
 
 def test_the_store_s_listing_namespace_and_order_are_passed_to_it(client: TestClient, store_home: Path,
                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
@@ -3531,6 +3718,11 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     assert key == "vets__whiskers"
     installed = store_home / "custom_modules" / key
     shutil.copytree(compiled_module, installed)
+    # Compiled before 0.14: the only kind of module whose species `modules.yaml` may state. One the 0.14 compiler
+    # stamped reads by its own manifest (`genome_build` here), whatever `modules.yaml` says.
+    manifest = json.loads((installed / "manifest.json").read_text(encoding="utf-8"))
+    manifest["compilation"]["compiler_version"] = "just-dna-compiler 0.13.1"
+    (installed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS",
                         [*STORE_CARDS, {"namespace": "vets", "name": "whiskers", "latest_version": "1.0.0"}])
 
@@ -3544,8 +3736,8 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
         return ((card["species"], card["assembly"], card["species_source"]),
                 (found.species, found.assembly, found.species_source))
 
-    # The store's card states nothing; the installed manifest states its `genome_build`, so discovery's source is it.
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "manifest"))
+    # The store's card states nothing; the installed manifest is from before 0.14, which the format reads as human.
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
     # The configuration as a refresh leaves it (`hf_modules.refresh_modules`, run by every install): a new object
     # in `module_config`, which discovery reads. The store listing must read that one too, not the one it imported.
     in_force = module_config.MODULES_CONFIG.model_copy(deep=True)
@@ -3555,7 +3747,7 @@ def test_modules_yaml_states_a_store_module_s_species_under_the_key_discovery_fi
     # (Set in the object the store module imported as well, where the lookup by bare name used to find it.)
     for config in (in_force, store_api.MODULES_CONFIG):
         monkeypatch.setitem(config.module_metadata, "whiskers", ModuleMetadata(species="cat"))
-    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "manifest"))
+    assert both() == ((HUMAN, "GRCh38", "default"), (HUMAN, "GRCh38", "pre_0_14_default"))
     # Stated under the install key: both say cat, and the species filter follows.
     monkeypatch.setitem(in_force.module_metadata, key, ModuleMetadata(species="Felis catus", assembly="Felis_catus_9.0"))
     cat = ("felis_catus", "Felis_catus_9.0", "config")

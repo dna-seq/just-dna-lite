@@ -32,10 +32,12 @@ from fastmcp.server.lifespan import lifespan
 from filelock import FileLock, Timeout
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.abandoned_runs import end_abandoned_runs, none_in_progress
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
 from just_dna_pipelines.annotation.model_caller import prediction_status_counts, prediction_summaries
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.annotation.run_progress import StepStats
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog, turn
@@ -234,7 +236,7 @@ def _refuse_on_demo(action: str) -> None:
 
 class JobView(BaseModel):
     job_id: str
-    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `prediction` (a prediction model's report for one sample), `vcf_export` (a sample's results as VCF files) or `module_build` (an uploaded module spec, compiled and registered)")
+    kind: str = Field("annotation", description="`annotation`, `comparison` (a report for several samples, RM20), `prs` (scores for a cohort), `ancestry` (ancestry models for a sample or a cohort), `kinship` (how a cohort's people are related, by their DNA), `download` (public genomes), `normalize` (reading files that arrived, the step before every analysis), `prediction` (a prediction model's report for one sample), `vcf_export` (a sample's results as VCF files) or `module_build` (an uploaded module spec, compiled and registered)")
     status: str
     created_at: str
     started_at: Optional[str]
@@ -253,6 +255,12 @@ class JobView(BaseModel):
     output_path: Optional[str] = Field(
         None, description="A comparison's or a prediction's report, a built module's directory, or a VCF export's "
                           "folder, once written")
+    step: Optional[str] = Field(
+        None, description="What the job is doing now, in words, where the samples' states do not say it (a comparison's "
+                          "steps); null once it ends")
+    steps: list[StepStats] = Field(
+        default_factory=list, description="The finished steps of the job's own run, with their time and peak memory; a "
+                                          "sample's own run has them on the sample")
     queue_position: Optional[int] = Field(
         None, description="Set while the job is `queued` behind other heavy jobs (at most JUST_DNA_MAX_HEAVY_JOBS, "
                           "default 1, run at once): 1 when it is the next to start. Null once it runs or ends, and "
@@ -308,7 +316,9 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
             "run_id": s.run_id,
             "error": s.error,
             "note": s.note,
+            "started_at": s.started_at,
             "progress": s.progress.model_dump() if s.progress is not None else None,
+            "steps": [step.model_dump() for step in s.steps],
         }
         if s.status == "running" and s.run_id:
             instance = instance or DagsterInstance.get()
@@ -322,6 +332,8 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
                 "failed_modules": s.outcome.failed_modules,
                 "variants_annotated": s.outcome.total_variants_annotated,
                 "variants_restored": s.outcome.total_variants_restored,
+                "modules_read": s.outcome.modules_read,
+                "modules_asked": s.outcome.modules_asked,
             })
         samples.append(row)
     return JobView(
@@ -336,6 +348,8 @@ def _view(record: JobRecord, log_lines: int = 0, instance: Optional[DagsterInsta
         error=record.error,
         log_path=record.log_path,
         log_tail=_tail(Path(record.log_path), log_lines),
+        step=record.step if record.status == "running" else None,
+        steps=record.steps,
         dagster_ui=resolve_dagster_web_public_url(),
         run_id=record.run_id,
         output_path=record.output_path,
@@ -350,7 +364,7 @@ def _job_progress(record: JobRecord) -> Optional[jobs.Progress]:
     if record.kind != "prs" or record.prs is None:
         return None
     scored = [s for s in record.samples if s.status != "skipped"]
-    return jobs.Progress(done=sum(s.progress.done for s in scored if s.progress is not None),
+    return jobs.Progress(done=sum(s.progress.done for s in scored if s.progress is not None and s.progress.unit == "scores"),
                          total=len(record.prs.pgs_ids) * len(scored))
 
 
@@ -542,11 +556,24 @@ def _runs_closed(job_directory: Path, instance: DagsterInstance) -> bool:
 
 def settle_dead_jobs() -> None:
     """At a server's start: fail the jobs whose worker died while no server was running to notice, and end their
-    runs. Reads the active jobs only, as plain JSON: a record this version cannot validate stops no server."""
+    runs. Reads the active jobs only, as plain JSON: a record this version cannot validate stops no server.
+
+    Then end every other run whose process is gone (`abandoned_runs`): one a job left before `close_dead_runs` existed,
+    or one of the command line's or the web UI's. A Dagster that cannot be read is logged and stops no server."""
     root = jobs.jobs_dir()
     if root.is_dir():
         turn.active_records(root)
         close_dead_runs()
+    if none_in_progress():
+        return
+    root.parent.mkdir(parents=True, exist_ok=True)    # no job was ever started here: the runs are of other callers
+    try:
+        with FileLock(str(root.with_name(".abandoned_runs.lock")), timeout=0), DagsterInstance.get() as instance:
+            end_abandoned_runs(instance)
+    except Timeout:
+        return                                        # the other server is at it
+    except Exception:  # noqa: BLE001 - see above
+        write_traceback()
 
 
 class PhenotypeCallSummary(BaseModel):
@@ -990,13 +1017,13 @@ def get_score_chart(
 @mcp.tool(annotations={"openWorldHint": False})
 def start_comparison(
     user: Annotated[str, Field(description="The user whose comparisons folder receives the report")],
-    samples: Annotated[list[str], Field(description="Two or more sample_ids, each annotated already", min_length=2)],
+    samples: Annotated[list[str], Field(description="Two or more sample_ids; one nothing was run on yet is annotated first", min_length=2)],
     labels: Annotated[Optional[list[str]], Field(description="A name per sample, in order; default: each sample's name")] = None,
     allow_mismatch: Annotated[bool, Field(description="Compare the annotations as they are, even where module versions differ, saying so in the report")] = False,
 ) -> JobView:
     """Write one report comparing several genomes, position by position, in a worker process; returns the job at
-    once. When a module's version differs between them, the outdated genomes are annotated again with the modules
-    installed now before the comparison (each sample's `note` says so), unless allow_mismatch."""
+    once. A genome nothing was run on yet is annotated first, with the modules the others have. When a module's version
+    differs between them, the outdated genomes are annotated again with the modules installed now before the comparison (each sample's `note` says so), unless allow_mismatch."""
     _refuse_on_demo('Starting a comparison')
     with _ops():
         return _view(cohort_ops.start_comparison(user, samples, labels, allow_mismatch))

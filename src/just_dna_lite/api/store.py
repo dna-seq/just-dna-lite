@@ -30,9 +30,9 @@ from just_dna_pipelines.module_config import (
     get_registry_stores,
 )
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
-from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, parse_default
+from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, missing_defaults, parse_default
 from just_dna_pipelines.runtime import environ_guard
-from just_dna_pipelines.species import RequirementSource, module_requirement
+from just_dna_pipelines.species import RequirementSource, module_requirement, our_assembly, resolve_species
 from webui.registry_errors import describe_contract_mismatch
 
 with environ_guard():
@@ -70,7 +70,7 @@ class StoreModule(BaseModel):
     is_default: bool
     local_key: str
     species: str = Field(description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
-    assembly: str = Field(description="The reference assembly the module's positions are on. Shown, not checked")
+    assembly: str = Field(description="The reference assembly the module's positions are on. An installed module runs only on a sample analysed on it")
     species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml under the module's `local_key` (config), or the default, human on GRCh38")
 
 
@@ -81,7 +81,7 @@ class StorePage(BaseModel):
     page: int
     per_page: int
     items: list[StoreModule]
-    filtered_out: int = Field(0, description="Modules of this page left out by the species filter; `total` is the store's own count, before the filter")
+    filtered_out: int = Field(0, description="Modules of this page left out here by the species or assembly filter; `total` is the store's count for what it was asked, which holds the species")
 
 
 class StoreInstall(BaseModel):
@@ -124,6 +124,22 @@ def _token(store: RegistryStore) -> Optional[str]:
     return os.environ.get(store.token_env) or None if store.token_env else None
 
 
+class MissingDefault(BaseModel):
+    """A default module this installation should have and does not (its start could not install it)."""
+
+    namespace: str
+    name: str
+    title: str
+    version: Optional[str] = Field(description="The version the configuration pins, else null: the latest")
+
+
+def missing() -> list[MissingDefault]:
+    meta = module_config.MODULES_CONFIG.module_metadata
+    return [MissingDefault(namespace=ns, name=name, version=pin,
+                           title=getattr(meta.get(local_key(ns, name)), "title", None) or name.replace("_", " ").capitalize())
+            for ns, name, pin in missing_defaults(CUSTOM_MODULES_DIR)]
+
+
 def default_ids() -> set[str]:
     return {"/".join(parse_default(entry)[:2]) for entry in MODULES_CONFIG.default_modules}
 
@@ -154,20 +170,24 @@ def _registry_failure(store: RegistryStore, exc: Exception) -> HTTPException:
 
 def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
            client: Optional[ClientFactory] = None, modules_dir: Optional[Path] = None,
-           species: Optional[str] = None, group: Optional[StoreGroup] = None, namespace: Optional[str] = None,
+           species: Optional[str] = None, assembly: Optional[str] = None, group: Optional[StoreGroup] = None, namespace: Optional[str] = None,
            sort: StoreSort = "name") -> StorePage:
-    """A page of the store's modules. Each states its species and assembly: the store's card when it carries
-    them (it does not yet), else this installation's `modules.yaml`, else human on GRCh38 (RM22). *species* (a
-    vocabulary id) leaves the other species' modules out of the page; the store itself cannot filter by it yet.
+    """A page of the store's modules. Each states its species and assembly, from the store's card (registry 0.44),
+    else this installation's `modules.yaml`, else human on GRCh38 (RM22). *species* (a vocabulary id) is asked of the
+    store, so its total and pages are right, unless a `modules.yaml` entry states a module's species itself, which the
+    store cannot know. *species* and *assembly* (in any spelling the format gives it) are held to each card here too.
     *group* (one of the store's own listings), *namespace* and *sort* are the store's, passed as they are: the old
     Catalog's three choices."""
     store = resolve_store(store_key)
     client = client or RegistryClient
     defaults = default_ids()
+    known = resolve_species(species).species if species else None
+    states_own = any(getattr(m, "species", None) for m in module_config.MODULES_CONFIG.module_metadata.values())
+    asked = {"species": known.taxon_id} if known is not None and not states_own else {}
     try:
         with client(store.base_url, _token(store)) as c:
             found = c.list_modules(q=q or None, group=group, namespace=namespace or None, sort=sort,
-                                       page=page, per_page=per_page)
+                                   page=page, per_page=per_page, **asked)
     except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     items = []
@@ -180,7 +200,8 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
         # Read from the configuration in force now, as discovery does: a refresh (every install runs one)
         # reloads `module_config.MODULES_CONFIG`, and the name imported above would still be the old one.
         requirement = module_requirement(card, module_config.MODULES_CONFIG.module_metadata.get(local_key(ns, name)))
-        if species is not None and requirement.species != species:
+        if (species is not None and requirement.species != species) or (
+                assembly is not None and our_assembly(requirement.assembly) != our_assembly(assembly)):
             filtered_out += 1
             continue
         icon, colour = chosen_icon(local_key(ns, name), card.get("icon"), card.get("color"))

@@ -20,9 +20,8 @@ from dagster import DagsterInstance
 from eliot import start_action
 
 from just_dna_pipelines.annotation.prs_assets import PRS_ASSET, PRS_JOB, prs_run_config
-from just_dna_pipelines.annotation.run_progress import ProgressListener
 from just_dna_pipelines.lite_mcp.dagster_run import end_job, open_instance, run_each_sample
-from just_dna_pipelines.lite_mcp.jobs import JobRecord, Progress, SampleRun, read_job_at, save_job
+from just_dna_pipelines.lite_mcp.jobs import JobRecord, read_job_at
 from just_dna_pipelines.runtime import load_env
 
 
@@ -34,15 +33,9 @@ def run_prs(job_dir: Path, instance: Optional[DagsterInstance] = None) -> JobRec
         raise ValueError(f"job {record.job_id} is not a PRS job")
     request = record.prs
 
-    def progress_of(sample: SampleRun) -> ProgressListener:
-        def write(done: int, total: int) -> None:
-            sample.progress = Progress(done=done, total=total)
-            save_job(record)
-        return write
-
     with start_action(action_type="prs_worker:run", job_id=record.job_id, pgs_ids=request.pgs_ids):
-        run_each_sample(record, instance or open_instance(), job=PRS_JOB, asset=PRS_ASSET, listener=progress_of,
-                        run_configs=[prs_run_config(request.pgs_ids, folder) for folder in request.sample_dirs])
+        run_each_sample(record, instance or open_instance(), job=PRS_JOB, asset=PRS_ASSET,
+                        run_configs=[prs_run_config(request.pgs_ids, folder) for folder in request.sample_dirs], read_first=True)
         return end_job(record)
 
 

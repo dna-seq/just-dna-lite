@@ -322,6 +322,37 @@ def test_effect_bars_share_one_scale_across_people() -> None:
     assert len(rs1) == 2 and rs1[0]["effect_bar"]["width"] == rs1[1]["effect_bar"]["width"] < 50
 
 
+def test_a_comparison_s_bar_names_its_unit_in_each_person_s_cell_and_a_ratio_s_does_not(monkeypatch, tmp_path) -> None:
+    """Bones 0.1.7 read "+0.078, 1 copy" in a person's column, the unit standing only in a column scrolled out of
+    sight (just-dna-curation's module seat, 2026-12-26). How common the condition is comes over with its section."""
+    def row(rsid, measure, size, unit):
+        return _build_variant({"rsid": rsid, "gene": "G", "genotype": ["C", "T"], "module": "m", "weight": 0.0,
+                               "state": "significant", "direction": "risk", "effect_size": size, "effect_measure": measure,
+                               "effect_allele": "T", "trait_efo_id": f"EFO_{rsid}", "effect_unit": unit,
+                               "flags": ["tier:B"]}, {})
+    def person():
+        rows = [row("rs1", "beta", 0.078, "health problems out of the 49 counted per copy of the effect allele"),
+                row("rs2", "OR", 1.2, "per copy of the effect allele")]
+        report_logic.apply_effect_bars(rows)
+        return {**_module(rows), "commonness": {"found": True, "section": "Frailty", "common": "half at age 80",
+                                                "population": "Great Britain", "source": "", "pmids": ["25474696"]}}
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = iter([_built([person()], same), _built([person()], same)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    cells = {(r, who): html.split(f'data-person="{who}" data-label="Effect"')[i + 1].split("</td>")[0]
+             for who in ("Anton", "Livia") for i, r in enumerate(("first", "second"))}
+    for who in ("Anton", "Livia"):
+        beta, ratio = sorted((cells["first", who], cells["second", who]), key=lambda c: "the odds" in c)
+        assert "+0.078, 1 copy" in beta and "Unit: health problems out of the 49 counted</small>" in beta
+        assert "1.2× the odds, 1 copy" in ratio and "Unit:" not in ratio
+    # The opened row says it too, once for the genotype both share (the model reviewer, 2026-12-26), a ratio's never.
+    details = re.findall(r"<th>Effect for this genotype</th>\s*<td>(.*?)</td>", html)
+    beta, ratio = sorted(details, key=lambda c: "the odds" in c)
+    assert "+0.078" in beta and "Unit: health problems out of the 49 counted</small>" in beta and "Unit:" not in ratio
+    assert html.count('data-commonness="found"') == 1 and "half at age 80" in html
+
+
 def test_a_row_read_for_one_person_says_why_the_other_has_none(tmp_path) -> None:
     """Blocker 3: the missing person's reason comes from their own run's per-position record, in the single report's
     words; a run written before the record says it was not recorded, never guesses."""
@@ -573,6 +604,35 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})  # each person's tables their own
     for gone in ("your file", "you carry", "Your file", "your DNA", "Your DNA", "Your letters", "Your results"):
         assert gone not in people_part, gone
+
+
+def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reaches_its_own_gene(monkeypatch, tmp_path) -> None:
+    """The module seat on statins, 2026-12-26: both genes' "result in full" links went to the top of the person's results,
+    and the explanation stood above the first person's block alone, where the others' links never led."""
+    builts = []
+    for _ in range(2):
+        module = _unknown_gene_module("pgx")
+        response = [{"drug": "fluvastatin", "response": "slower", "recommendation_strength": "strong", "clinical_context": ""}]
+        module["genes"] = [{**module["genes"][0], "gene": gene, "topic": gene, "status": "called", "phenotype": f"{gene} usual",
+                            "called_conclusions": [], "conclusion_parts": report_logic.factor_conclusions([]),
+                            "drug_rows": response} for gene in ("SLCO1B1", "CYP2C9")]
+        module["sections"] = [{"title": "Fluvastatin: how it is cleared", "slug": "fluvastatin-how-it-is-cleared", "genes": ["CYP2C9"],
+                               "description": ["One enzyme clears it."], "heritability": {"found": False}}]
+        built = _built([_module([_row("rs1", ["A", "G"])])], {"m": ("1.0.0", "sha256:aa")})
+        built["context"]["phenotype_modules"] = [module]
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    assert html.count("One enzyme clears it.") == 1
+    assert html.index("One enzyme clears it.") < html.index('class="ui compare-scores gene-pairs"')
+    ids = set(re.findall(r'id="([^"]+)"', html))
+    for slot, name in enumerate(("Anton", "Livia")):
+        for gene in ("SLCO1B1", "CYP2C9"):
+            target = f"phenotype-{gene}-{slot}"
+            assert target in ids and re.search(rf'<a href="#{target}">{name}(?:\'|&#39;)s result in full</a>', html), target
+    assert "about-pgx-fluvastatin-how-it-is-cleared" in ids
+    assert html.count('href="#about-pgx-fluvastatin-how-it-is-cleared"') == 2          # beside each person's CYP2C9 only
 
 
 # --- Rows written once, compressed, filled in on demand (the 367 MB comparison, 2026-12-22) ------------------
@@ -1342,7 +1402,7 @@ def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None
     gene, acs, nvi = table["rows"]                                  # the setting stays in the row: two rows, not one
     assert [c["headline"] for c in gene["cells"]] == ["More than one result fits", "Poor Metabolizer"]
     assert [c["called"] for c in gene["cells"]] == [False, True] and gene["cells"][1]["pair"] == "*2/*2"
-    assert [c["anchor"] for c in gene["cells"]] == ["m-0", "m-1"]
+    assert [c["anchor"] for c in gene["cells"]] == ["phenotype-CYP2C19-0", "phenotype-CYP2C19-1"]
     assert (acs["medicine"], acs["setting"], nvi["setting"]) == ("Clopidogrel", "setting ACS", "setting NVI")
     assert [c["response"] for c in acs["cells"]] == ["", "Lower active drug"]      # no response for an undecided gene
     assert [c["response"] for c in nvi["cells"]] == ["", "Lower active drug, stroke setting"]
@@ -1789,3 +1849,85 @@ def test_a_chart_label_rounds_as_the_table_does_and_its_titles_are_plain_words()
     assert "average" in layer["encoding"]["x"]["title"] and "Z-Score" not in layer["encoding"]["x"]["title"]
     assert [v["label"] for v in layer["data"]["values"]] == ["Livia: 95th", "Anton: 2nd", "50th"]
     assert [score_chart._ordinal(n) for n in (1, 2.4, 3, 11, 12.6, 21, 92)] == ["1st", "2nd", "3rd", "11th", "13th", "21st", "92nd"]
+
+
+def test_a_comparison_explains_its_evidence_letters_once_above_the_tables(monkeypatch, tmp_path) -> None:
+    """The key stood two folds deep, once per person (thrombophilia 3.0.7's review, 2026-12-25)."""
+    same = {"m": ("1.0.0", "sha256:aa")}
+    people = [_module([{**_row("rs1", g), "tier": "A"}]) for g in (["A", "G"], ["G", "G"])]
+    builts = iter([_built([m], same) for m in people])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    assert html.count("Tier is the module's own evidence grade") == 1
+    fold = html.index("<summary>What the evidence letters mean</summary>")
+    assert fold < html.index("Tier is the module's own evidence grade") < html.index('class="tier-badge')
+    assert html.rindex('data-person="Livia"', 0, fold) < fold and "person-col" not in html[fold:fold + 600]
+
+
+def _gene_row(rsid: str, gene: str, genotype: list[str], start: int, **extra) -> dict:
+    return {**_row(rsid, genotype), "gene": gene, "chrom": "1", "start": start, **extra}
+
+
+def test_a_gene_two_modules_read_is_gathered_once_with_every_line_of_both(monkeypatch, tmp_path) -> None:
+    """Livia, 2026-12-24, opened the tab of genes read from several positions and expected what every module says of a
+    gene. The lines are the modules' own rows: set equality with the rows they come from, no gene of one module only."""
+    def person(alleles, only_b=True):
+        a = _module([_gene_row("rs1", "APOE", alleles, 100), _gene_row("rs2", "APOE", ["C", "C"], 50),
+                     _gene_row("rs3", "ALONE", ["C", "C"], 900), _gene_row("rs9", "", ["C", "C"], 901)], "a")
+        b = _module([_gene_row("rs1", "APOE", alleles, 100)]
+                    + ([_gene_row("rs5", "APOE", ["T", "T"], 200)] if only_b else [_gene_row("rs6", "ELSE", ["T", "T"], 300)]), "b")
+        return _built([a, b], {"a": ("1.0.0", "sha256:aa"), "b": ("1.0.0", "sha256:bb")})
+    builts = iter([person(["A", "G"]), person(["G", "G"], only_b=False)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    html, manifest = _page(path), json.loads(path.with_suffix(".manifest.json").read_text())
+    [gene] = manifest["by_gene"]
+    assert (gene["gene"], gene["modules"]) == ("APOE", ["a", "b"])
+    assert sorted(gene["rows"]) == sorted(r["row_target"] for r in manifest["rows"]
+                                          if next(p for p in r["people"].values() if p)["gene"] == "APOE")
+    section = html.split('id="by-gene"')[1].split("</section>")[0]
+    assert 'data-tab-label="By gene"' in section and "ALONE" not in section and "ELSE" not in section
+    assert 'class="module-icon"' in section.split("</h2>")[0]           # an icon like every other tab's
+    assert "<strong>2</strong>: A · B" in section                      # a module's own name may hold commas
+    # Every line leads to a row that is on the page, once.
+    assert re.findall(r"revealRow\(event, '([^']+)'\)", section) and all(
+        html.count(f'id="{t}"') == 1 for t in re.findall(r"revealRow\(event, '([^']+)'\)", section))
+    lines = section.split("<tbody>")[1].split("</tbody>")[0].split("<tr>")[1:]
+    # By position; the one position both modules read says so on both lines and the others do not.
+    assert [re.search(r">(rs\d)</a>", x).group(1) for x in lines] == ["rs2", "rs1", "rs1", "rs5"]
+    assert ["the same position in 2 modules" in x for x in lines] == [False, True, True, False]
+    assert "<strong>A/G</strong>" in lines[1] and "<strong>G/G</strong>" in lines[1]
+    assert "no result" in lines[3]                                     # Livia has no row at rs5: said, not left blank
+
+
+def test_a_gene_pair_without_a_genotype_opens_on_its_result_not_on_an_empty_line() -> None:
+    line = {"kind": "pair", "module": "Longevity", "trait": "", "row": None, "shared": 0, "tier": "", "rsid": "", "site": None,
+            "cells": [{"genotype": "", "finding": "APOE e2/e4", "anchor": "phenotype-APOE-0"},
+                      {"genotype": "*1/*2", "finding": "Slower", "anchor": "phenotype-APOE-1"}]}
+    source = "{% from 'longevity_report.html.j2' import module_icon_svg, table_controls with context %}{% include 'by_gene_section.html.j2' %}"
+    gene = {"gene": "APOE", "modules": {"a": "A", "b": "B"}, "module_titles": ["A", "B"], "positions": 0, "lines": [line]}
+    html = report_logic.report_environment().from_string(source).render(
+        by_gene=[gene], comparison_labels=["Anton", "Livia"], preview_row_limit=10, section_icons={})
+    assert re.search(r'<td><a href="#phenotype-APOE-0">APOE e2/e4</a>', html)
+    assert re.search(r"<strong>\*1/\*2</strong><br><a", html)
+
+
+def test_a_comparison_of_one_module_has_no_by_gene_tab(monkeypatch, tmp_path) -> None:
+    path = _two_person_page(monkeypatch, tmp_path)
+    assert 'id="by-gene"' not in _page(path)
+    assert json.loads(path.with_suffix(".manifest.json").read_text())["by_gene"] == []
+
+
+def test_a_gene_pair_is_one_module_s_line_beside_another_module_s_position() -> None:
+    pair = {"module_name": "drugs", "title": "Drugs", "rows": [
+        {"gene": "CYP2C9", "kind": "gene", "cells": [{"pair": "*1/*2", "headline": "Slower", "anchor": "phenotype-CYP2C9-0"}, None]},
+        {"gene": "CYP2C9", "kind": "medicine", "medicine": "Warfarin", "cells": [None, None]}]}
+    lead = {**_gene_row("rs1", "CYP2C9", ["C", "T"], 5), "tier": "A", "trait_label": "Clots"}
+    module = {"module_name": "clots", "display_name": "Clots", "groups": None, "positions": [
+        {"lead": lead, "cells": [lead, None], "filled": {1: {"genotype_str": "C/C", "restored": True}}, "row_target": "row-1"}]}
+    [gene] = compare_report.genes_across_modules([module], [pair], 2)
+    assert [(x["kind"], x["module"]) for x in gene["lines"]] == [("pair", "Drugs"), ("position", "Clots")]
+    assert gene["lines"][0]["cells"][1] is None and gene["lines"][0]["cells"][0]["finding"] == "Slower"
+    assert gene["lines"][1]["cells"][1] == {"genotype": "C/C", "finding": "", "restored": True, "no_entry": True}
+    assert gene["lines"][1]["trait"] == ""                             # the module's own name is not said twice
+    assert compare_report.genes_across_modules([module], [], 2) == []  # one module alone is no synthesis

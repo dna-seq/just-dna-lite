@@ -4,16 +4,7 @@ import {
   ApiError, changeSampleDetails, getKinshipVocabulary, getSampleDetails, listSpecies, type SampleDetails, type SampleInfo, type Species,
 } from "../api/client";
 import { SaveNote, type SaveState } from "./CohortPanel";
-
-// The suggestions the Reflex sample form offers (webui/src/webui/state.py: SPECIES_OPTIONS, REFERENCE_GENOMES,
-// SEX_OPTIONS, TISSUE_OPTIONS). Each field stays free text, as the API stores it; these only fill the input's list.
-// The species and its builds come from the server's own list (`GET /api/species`) when it has one; these are the fallback.
-const SPECIES = ["Homo sapiens", "Mus musculus", "Rattus norvegicus", "Canis lupus familiaris", "Felis catus", "Danio rerio", "Other"];
-const BUILDS = ["GRCh38", "T2T-CHM13v2.0", "GRCh37", "GRCm39", "GRCm38", "mRatBN7.2", "Rnor_6.0", "ROS_Cfam_1.0", "CanFam3.1",
-                "Felis_catus_9.0", "Felis_catus_8.0", "GRCz11", "GRCz10", "custom"];
-const SEXES = ["N/A", "Male", "Female", "Other"];
-const TISSUES = ["Sample tissue", "Saliva", "Blood", "Buccal swab", "Skin", "Hair follicle", "Muscle", "Liver", "Brain", "Tumor",
-                 "Cell line", "Other"];
+import { BUILDS, SEXES, SPECIES, TISSUES } from "./sampleOptions";
 
 type FamilyField = "family_id" | "family_role" | "family_note" | "father" | "mother";
 type TextField = Exclude<keyof SampleDetails, "custom_fields" | "notes" | FamilyField>;

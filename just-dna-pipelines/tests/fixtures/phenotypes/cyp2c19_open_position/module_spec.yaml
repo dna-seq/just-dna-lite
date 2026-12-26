@@ -1,0 +1,12 @@
+schema_version: '1.0'
+module:
+  title: CYP2C19 open position
+  description: "Synthetic test panel, not a real module: CYP2C19 *2 leaves rs3758581 open (format 0.14, haplotype_open_positions)."
+  report_title: CYP2C19 open position
+  name: cyp2c19_open_position
+  version: '0.1.0'
+defaults:
+  curator: test
+  method: literature-review
+genome_build: GRCh38
+license: MIT

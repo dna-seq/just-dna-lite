@@ -42,9 +42,9 @@ def get_cohort_kinship(user: str, cohort_id: str) -> CohortKinship:
     dependencies=[refuse_when_immutable("Estimating relatedness")],
 )
 def run_cohort_kinship(user: str, cohort_id: str, response: Response, body: KinshipStart | None = None) -> JobView:
-    """Estimate every pair of the cohort's prepared members in a worker process; answers at once with the job
-    (kind ``kinship``). A member not prepared yet is skipped with the reason. 400 when fewer than two members
-    are prepared."""
+    """Estimate every pair of the cohort's members in a worker process; answers at once with the job (kind
+    ``kinship``). A file nothing has read yet is read first; a member whose file is not on this machine is skipped with
+    the reason. 400 when fewer than two members are on this machine."""
     with ops_errors():
         record = kinship_ops.start_cohort_kinship(safe_component(user, "user"), safe_component(cohort_id, "cohort"),
                                                   body or KinshipStart())

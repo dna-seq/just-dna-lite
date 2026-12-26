@@ -24,7 +24,7 @@ from just_dna_pipelines.runtime import load_env
 load_env()
 
 from just_dna_pipelines import species as species_vocab
-from just_dna_pipelines.annotation import hf_logic, hf_modules, logic, report_logic, restoration
+from just_dna_pipelines.annotation import configs, hf_logic, hf_modules, logic, report_logic, restoration
 import typer
 from typer.testing import CliRunner
 
@@ -626,6 +626,44 @@ def test_a_module_on_another_assembly_of_the_species_is_left_out_with_both_assem
     assert not (out_dir / f"{MODULE}_weights.parquet").exists()
 
 
+def test_a_run_that_names_no_modules_leaves_out_the_ones_not_for_the_sample_and_runs_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dog_has_modules: None, dog: Sample
+) -> None:
+    """`annotate` without `-m` takes every installed module. One for another species, or one whose manifest
+    states no species, was refused with the whole run; each is now left out by itself with its reason, as a
+    module on another build is. Named by the caller, it still refuses the run."""
+    _annotate(tmp_path, monkeypatch, dog)                                   # registers the dog module
+    dog_info = hf_modules.MODULE_INFOS[MODULE]
+    others = {
+        "human_panel": dog_info.model_copy(update={"name": "human_panel", "species": species_vocab.HUMAN_ID,
+                                                   "assembly": "GRCh38", "species_source": "genome_build"}),
+        "no_species": dog_info.model_copy(update={"name": "no_species", "species": "", "assembly": "made-up-build",
+                                                  "species_source": "unknown"}),
+    }
+    infos = {MODULE: dog_info, **others}
+    for holder in (hf_modules, hf_logic):
+        monkeypatch.setattr(holder, "MODULE_INFOS", infos)
+    monkeypatch.setattr(hf_modules, "DISCOVERED_MODULES", list(infos))
+    monkeypatch.setattr(configs, "DISCOVERED_MODULES", list(infos))
+
+    def run(modules: list[str] | None, out: str):
+        return hf_logic.annotate_vcf_with_all_modules(
+            logging.getLogger(__name__), vcf_path=dog.parquet,
+            config=HfModuleAnnotationConfig(modules=modules, output_dir=str(tmp_path / out), user_name=USER,
+                                            species=DOG_TEXT),
+            user_name=USER, sample_name="rex", normalized_parquet_path=dog.parquet)[0]
+
+    manifest = run(None, "implicit")
+    assert [m.module for m in manifest.modules] == [MODULE]
+    assert set(manifest.skipped_modules) == set(others)
+    assert "human_panel is for human" in manifest.skipped_modules["human_panel"]
+    assert "a species its manifest does not state" in manifest.skipped_modules["no_species"]
+    assert not (tmp_path / "implicit" / "human_panel_weights.parquet").exists()
+    for named in others:
+        with pytest.raises(hf_modules.SpeciesMismatchError, match=named):
+            run([MODULE, named], f"explicit_{named}")
+
+
 def test_the_human_ensembl_snapshot_is_never_joined_to_a_dogs_file(
     tmp_path: Path, dog_has_modules: None, dog: Sample
 ) -> None:
@@ -704,7 +742,7 @@ def test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, named_build: bool
 ) -> None:
     """GitHub issues 54 and 57: a human file whose header names no chromosome lengths was read as GRCh38 without
-    proof. Since normalization version 9 its rows must tell the build, and these fifteen do not, so the file is
+    proof. Since normalization version 10 its rows must tell the build, and these fifteen do not, so the file is
     refused; a prepared copy from before, whose record names no build, is refused by the engine. With the build
     named, the report says why the place the module's reference genotype is authored at was not inferred."""
     calls = synthetic_calls(GRCH38_HEAD, ("1", "2", "3"), per_chrom=5)
@@ -751,6 +789,8 @@ def test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred(
     text = " ".join(html.split())
     assert f"1: {report_logic.BUILD_UNKNOWN_REASON_TEXT}." not in text
     assert f"1: {report_logic.COVERAGE_REASON_TEXT['restoration_off']}." in text
+    assert 'class="build-unknown-text"' not in html
+    assert "dozens of disease-causing variants you do not have" not in text
 
 
 def test_a_persons_row_has_a_look_it_up_line_only_where_a_link_can_be_built(

@@ -546,6 +546,31 @@ def _check_empty_displays(root: Node, manifest: Optional[dict]) -> list[Finding]
     return out
 
 
+def _check_confirm_first(root: Node, manifest: Optional[dict]) -> list[Finding]:
+    """The list of results that would call for a step never stands without its warning, open and before the first
+    step, and holds the manifest's lines (Anton, 2026-12-26). A manifest without the key predates the list."""
+    recorded = (manifest or {}).get("confirm_first")
+    section = next((s for s in root.find_all("section") if s.attrs.get("id") == "confirm-first"), None)
+    expected = [sum(len(line["people"]) for line in recorded[kind]) for kind in ("steps", "open_steps")] if recorded else None
+    if section is None:
+        return ([Finding("steps", "failed", "confirm-first", f"{sum(expected)} recorded result(s) are not on the page")]
+                if expected and sum(expected) else [])
+    bad = []
+    warnings = section.find_all("div", "confirm-warning")
+    text = _squash(section.text())
+    if len(warnings) != 1 or "before a medical laboratory has confirmed" not in _squash(warnings[0].text()):
+        bad.append("the warning to confirm the result first is missing")
+    elif section.find_all("details"):
+        bad.append("part of the section is folded away")
+    elif "Then:" in text and text.index("Do not act on this list") > text.index("Then:"):
+        bad.append("a step stands above the warning")
+    shown = [sum(len(row.find_all("li")) for row in section.find_all("tr") if key in row.attrs)
+             for key in ("data-step", "data-open-step")]
+    if expected is not None and shown != expected:
+        bad.append(f"shows {shown} results; the manifest records {expected}")
+    return [Finding("steps", "failed" if bad else "passed", "confirm-first", "; ".join(bad) or "the warning stands above the steps")]
+
+
 def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
     """Each prediction model shown (RM24): the percentages are its probabilities' own, they add up to one, the
     outcome named most likely has the largest, one that was not assessed shows no probability, the inferred
@@ -769,6 +794,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
         findings.extend(_check_comparison_your(root))
     findings.extend(_check_ancestry_summaries(root))
     findings.extend(_check_empty_displays(root, manifest))
+    findings.extend(_check_confirm_first(root, manifest))
     findings.extend(_check_predictions(root, manifest))
     if layout:
         findings.extend(_check_layout(html))

@@ -7,14 +7,14 @@ old job's outcome.
 
 from __future__ import annotations
 
-from just_dna_pipelines.lite_mcp import ancestry_ops, cohort_ops, jobs, prediction_ops, server
+from just_dna_pipelines.lite_mcp import ancestry_ops, cohort_ops, jobs, prediction_ops, reading, server
 from just_dna_pipelines.lite_mcp.cohort_ops import Invalid
 from just_dna_pipelines.lite_mcp.jobs import JobRecord
 from just_dna_pipelines.lite_mcp.prediction_ops import Busy
 
 #: The kinds that can be started again. A download, an export and a module build are not analyses: each is started
 #: where its file is.
-RERUN_KINDS: tuple[str, ...] = ("annotation", "comparison", "prs", "ancestry", "prediction")
+RERUN_KINDS: tuple[str, ...] = ("annotation", "comparison", "prs", "ancestry", "prediction", "normalize")
 
 
 def run_again(job_id: str, read_file_again: bool = False) -> JobRecord:
@@ -30,7 +30,9 @@ def run_again(job_id: str, read_file_again: bool = False) -> JobRecord:
     # A file given by its path or an alias became a sample: name that one, as later runs of it do.
     names = {s.requested: s.sample_id or s.requested for s in old.samples}
     members = list(names.values())
-    if old.comparison is not None:
+    if old.kind == "normalize":
+        started = reading.start_reading(old.request.user, members)
+    elif old.comparison is not None:
         started = cohort_ops.start_comparison(old.comparison.user, members, old.comparison.labels, old.comparison.allow_mismatch)
     elif old.prs is not None:
         started = cohort_ops.start_member_scoring(old.prs.user, members, old.prs.pgs_ids)

@@ -48,7 +48,7 @@ Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first
 
 ## What you see
 
-**A cohort is a named group of samples.** The left side lists your cohorts and an example one, Anton & Livia, made of the two public genomes above; if they are not on your machine yet, the card offers to download them. The first picture on this page is a cohort open on **About cohort**: who is in it, where each file is, which modules ran on everyone, and the sequencing quality of each file. **New analysis** runs modules or polygenic scores on every member, or compares everyone.
+**A cohort is a named group of samples.** The left side lists your cohorts and an example one, Anton & Livia, made of the two public genomes above; if they are not on your machine yet, the card offers to download them. The first picture on this page is a cohort open on **About cohort**: who is in it, where each file is, which modules ran on everyone, and the sequencing quality of each file. **New analysis** opens the **Analysis runs** tab with what you can start: choose modules and run them on everyone, compute polygenic scores, and compare everyone when you want one report side by side. The runs are listed below it, each saying how far it is and, once done, what it found and how long it took.
 
 ![A cohort's Reports tab: the comparisons of everyone side by side first, then each person's own reports](images/cohort_reports.jpg)
 
@@ -62,13 +62,13 @@ Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first
 
 **One person's report opens on At a glance:** the results the modules rate best supported, each linking to its section. Results read directly from the file come first, and anything inferred is marked.
 
-![One sample open, with its New analysis menu and its tabs: Reports, Polygenic scores, Ancestry, Files, Analysis runs](images/sample_new_analysis.jpg)
+![One sample open on its Analysis runs tab: the annotation modules to choose from, and the button that runs them](images/sample_new_analysis.jpg)
 
-**A sample on its own** has the same tabs, plus its files.
+**A sample on its own** has the same tabs, plus its files. **New analysis** opens the choices on top of the runs, and a run says how many modules it has read. A cohort also has a **Family** tab: a map of how closely each pair is related, with a number in every cell.
 
 ![The Sample editor: Import from Zenodo, Upload a VCF, a search box, and the samples grouped by folder](images/sample_editor.jpg)
 
-**Sample editor**, at the foot of the left side, is where files come in: upload a VCF, or paste a Zenodo address, DOI or record number into **Import from Zenodo**.
+**Sample editor**, at the foot of the left side, is where files come in: upload a VCF, or paste a Zenodo address, DOI or record number into **Import from Zenodo**. The app normalizes each new file by itself (you can pause it and resume it later), fills in the species and the sex where the file shows them, and the button at the right end of the top bar shows what it is working on, on every page.
 
 <details>
 <summary><strong>First-time setup, and when a start command complains</strong></summary>

@@ -15,6 +15,7 @@ from typing import Any
 from dagster import AssetKey, AssetRecordsFilter, DagsterRunStatus, RunsFilter
 from pydantic import BaseModel
 
+from just_dna_pipelines.annotation.abandoned_runs import end_abandoned_runs
 from just_dna_pipelines.annotation.annotation_runner import (
     FULL_JOB,
     REUSE_NORMALIZED_JOB,
@@ -210,6 +211,11 @@ def delete_orphaned_not_started_runs() -> int:
     for record in records:
         instance.delete_run(record.dagster_run.run_id)
     return len(records)
+
+
+def end_runs_of_dead_processes() -> int:
+    """End the runs whose process was killed or crashed, whoever started them; runs in a worker at server start."""
+    return len(end_abandoned_runs(get_dagster_instance()))
 
 
 def normalize_run_config_if_stale(

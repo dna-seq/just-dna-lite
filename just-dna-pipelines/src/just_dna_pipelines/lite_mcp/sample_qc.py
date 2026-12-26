@@ -30,14 +30,16 @@ from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.module_prs import NORMALIZED_PARQUET_NAME
 from just_dna_pipelines.annotation.restoration import CHIP_REFUSAL, VCF_FACET_NAME, detect_callset_scope
+from just_dna_pipelines.annotation.sample_sex import read_sex
 from just_dna_pipelines.input_formats import INPUT_FORMAT_KEY, InputKind, input_kind_of_record
 from just_dna_pipelines.sample_ancestry import SAMPLE_ANCESTRY_FILENAME
+from just_dna_pipelines.species import HUMAN_ID, SPECIES_BY_ID
 
 QC_FILENAME = "sample_qc.json"
 #: Raise when the same normalized file would now give other numbers. 2: rows with no alternate allele (a chip's
 #: reference genotypes, a VCF's reference records) are `reference_calls`, no longer among `other_variants`.
-#: 3 adds `callset_type`, just-vcf's reading of the file's kind.
-QC_VERSION = 3
+#: 3 adds `callset_type`, just-vcf's reading of the file's kind. 4 adds the sex and the species the file shows.
+QC_VERSION = 4
 #: `callset_scope` of a genotyping-chip export, beside the restoration gate's own `wgs` and `targeted`.
 CHIP_SCOPE = "chip"
 #: The flank the restoration gate reads the callset scope with, so the two never disagree.
@@ -72,6 +74,12 @@ class SampleQc(BaseModel):
                                            "merged or set aside, reference and other genotypes kept")
     ancestry: Optional[str] = Field(None, description="Inferred superpopulation, when inferred for this file")
     ancestry_confidence: Optional[float] = None
+    # What the file itself shows, for a sample whose details do not say; never written into them
+    sex: Optional[str] = Field(None, description="Male or Female, read from the copies of chromosome X; null when the file "
+                               "does not settle it")
+    sex_basis: str = ""
+    species: Optional[str] = Field(None, description="The scientific name of the species whose reference the file is on; "
+                                   "null when the file does not name its reference")
     # Records, from normalization's own record
     records_in_vcf: Optional[int] = Field(None, description="Records before the quality filter")
     records_passing: Optional[int] = Field(None, description="Records the quality filter kept")
@@ -152,6 +160,14 @@ def _cached_ancestry(folder: Path, key: dict[str, int]) -> tuple[Optional[str], 
     return record.get("superpopulation"), record.get("confidence")
 
 
+def species_shown(facet: dict[str, Any]) -> Optional[str]:
+    """The species whose reference genome the file is on, by the assembly normalization recorded."""
+    if facet.get("species") in SPECIES_BY_ID:
+        return SPECIES_BY_ID[facet["species"]].scientific_name
+    human = SPECIES_BY_ID[HUMAN_ID]
+    return human.scientific_name if facet.get("assembly_label") in human.assemblies else None
+
+
 def compute_qc(sample_id: str, folder: Path) -> SampleQc:
     """Read the sample's normalized parquet and normalization's records; nothing is cached here."""
     normalized = folder / NORMALIZED_PARQUET_NAME
@@ -213,12 +229,14 @@ def compute_qc(sample_id: str, folder: Path) -> SampleQc:
         scope, reason = detect_callset_scope(lf.select("chrom", "start").collect(), FLANK_BP)
     record = normalization_record(sample_id)
     ancestry, confidence = _cached_ancestry(folder, key)
+    sex = read_sex(normalized, facet)
     before, after = record.get("rows_before_filter"), record.get("rows_after_filter", record.get("row_count"))
     return SampleQc(
         sample_id=sample_id, status="ready",
         build=facet.get("assembly_label"), lifted_from=facet.get("lifted_from") or record.get("lifted_from") or None,
         input_format=facet.get(INPUT_FORMAT_KEY), input_kind=input_kind, chip=facet.get("chip"),
         ancestry=ancestry, ancestry_confidence=confidence,
+        sex=sex.sex, sex_basis=sex.basis, species=species_shown(facet),
         records_in_vcf=before, records_passing=after,
         records_dropped=record.get("rows_removed"), normalization_version=record.get("normalization_version"),
         kept_depth_unstated=record.get("kept_depth_unstated"), kept_qual_unstated=record.get("kept_qual_unstated"),

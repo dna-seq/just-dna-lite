@@ -141,6 +141,9 @@ export interface ModuleSummary {
   version: string | null;
   /** Added on this machine from an upload (or the MCP), so it may be removed here; a store module is not. */
   trial_install?: boolean;
+  /** The species the module is for (an id of `GET /api/species`, empty when unknown) and the reference genome of its positions. */
+  species?: string;
+  assembly?: string;
 }
 
 /** One public genome of an example cohort, as it stands for the user (`examples.ExampleMember`). */
@@ -188,6 +191,9 @@ export interface ComparisonFile {
 }
 
 /** One sample's part of a job; `error` may be set on a succeeded entry (a PRS job names the ids it could not score). */
+/** How far a sample's work has come: a scoring's ids settled out of those asked, a normalization's steps (`doing` says which). */
+export interface JobProgress { done: number; total: number; unit: string; doing?: string | null }
+
 export interface JobSample {
   sample_id: string | null;
   requested: string;
@@ -198,6 +204,27 @@ export interface JobSample {
   /** This sample's Dagster run, set as it starts: an annotation, scores, ancestry, an export or a prediction, or the
    * annotation a comparison made again first. A sample whose work never started has none. */
   run_id?: string | null;
+  /** The Dagster step going on, of a sample whose run is. */
+  step_running?: string | null;
+  progress?: JobProgress | null;
+  /** When the work on this sample began. */
+  started_at?: string | null;
+  /** What Dagster recorded of its run's finished steps. */
+  steps?: StepStats[];
+  /** An annotation's result, once it ended. */
+  modules_read?: number | null;
+  modules_asked?: number | null;
+  variants_annotated?: number | null;
+  variants_restored?: number | null;
+  skipped_modules?: Record<string, string>;
+  failed_modules?: Record<string, string>;
+}
+
+/** One finished Dagster step: its asset, its time and the most memory it held. */
+export interface StepStats {
+  name: string;
+  seconds: number;
+  peak_memory_mb: number | null;
 }
 
 export interface JobView {
@@ -210,8 +237,15 @@ export interface JobView {
   created_at?: string;
   started_at?: string | null;
   finished_at?: string | null;
+  /** The finished steps of the job's own run (a comparison, relatedness). */
+  steps?: StepStats[];
   /** The modules an annotation job runs; empty for the other kinds. */
   modules?: string[];
+  /** What the worker is doing now, where the samples' own states do not say it (a comparison's steps). */
+  step?: string | null;
+  /** While the job waits its turn: its place in the queue (1 is next) and the jobs that go first. */
+  queue_position?: number | null;
+  queued_behind?: string[];
   /** The last lines of the worker's log. */
   log_tail?: string[];
   /** Dagster's address on this machine; a run is `${dagster_ui}/runs/${run_id}`. */
@@ -289,6 +323,8 @@ export interface StoreModule {
   last_updated?: string | null;
   license?: string | null;
   owner?: string | null;
+  species?: string;
+  assembly?: string;
 }
 
 export interface StorePage {
@@ -298,7 +334,7 @@ export interface StorePage {
   page: number;
   per_page: number;
   items: StoreModule[];
-  /** Modules of this page left out by the species filter. */
+  /** Modules of this page left out by the species or the reference genome chosen. */
   filtered_out?: number;
 }
 
@@ -308,11 +344,11 @@ export const listStores = (): Promise<ModuleStore[]> => get("/api/store/stores")
 export const STORE_GROUPS = [["", "All modules"], ["featured", "Featured"], ["curated", "Curated"], ["popular", "Popular"], ["new", "New"], ["test", "Test and sandbox"]] as const;
 export const STORE_SORTS = [["name", "Name"], ["downloads", "Most downloaded"], ["recent", "Recently updated"], ["popular", "Most popular"]] as const;
 
-export interface StoreChoice { group?: string; namespace?: string; sort?: string }
+export interface StoreChoice { assembly?: string; group?: string; namespace?: string; sort?: string }
 
 export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50, species: string | null = null, choice: StoreChoice = {}): Promise<StorePage> =>
   get(`/api/store/modules?${new URLSearchParams({
-    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.group ? { group: choice.group } : {}),
+    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.assembly ? { assembly: choice.assembly } : {}), ...(choice.group ? { group: choice.group } : {}),
     ...(choice.namespace ? { namespace: choice.namespace } : {}), ...(choice.sort ? { sort: choice.sort } : {}),
     q: query, page: String(page), per_page: String(perPage),
   })}`);
@@ -366,7 +402,11 @@ const storeModulePath = (m: { namespace: string; name: string }): string =>
   `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
 
 /** Install a store module here (its latest version unless one is named). */
-export const installStoreModule = (m: StoreModule, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
+/** A default module this installation should have and does not: its start could not reach the store. */
+export interface MissingDefault { namespace: string; name: string; title: string; version: string | null }
+export const listMissingDefaults = (): Promise<MissingDefault[]> => get("/api/store/missing-defaults");
+
+export const installStoreModule = (m: { namespace: string; name: string }, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
   request(`${storeModulePath(m)}/install`, { method: "POST", body: { ...(version ? { version } : {}), ...(store ? { store } : {}) } });
 
 /** Remove a store module from this machine; a default one is recorded so it is not installed again. */
@@ -401,6 +441,14 @@ export interface PredictionModel {
   output_stem: string;
   /** The model's files are on this machine; else the first run fetches them. */
   cached: boolean;
+  /** The model outputs a run reads; a score exists only for a head listed here. */
+  heads: string[];
+  /** Measured CPU time to score one variant with this model. */
+  seconds_per_variant: number;
+  /** Another model has replaced this one as the default; it still runs. */
+  superseded: boolean;
+  /** The HuggingFace collection the model belongs to, when it has one. */
+  collection_url: string | null;
 }
 
 export interface PredictionModels {
@@ -585,9 +633,10 @@ export async function replacePublishedLogo(key: string, namespace: string, modul
 export const removeOwnModule = (name: string): Promise<unknown> => request(`/api/modules/${encodeURIComponent(name)}`, { method: "DELETE" });
 
 /** Upload a VCF into a user's folder; a 409 means a sample of that file name is there (send again with replace). */
-export async function uploadSample(user: string, file: File, replace: boolean): Promise<SampleInfo> {
+export async function uploadSample(user: string, file: File, replace: boolean, species = ""): Promise<SampleInfo> {
   const body = new FormData();
   body.append("file", file);
+  if (species) body.append("species", species);
   const response = await fetch(`/api/users/${encodeURIComponent(user)}/samples${replace ? "?replace=true" : ""}`, {
     method: "POST",
     headers: { Accept: "application/json" },
@@ -599,8 +648,19 @@ export async function uploadSample(user: string, file: File, replace: boolean): 
       ? answer.detail : response.statusText;
     throw new ApiError(response.status, detail);
   }
+  for (const listener of jobStartListeners) listener();    // the server reads the new file at once, a run of its own
   return answer as SampleInfo;
 }
+
+/** Read the samples' files, the step before every analysis: an upload does it by itself, this is for a file that was
+ * here before, or to try again. */
+export const startReading = (user: string, samples: string[]): Promise<JobView> =>
+  request(`${userPath(user)}/readings`, { method: "POST", body: { samples } });
+
+/** Read every file of this folder and its cohorts that nothing has read yet, each in a run of its own; a paused or failed
+ * one is left as it is. The runs started, often none. */
+export const startWaitingReadings = (user: string): Promise<JobView[]> =>
+  request(`${userPath(user)}/readings/waiting`, { method: "POST" });
 
 /** Remove a sample's VCF; its outputs and reports stay. */
 export const deleteSample = (sample: SampleInfo): Promise<void> =>
@@ -828,6 +888,10 @@ export interface SampleQc {
   lifted_from: string | null;
   ancestry: string | null;
   ancestry_confidence: number | null;
+  /** What the file itself shows, for a sample whose details do not say; absent from an older server. */
+  sex?: string | null;
+  sex_basis?: string;
+  species?: string | null;
   records_in_vcf: number | null;
   records_passing: number | null;
   records_dropped: number | null;
@@ -884,8 +948,8 @@ export const startDownloads = (user: string, samples: string[]): Promise<JobView
 
 /** Import the VCF of a Zenodo record (its address, DOI or number) into a user's folder; answers at once with the job,
  * a download whose one entry names the sample once the record is read, or the reason it failed. */
-export const importFromZenodo = (user: string, record: string): Promise<JobView> =>
-  request(`${userPath(user)}/zenodo-imports`, { method: "POST", body: { record } });
+export const importFromZenodo = (user: string, record: string, species = ""): Promise<JobView> =>
+  request(`${userPath(user)}/zenodo-imports`, { method: "POST", body: { record, species } });
 
 /** Remove a cohort from the list; its comparisons stay. */
 export const deleteCohort = (user: string, cohortId: string): Promise<void> =>

@@ -100,6 +100,8 @@
     function promptFor(container) {
         // Reports from RM14 on write the question once, on the container; older ones in each link.
         var stored = container.getAttribute("data-q");
+        // From 2026-12-26 the sentences every question repeats stand once in the page, which puts them back.
+        if (stored && typeof window.wholeQuestion === "function") stored = window.wholeQuestion(stored);
         if (stored) {
             try { return decodeURIComponent(stored); } catch (err) { /* fall back to the links */ }
         }

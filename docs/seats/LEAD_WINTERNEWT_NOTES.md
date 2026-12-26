@@ -94,7 +94,32 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   the fresh install (pm 655053893), and *Why update* names format 0.14 again. While testing the merge look at
   [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref` fails the module's load,
   the loader row 11 changes) and [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result reported
-  over pairs whose texts differ); both unclaimed, neither a 0.3.27 condition.
+  over pairs whose texts differ); both unclaimed, neither a 0.3.27 condition. #61 is fixed on the twin's 0.14 branch
+  (d0ea26d, pm 655121959): check it on main after the merge, then close. Also unclaimed, not a 0.3.27 condition:
+  [#63](https://github.com/dna-seq/just-dna-lite/issues/63), a module's "no deletion here" row inferred from a file that
+  cannot show large deletions (no published module has one today); the 0.15 ledger
+  (docs/adoption/just-dna-format-0.15.md) is the pm's, three rows on the day.
+- **0.3.27, this side after the 0.14 merge (2026-12-26)**: rows 14 and 17 landed (a780508; 726d8db, dee073a), Why
+  update names 0.14 (db19c50). Fresh first start: 19 of 19 defaults installed from prod into an empty folder
+  (1011 s, root disk; /data sat in disk wait), all compiled by 0.14.0, discovered human GRCh38. gnomAD mixture
+  fetched its file and computed (216 s, CLI). Installer trial passed on f71d24f (run 51875355873: all three builds and
+  trials green, data and settings kept); told the pm (655158175). Then the pm withdrew d860d4d (tests red) and cut
+  from 11c15c1: branch **release/0.3.27** = 11c15c1 + INSTALL.md first-launch line (c0e9e97) + the #67 fix
+  (854c6508) + its test and stuck-user note (a60e9e98); kept by this seat, small on purpose (#66, just-prs 0.12.7
+  wait for 0.3.28). Its Windows trial first died on [#67](https://github.com/dna-seq/just-dna-lite/issues/67)
+  (two alembic heads: dg dev and the web UI migrated an empty Dagster home together); fixed on main (d6075dee,
+  6493ca82). Trial on 854c6508 green on all three, 19/19 modules each (run 51883061834); the run on the branch head
+  a60e9e98 (51885296212) passed on all three after a rerun of the Mac jobs (GitHub's artifact upload timed out), 19/19
+  each. Then the pm asked for the version bump and the notes out of draft: e140aec3 on the branch (main 622680ea);
+  Tests 51895968600 and release.yml 51895971330 green on it, 19/19 each; told the pm. e140aec3 is the commit to tag, on
+  the person's yes. Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
+  Worktree .worktrees/release-0.3.27 locked while the candidate stands. Scratch under data/interim/fresh-start-0126 (gitignored;
+  remove after the cut).
+- **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
+  ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
+  opens on it, release notes' known limit in the pm's words). Open: the real fix, telling the build from the data
+  (a few thousand sites that differ between GRCh37 and GRCh38), then lift or refuse; first in the next patch.
+  Unclaimed, unattended.
 - **Filed on the kit** (2026-12-25): the batch watcher names a pin move for an overlay clone with no pin, kit
   [#1926](https://github.com/winternewt/agent-seat-blueprints/issues/1926).
 - **october powers off Mon 2026-12-28 and Tue 2026-12-29, 07:50 to about 12:00 CET** (sysadmin 655012377): no long run

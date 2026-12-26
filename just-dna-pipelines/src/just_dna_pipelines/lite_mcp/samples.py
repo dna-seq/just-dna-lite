@@ -27,6 +27,7 @@ from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.resources import (
     download_vcf_from_zenodo,
     get_user_input_dir,
+    get_user_output_dir,
     validate_zenodo_record,
 )
 from just_dna_pipelines.input_formats import (
@@ -291,6 +292,15 @@ def configured_species(filename: str) -> str:
     """The species `modules.yaml` states for the public genome of this file name; `""` for any other file."""
     default = next((d for d in get_immutable_config().default_samples if d.filename and d.filename == filename), None)
     return (default.species or "").strip() if default is not None else ""
+
+
+def sample_id_of(sample_dir: Path) -> Optional[str]:
+    """``user/sample`` for a sample's output folder of this installation, else None: a folder elsewhere is no sample
+    of the app's, so it has no saved details, no labels and no partition in Dagster."""
+    resolved = sample_dir.resolve()
+    if resolved.parent.parent != get_user_output_dir().resolve():
+        return None
+    return f"{resolved.parent.name}/{resolved.name}"
 
 
 def member_species(sample_ids: Iterable[str]) -> dict[str, Optional[str]]:

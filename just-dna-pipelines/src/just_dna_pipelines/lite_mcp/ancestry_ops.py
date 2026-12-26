@@ -17,7 +17,7 @@ from just_dna_pipelines.ancestry.artefacts import (
     with_required_models,
 )
 from just_dna_pipelines.ancestry.models import MODELS, AncestryModel, Artefact, Group, ModelKind, Reference
-from just_dna_pipelines.ancestry.results import NOT_PREPARED, SampleAncestry, sample_state
+from just_dna_pipelines.ancestry.results import SampleAncestry, sample_state
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, jobs, samples
 from just_dna_pipelines.lite_mcp.cohort_ops import Invalid, NotForSpecies, _stored_cohort, listed_sample, plain_component
 from just_dna_pipelines.lite_mcp.jobs import AncestryRequest, JobRecord
@@ -115,14 +115,15 @@ def _model_ids(model_ids: list[str]) -> list[str]:
 
 
 def _start(user: str, members: list[str], body: AncestryStart, refused: dict[str, str]) -> JobRecord:
-    """A job running the models for each member. A member in *refused* (its species) and one not prepared
-    yet keep their entries, `skipped` from the start with the reason; the rest each succeed or fail alone."""
+    """A job running the models for each member. A member in *refused* (its species) and one whose file is not on this
+    machine keep their entries, `skipped` from the start with the reason; the rest each succeed or fail alone, a
+    file nothing has read yet being read first."""
     model_ids = _model_ids(body.models)
     if not members:
         raise Invalid("The cohort has no members")
     skipped = dict(refused)
-    skipped.update({m: NOT_PREPARED for m in members
-                    if m not in refused and cohort_prs.not_ready_reason(m) is not None})
+    skipped.update({m: reason for m in members
+                    if m not in refused and (reason := cohort_prs.cannot_run_reason(m)) is not None})
     run = [m for m in members if m not in skipped]
     if not run:
         if all(m in refused for m in members):
@@ -139,7 +140,7 @@ def _start(user: str, members: list[str], body: AncestryStart, refused: dict[str
 
 def start_sample_ancestry(user: str, sample: str, body: AncestryStart) -> JobRecord:
     """A job running the models for one genome. `NotForSpecies` for a sample of another species; `Invalid`
-    for one not prepared yet, an unknown model or one that is not installed."""
+    for one whose file is gone, an unknown model or one that is not installed."""
     found = listed_sample(user, sample)
     refusal = capability_refusal(found.species, "ancestry")
     return _start(plain_component(user, "user"), [found.sample_id], body, {found.sample_id: refusal} if refusal else {})
@@ -147,7 +148,7 @@ def start_sample_ancestry(user: str, sample: str, body: AncestryStart) -> JobRec
 
 def start_cohort_ancestry(user: str, cohort_id: str, body: AncestryStart) -> JobRecord:
     """One job over every member of the cohort; each member is an entry of its own, so one that cannot be
-    run (another species, not prepared) or fails says why and the others go on."""
+    run (another species, not on this machine) or fails says why and the others go on."""
     return start_member_ancestry(user, _stored_cohort(user, cohort_id).members, body)
 
 

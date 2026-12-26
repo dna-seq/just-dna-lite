@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Dict, Optional
 
 import typer
+from dagster import DagsterInstance, DagsterRunStatus, RunsFilter
 from rich.console import Console
 from rich.table import Table
 
@@ -31,6 +32,7 @@ from just_dna_lite.process import (
     api_argv,
     install_default_modules_first,
     detached_popen_kwargs,
+    create_dagster_storage_first,
     dg_dev_argv,
     find_dagster_instance_pids,
     find_port_listeners,
@@ -43,6 +45,8 @@ from just_dna_lite.process import (
     terminate_pids,
     webui_dev_argv,
 )
+from just_dna_pipelines.annotation.abandoned_runs import end_abandoned_runs, runs_in_progress
+from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.cli_annotate import annotate as annotate_cmd
 from just_dna_pipelines.annotation.cli_annotate import annotate_main
 from just_dna_pipelines.annotation.species_liftover import (
@@ -80,7 +84,15 @@ from just_dna_enricher.download import ensure_snapshot
 from just_dna_enricher.locations import ensembl_release_label
 from just_dna_enricher.resolver import EnsemblReferenceError
 from just_dna_pipelines.annotation.resources import get_default_ensembl_cache_dir
-from just_dna_pipelines.cli import check_report_command, compare_report_command, install_defaults_command, show_manifest, validate_module_command
+from just_dna_pipelines.cli import (
+    check_report_command,
+    compare_report_command,
+    install_defaults_command,
+    show_manifest,
+    validate_file_types_command,
+    validate_module_command,
+    validate_phenotypes_command,
+)
 from just_dna_registry.client_cli import app as registry_client_app
 from just_dna_lite.registry_org_cli import app as registry_org_app
 
@@ -124,6 +136,8 @@ app.command("api")(api_serve)
 # The library's own commands. This app is the installed `pipelines`, so a command added to
 # `just_dna_pipelines.cli` has to be registered here too (tests/test_cli_entrypoints.py checks it).
 app.command("validate-module")(validate_module_command)
+app.command("validate-phenotypes")(validate_phenotypes_command)
+app.command("validate-file-types")(validate_file_types_command)
 app.command("check-report")(check_report_command)
 app.command("compare-report")(compare_report_command)
 app.command("install-defaults")(install_defaults_command)
@@ -336,6 +350,8 @@ def start_dagster(
             fg=typer.colors.YELLOW,
         )
     
+    # dg dev starts its webserver and daemon together; on an empty home both migrated it (#67).
+    create_dagster_storage_first()
     # cwd=root, as in start_all: definitions.py resolves some paths against the working directory.
     with DagsterDatabaseKeepalive(dagster_home_path):
         exit_code = _run_managed_foreground(
@@ -440,6 +456,8 @@ def start_all(
     typer.secho("🏗️  Starting full Just DNA Pipelines stack...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     # The default modules a new user gets, from the module store (RM21); nothing is fetched once they are present.
     install_default_modules_first()
+    # Before any child opens Dagster: on an empty home they migrated it together and left two heads (#67).
+    create_dagster_storage_first()
 
     leftover = reap_dagster_instance(dagster_home_path)
     if leftover:
@@ -623,6 +641,7 @@ def start_next(
 
     typer.secho("🏗️  Starting Just DNA Lite with the new UI...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     install_default_modules_first()
+    create_dagster_storage_first()  # before any child opens Dagster (#67)
     leftover = reap_dagster_instance(dagster_home_path)
     if leftover:
         typer.secho(f"🧹 Killed {len(leftover)} leftover Dagster process(es) from a previous session.", fg=typer.colors.YELLOW)
@@ -672,6 +691,11 @@ def start_next(
         raise typer.Exit(exit_code)
 
 
+# Enricher lanes a bare `prepare-caches` leaves out (format 0.14 row 17): nothing here reads `gwas_catalog`; the report
+# reads `gtex_eqtl` where it is present (`variant_expression`), but it is 900 MB and its commercial use is unknown.
+LEFT_OUT_LANES: tuple[str, ...] = ("gtex_eqtl", "gwas_catalog")
+
+
 @app.command("prepare-caches")
 def prepare_caches_cmd(
     use: str = typer.Option(
@@ -682,7 +706,8 @@ def prepare_caches_cmd(
     lane: Optional[list[str]] = typer.Option(
         None,
         "--lane", "-l",
-        help="Only these lanes (repeatable). Default: every lane the enricher registers.",
+        help="Only these lanes (repeatable). Default: every lane the enricher registers but the "
+        "optional ones (LEFT_OUT_LANES, named in the output); name one with --lane to take it.",
     ),
 ) -> None:
     """
@@ -719,7 +744,13 @@ def prepare_caches_cmd(
             raise typer.Exit(2)
         selected = [by_name[name] for name in lane]
     else:
-        selected = None
+        selected = [cache_lane for name, cache_lane in by_name.items() if name not in LEFT_OUT_LANES]
+        left_out = sorted(set(by_name) & set(LEFT_OUT_LANES))
+        if left_out:
+            typer.echo(
+                f"Left out: {', '.join(left_out)} (take one with --lane NAME). gtex_eqtl, about 900 MB, adds to each "
+                "report result whether a nearby gene's activity goes with it; its commercial use is unknown."
+            )
 
     outcomes = prepare_caches(selected, declared_use=use)
 
@@ -1080,92 +1111,43 @@ def list_vcf_partitions_cmd() -> None:
 
 @app.command("cleanup-runs")
 def cleanup_orphaned_runs(
-    status: Annotated[
-        str,
-        typer.Option("--status", help="Run status to clean up (NOT_STARTED, STARTED, STARTING, QUEUED)")
-    ] = "NOT_STARTED",
+    never_started: Annotated[
+        bool,
+        typer.Option("--never-started", help="Also cancel runs that were created or queued and never started (asks first)")
+    ] = False,
     dry_run: Annotated[
         bool,
-        typer.Option("--dry-run", help="Show what would be cleaned up without actually doing it")
+        typer.Option("--dry-run", help="Say what each run's process is doing, and change nothing")
     ] = False,
 ) -> None:
     """
-    Clean up orphaned Dagster runs.
-    
-    By default, cleans up NOT_STARTED runs (daemon submission failures).
-    Use --status STARTED to clean up abandoned in-process runs from web server restarts.
+    End the Dagster runs whose process is gone (killed, crashed, or lost in a restart).
+
+    A run still at work is never touched, so this may be used at any time. The app does the same at every start.
     """
-    from dagster import DagsterInstance, DagsterRunStatus, RunsFilter
-    
-    root = _find_workspace_root(Path.cwd())
-    if root is None:
-        raise typer.BadParameter("Could not find workspace root. Run this from the repo root.")
-    
-    dagster_home = root / "data" / "interim" / "dagster"
-    if not dagster_home.exists():
-        typer.secho("No Dagster instance found. Nothing to clean up.", fg=typer.colors.YELLOW)
-        return
-    
-    # Set DAGSTER_HOME for DagsterInstance.get()
-    os.environ["DAGSTER_HOME"] = str(dagster_home.resolve())
-    
-    # Map string status to DagsterRunStatus enum
-    status_map = {
-        "NOT_STARTED": DagsterRunStatus.NOT_STARTED,
-        "STARTED": DagsterRunStatus.STARTED,
-        "STARTING": DagsterRunStatus.STARTING,
-        "QUEUED": DagsterRunStatus.QUEUED,
-    }
-    
-    if status not in status_map:
-        typer.secho(
-            f"Invalid status: {status}. Must be one of: {', '.join(status_map.keys())}",
-            fg=typer.colors.RED,
-            err=True
-        )
-        raise typer.Exit(1)
-    
-    status_enum = status_map[status]
-    
-    instance = DagsterInstance.get()
-    run_records = instance.get_run_records(
-        filters=RunsFilter(statuses=[status_enum]),
-        limit=100,
-    )
-    
-    if not run_records:
-        typer.secho(f"✓ No {status} runs found. Nothing to clean up.", fg=typer.colors.GREEN)
-        return
-    
-    typer.echo(f"Found {len(run_records)} {status} run(s):")
-    typer.echo()
-    
-    for record in run_records:
-        run = record.dagster_run
-        partition = run.tags.get("dagster/partition", "N/A")
-        typer.echo(f"  • Run {run.run_id[:8]}... (Job: {run.job_name}, Partition: {partition})")
-    
-    typer.echo()
-    
-    if dry_run:
-        typer.secho("🔍 DRY RUN: No changes made.", fg=typer.colors.YELLOW)
-        return
-    
-    # Confirm with user
-    if not typer.confirm(f"Mark these {len(run_records)} run(s) as CANCELED?"):
-        typer.secho("Aborted.", fg=typer.colors.YELLOW)
-        return
-    
-    # Clean up runs
-    for record in run_records:
-        run = record.dagster_run
-        instance.report_run_canceled(
-            run,
-            message=f"Orphaned {status} run cleaned up by CLI"
-        )
-        typer.echo(f"  ✓ Canceled run {run.run_id[:8]}...")
-    
-    typer.secho(f"\n✅ Cleaned up {len(run_records)} orphaned run(s).", fg=typer.colors.GREEN)
+    ensure_dagster_home()
+    with DagsterInstance.get() as instance:
+        in_progress = runs_in_progress(instance)
+        words = {"alive": "still running, left alone", "gone": "its process is gone",
+                 "unknown": "names no process, left alone"}
+        for run in in_progress:
+            typer.echo(f"  {run.run_id}  {run.job_name}  {run.partition or 'no partition'}: {words[run.process]}")
+        if dry_run:
+            typer.echo(f"{sum(r.process == 'gone' for r in in_progress)} run(s) to end; nothing was changed.")
+        else:
+            typer.echo(f"Ended {len(end_abandoned_runs(instance))} run(s) whose process is gone.")
+
+        if not never_started:
+            return
+        waiting = instance.get_runs(filters=RunsFilter(statuses=[DagsterRunStatus.NOT_STARTED, DagsterRunStatus.QUEUED]))
+        for run in waiting:
+            typer.echo(f"  {run.run_id}  {run.job_name}  {run.tags.get('dagster/partition', 'no partition')}: never started")
+        if not waiting or dry_run or not typer.confirm(f"Cancel these {len(waiting)} run(s)?"):
+            typer.echo(f"{len(waiting)} run(s) never started; nothing was changed." if waiting else "No run is waiting to start.")
+            return
+        for run in waiting:
+            instance.report_run_canceled(run, message="Never started; canceled with `pipelines cleanup-runs`")
+        typer.echo(f"Canceled {len(waiting)} run(s) that never started.")
 
 
 @app.command("prune-dagster-history")

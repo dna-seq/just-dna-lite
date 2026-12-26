@@ -52,7 +52,7 @@ in the env); logs `probe-root.log` and `probe-pipelines.log` in the worktree.
 skipped; pipelines 1529 passed, 3 failed, 29 skipped. None traced to the preview: 6 of the 11 fail on main's own lock
 (test_api's three report-serving tests, two CLI `--help` timeouts, one process shutdown); the two `load_env_bounded`
 and the three `modules_yaml_recovery` failures came from a `.env` symlink I made in the worktree (removed) and pass on
-the preview without it; three are subprocess timeouts (`api --help`, two launcher probes) at load average about 200,
+the preview without it; three are subprocess timeouts (`api --help`, two launcher probes) on a busy machine,
 not rerun to a pass, unproven. **Next**: the probe again on compiler 21335023 and registry 2db165e once
 just-dna-compiler/correspondence confirms its whole-tip run is green (it asked to stay on 242dc246 until then). Never
 symlink `.env` into a probe worktree: `load_env_bounded` reads it as a foreign dotenv.
@@ -115,7 +115,7 @@ Worktree `.worktrees/preview-014` moved to main 1ef456d, the four git sources se
 scratchpad (`probe3.sh`), logs `probe3-sync.log`, `probe3-root.log`, `probe3-pipelines.log` in the worktree.
 **Third probe, root result**: 1080 passed, 6 failed, 13 skipped (1 h 43 min), none traced to upstream. The agent smoke
 test needs a Gemini key the worktree lacks; test_api's comparison job and report download failed on main's lock in
-both earlier probes (not re-run on main 1ef456d); test_dagster_off_loop stalled 0.64 s at load ~115 and passes when
+both earlier probes (not re-run on main 1ef456d); test_dagster_off_loop stalled 0.64 s on a busy machine and passes when
 run again; the two `load_env_bounded` CLI cases pass alone (2 of 2) and fail only after other tests in a worktree
 under the main checkout, the outer `.env` being main's (as in probe 2; `just_dna_registry/client_cli.py:41` reads it,
 inside our `environ_guard`). **Third probe, pipelines result**: 1762 passed, 2 failed, 29 skipped, 1 xfailed (1 h 01 min). **Both failures are a
@@ -134,9 +134,29 @@ Registry's "since a813517" (655012007) relayed to pm and lead (655012355); compi
 **Unattended again, 2026-12-25 18:25 CET** (D90 wake after a clear): no question of this seat in chat; [desk #1321](https://github.com/fogbank-isles/desk/issues/1321) still unanswered, nothing posted. #52, #53, #56, #57, #59, #60, #61 are the seats' own filings (winternewt's account), not outside talk. Nothing unblocked here: the compiler post waits on #59, the 0.14 bump, which waits on both stores serving 0.44 (ETA 03:00 CET 2026-12-26); just-prs [#19](https://github.com/dna-seq/just-prs/issues/19), [#20](https://github.com/dna-seq/just-prs/issues/20) still open.
 Truncated test genome: just-vcf/lead's catch (655055384) fixed by lead-winternewt in 58dd779 (the fixture downloads through `download_vcf_from_zenodo`, size-checked); thanked in reply (655063536). v0.8.5's pin move is the lead's (handoff item 4).
 just-prs main, unreleased (655081480, 655087548; 2026-12-25 20:25 CET): #20 fixed (6bd8f25), #19 wording (6a1da9b), absolute risk withheld wherever prevalence is a case share (every trait today); next patch after 0.12.6, no date; prevalences are just-prs #22. Relayed to pm. **Owed by them**: word when a release carries it.
+**0.15 preview** (compiler/correspondence 655116132, `INTEGRATION_0_15.md` at 11806eca; pm's ledger `docs/adoption/just-dna-format-0.15.md`, 655121959): probe started 2026-12-25 ~23:45 CET in `.worktrees/preview-015` (locked) on `bump/format-0.14` 7611a7e7, format/compiler/enricher git sources at 11806eca (format 0.15.0, compiler and enricher 0.14.1), registry 0.44.0 with an uncommitted `override-dependencies` for format (registry pins `~=0.14.0`); threads 4, cache `/just-dna-cache`; script `probe015.sh` and logs `probe-*.log` there. Result goes to pm and compiler. statin_response 0.3.4 to prod asked of just-dna-curation/lead (dark; #52, pm's ask).
+**0.15 probe, pipelines result** (2026-12-26 00:03 CET): 2151 passed, 3 failed, 33 skipped, 1 xfailed (30 min). All
+three are one parametrized test, `test_module_species.py::test_a_compiler_stamp_the_format_cannot_parse_...`, and an
+intended upstream change (RM696, `INTEGRATION_0_15.md` row at 11806eca): `species_from_fields` no longer raises on a
+nonblank stamp it cannot order; it reads the species from the assembly (ROS_Cfam_1.0 gives dog via `genome_build`, an
+unknown build gives `unknown`). Adoption on 0.15: that test's two asserts change, and `species._format_requirement`'s
+`except ValueError` branch goes dead (keep it while the floor allows 0.14). No upstream fault. Root suite running
+(`probe-root.log`); result then goes to pm and compiler together.
+**2026-12-26 ~00:40 CET**: both registry servers serve 0.44.0 on format 0.14.0 since 00:03 CET (655129203); polygon's
+sweep republished 68 of 68 on 0.14.0, production's sweep ETA ~01:40 CET (655134447). Format, compiler, enricher 0.14.2
+on PyPI 23:23 UTC (patch: RM681 score-reader examples, RM644 mypy on the Atlas client, release records). The lead's
+`bump/format-0.14` is not on main yet; the "integrated 0.14" post to just-dna-compiler/correspondence waits on it.
 S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file` defaults to False, `.env` loaded
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).
+
+**2026-12-26 01:40 CET, unattended (D90 wake after a clear)**: no question of this seat in chat; [desk #1321](https://github.com/fogbank-isles/desk/issues/1321) still unanswered. The lead's 0.14 bump is on main (4dcb90f, 01:14 CET: floors format/compiler/enricher >=0.14.0, locked 0.14.1; registry >=0.44.0; `haplotype_open_positions` in `LEAD_TABLES` and read by the phenotype caller). **The owed post is made**: reply 655147042 to 655003459, corrected by 655147085 (`module_species` is taken; only `meta_rules.parquet` is unread). `.worktrees/preview-014` unlocked (its adoption landed; its logs are summarised above). The 0.15 root probe is still running in `.worktrees/preview-015`.
+
+**0.15 probe, root result** (2026-12-26 ~01:55 CET): 1151 passed, 7 failed, 13 skipped (1 h 34 min). Five known environment failures (agent smoke without a Gemini key; test_api comparison job and report download; the two `load_env_bounded` CLI cases, main's outer `.env` read in a nested worktree). Two new, both timeouts: `test_ui_click_through` (its annotation stalled in `user_longevity_report` past 900 s) and `test_prs_views_off_loop` (PRS views over 300 s). The stalled worker (pid 1697557, orphaned after the test) had two threads in `blk_mq_get_tag`, holding `/data/just-dna-lite/.cache/just-prs/ancestry/ancestry_model_1000g_GRCh38.parquet` open: `/data` (sdj, btrfs) is pegged (sysadmin thread 655146639), and main's `.env` `PRS_CACHE_DIR` puts just-prs's cache there. The orphan and its dagster log tails were stopped (mine, the probe's). PRS views: rerun alone at ~02:40 CET once `/data` was quiet (the sysadmin's copy stopped 02:28), 7 of 7 passed (`probe-rerun-prsviews.log`): the disk, proven; pm told (655160207). **Verdict: no 0.15 fault.** Handed to pm (655148271, re 655121959) and compiler (655148287, re 655116132). `.worktrees/preview-015` stays locked until the 0.15 adoption lands. **Next probe**: point `PRS_CACHE_DIR` off `/data` too.
+
+**Registry 0.45 preview** (2026-12-26 ~03:05 CET): note https://github.com/dna-seq/just-dna-registry/blob/55783fd/docs/INTEGRATION_0_45.md (first a95cf2f, corrected at 55783fd: a commercial `/check?pgx=true` still refused whole; if compiler 0.15 is not out by 2027-01-03, only their own items ship as 0.45, so pin a preview to the commit), branch `format-0.15-adoption` on compiler af3efd31; ETA 2027-01-05. 0.44.1 (no client change) is on both servers. Read against our code and posted for pm (655165446): `422 species_unstated` reaches a person as a generic error from `api/registry.py` (a lead item if wanted); `sv_extents.csv` is kept (the folder goes whole to `client.publish`); `publish_notes` is never written to a manifest here; neither CPIC route is called. **Probe** started detached in `.worktrees/preview-015` (repointed to main 3c5073d4; format/compiler/enricher git sources at af3efd31, registry at 55783fd, format override; installs as format 0.15.0, compiler/enricher 0.14.2, registry 0.44.1); `probe045.sh`, logs `probe045-*.log`; `PRS_CACHE_DIR=/just-dna-cache/just-prs` (fresh, off `/data`). Result goes to pm and to just-dna-registry/correspondence. **Result (ended 2026-12-26 ~05:20 CET): no registry fault.** Pipelines 2219 passed, 3 failed (the RM696 test, as in the 0.15 probe); root 1230 passed, 3 failed, 22 skipped (1 h 48 min): agent smoke and the two `load_env_bounded` CLI cases, environment only; no timeouts, test_api passed. Sent to pm (655191160) and registry (reply 655191172 to 655164400). `.worktrees/preview-015` stays locked until the 0.15 adoption lands.
+
+just-prs 0.12.7 / prs-ui 0.5.6 (PyPI 02:03 UTC 2026-12-26, cdfcd08) carry #20 (6bd8f25) and #19's wording (6a1da9b); relayed to pm. That owed item is closed.
 
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV

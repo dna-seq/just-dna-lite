@@ -6,7 +6,7 @@ The run itself (job, config, scores, report) is tested in just-dna-pipelines/tes
 from __future__ import annotations
 
 import pytest
-from just_dna_pipelines.predictions.models import PREDICTION_MODELS
+from just_dna_pipelines.predictions.models import HEAD_NTV3, KRONGENOME_64BP_10X6H, KRONGENOME_F, PREDICTION_MODELS, REGISTERED_MODELS
 from just_dna_pipelines.predictions.run_config import (
     DEFAULT_MAX_VARIANTS,
     MAX_REGION_BP,
@@ -15,7 +15,15 @@ from just_dna_pipelines.predictions.run_config import (
 )
 from webui.pages.annotate import _new_analysis_menu, _right_panel_tab_menu
 from webui.pages.predictions import predictions_tab_content
-from webui.predictions_state import MAX_VARIANTS_LIMIT, clamp_max_variants, model_option_rows, region_problem
+from webui.predictions_state import (
+    MAX_VARIANTS_LIMIT,
+    PredictionState,
+    clamp_max_variants,
+    cost_text,
+    model_option_rows,
+    region_problem,
+    what_it_estimates,
+)
 from webui.state import DEFAULT_TAB_ORDER, PREDICTION_MODELS as STATE_MODELS, RUN_PANELS, UploadState, is_prediction_report
 
 
@@ -57,6 +65,32 @@ def test_the_tab_builds_and_offers_every_registered_model() -> None:
     assert [r["id"] for r in rows] == list(PREDICTION_MODELS)
     for row, model in zip(rows, PREDICTION_MODELS.values(), strict=True):
         assert row["licence"] == model.licence and row["card_url"] == model.model_card_url
+
+
+def test_a_model_that_is_not_published_has_no_card_and_cannot_be_chosen() -> None:
+    offered = [row["id"] for row in model_option_rows()]
+    assert offered == [m.id for m in REGISTERED_MODELS if m.is_published]
+    state = PredictionState(_reflex_internal_init=True)
+    chosen = state.model_id
+    for model in REGISTERED_MODELS:
+        state.set_model_id(model.id)
+        assert state.model_id == (model.id if model.is_published else chosen)
+        chosen = state.model_id
+    assert state.model_id in offered and state.selected_model["id"] == state.model_id
+
+
+def test_the_panel_names_only_the_signals_and_the_time_of_the_chosen_model() -> None:
+    """A model without the NTv3 head is not said to estimate "other cell signals", and its time is its own."""
+    assert KRONGENOME_F.has_head(HEAD_NTV3) and not KRONGENOME_64BP_10X6H.has_head(HEAD_NTV3)
+    assert "other cell signals" in what_it_estimates(KRONGENOME_F)
+    lean = what_it_estimates(KRONGENOME_64BP_10X6H)
+    assert "other cell signals" not in lean and "splicing and how open the DNA is" in lean
+    assert "about a minute and a half" in cost_text(KRONGENOME_F)
+    assert f"about {KRONGENOME_64BP_10X6H.seconds_per_variant} seconds" in cost_text(KRONGENOME_64BP_10X6H)
+    state = PredictionState(_reflex_internal_init=True)
+    assert state.cost_text == cost_text(PREDICTION_MODELS[state.model_id])
+    assert state.intro_text == what_it_estimates(PREDICTION_MODELS[state.model_id])
+    assert all(row["status"] in ("", "Superseded") for row in model_option_rows())
 
 
 @pytest.mark.parametrize("region", ["7:117,559,000-117,560,000", "chrX:1-10"])

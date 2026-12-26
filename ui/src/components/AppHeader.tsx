@@ -1,5 +1,6 @@
 import { createResource, For, Show } from "solid-js";
 import { getStatus } from "../api/client";
+import { Activity } from "./Activity";
 
 const DISCLAIMER =
   "This tool is not a medical device. For research and educational purposes only. Do not use for diagnostic or medical decisions.";
@@ -56,7 +57,9 @@ export default function AppHeader() {
           )}
         </For>
       </nav>
-      <div class="topbar-spacer" />
+      {/* Shown until the server says this is a public demo (which runs nothing): a status that is slow or fails must not
+          hide what is going on, since that is when the machine is busy. */}
+      <Show when={status.error || !status()?.immutable_mode} fallback={<div class="topbar-spacer" />}><Activity /></Show>
     </header>
   );
 }

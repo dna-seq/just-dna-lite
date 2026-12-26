@@ -528,6 +528,8 @@ _CALLER_REFERENCE: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
     (re.compile(r"^##DRAGENCommandLine", re.IGNORECASE),
      re.compile(rf"(?:--ref-dir|(?<![\w-])-r){_VALUE}")),
 )
+_CONTIG_ID = re.compile(r"[<,]ID=([^,>]+)")
+_CONTIG_LENGTH = re.compile(r"[<,]length=(\d+)", re.IGNORECASE)
 _REFERENCE_LINE = re.compile(r"^##reference=(.+)$", re.IGNORECASE)
 
 
@@ -552,17 +554,34 @@ def reference_statements(vcf_path: Path, limit: int = 200_000) -> str:
     withholds these paths (`<file>`), so the header is read here; it ends at the first record or after
     `limit` lines. `""` for a BCF or a header that names none.
     """
+    return "\n".join(reference_arguments(_header_lines(vcf_path, limit)))
+
+
+def _header_lines(vcf_path: Path, limit: int) -> list[str]:
+    """The `##` lines a text VCF opens with; none for a BCF, or a file that is no VCF."""
     lines: list[str] = []
     try:
         source = _open_text(vcf_path)
     except NotATextVcf:
-        return ""
+        return lines
     with source:
         for count, line in enumerate(source):
             if not line.startswith(b"##") or count >= limit:
                 break
             lines.append(line.decode("utf-8", "replace"))
-    return "\n".join(reference_arguments(lines))
+    return lines
+
+
+def species_in_file(vcf_path: Path, limit: int = 200_000) -> Optional[str]:
+    """The id of the species, other than human, whose assembly the file's header names by its chromosomes' lengths
+    (`species_of_header`); None when it names none of them. Read from the header alone, before the file is normalized."""
+    contigs = []
+    for line in _header_lines(vcf_path, limit):
+        name, length = _CONTIG_ID.search(line), _CONTIG_LENGTH.search(line)
+        if line.startswith("##contig=<") and name and length:
+            contigs.append({"name": name.group(1), "length": int(length.group(1))})
+    named = species_of_header(contigs)
+    return named[0] if named else None
 
 
 def chrom_renames(species_id: str, chroms: Sequence[str], build: Optional[str] = None) -> dict[str, str]:

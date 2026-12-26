@@ -26,12 +26,13 @@ from just_dna_pipelines.kinship_cli import app as kinship_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
 from just_dna_pipelines.runtime import environ_guard, load_env
+from just_dna_pipelines.lite_mcp.cohort_prs import cannot_run_reason
+from just_dna_pipelines.lite_mcp.samples import sample_id_of
 from just_dna_pipelines.module_store import install_default_modules
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.compare_report import write_comparison
-from just_dna_pipelines.annotation.compare_update import plan_updates
+from just_dna_pipelines.annotation.compare_update import has_results, plan_updates
 from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
-from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.prs_files import normalize_pgs_ids
 from just_dna_pipelines.annotation.report_check import check_report as run_report_check, exit_code as report_check_exit
 
@@ -118,6 +119,157 @@ def validate_module_command(
     raise typer.Exit(1 if any(r["disagreeing"] for r in results) else 0)
 
 
+@app.command("validate-phenotypes")
+def validate_phenotypes_command(
+    data_dir: Optional[Path] = typer.Option(None, "--data-dir", help="The cohort's folder; the survey, the samples table and the VCF folder are looked for under it at the cohort's usual names (pgp_hms: catalog/traits.tsv, cohort43.tsv, cohort43/) unless the three options below say otherwise."),
+    cohort: str = typer.Option("pgp_hms", "--cohort", help="Which cohort's survey and files to read: pgp_hms (Harvard Personal Genome Project), giab (HG002 to HG007, with their Harvard survey rows), pgp_uk (the UK project's listing), genom_austria (the page's heading lines). One run reads one cohort; cohorts are never pooled."),
+    work_dir: Path = typer.Option(..., "--work-dir", help="Where the private instance, the run records and the logs go; a second run with the same folder skips people already annotated."),
+    survey: Optional[Path] = typer.Option(None, "--survey", help="The survey source, in the cohort's own form (pgp_hms, giab: the Harvard trait table; pgp_uk: the listing, one JSON object per line; genom_austria: the page as text)."),
+    samples: Optional[Path] = typer.Option(None, "--samples", help="Participant to file (tab-separated: `participant_id` and `file`, or for pgp_hms `keepweb_url`). Without one, giab, pgp_uk and genom_austria take the VCF named after the participant (never a g.VCF)."),
+    vcf_dir: Optional[Path] = typer.Option(None, "--vcf-dir", help="The folder of VCFs."),
+    traits: Optional[str] = typer.Option(None, "--traits", help="Comma-separated trait ids to compare; default: every trait of the mapping file."),
+    traits_file: Optional[Path] = typer.Option(None, "--traits-file", help="Another mapping file than the shipped validation/phenotype_traits.yaml."),
+    modules_from: Optional[Path] = typer.Option(None, "--modules-from", help="A folder of installed modules to copy into the instance; default: install the default modules from the module store."),
+    limit: Optional[int] = typer.Option(None, "--limit", help="Only the first N people (by participant code)."),
+    shard: Optional[str] = typer.Option(None, "--shard", help="K/N: annotate every N-th person starting at the K-th, for N jobs side by side on one work folder. Run once with --prepare first."),
+    prepare: bool = typer.Option(False, "--prepare", help="Install the instance's modules and stop."),
+    no_run: bool = typer.Option(False, "--no-run", help="Annotate nobody; compare the people already annotated."),
+    rerun: bool = typer.Option(False, "--rerun", help="Annotate again people already annotated."),
+    json_out: Optional[Path] = typer.Option(None, "--json", help="Write every result here (each person's row only with --with-people)."),
+    md_out: Optional[Path] = typer.Option(None, "--md", help="Write the tables as Markdown here."),
+    with_people: bool = typer.Option(False, "--with-people", help="Write each person's row (participant code, survey answer, genotype at the trait's position, outcome) into the JSON and the disagreement table. Off by default: without it the JSON holds counts and reasons, and a disagreement is listed without its participant code. Only for data whose terms allow republishing it."),
+) -> None:
+    """V8 (RM17): compare what a report shows with what people say about themselves, on a cohort with a survey.
+
+    Each person's file is annotated through the app's own path in a private instance under --work-dir, and each trait
+    of the mapping file is read from the run and compared with the person's answer: agrees, disagrees, or not
+    assessed with the reason. Per trait it prints how many people answered, how many of them got a result, and how
+    many of those matched, with a Wilson 95% interval; results the app inferred are counted apart, and a sensitivity
+    analysis (absent positions read as reference) is reported in its own table. Self-report, small n, simple traits.
+    """
+    from just_dna_pipelines.lite_mcp.sample_qc import sample_qc
+    from just_dna_pipelines.validation import cohorts
+    from just_dna_pipelines.validation import phenotype_concordance as v8
+    from just_dna_pipelines.validation.instance import Instance, write_json
+
+    table = v8.load_traits(traits_file)
+    instance = Instance(work_dir=work_dir.resolve(), tag=(shard or "main").replace("/", "-of-"))
+    installed = instance.install_modules(modules_from)
+    missing = sorted(set(table.modules()) - set(installed))
+    if missing:
+        console.print(f"[yellow]Not installed in the instance, so their traits are not assessed:[/yellow] {', '.join(missing)}")
+    if prepare:
+        console.print(f"Instance ready at {instance.root}: {len(installed)} modules.")
+        raise typer.Exit(0)
+    described, people = cohorts.load(cohort, data_dir, survey, samples, vcf_dir)
+    people = people[:limit] if limit else people
+    if not no_run:
+        v8.run_cohort(v8.shard_of(people, shard), instance, [m for m in table.modules() if m in installed], rerun=rerun)
+    results = v8.compare_cohort(table, people, instance, [t.strip() for t in traits.split(",")] if traits else None,
+                                described.survey_key, sample_qc)
+    unasked = v8.not_asked(table, described.survey_key)
+    out = Table("trait", "answered", "got a result", "read: agree / n", "Wilson 95%", "inferred: agree / n",
+                "if absent = reference: agree / n", "not assessed")
+    for r in results:
+        low, high = r["wilson_95"]
+        s = r["sensitivity"]
+        out.add_row(r["module"], str(r["asked"]), str(r["with_result"]), f"{r['agreeing']} / {r['n']}",
+                    "–" if low is None else f"{low:.3f}–{high:.3f}", f"{r['inferred']['agreeing']} / {r['inferred']['n']}",
+                    f"{s['agreeing']} / {s['n']}", str(r["unknown"]))
+    console.print(out)
+    files = v8.facet_summary(people, instance)
+    if not with_people:
+        results = v8.without_people(results)
+    if json_out is not None:
+        write_json(json_out, {"check": v8.CHECK, "cohort": described.model_dump(exclude={"survey_default", "vcf_default", "samples_default"}),
+                              "people": len(people), "people_with_file": sum(p.vcf is not None for p in people),
+                              "files": files, "results": results, "not_asked": unasked,
+                              "not_testable": [n.model_dump() for n in table.not_testable]})
+    if md_out is not None:
+        header = (f"# {v8.CHECK}: {described.title}\n\n{len(people)} people in the cohort, "
+                  f"{sum(p.vcf is not None for p in people)} with a file; {len(results)} traits. Self-reported "
+                  f"answers; small numbers; simple traits only. Cohorts are reported apart and never pooled.\n\n"
+                  f"- Survey: {described.source}\n- Files: {described.files}\n- Terms: {described.terms}")
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        md_out.write_text(v8.markdown(results, table, header, files, unasked), encoding="utf-8")
+    raise typer.Exit(0)
+
+
+@app.command("validate-file-types")
+def validate_file_types_command(
+    truth_dir: Path = typer.Option(..., "--truth-dir", help="A folder of truth sets on GRCh38: per person NAME_*.vcf.gz and its confident-regions NAME_*.bed (Genome in a Bottle's benchmark files)."),
+    capture_bed: Path = typer.Option(..., "--capture-bed", help="An exome capture kit's regions on GRCh38 (BED)."),
+    chip_export: Path = typer.Option(..., "--chip-export", help="A real 23andMe-style export; only its positions are read, as the chip's site list."),
+    work_dir: Path = typer.Option(..., "--work-dir", help="Where the three files per person, the private instance, the run records and the logs go; a second run skips what is done."),
+    exome_dir: Optional[Path] = typer.Option(None, "--exome-dir", help="Real exomes of the same people (NAME.*.vcf.gz), compared with the synthetic ones."),
+    people: Optional[str] = typer.Option(None, "--people", help="Comma-separated names; default: everyone in --truth-dir."),
+    pgs: Optional[str] = typer.Option(None, "--pgs", help="Comma-separated PGS Catalog ids, or `none`; default: the fixed list of twenty."),
+    modules_from: Optional[Path] = typer.Option(None, "--modules-from", help="A folder of installed modules to copy into the instance; default: install the default modules from the module store."),
+    fasta: Optional[Path] = typer.Option(None, "--fasta", help="GRCh38 FASTA with its .fai; default: the app's reference FASTA."),
+    chain: Optional[Path] = typer.Option(None, "--chain", help="GRCh37 to GRCh38 chain; default: the one `pipelines prepare-liftover` fetched."),
+    shard: Optional[str] = typer.Option(None, "--shard", help="K/N: every N-th person starting at the K-th, for N jobs side by side. Run once with --prepare first."),
+    prepare: bool = typer.Option(False, "--prepare", help="Install the instance's modules and stop."),
+    no_run: bool = typer.Option(False, "--no-run", help="Make and annotate nothing; compare what is there."),
+    rerun: bool = typer.Option(False, "--rerun", help="Annotate again files already annotated."),
+    json_out: Optional[Path] = typer.Option(None, "--json", help="Write every comparison here."),
+    md_out: Optional[Path] = typer.Option(None, "--md", help="Write the tables as Markdown here."),
+) -> None:
+    """V9 (RM17): the same person as a genome, an exome and a chip, each annotated through the app's own path.
+
+    The exome is the truth set's calls inside the capture regions; the chip is a 23andMe-style export at the chip's
+    positions (reference genotypes only inside the confident regions), handed to the app as an all-sites VCF. Per
+    module it counts the positions each file's run read and, for each pair of files, the positions both read whose
+    genotype differs (it must be none); per polygenic score, the match rate and whether a percentile is shown. Exit
+    1 when two files of one person state another genotype at a position.
+    """
+    load_env()
+    from just_dna_pipelines.annotation.liftover import default_liftover_inputs
+    from just_dna_pipelines.predictions.reference import resolve_reference_fasta
+    from just_dna_pipelines.validation import file_types as v9
+    from just_dna_pipelines.validation import phenotype_concordance as v8
+    from just_dna_pipelines.validation.instance import Instance, write_json
+
+    instance = Instance(work_dir=work_dir.resolve(), tag=(shard or "main").replace("/", "-of-"))
+    installed = instance.install_modules(modules_from)
+    if prepare:
+        console.print(f"Instance ready at {instance.root}: {len(installed)} modules.")
+        raise typer.Exit(0)
+    cohort = v9.discover_people(truth_dir, exome_dir)
+    if people:
+        wanted = {p.strip() for p in people.split(",")}
+        cohort = [p for p in cohort if p.name in wanted]
+    pgs_ids = [] if (pgs or "").strip().lower() == "none" else [p.strip() for p in pgs.split(",")] if pgs else list(v9.DEFAULT_PGS)
+    forms_dir = work_dir.resolve() / "forms"
+    if not no_run:
+        chosen = {p.participant for p in v8.shard_of([v8.Person(p.name, {}) for p in cohort], shard)}
+        for person in cohort:
+            if person.name in chosen:
+                v9.build_forms(person, forms_dir, capture_bed, chip_export, chain or default_liftover_inputs().chain,
+                               fasta or resolve_reference_fasta())
+                v9.run_forms(person, forms_dir, instance, pgs_ids, rerun=rerun)
+    compared = [v9.compare_person(p.name, instance, installed) for p in cohort]
+    builds = {p.name: json.loads((forms_dir / f"{p.name}.counts.json").read_text(encoding="utf-8"))
+              for p in cohort if (forms_dir / f"{p.name}.counts.json").exists()}
+    out = Table("person", "file", "analysed", "positions read", "pairs differing")
+    differing = 0
+    for c in compared:
+        person_differs = sum(pair["disagreeing"] for m in c["modules"] for pair in m["pairs"])
+        differing += person_differs
+        for form in v9.FORMS:
+            run = c["runs"][form]
+            out.add_row(c["person"], form, "yes" if run["analysed"] else "no", str((run.get("coverage") or {}).get("read", "")),
+                        str(person_differs) if form == v9.FORMS[0] else "")
+    console.print(out)
+    if json_out is not None:
+        write_json(json_out, {"check": v9.CHECK, "pgs_ids": pgs_ids, "builds": builds, "people": compared})
+    if md_out is not None:
+        header = (f"# {v9.CHECK}\n\n{len(compared)} people, each as three files made from one truth set; "
+                  f"{len(installed)} modules, {len(pgs_ids)} requested polygenic scores.")
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        md_out.write_text(v9.markdown(compared, builds, header), encoding="utf-8")
+    raise typer.Exit(1 if differing else 0)
+
+
 @app.command("install-defaults")
 def install_defaults_command(
     url: Optional[str] = typer.Option(None, "--url", help="Module store to install from; default: the production store."),
@@ -140,13 +292,12 @@ def _settle_versions(samples: list[Path], labels: list[str]) -> None:
     # Building the Dagster definitions costs seconds, which no other command should pay (as `annotate` does).
     from just_dna_pipelines.lite_mcp.version_settling import Settled, settle_versions
 
-    root = get_user_output_dir().resolve()
     folders = [s.resolve() for s in samples]
-    ids = ["/".join(f.relative_to(root).parts) if f.is_relative_to(root) else None for f in folders]
+    ids = [sample_id_of(folder) for folder in folders]
 
     def say(i: int, entry: Settled) -> None:
         if entry.error:
-            console.print(f"[red]{labels[i]} could not be annotated again:[/red] {entry.error}")
+            console.print(f"[red]{labels[i]} could not be annotated:[/red] {entry.error}")
         else:
             console.print(f"[bold]{labels[i]}[/bold]: {entry.note}")
 
@@ -166,15 +317,19 @@ def compare_report_command(
 ) -> None:
     """One report for several people (RM20): each person's rows of every shared module, joined by position.
 
-    Where a module's version differs between them, the outdated samples are annotated again with the installed modules
+    A sample nothing was run on yet is annotated first. Where a module's version differs between them, the outdated samples are annotated again with the installed modules
     first (each a Dagster run, minutes a genome), unless --allow-mismatch.
     """
     labels = list(label) if label else [s.name.split(".")[0] for s in samples]
     target = out_dir or samples[0].parent / "comparisons"
-    # A person whose run failed left no results: the page used to come out nearly empty, with exit 0 (2026-12-25).
-    without = [str(s) for s in samples if not (s / "modules" / "manifest.json").is_file()]
+    # A person without results gave a nearly empty page with exit 0 (2026-12-25). One of this app's samples is annotated
+    # first; for a folder elsewhere there is no genome file to do it from.
+    without = [str(s) for s in samples if not has_results(s)
+               and (allow_mismatch or sample_id_of(s) is None or cannot_run_reason(sample_id_of(s)) is not None)]
     if without:
-        console.print(f"[red]No annotation results in:[/red] {', '.join(without)}. Annotate these samples first.")
+        console.print(f"[red]No annotation results in:[/red] {', '.join(without)}, and no genome file on this machine to "
+                      "annotate them from." if not allow_mismatch else
+                      f"[red]No annotation results in:[/red] {', '.join(without)}. Without --allow-mismatch they are annotated first.")
         raise typer.Exit(1)
     try:
         pgs_ids = normalize_pgs_ids(pgs or [])

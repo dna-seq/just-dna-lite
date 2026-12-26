@@ -174,7 +174,7 @@ def test_a_parquet_on_a_build_with_no_lift_is_refused(label: str) -> None:
 @pytest.mark.parametrize("declared", [None, TARGET_BUILD, *LIFTABLE, *NOT_LIFTABLE])
 def test_a_prepared_copy_whose_record_names_no_build_is_refused_whatever_is_declared(declared: str | None) -> None:
     # GitHub issue 57: such a record was written when an unlabelled file was read as GRCh38 on trust; a GRCh37
-    # file read so shows false findings. Since normalization version 9 the build is told from the rows or the
+    # file read so shows false findings. Since normalization version 10 the build is told from the rows or the
     # file is refused, so the record is refused until the sample is prepared again, never analysed as GRCh38.
     reason = build_refusal(HUMAN, declared, ParquetBuild(assembly_label=None))
     assert "does not say which reference" in reason and "prepared (normalized) again" in reason

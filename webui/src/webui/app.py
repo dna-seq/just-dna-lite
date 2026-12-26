@@ -21,7 +21,7 @@ from just_dna_pipelines.annotation.resources import get_user_output_dir
 from webui.compute.jobs import kill_all_jobs
 from webui.compute.pool import run_in_compute, start_pool, stop_pool
 from webui.compute.prs_views import start_prs_views_pool, stop_prs_views_pool
-from webui.dagster_reads import delete_orphaned_not_started_runs
+from webui.dagster_reads import delete_orphaned_not_started_runs, end_runs_of_dead_processes
 from webui.default_samples import default_samples_future
 from webui.grid import clear_grid_artifacts
 from webui.log_filters import install_log_filters
@@ -645,12 +645,16 @@ app = rx.App(
 
 
 async def _delete_orphaned_runs() -> None:
-    """Delete the runs a failed daemon submission left NOT_STARTED, once per server start, in a worker."""
+    """Delete the runs a failed daemon submission left NOT_STARTED and end those whose process is gone, once per
+    server start, in a worker."""
     try:
         deleted = await run_in_compute(delete_orphaned_not_started_runs)
+        ended = await run_in_compute(end_runs_of_dead_processes)
     except Exception as exc:
-        logger.warning("Orphaned NOT_STARTED runs not cleaned up: %s", exc)
+        logger.warning("Orphaned runs not cleaned up: %s", exc)
         return
+    if ended:
+        print(f"[compute] ended {ended} run(s) in Dagster whose process is gone", flush=True)
     if deleted:
         print(f"[compute] deleted {deleted} orphaned NOT_STARTED run(s) from Dagster", flush=True)
 

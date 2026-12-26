@@ -112,6 +112,34 @@ class TestPhenotypeSection:
         assert "<h4>Non-secretor</h4>" in fut2
         assert "activity score 0.0" in fut2
 
+    def test_a_gene_pair_s_section_is_introduced_once_from_the_module_s_own_words(self, tmp_path, monkeypatch) -> None:
+        """The module seat's statin review: "Fluvastatin: how quickly your body clears it", its introduction and its
+        "not applicable" heritability reached no reader. The section is the pair table's own `category`; one of a gene
+        not shown, or one the README says nothing of, adds nothing."""
+        module_dir = tmp_path / "authored"
+        module_dir.mkdir()
+        pl.DataFrame({"gene": ["HFE", "HFE", "HFE", "ABO"],
+                      "category": ["Iron: how much you take up", None, "Unexplained", "Blood group"]}
+                     ).write_parquet(module_dir / "diplotypes.parquet")
+        (module_dir / "README.md").write_text(
+            "# M\n\n## What each section is\n\n- **Iron: how much you take up:** the gene HFE sets\n  how much iron is taken up.\n"
+            "- **Blood group:** the gene ABO.\n\n## How heritable is it\n\n"
+            "| Report section | Genes overall (twin or family studies) | Common DNA spots | What it means |\n|---|---|---|---|\n"
+            "| Iron: how much you take up | not applicable | not applicable | This section reads a pair |\n")
+        sections = report_logic.gene_pair_sections(module_dir, ["HFE"])
+        assert [(s["title"], s["genes"], s["description"]) for s in sections] == [
+            ("Iron: how much you take up", ["HFE"], ["The gene HFE sets how much iron is taken up."])]
+        assert report_logic.gene_pair_sections(None, ["HFE"]) == []
+        monkeypatch.setattr(report_logic, "local_module_dir", lambda info: module_dir)
+        html = _run(tmp_path, monkeypatch, ["hfe_compound_het"], [("6", 26092913, "G", "A", "0/1", None),
+                                                                  ("6", 26090951, "C", "G", "0/0", None)])
+        assert html.count("The gene HFE sets how much iron is taken up.") == 1
+        assert html.index("The gene HFE sets") < html.index('id="phenotype-HFE"')
+        # The question does not apply, so it is said once in words and no empty bar is drawn.
+        assert "<strong>Heritability does not apply to this section.</strong> This section reads a pair." in html
+        assert 'class="her-row' not in html
+        assert "Unexplained" not in html and "the gene ABO" not in html
+
     def test_no_phenotype_module_means_no_section(self, tmp_path) -> None:
         template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text()
         assert "{% if phenotype_modules %}" in template
@@ -154,3 +182,27 @@ class TestDeletionReadingOnTheCard:
         assert "RhD negative" in card
         assert "inferred" in card
         assert "Read as missing on both copies." in card
+
+
+def test_a_version_the_module_never_places_is_said_beside_its_pairs(tmp_path, monkeypatch) -> None:
+    """statin_response lists 75 pairs with *48 or *49, which it gives no position for (its review, 2026-12-25)."""
+    records = [("6", 26092913, "G", "A", "0|1", 26090951), ("6", 26090951, "C", "G", "1|0", 26090951)]
+    assert "never reported" not in _run(tmp_path / "plain", monkeypatch, ["hfe_compound_het"], records)
+    whole = report_logic.phenotype_rules
+
+    def with_unplaced(name, info):
+        return {g: {**r, "pairs": [*r["pairs"], {"pair": "wt/unplaced9", "phenotype": "Decreased"}]}
+                for g, r in whole(name, info).items()}
+
+    monkeypatch.setattr(report_logic, "phenotype_rules", with_unplaced)
+    html = _run(tmp_path / "more", monkeypatch, ["hfe_compound_het"], records)
+    assert re.search(r"The module gives no position for [^.]*unplaced9, so no file can show", html)
+
+
+def test_each_of_several_detailed_texts_names_the_gene_versions_it_is_about() -> None:
+    """Two prescriber texts in one fold, neither saying whose (statin 0.3.3's review, 2026-12-25)."""
+    def row(a, b, text):
+        return {"haplotype_a": a, "haplotype_b": b, "conclusion": text, "conclusion_lay": "In plain words."}
+    two = [row("*1", "*20", "Prescribe as usual."), row("*1", "*37", "Prescribe as usual."), row("*19", "*20", "No advice.")]
+    assert report_logic.detailed_pairs(two) == {"Prescribe as usual.": "*1 / *20 or *1 / *37", "No advice.": "*19 / *20"}
+    assert report_logic.detailed_pairs(two[:2]) == {}          # one text needs no name

@@ -47,14 +47,16 @@ UNFINISHED_SAMPLE: frozenset[str] = frozenset({"queued", "preparing", "running"}
 #: The kinds that wait for a slot, each for what it holds while it runs:
 #: `annotation` normalizes a whole-genome VCF (the reason jobs queued in the first place: two at once is how a
 #: laptop swaps); `prs` peaks near 3 GB per batch whatever its size (measured, 2026-12-25); `prediction` holds
-#: 3.3 GB and every core for minutes a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
+#: 3.3 GB (KronGenome F) to 7.3 GB (KronGenome 64bp 10x6h, 8.8 GB while its session is first built) and every
+#: core it is allowed for about a minute a variant; `vcf_export` reads every call of a genome (it once held 48 GB);
 #: `ancestry` and `comparison` each read whole samples and hold a core for minutes; `module_build` resolves a spec
 #: against the Ensembl snapshot in DuckDB (not measured: counted as heavy to stay safe).
 #: `kinship` reads every member's whole normalized file, one after another, and compares each pair (seconds a
 #: genome; its memory is not measured: counted as heavy to stay safe).
+#: `normalize` reads a sample's whole file and writes it as parquet, the first step of every annotation.
 #: `download` only waits on the network, so it neither waits nor makes another job wait.
 HEAVY_KINDS: frozenset[str] = frozenset(
-    {"annotation", "comparison", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship"})
+    {"annotation", "comparison", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship", "normalize"})
 MAX_HEAVY_JOBS_ENV = "JUST_DNA_MAX_HEAVY_JOBS"
 DEFAULT_MAX_HEAVY_JOBS = 1
 #: How often a waiting job looks again (`JUST_DNA_JOB_POLL_SECONDS` overrides, for tests).
@@ -65,6 +67,9 @@ POLL_SECONDS_ENV = "JUST_DNA_JOB_POLL_SECONDS"
 SPAWN_GRACE_SECONDS = 60.0
 #: Two readings of one process's start differ by less than this; a pid reused by another program differs by more.
 START_TOLERANCE_SECONDS = 1.0
+#: How far below other programs a heavy job runs (POSIX nice; Windows: "below normal"). It still takes every core
+#: nobody else wants.
+HEAVY_NICENESS = 10
 ACTIVE_INDEX_DIRNAME = "active_jobs"
 RUNS_TO_CLOSE_DIRNAME = "runs_to_close"
 
@@ -341,10 +346,21 @@ def take_turn(job_directory: Path) -> bool:
         time.sleep(_poll_seconds())
 
 
+def give_way() -> None:
+    """Lower this process's priority, and so that of all it starts, so the page and the person's other programs go first:
+    one genome keeps five of twelve cores busy for a minute (measured, 2026-12-26)."""
+    if sys.platform == "win32":
+        psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+    else:
+        os.nice(max(0, HEAVY_NICENESS - os.nice(0)))
+
+
 def main(worker_module: str, job_directory: Path) -> int:
     """Wait for the job's turn, then become its worker: the worker module is imported only now, in this process."""
     if not take_turn(job_directory):
         return 0
+    if read_record(job_directory).get("kind", "annotation") in HEAVY_KINDS:
+        give_way()
     sys.argv = [worker_module, str(job_directory)]
     runpy.run_module(worker_module, run_name="__main__", alter_sys=True)
     return 0

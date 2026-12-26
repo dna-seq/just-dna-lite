@@ -1,7 +1,8 @@
-import { createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
+import { batch, createEffect, createResource, createSignal, For, Match, onMount, Show, Switch, untrack } from "solid-js";
+import { MissingModules } from "./MissingModules";
 import { OwnModule } from "./OwnModule";
 import { StorePublish } from "./StorePublish";
-import { SpeciesIcon } from "./SpeciesIcon";
+import { ModuleFor, SpeciesIcon } from "./SpeciesIcon";
 import {
   ApiError,
   getStatus,
@@ -46,6 +47,7 @@ const KIND_WORDS: Record<string, string> = {
 };
 
 const PER_PAGE = 50;
+const HUMAN = "homo_sapiens";
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const day = (iso: string | null | undefined): string => (iso ? dayFormat.format(new Date(iso)) : "");
 
@@ -60,17 +62,23 @@ export default function ModuleCatalog() {
   const [query, setQuery] = createSignal("");
   const [applied, setApplied] = createSignal("");
   const [page, setPage] = createSignal(1);
-  // The species the Catalog is narrowed to, kept in the address (`?species=`) so a link opens the same view.
-  const [species, setSpeciesSignal] = createSignal<string | null>(new URLSearchParams(window.location.search).get("species"));
+  // The species the Catalog is narrowed to, then the reference genome, both kept in the address so a link opens the
+  // same view. Human unless another is chosen (`?species=all` for every one; Anton, 2026-12-26: "showing all genomes
+  // together for modules might confuse the users and by default we show human").
+  const inAddress = new URLSearchParams(window.location.search);
+  const [species, setSpeciesSignal] = createSignal<string | null>(inAddress.get("species") === "all" ? null : inAddress.get("species") || HUMAN);
+  const [assembly, setAssemblySignal] = createSignal(inAddress.get("assembly") ?? "");
   const [speciesList] = createResource(listSpecies);
   const knownSpecies = () => (speciesList.error ? [] : (speciesList() ?? []));
   const setSpecies = (id: string | null) => {
-    setSpeciesSignal(id);
-    setPage(1);
+    batch(() => { setSpeciesSignal(id); setAssemblySignal(""); setPage(1); });
     const address = new URL(window.location.href);
-    if (id) address.searchParams.set("species", id); else address.searchParams.delete("species");
+    if (id === HUMAN) address.searchParams.delete("species"); else address.searchParams.set("species", id ?? "all");
+    address.searchParams.delete("assembly");
     window.history.replaceState(null, "", address);
   };
+  const assemblies = () => knownSpecies().find((s) => s.id === species())?.assemblies ?? [];
+  const forWhom = () => `${(speciesName() ?? "").toLowerCase()} genomes${assembly() ? ` on ${assembly()}` : ""}`;
   const speciesName = () => knownSpecies().find((s) => s.id === species())?.common_name ?? species();
   // The store's own three choices (the old Catalog's Show, Namespace and order), kept in the address like the species.
   const fromAddress = (key: string) => new URLSearchParams(window.location.search).get(key) ?? "";
@@ -84,13 +92,14 @@ export default function ModuleCatalog() {
     if (value && value !== unset) address.searchParams.set(key, value); else address.searchParams.delete(key);
     window.history.replaceState(null, "", address);
   };
+  const setAssembly = choose("assembly", setAssemblySignal);
   const setGroup = choose("group", setGroupSignal);
   const setNamespace = choose("namespace", setNamespaceSignal);
   const setSort = choose("sort", setSortSignal, "name");
   const narrowed = () => group() !== "" || namespace() !== "" || applied() !== "";
   const [listing, { refetch }] = createResource(
-    () => ({ store: store(), query: applied(), page: page(), species: species(), group: group(), namespace: namespace(), sort: sort() }),
-    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE, ask.species, { group: ask.group, namespace: ask.namespace, sort: ask.sort }),
+    () => ({ store: store(), query: applied(), page: page(), species: species(), assembly: assembly(), group: group(), namespace: namespace(), sort: sort() }),
+    (ask) => listStoreModules(ask.store, ask.query, ask.page, PER_PAGE, ask.species, { assembly: ask.assembly, group: ask.group, namespace: ask.namespace, sort: ask.sort }),
   );
   // The namespaces seen so far in this store, the chosen one included: the store has no list of them to ask for.
   const [seenNamespaces, setSeenNamespaces] = createSignal<readonly string[]>([]);
@@ -123,7 +132,7 @@ export default function ModuleCatalog() {
   // A resource that failed throws when read, so every read of the two lists goes through these.
   const storePage = () => (listing.error ? undefined : listing.latest);
   const storeList = (): ModuleStore[] => (stores.error ? [] : (stores() ?? []));
-  const onMachine = () => (installed.error ? undefined : installed.latest);
+  const onMachine = () => (installed.error ? undefined : installed.latest?.filter((m) => !assembly() || m.assembly === assembly()));
   const readOnly = () => !status.error && status()?.immutable_mode === true;
   const label = (m: StoreModule) => m.title ?? m.name;
   const pages = () => Math.max(1, Math.ceil((storePage()?.total ?? 0) / PER_PAGE));
@@ -161,14 +170,23 @@ export default function ModuleCatalog() {
         </Show>
         <Show when={knownSpecies().length > 0}>
           <label class="catalog-store user-choice">
-            Modules for
+            Species
             <select aria-label="Species the modules are for" value={species() ?? ""}
                     onChange={(event) => setSpecies(event.currentTarget.value || null)}>
-              <option value="">every species</option>
-              <For each={knownSpecies()}>{(s) => <option value={s.id}>{s.common_name} ({s.scientific_name})</option>}</For>
+              <For each={knownSpecies()}>{(s) => <option value={s.id} selected={s.id === species()}>{s.common_name} ({s.scientific_name})</option>}</For>
+              <option value="" selected={species() === null}>every species</option>
             </select>
             <Show when={species()}>{(id) => <SpeciesIcon id={id()} label={speciesName()} size={26} />}</Show>
           </label>
+          <Show when={species() !== null}>
+            <label class="catalog-store user-choice">
+              Reference genome
+              <select aria-label="Reference genome of the modules" value={assembly()} onChange={(event) => setAssembly(event.currentTarget.value)}>
+                <option value="">every one</option>
+                <For each={assemblies()}>{(name) => <option value={name} selected={name === assembly()}>{name}</option>}</For>
+              </select>
+            </label>
+          </Show>
         </Show>
         <label class="catalog-store user-choice">
           Show
@@ -212,13 +230,14 @@ export default function ModuleCatalog() {
           </Match>
           <Match when={onMachine()}>
             {(list) => (
-              <Show when={list().length > 0} fallback={<p class="muted">{species() ? `No module on this machine is for ${speciesName()} genomes.` : "No module on this machine yet."}</p>}>
+              <Show when={list().length > 0} fallback={<p class="muted">{species() ? `No module on this machine is for ${forWhom()}.` : "No module on this machine yet."}</p>}>
               <ul class="installed-list">
                 <For each={[...list()].sort((a: ModuleSummary, b: ModuleSummary) => (a.title ?? a.name).localeCompare(b.title ?? b.name))}>
                   {(m) => (
                     <li title={m.name}>
                       <span class="installed-name"><i class={`${m.icon ?? "dna"} icon`} style={{ color: m.color ?? undefined }} aria-hidden="true" />{m.title ?? m.name}</span>
                       <small class="muted">{m.version ?? "version not stated"} · {KIND_WORDS[m.lead_table] ?? m.lead_table}</small>
+                      <ModuleFor species={m.species} assembly={m.assembly} />
                       <Show when={m.trial_install && !readOnly()}>
                         <button type="button" class="link-button" disabled={busy() !== null} aria-label={`Remove ${m.title ?? m.name}`} onClick={() => void removeOwn(m)}>Remove</button>
                       </Show>
@@ -232,10 +251,11 @@ export default function ModuleCatalog() {
         </Switch>
       </aside>
       <div class="main-area">
+        <MissingModules onInstalled={() => { void refetch(); void refetchInstalled("disk"); }} />
         <section class="view">
           <div class="banner">
             <i class="book icon" aria-hidden="true" />
-            <span>Module Catalog <Show when={!species() && storePage()}>{(l) => <strong>{l().total}</strong>}</Show></span>
+            <span>Module Catalog <Show when={storePage()}>{(l) => <Show when={pages() === 1 || !l().filtered_out}><strong>{l().total - (l().filtered_out ?? 0)}</strong></Show>}</Show></span>
             <span class="spacer" />
             <Show when={storePage()}>{(l) => <span class="catalog-url">{l().url}</span>}</Show>
           </div>
@@ -255,7 +275,9 @@ export default function ModuleCatalog() {
           <Match when={storePage()?.items.length === 0}>
             <p class="muted">
               <Show when={species()} fallback={<>No module in this store matches what is chosen in the left panel<Show when={applied()}> and “{applied()}”</Show>.<Show when={narrowed()}> <button type="button" class="link-button" onClick={() => { setGroup(""); setNamespace(""); setQuery(""); setApplied(""); }}>Show all modules</button></Show></>}>
-                No module in this store is for {speciesName()} genomes yet<Show when={applied()}> and matches “{applied()}”</Show>. Every module published so far is for human.
+                No module in this store <Show when={narrowed()} fallback={<>is for {forWhom()} yet.</>}>for {forWhom()} matches what is chosen in the left panel<Show when={applied()}> and “{applied()}”</Show>.</Show>
+                <Show when={species() === HUMAN && assembly() && assembly() !== "GRCh38"}> A human file on GRCh37 is converted to GRCh38 when it is read, so the GRCh38 modules are the ones for it.</Show>
+                {" "}<button type="button" class="link-button" onClick={() => { setSpecies(HUMAN); setGroup(""); setNamespace(""); setQuery(""); setApplied(""); }}>Show all human modules</button>
               </Show>
             </p>
           </Match>
@@ -278,6 +300,7 @@ export default function ModuleCatalog() {
                               <small class="muted">{m.namespace}/{m.name}</small>
                             </div>
                           </div>
+                          <ModuleFor species={m.species} assembly={m.assembly} />
                           <CardText text={m.description ?? "No description."} />
                           <Show when={m.first_released || m.last_updated || m.license}>
                             <small class="muted store-card-dates">

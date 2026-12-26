@@ -141,9 +141,9 @@ VCF_FACET_NAME = "user_vcf_facet.json"
 ABSENCE_ALLOWS_RESTORATION = frozenset({"weak_reference", "reference", "unknown"})
 
 #: Why restoration is off for a prepared copy whose record names no build (GitHub issue 54): no contig lengths, no
-#: reference line, and it was normalized before the rows were asked (`build_from_rows`, normalization version 9,
+#: reference line, and it was normalized before the rows were asked (`build_from_rows`, normalization version 10,
 #: GitHub issue 57), so it was read as GRCh38 without proof. A GRCh37 file read so has nothing at the GRCh38 places,
-#: and restoration filled them with the reference letters: APOE e4/e4 was shown as e3/e3. Since version 9 such a
+#: and restoration filled them with the reference letters: APOE e4/e4 was shown as e3/e3. Since version 10 such a
 #: file's build is told from its rows or the file is refused, so only an older record meets this. Worded for a
 #: reader too: a comparison prints it in the person's column head.
 BUILD_UNKNOWN_REFUSAL = (
@@ -913,7 +913,7 @@ def site_coverage(
 def _label_missing(record: dict) -> bool:
     """True when the facet record names no build. Every record since just-vcf read the file (normalization
     version 4) carries the key; a species' own record always fills it (normalization refuses a file whose assembly
-    cannot be named), and since version 9 a human file's is filled from its rows where the header names none
+    cannot be named), and since version 10 a human file's is filled from its rows where the header names none
     (`build_from_rows`), so only a human file without lengths or a reference line, normalized before that, is
     null here."""
     return record.get("assembly_label") is None
