@@ -108,8 +108,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   (854c6508) + its test and stuck-user note (a60e9e98); kept by this seat, small on purpose (#66, just-prs 0.12.7
   wait for 0.3.28). Its Windows trial first died on [#67](https://github.com/dna-seq/just-dna-lite/issues/67)
   (two alembic heads: dg dev and the web UI migrated an empty Dagster home together); fixed on main (d6075dee,
-  6493ca82). Trial on 854c6508 green on all three, 19/19 modules each (run 51883061834); last run on a60e9e98:
-  51885296212, result owed to the pm in `#just-dna-lite>release 0.3.27`. Publishing is the person's (desk, via pm).
+  6493ca82). Trial on 854c6508 green on all three, 19/19 modules each (run 51883061834); the run on the branch head
+  a60e9e98 (51885296212) passed on all three after a rerun of the Mac jobs (GitHub's artifact upload timed out), 19/19
+  each; told the pm. Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
   Worktree .worktrees/release-0.3.27 locked while the candidate stands. Scratch under data/interim/fresh-start-0126 (gitignored;
   remove after the cut).
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
