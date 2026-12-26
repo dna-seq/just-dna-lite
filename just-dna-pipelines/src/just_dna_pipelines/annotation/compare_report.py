@@ -570,6 +570,57 @@ def longevity_as_module(longevity: dict, display_name: str) -> dict:
             "uncovered": None}
 
 
+def genes_across_modules(modules: list[dict], pairs: list[dict], people: int) -> list[dict]:
+    """What every module says about one gene, for each gene two or more modules read (Livia, 2026-12-24, expected the
+    tab of genes read from several positions to be this). ``modules`` are the merged modules, ``pairs`` the tables of
+    `compare_gene_pairs`; the gene is the name each module gives, matched exactly. Nothing is added up or judged: each
+    line is one module's own row, linked to it, with each person's genotype and finding there. A position two modules
+    both read says so (``shared``), since those two lines rest on one DNA change. Most modules first, then most lines."""
+    genes: dict[str, dict] = {}
+
+    def add(gene: object, name: str, title: str, line: dict) -> None:
+        symbol = str(gene or "").strip()
+        if symbol:
+            record = genes.setdefault(symbol, {"gene": symbol, "modules": {}, "lines": []})
+            record["modules"][name] = title
+            record["lines"].append({**line, "module_name": name, "module": title})
+
+    for table in pairs:
+        for row in table["rows"]:
+            if row["kind"] == "gene":
+                add(row["gene"], table["module_name"], table["title"], {
+                    "kind": "pair", "site": None, "rsid": "", "trait": "", "tier": "", "row": None,
+                    "cells": [c and {"genotype": c["pair"], "finding": c["headline"], "anchor": c["anchor"]}
+                              for c in row["cells"]]})
+    for mod in modules:
+        tables = [g.get("positions") or [] for g in mod["groups"]] if mod.get("groups") else [mod.get("positions") or []]
+        for pos in (p for positions in tables for p in positions):
+            lead = pos["lead"]
+            cells = []
+            for slot in range(people):
+                c, filled = pos["cells"][slot], pos["filled"].get(slot)
+                cells.append({"genotype": c["genotype_str"], "finding": c.get("phenotype") or "", "restored": bool(c.get("restored")),
+                              "higher_risk": bool(c.get("higher_risk")), "lower_risk": bool(c.get("lower_risk"))} if c is not None
+                             else {"genotype": filled["genotype_str"], "finding": "", "restored": bool(filled.get("restored")),
+                                   "no_entry": True} if filled else None)
+            trait = str(lead.get("trait_label") or "")
+            add(lead.get("gene"), mod["module_name"], mod["display_name"], {
+                "kind": "position", "site": _site(lead), "rsid": lead.get("rsid") or "", "tier": lead.get("tier") or "",
+                "trait": "" if trait == mod["display_name"] else trait, "row": pos["row_target"], "cells": cells})
+    shared = [g for g in genes.values() if len(g["modules"]) > 1]
+    for g in shared:
+        readers: dict[Site, set[str]] = {}
+        for line in g["lines"]:
+            if line["site"]:
+                readers.setdefault(line["site"], set()).add(line["module_name"])
+        for line in g["lines"]:
+            line["shared"] = len(readers.get(line["site"], ())) if line["site"] else 0
+        g["lines"].sort(key=lambda x: (x["kind"] != "pair", x["site"] is None, x["site"] or ("", 0), x["module"], x["trait"]))
+        g["module_titles"] = sorted(set(g["modules"].values()), key=str.lower)
+        g["positions"] = len({x["site"] or x["rsid"] for x in g["lines"] if x["kind"] == "position"})
+    return sorted(shared, key=lambda g: (-len(g["modules"]), -len(g["lines"]), g["gene"].lower()))
+
+
 def _other_modules(ctx: dict) -> list[dict]:
     """A sample's modules in the generic shape, Longevity Map's pathway section included (RM20 step 2)."""
     longevity = ctx.get("longevity")
@@ -909,6 +960,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     # The same results in one table, a column per person, above each person's own blocks.
     combined = compare_gene_pairs([[p for p in phenotype if p["person_slot"] == slot] for slot in range(len(labels))],
                                   labels)
+    by_gene = genes_across_modules(other + pgx_compare, combined, len(labels))
     who = _join_words(labels)
     # Drug Response and the gene-pair callers are read per person, not merged: say so with the count, so "17
     # modules" beside a sample's 18 does not read as one lost (astra's round 2, 2026-12-22).
@@ -945,6 +997,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "has_score_charts": any(r.get("chart") for m in other for r in m.get("pgs_compare") or []),
                "expression_shown": any(c.get("expression_shown") for c in ctxs),
                "combined_compare": combined,
+               "by_gene": by_gene,
                "opening_summaries": summaries,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                # Each person's stored ancestry answers side by side, one colour per group for everyone (Anton, 2026-12-24).
@@ -962,6 +1015,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
+            "by_gene": [{"gene": g["gene"], "modules": sorted(g["modules"]),
+                         "rows": [x["row"] for x in g["lines"] if x["row"]]} for g in by_gene],
             "unread": {m["module_name"]: {"count": m["unread_count"], "listed": m["unread"]} for m in other},
             "counts": {m["module_name"]: {k: sum(1 for v in m["variants"] if v.get("pair_first") and v["compare_kind"] == k)
                                           for k in COMPARE_ORDER} for m in other}}
@@ -1016,6 +1071,8 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     # Each person's row at each compared position, for check-report; a manifest without this key
                     # predates it.
                     "rows_recorded": True, "rows": built["rows"],
+                    # The By gene tab: each gene two or more modules read, with the rows it lists.
+                    "by_gene": built["by_gene"],
                     # Each module's positions no one has a row at: how many, and those the page lists, with why.
                     "unread_by_everyone": built["unread"]}
         path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")

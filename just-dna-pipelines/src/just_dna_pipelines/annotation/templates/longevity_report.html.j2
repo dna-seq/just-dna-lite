@@ -51,6 +51,9 @@ button { font: inherit; }
 .study-estimate { display: flex; flex-direction: column; gap: 0.15rem; min-width: 10.5rem; }
 .effect-bar.inferred { background: transparent; outline: 1px dashed var(--muted, #6b7280); outline-offset: -1px; }
 .effect-bar.inferred .effect-bar-fill { opacity: 0.45; }
+.by-gene-table { width: 100%; } .by-gene-table .gene-lines { width: 100%; font-size: 0.92rem; }
+.by-gene-table .gene-lines td { vertical-align: top; overflow-wrap: anywhere; }
+.by-gene-table .gene-lines td.line-risk { background: #fdecec; } .by-gene-table .gene-lines td.line-prot { background: #eaf7ee; }
 .effect-bar-unit { color: var(--muted, #6b7280); }
 .effect-bar-inferred-note { color: var(--muted, #6b7280); font-style: italic; }
 .effect-bar-fill.tone-risk { background: #dc2626; }
@@ -3450,6 +3453,7 @@ window.addEventListener("scroll", function() {
     </section>
     {% endif %}
     {# No list of contents: the tab bar names every section (Livia, 2026-12-24). #}
+    {% if by_gene %}{% include "by_gene_section.html.j2" %}{% endif %}
 
 
 

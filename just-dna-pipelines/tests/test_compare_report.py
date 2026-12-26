@@ -1858,3 +1858,58 @@ def test_a_comparison_explains_its_evidence_letters_once_above_the_tables(monkey
     fold = html.index("<summary>What the evidence letters mean</summary>")
     assert fold < html.index("Tier is the module's own evidence grade") < html.index('class="tier-badge')
     assert html.rindex('data-person="Livia"', 0, fold) < fold and "person-col" not in html[fold:fold + 600]
+
+
+def _gene_row(rsid: str, gene: str, genotype: list[str], start: int, **extra) -> dict:
+    return {**_row(rsid, genotype), "gene": gene, "chrom": "1", "start": start, **extra}
+
+
+def test_a_gene_two_modules_read_is_gathered_once_with_every_line_of_both(monkeypatch, tmp_path) -> None:
+    """Livia, 2026-12-24, opened the tab of genes read from several positions and expected what every module says of a
+    gene. The lines are the modules' own rows: set equality with the rows they come from, no gene of one module only."""
+    def person(alleles, only_b=True):
+        a = _module([_gene_row("rs1", "APOE", alleles, 100), _gene_row("rs2", "APOE", ["C", "C"], 50),
+                     _gene_row("rs3", "ALONE", ["C", "C"], 900), _gene_row("rs9", "", ["C", "C"], 901)], "a")
+        b = _module([_gene_row("rs1", "APOE", alleles, 100)]
+                    + ([_gene_row("rs5", "APOE", ["T", "T"], 200)] if only_b else [_gene_row("rs6", "ELSE", ["T", "T"], 300)]), "b")
+        return _built([a, b], {"a": ("1.0.0", "sha256:aa"), "b": ("1.0.0", "sha256:bb")})
+    builts = iter([person(["A", "G"]), person(["G", "G"], only_b=False)])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    html, manifest = _page(path), json.loads(path.with_suffix(".manifest.json").read_text())
+    [gene] = manifest["by_gene"]
+    assert (gene["gene"], gene["modules"]) == ("APOE", ["a", "b"])
+    assert sorted(gene["rows"]) == sorted(r["row_target"] for r in manifest["rows"]
+                                          if next(p for p in r["people"].values() if p)["gene"] == "APOE")
+    section = html.split('id="by-gene"')[1].split("</section>")[0]
+    assert 'data-tab-label="By gene"' in section and "ALONE" not in section and "ELSE" not in section
+    # Every line leads to a row that is on the page, once.
+    assert re.findall(r"revealRow\(event, '([^']+)'\)", section) and all(
+        html.count(f'id="{t}"') == 1 for t in re.findall(r"revealRow\(event, '([^']+)'\)", section))
+    lines = section.split("<tbody>")[1].split("</tbody>")[0].split("<tr>")[1:]
+    # By position; the one position both modules read says so on both lines and the others do not.
+    assert [re.search(r">(rs\d)</a>", x).group(1) for x in lines] == ["rs2", "rs1", "rs1", "rs5"]
+    assert ["the same position in 2 modules" in x for x in lines] == [False, True, True, False]
+    assert "<strong>A/G</strong>" in lines[1] and "<strong>G/G</strong>" in lines[1]
+    assert "no result" in lines[3]                                     # Livia has no row at rs5: said, not left blank
+
+
+def test_a_comparison_of_one_module_has_no_by_gene_tab(monkeypatch, tmp_path) -> None:
+    path = _two_person_page(monkeypatch, tmp_path)
+    assert 'id="by-gene"' not in _page(path)
+    assert json.loads(path.with_suffix(".manifest.json").read_text())["by_gene"] == []
+
+
+def test_a_gene_pair_is_one_module_s_line_beside_another_module_s_position() -> None:
+    pair = {"module_name": "drugs", "title": "Drugs", "rows": [
+        {"gene": "CYP2C9", "kind": "gene", "cells": [{"pair": "*1/*2", "headline": "Slower", "anchor": "phenotype-CYP2C9-0"}, None]},
+        {"gene": "CYP2C9", "kind": "medicine", "medicine": "Warfarin", "cells": [None, None]}]}
+    lead = {**_gene_row("rs1", "CYP2C9", ["C", "T"], 5), "tier": "A", "trait_label": "Clots"}
+    module = {"module_name": "clots", "display_name": "Clots", "groups": None, "positions": [
+        {"lead": lead, "cells": [lead, None], "filled": {1: {"genotype_str": "C/C", "restored": True}}, "row_target": "row-1"}]}
+    [gene] = compare_report.genes_across_modules([module], [pair], 2)
+    assert [(x["kind"], x["module"]) for x in gene["lines"]] == [("pair", "Drugs"), ("position", "Clots")]
+    assert gene["lines"][0]["cells"][1] is None and gene["lines"][0]["cells"][0]["finding"] == "Slower"
+    assert gene["lines"][1]["cells"][1] == {"genotype": "C/C", "finding": "", "restored": True, "no_entry": True}
+    assert gene["lines"][1]["trait"] == ""                             # the module's own name is not said twice
+    assert compare_report.genes_across_modules([module], [], 2) == []  # one module alone is no synthesis
