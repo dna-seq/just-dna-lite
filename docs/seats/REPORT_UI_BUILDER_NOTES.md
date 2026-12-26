@@ -4,14 +4,17 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 12:15 CET)
+## Now (2026-12-26, 13:00 CET)
 
 - **Landed at 12:10 CET** (a338271c): species and reference genome filters and icons (#65, closed), the notice for missing
   default modules (#66 part 2; part 3, the installer trial's count, is open), the scroll hint, build codes out of the
   results, the rounded inverse, and a unit that says the study "does not say" whether it is per copy (gut 0.3.10).
+- **Landed at 13:00 CET** (52c12515): a gene pair's section is introduced above its gene (`gene_pair_sections`, from the
+  pair table's `category`), heritability that does not apply is said in words, and *How it was measured* compares two
+  versions, never carriers with non-carriers, where the study is silent on the dose. Statin's F3 and F7 are done.
 - **Waits for Anton's word, never lands without it:** branch `key-finding` (worktree `missing-defaults`), a violet edge
-  and "Key finding" label for rows a module flags `key_finding` (picture 655192239). It still needs a test. No module
-  carries the flag until the look is settled.
+  and "Key finding" label for rows a module flags `key_finding` (picture 655192239). Tested and rebased on main locally;
+  origin's copy is the older base, since a force push is not in the grant. No module carries the flag until then.
 - **Module pages:** `runs/title-pages/`: rows in `batch2.tsv`, `render3.sbatch`, then `handover.sh` copies a page to the
   curation hand-over folder only if the digest is the asked one and check-report has no failure. All eleven of the night
   are delivered; a new gut build and cognition 3.0.5 come next. Each delivery mentions the module seat and the model reviewer.
