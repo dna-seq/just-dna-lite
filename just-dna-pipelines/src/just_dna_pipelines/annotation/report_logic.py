@@ -2421,8 +2421,10 @@ def measure_note(variant: dict) -> dict:
         versus = _genotype_comparison(str(variant.get("effect_unit") or ""), model, version)
     else:
         dose = f"for {version}; the study does not say how it changes with each copy"
-        versus = f"compared with people in the same study without {version}" if allele \
-            else "the comparison group is not given by the module"
+        # Two versions are compared, not people with it against people without it: a study silent on the dose never said
+        # that its figure sets carriers against non-carriers (the module seat on gut 0.3.10, 2026-12-26).
+        other = {"longer": "the shorter one", "shorter": "the longer one"}.get(length, "the other version")
+        versus = f"{version} compared with {other}" if allele else "the comparison group is not given by the module"
     return {"stated": True, "ratio": key in _RATIO_MEASURES, "how": f"{what}, {dose}", "versus": versus}
 
 
