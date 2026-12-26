@@ -2537,6 +2537,21 @@ def _standout_size(v: dict) -> Optional[tuple[float, str, Optional[int]]]:
     return abs(study["log"]), f"study: {study['number']}× {study['words']} {study['per']} {study['allele']}", copies
 
 
+# "odds ratio of alcohol-related cirrhosis in heavy drinkers per copy of the effect allele": the people the figure was
+# measured in. Read only from a ratio's unit, and only where the words name people ("pain in the knee" does not).
+_UNIT_GROUP = re.compile(
+    r"^(?:odds|hazard|risk) ratio of [^;,()]*\bin ((?:(?!\bin\b)[^;,()])*?\b(?:people|men|women|children|adults|patients|"
+    r"drinkers|smokers|carriers|users|athletes)\b(?:(?!\bin\b)[^;,()])*?),? per (?:copy|\w+ allele)\b", re.IGNORECASE)
+
+
+def studied_group(unit: str) -> str:
+    """The people a ratio was measured in, in its unit's own words ("heavy drinkers"); "" where the unit names none.
+    *What stands out* gave 2.07 times the odds of alcohol-related cirrhosis without saying that it is about heavy
+    drinkers (the module seat's substitute reviewer, gut 0.3.10, 2026-12-26)."""
+    found = _UNIT_GROUP.search((unit or "").strip())
+    return found.group(1).strip() if found else ""
+
+
 def standout_rows(variants: list[dict], module_label: str = "", limit: int = STANDOUT_ROWS) -> list[dict]:
     """The largest effects read from the file, for a section's *What stands out* line (Anton's call B, 2026-12-21:
     the table keeps tier then effect size; this line names the largest).
@@ -2562,6 +2577,7 @@ def standout_rows(variants: list[dict], module_label: str = "", limit: int = STA
             "v": v,
             "text": text,
             "near": near,
+            "group": studied_group(str(v.get("effect_unit") or "")),
             "copies": copies,
             "tone": v.get("direction") if v.get("direction") in _SIGNED_DIRECTIONS else "neutral",
             "phenotype": "" if (v.get("trait_label") or "") == module_label else (v.get("trait_label") or ""),

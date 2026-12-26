@@ -4473,6 +4473,35 @@ def test_a_one_copy_figure_says_so_beside_a_reader_with_two_copies() -> None:
     assert est["label"] == "Study: 4.22× the odds for carriers of one copy of T"
 
 
+@pytest.mark.parametrize("unit, group", [
+    ("odds ratio of alcohol-related cirrhosis in heavy drinkers per copy of the effect allele", "heavy drinkers"),
+    ("odds ratio of alcohol-related cirrhosis in heavy drinkers per copy of the effect allele; logistic regression per cohort",
+     "heavy drinkers"),
+    ("hazard ratio of pain in the knee in women over 50 per copy", "women over 50"),
+    ("odds ratio of pain in the knee per copy of the effect allele", ""),
+    ("odds ratio of otosclerosis per copy of the effect allele; generalized mixed model on dosage in each cohort", ""),
+    ("odds ratio of a parent reaching the 90th percentile age, per A allele in the participant", ""),
+    ("log hazard protection per A allele in self (positive = longer life)", ""),
+    ("change in the study's neuroticism score per copy of the effect allele, in men", ""),
+    ("", ""),
+])
+def test_a_ratios_unit_names_the_people_it_was_measured_in(unit: str, group: str) -> None:
+    assert report_logic.studied_group(unit) == group
+
+
+def test_a_standout_says_whom_its_figure_is_about() -> None:
+    """Gut 0.3.10: 2.07 times the odds of alcohol-related cirrhosis was measured among heavy drinkers only."""
+    data = _module_data([_trait_row("rs1", 0.0, "risk")])
+    data["standouts"] = report_logic.standout_rows([
+        {"rsid": "rs1", "direction": "risk", "effect_unit": "odds ratio of cirrhosis in heavy drinkers per copy",
+         "effect_bar": {"effect": 0.7, "text": "2.07× the odds", "kind": "log-ratio"}},
+        {"rsid": "rs2", "direction": "risk", "effect_unit": "odds ratio of gallstones per copy",
+         "effect_bar": {"effect": 0.3, "text": "1.35× the odds", "kind": "log-ratio"}}], "Module")
+    html = _render(other_modules=[data])
+    assert "(2.07× the odds, among heavy drinkers)" in html
+    assert "(1.35× the odds)" in html
+
+
 def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
     data = _module_data([_trait_row("rs1", 0.0, "risk")])
     data["standouts"] = report_logic.standout_rows(
