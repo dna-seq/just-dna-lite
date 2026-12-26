@@ -15,7 +15,7 @@ install then gets no default modules at all. So:
 - **9. The adoption's rows needed on the day are closed**: format ledger 1 to 4 and 11, registry ledger 1, 2 and 4.
 - **10. Tried against the real stores after they move**: a fresh first start installs all 19 default modules, and the
   installers are built and tried again on that commit.
-- **State, 2026-12-26:** 1 to 9 are met. The adoption is on main (4dcb90f), both stores serve 0.14 and have rebuilt every
+- **State, 2026-12-26:** all conditions are met (10 to 12 below). The adoption is on main (4dcb90f), both stores serve 0.14 and have rebuilt every
   module. Of 10, the fresh first start passed (19 of 19) and the installers passed on all three systems, at f71d24f.
 - **Cut from 11c15c1, on a branch `release/0.3.27`**, with one change on top: the corrected first-start time in INSTALL.md
   (928ace6). 11c15c1 is the last commit with green tests, and holds every condition. After it, 79 code files changed the same
@@ -28,6 +28,14 @@ install then gets no default modules at all. So:
 - **11. The first start does not break its own database** ([#67](https://github.com/dna-seq/just-dna-lite/issues/67), added 2026-12-26). The launcher starts Dagster beside
   other programs that open the same new database; now and then that leaves it unusable for good. One of the last 9 trials hit it.
   Proven by a test that repeats the start on an empty folder, not by one green trial; then the installers once more.
+  **Met, 2026-12-26:** the fix and its test are on main (d6075dee, 6493ca82) and on the branch (854c6508, a60e9e98); the installers passed
+  on all three systems, 19 of 19 modules at each first start ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51885296212)).
+- **12. The branch is the release as it goes out** (added 2026-12-26): the version says 0.3.27 (it still says 0.3.26), the notes lose
+  "(draft)", the Tests workflow passes on the branch (it runs by itself on main and develop only), and the installers are tried on that last commit.
+  **Met, 2026-12-26, at e140aec3:** [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/51895968600) and
+  [installers](https://github.com/dna-seq/just-dna-lite/actions/runs/51895971330), 19 of 19 modules on each system.
+- **Every condition is met. Publish or not is on the owner's desk** ([#1344](https://github.com/fogbank-isles/desk/issues/1344)); no tag before the answer, and
+  the commit to tag is e140aec3.
 - **Not taken into this release:** just-prs 0.12.7 (absolute risk withheld, [#56](https://github.com/dna-seq/just-dna-lite/issues/56)), which needs its score review first; the store retry
   ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)), since a second start already repairs that. Both go into 0.3.28.
 - The release notes' *Why update* then names format 0.14.

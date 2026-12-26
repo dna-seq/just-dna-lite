@@ -35,4 +35,10 @@ The scan, its scripts and the made-up module are kept with this seat's surveys (
 
 Preview probe, `correspondence-winternewt`'s (2026-12-26, on 11806eca over `bump/format-0.14` 7611a7e7): no upstream fault. Pipelines
 2151 passed, 3 failed, all three row 3's test. Root 1151 passed, 7 failed: five from the test environment, two timeouts while the
-data disk was stuck, not run again yet.
+data disk was stuck; the PRS views file passed whole once the disk was quiet, 7 of 7.
+Second probe (2026-12-26, compiler af3efd31 with registry 55783fd, on main 3c5073d4): no upstream fault. Pipelines 2219 passed, 3 failed,
+again row 3's test. Root 1230 passed, 3 failed, all from the test environment (no Gemini key, an outer `.env`); no timeouts.
+
+Registry 0.45, from its draft note (`docs/INTEGRATION_0_45.md` at 55783fd, expected 2027-01-05), as `correspondence-winternewt` read it: one
+small item. A publish refused with `422 species_unstated` reaches the person as a generic error; name the species to state. It gets its own
+ledger when 0.45 is cut.

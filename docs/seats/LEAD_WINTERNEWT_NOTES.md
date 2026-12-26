@@ -103,8 +103,17 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   update names 0.14 (db19c50). Fresh first start: 19 of 19 defaults installed from prod into an empty folder
   (1011 s, root disk; /data sat in disk wait), all compiled by 0.14.0, discovered human GRCh38. gnomAD mixture
   fetched its file and computed (216 s, CLI). Installer trial passed on f71d24f (run 51875355873: all three builds and
-  trials green, data and settings kept); told the pm (655158175). This side's part of 0.3.27 is done; the cut,
-  the first launch past Gatekeeper/SmartScreen and old reports in a browser are not this seat's. Scratch under data/interim/fresh-start-0126 (gitignored;
+  trials green, data and settings kept); told the pm (655158175). Then the pm withdrew d860d4d (tests red) and cut
+  from 11c15c1: branch **release/0.3.27** = 11c15c1 + INSTALL.md first-launch line (c0e9e97) + the #67 fix
+  (854c6508) + its test and stuck-user note (a60e9e98); kept by this seat, small on purpose (#66, just-prs 0.12.7
+  wait for 0.3.28). Its Windows trial first died on [#67](https://github.com/dna-seq/just-dna-lite/issues/67)
+  (two alembic heads: dg dev and the web UI migrated an empty Dagster home together); fixed on main (d6075dee,
+  6493ca82). Trial on 854c6508 green on all three, 19/19 modules each (run 51883061834); the run on the branch head
+  a60e9e98 (51885296212) passed on all three after a rerun of the Mac jobs (GitHub's artifact upload timed out), 19/19
+  each. Then the pm asked for the version bump and the notes out of draft: e140aec3 on the branch (main 622680ea);
+  Tests 51895968600 and release.yml 51895971330 green on it, 19/19 each; told the pm. e140aec3 is the commit to tag, on
+  the person's yes. Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
+  Worktree .worktrees/release-0.3.27 locked while the candidate stands. Scratch under data/interim/fresh-start-0126 (gitignored;
   remove after the cut).
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
   ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
