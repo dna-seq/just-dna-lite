@@ -111,8 +111,9 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   6493ca82). Trial on 854c6508 green on all three, 19/19 modules each (run 51883061834); the run on the branch head
   a60e9e98 (51885296212) passed on all three after a rerun of the Mac jobs (GitHub's artifact upload timed out), 19/19
   each. Then the pm asked for the version bump and the notes out of draft: e140aec3 on the branch (main 622680ea);
-  Tests 51895968600 and release.yml 51895971330 green on it, 19/19 each; told the pm. e140aec3 is the commit to tag, on
-  the person's yes. Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
+  Tests 51895968600 and release.yml 51895971330 green on it, 19/19 each; told the pm. 2026-12-27: the pm's two notes lines
+  (statin fixed in the store; the next store format ends this version's installs) as 05a71d0f (main 9f419192), text
+  only, no new trial. **05a71d0f is the commit to tag**, on the person's yes. Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
   Worktree .worktrees/release-0.3.27 locked while the candidate stands. Scratch under data/interim/fresh-start-0126 (gitignored;
   remove after the cut).
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
