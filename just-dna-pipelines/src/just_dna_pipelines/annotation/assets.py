@@ -236,8 +236,11 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # as an array (a chip export converted to VCF) is recorded as a chip, so nothing is inferred for it. 9: in a file
 # of two callers' columns a position the callers disagree on is set aside into the dropped records
 # (`CallerConflict`) and the rows are in position order; the dropped records are written in a total order (every
-# column a sort key). A materialization that records none is version 1.
-NORMALIZATION_VERSION = 9
+# column a sort key). 10: a human file's build is told from its rows (`build_from_rows`, GitHub issue 57): one whose
+# header names no build is no longer read as GRCh38 on trust (a GRCh37 one is lifted, an undecided one refused), a
+# header the rows contradict is refused, and the facet record keeps the counts (`build_from_rows`). A
+# materialization that records none is version 1.
+NORMALIZATION_VERSION = 10
 
 
 class SampleStatement(BaseModel):

@@ -21,6 +21,7 @@ from just_dna_pipelines.module_compiler.cli import app as module_app
 from just_dna_pipelines.agents.cli import app as agent_app
 from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.ancestry.cli import app as ancestry_app
+from just_dna_pipelines.build_check_cli import app as build_check_app
 from just_dna_pipelines.kinship_cli import app as kinship_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
@@ -53,6 +54,8 @@ app.add_typer(predict_app, name="predict")
 app.add_typer(ancestry_app, name="ancestry")
 # Relatedness: `pipelines kinship pairs SAMPLE_DIR SAMPLE_DIR...`, `pipelines kinship import-pedigree FILE -u U`.
 app.add_typer(kinship_app, name="kinship")
+# A file's human reference build told from its rows: `pipelines build-check build-table`, `... count FILE`.
+app.add_typer(build_check_app, name="build-check")
 # The enricher's own Typer app, mounted whole rather than re-declared: it is the
 # authoring tier that produces `resolution.csv` and the 0.5 fact sidecars which
 # `pipelines module compile` then consumes with no reference and no network.

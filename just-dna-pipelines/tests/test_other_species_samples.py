@@ -459,7 +459,10 @@ JUST_VCF_FACET_KEYS = {
     "assembly_label", "assembly_label_basis", "callset_type", "absence_means", "caller", "caller_version",
     "vcf_version", "dropped_fields",
 }
-HUMAN_FACET_KEYS = JUST_VCF_FACET_KEYS | {"reference_blocks", "just_vcf_schema", "input_format", "input_kind"}
+# `build_from_rows`: what the file's rows hit on the build table (GitHub issue 57); a labelled file gains only that.
+HUMAN_FACET_KEYS = JUST_VCF_FACET_KEYS | {
+    "reference_blocks", "just_vcf_schema", "input_format", "input_kind", "build_from_rows",
+}
 
 
 @pytest.mark.parametrize("species", [None, "", "Homo sapiens", "N/A", "human"])
@@ -738,13 +741,23 @@ def _lookup_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gene: str) -> 
 def test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, named_build: bool
 ) -> None:
-    """GitHub issue 54: a human file whose header names no chromosome lengths is read as GRCh38 without proof, so
-    restoration stays off for it and the section's count of places not read says that is why, instead of "with this
-    kind of file". The module authors the reference genotype at one place the file leaves out."""
+    """GitHub issues 54 and 57: a human file whose header names no chromosome lengths was read as GRCh38 without
+    proof. Since normalization version 10 its rows must tell the build, and these fifteen do not, so the file is
+    refused; a prepared copy from before, whose record names no build, is refused by the engine. With the build
+    named, the report says why the place the module's reference genotype is authored at was not inferred."""
     calls = synthetic_calls(GRCH38_HEAD, ("1", "2", "3"), per_chrom=5)
-    vcf = write_vcf(tmp_path / "person.vcf", GRCH38_HEAD, calls, contig_lengths=named_build)
+    if not named_build:
+        bare = write_vcf(tmp_path / "bare.vcf", GRCH38_HEAD, calls, contig_lengths=False)
+        with pytest.raises(UnsupportedBuildError, match="do not settle it"):
+            normalize_vcf(bare, FILTERS, tmp_path / "bare_out", run_tag="t")
+    vcf = write_vcf(tmp_path / "person.vcf", GRCH38_HEAD, calls)
     result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t")
-    assert (result.facet["assembly_label"] == "GRCh38") is named_build
+    assert result.facet["assembly_label"] == "GRCh38"
+    if not named_build:
+        # The record normalization version 8 wrote for such a file.
+        record = {**result.facet, "assembly_label": None}
+        record.pop("build_from_rows")
+        result.facet_path.write_text(json.dumps(record), encoding="utf-8")
     absent = calls[0]._replace(pos=calls[0].pos + 1)
     rows = [*calls, absent]
     lead = tmp_path / "weights.parquet"
@@ -762,19 +775,22 @@ def test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred(
     monkeypatch.setattr(report_logic, "sample_ancestry", lambda sample_dir: None)
     monkeypatch.setattr(report_logic, "apply_variant_biology", lambda rows: None)
     out_dir = tmp_path / "out" / "modules"
+    config = HfModuleAnnotationConfig(modules=["panel"], output_dir=str(out_dir), user_name=USER)
+    if not named_build:
+        with pytest.raises(UnsupportedBuildError, match="does not say which reference"):
+            hf_logic.annotate_vcf_with_all_modules(
+                logging.getLogger(__name__), result.output_path, config, USER, "person", result.output_path)
+        return
     manifest, _ = hf_logic.annotate_vcf_with_all_modules(
-        logging.getLogger(__name__), result.output_path,
-        HfModuleAnnotationConfig(modules=["panel"], output_dir=str(out_dir), user_name=USER), USER, "person",
-        result.output_path)
+        logging.getLogger(__name__), result.output_path, config, USER, "person", result.output_path)
     assert manifest.modules[0].coverage["restoration_off"] == 1
     html = report_logic.generate_longevity_report(out_dir, tmp_path / "report.html", module_names=["panel"]).read_text(
         encoding="utf-8")
     text = " ".join(html.split())
-    assert (f"1: {report_logic.BUILD_UNKNOWN_REASON_TEXT}." in text) is not named_build
-    assert (f"1: {report_logic.COVERAGE_REASON_TEXT['restoration_off']}." in text) is named_build
-    # Issue 57: such a report opens on the warning that a GRCh37 file read so lists variants the person lacks.
-    assert ('class="build-unknown-text"' in html) is not named_build
-    assert ("dozens of disease-causing variants you do not have" in text) is not named_build
+    assert f"1: {report_logic.BUILD_UNKNOWN_REASON_TEXT}." not in text
+    assert f"1: {report_logic.COVERAGE_REASON_TEXT['restoration_off']}." in text
+    assert 'class="build-unknown-text"' not in html
+    assert "dozens of disease-causing variants you do not have" not in text
 
 
 def test_a_persons_row_has_a_look_it_up_line_only_where_a_link_can_be_built(

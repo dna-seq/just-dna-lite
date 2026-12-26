@@ -20,8 +20,9 @@ import just_vcf
 import polars as pl
 import pytest
 
-from just_dna_pipelines.annotation import hf_logic
+from just_dna_pipelines.annotation import hf_logic, normalization
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
+from just_dna_pipelines.annotation.build_from_rows import BuildFromRows
 from just_dna_pipelines.annotation.builds import (
     HUMAN,
     TARGET_BUILD,
@@ -163,9 +164,10 @@ def lifted(tmp_path: Path, inputs: LiftoverInputs):
 
 @pytest.mark.parametrize(
     ("label", "action"),
-    [("GRCh38", "read"), (None, "read"), ("GRCh37", "lift")],
+    [("GRCh38", "read"), ("GRCh37", "lift")],
 )
-def test_build_action_reads_lifts(label: str | None, action: str) -> None:
+def test_build_action_reads_lifts(label: str, action: str) -> None:
+    # A build that is not known has no action (GitHub issue 57): `test_build_from_rows.py`.
     assert build_action(label) == action
 
 
@@ -433,12 +435,12 @@ def test_an_empty_store_refuses_the_lift_naming_the_command(tmp_path: Path) -> N
 TWO_CALLER_SF = {201: "0,1", 271: "0", 301: "0", 751: "1", 50: "1"}
 
 
-def _write_two_caller_vcf(path: Path) -> Path:
+def _write_two_caller_vcf(path: Path, reference: str | None = "##reference=/vbin/ref/hg19.fa") -> Path:
     """`ROWS` as PGP-HMS publishes a genome: two callers merged, two sample names declared, one data column."""
     header = [
         "##fileformat=VCFv4.1",
         "##source=freeBayes v0.9.15-3-g6022d6a",
-        "##reference=/vbin/ref/hg19.fa",
+        *([reference] if reference else []),
         '##INFO=<ID=SF,Number=.,Type=String,Description="Source File (index to sourceFiles, f when filtered)">',
         "##source=VarScan2",
         '##FILTER=<ID=LowQual,Description="Low quality">',
@@ -483,6 +485,27 @@ def test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is(tmp_path: P
     assert record["caller_overlap"] == {"positions_two_callers_wrote": 0, "of_them_set_aside_as_conflicts": 0,
                                         "kept_from": "freeBayes", "one_person": {"basis": "one genotype column"}}
     assert result.caller_conflict_sites == 0
+
+
+def test_a_two_caller_file_that_names_no_build_is_lifted_facet_by_facet(
+        tmp_path: Path, inputs: LiftoverInputs, lifted, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Such a file is told as GRCh37 from its rows (GitHub issue 57), and each caller's facet must then be given
+    that label before its REF is read: just-vcf chooses a reference by the header alone, which here says nothing.
+    The rows are the labelled file's. The count is replaced: five synthetic rows cannot settle a build."""
+    vcf = _write_two_caller_vcf(tmp_path / "unnamed.vcf", reference=None)
+    facets = just_vcf.load(vcf).facets.collect()
+    assert facets.height == 2 and facets["assembly_label"].to_list() == [None, None]
+    told = BuildFromRows(grch38_hits=0, grch37_hits=500, sites_tested=1000, rows_tested=5000, verdict="GRCh37")
+    monkeypatch.setattr(normalization, "count_hits", lambda calls, sites: told)
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "two", run_tag="t", liftover=inputs)
+
+    columns = ["chrom", "start", "rsid", "ref", "alt", "GT", "genotype"]
+    assert pl.read_parquet(result.output_path).select(columns).sort("chrom", "start").equals(
+        pl.read_parquet(lifted.output_path).select(columns).sort("chrom", "start"))
+    assert (result.lifted_from, result.rows_lifted) == ("GRCh37", lifted.rows_lifted)
+    record = json.loads(result.facet_path.read_text())
+    assert record["assembly_label"] == TARGET_BUILD and record["build_from_rows"]["verdict"] == "GRCh37"
+    assert record["caller"] == "freeBayes + VarScan2" and absence_refusal(result.facet_path)
 
 
 @pytest.mark.parametrize(("statements", "folded"), [

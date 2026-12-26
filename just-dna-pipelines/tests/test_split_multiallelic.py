@@ -98,6 +98,8 @@ def test_a_split_file_normalizes_to_the_unsplit_files_sites(tmp_path: Path) -> N
 
 VCF_HEADER = """##fileformat=VCFv4.2
 ##contig=<ID=chr1,length=248956422>
+##contig=<ID=chr2,length=242193529>
+##contig=<ID=chr3,length=198295559>
 ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
 #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1
 """

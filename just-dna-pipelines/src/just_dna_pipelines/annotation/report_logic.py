@@ -802,6 +802,19 @@ def _effect_copies(genotype: list[str] | str | None, effect_allele: object) -> O
     return sum(1 for a in alleles if a == allele)
 
 
+#: The ends of X that Y shares (GRCh38, 1-based), where a man has two copies like a woman.
+_SHARED_X_ENDS = ((10_001, 2_781_479), (155_701_383, 156_030_895))
+
+
+def x_pair(chrom: object, start: object, genotype: list[str] | str | None) -> bool:
+    """Whether two equal letters may be one: a file writes a man's single X as two equal letters, so "2 of 2" is false
+    for him (just-dna-curation found fourteen such module texts, 2026-12-26). The report does not know the reader's
+    sex, so the page says both. Two different letters are two copies, and so is a place in the ends X shares with Y."""
+    if not chrom or normalize_chrom(str(chrom)) != "X" or _zygosity(genotype) != "hom":
+        return False
+    return start is None or not any(low <= int(start) <= high for low, high in _SHARED_X_ENDS)
+
+
 def _genotype_marks(genotype: list[str] | str | None, effect_allele: object) -> list[dict]:
     """The genotype as the table writes it (`_genotype_str`'s order and separator), allele by allele,
     each flagged when it is the effect allele; [] when no effect allele is named."""
@@ -1445,7 +1458,10 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
         # own allele follows as "Effect allele" where the module states it.
         ("Alternate alleles known at this position (from the module's variant record; not all were studied)",
          variant.get("alt")),
-        ("Zygosity", variant.get("zygosity")),
+        ("Zygosity", (
+            "hom (on the X chromosome: two copies, or one in a person with a single X, which a file also writes as "
+            "two equal letters)" if variant.get("x_pair") else variant.get("zygosity")
+        )),
         ("Module's result for this genotype", variant.get("phenotype")),
         ("Direction", variant.get("direction")),
         ("Module weight", variant.get("weight") if variant.get("weight_shown", True) else None),
@@ -1554,6 +1570,15 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
            else _EVIDENCE_WORDS.get(s.get("evidence"), str(s.get("evidence"))))
         for s in gene.get("sites", [])
     ]
+    # The page's own badge (`partly inferred: 3 of 10 positions assumed`), said beside the result: listed only per
+    # position below, an assistant explained a partly assumed result as a read one.
+    counts = positions_assumed(gene)
+    basis = ""
+    if counts["assumed"] and gene.get("status") in ("called", "ambiguous"):
+        whole = counts["assumed"] == counts["positions"]
+        basis = (f"How sure the reading is: {'inferred' if whole else 'partly inferred'}. {counts['assumed']} of "
+                 f"{counts['positions']} positions are not listed in my file and were taken as the usual (reference) "
+                 "letters, not read. Say this in the explanation.")
     explanation = ""
     if gene.get("status") == "called":
         # Sentences the settings share are said once, as on the page.
@@ -1567,6 +1592,8 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
         f"Gene: {gene.get('gene')}",
         status_words.get(gene.get("status"), f"Result status: {gene.get('status')}"),
     ]
+    if basis:
+        lines.append(basis)
     if explanation:
         lines.append(f"The module's explanation: {explanation}")
     lines += ["", "Positions read from my DNA file:", *sites, "",
@@ -2060,12 +2087,13 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         # (the lead, Bones, 2026-12-25).
         no_unit = "" if measured_unit(str(variant.get("effect_unit") or "")) else " (the module gives no unit)"
         times = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
+    single_x = "; a person with a single X chromosome has one copy" if variant.get("x_pair") and copies == 2 else ""
     if model is not None:
         who = _carrier_words(model)
         if copies == 0:
             allele = str(variant.get("effect_allele") or "the effect allele")
             return f"You carry no {allele}: the study's {times(per_copy)} is for {who}"
-        return f"{times(per_copy)} for {who}, like you{no_unit}"
+        return f"{times(per_copy)} for {who}, like you{single_x}{no_unit}"
     if copies == 0:
         # The version by its letter and a beta with its unit (the module seat's sleep review, 2026-12-24: a phone card
         # read "(+0.013 per copy in the study)" with no unit, and "effect allele" is a term no reader was told).
@@ -2081,7 +2109,7 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         if variant.get("strand_settled"):
             return f"{times(per_copy)}, 1 copy whichever strand the study used{no_unit}"
         return f"{times(per_copy)}, 1 copy{no_unit}"
-    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each){no_unit}"
+    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each){single_x}{no_unit}"
 
 
 def _reported_number(variant: dict) -> str:
@@ -2865,6 +2893,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "alt": _alt_str(row.get("alts")),
         "zygosity": _zygosity(genotype),
         "effect_allele": (row.get("effect_allele") or "").strip(),
+        "x_pair": x_pair(row.get("chrom"), row.get("start"), genotype),
         "effect_copies": _effect_copies(genotype, row.get("effect_allele")),
         # Each allele of the genotype cell, marked where it is the study's effect allele (the
         # maintainer, 2026-12-13: "for bases different we can also have a color (or bold)").
@@ -5287,20 +5316,22 @@ def copies_meaning(inheritance: str, zygosity: str) -> str:
     }[inheritance]
 
 
-def inheritance_label(inheritance: str, zygosity: str, conditions: Optional[list[str]] = None) -> dict:
+def inheritance_label(inheritance: str, zygosity: str, conditions: Optional[list[str]] = None, *,
+                      single_x: bool = False) -> dict:
     """The label a ClinVar finding shows for its inheritance and copy count, with the plain explanation behind it
     (the label's tooltip). One definite statement where the names say the mode; where they do not, the label says so
     and names no adviser as a stand-in for the answer. ``per_condition`` says what the copies mean for each
     condition by its own name (Livia, 2026-12-24, of "Recessive and dominant forms listed, one copy": which form
-    is which), so a finding whose conditions differ is never one mixed label."""
+    is which), so a finding whose conditions differ is never one mixed label. ``single_x``: the two letters may be a
+    man's one copy (`x_pair`)."""
     two = zygosity == "hom"
-    copies = "two copies" if two else "one copy"
+    copies = ("two copies, or the only one with a single X" if single_x else "two copies") if two else "one copy"
     label = {
-        "recessive": "Recessive condition, two copies" if two else "Carrier: recessive condition, one copy",
+        "recessive": f"Recessive condition, {copies}" if two else "Carrier: recessive condition, one copy",
         "dominant": f"Dominant condition, {copies}: one is enough",
         "x_linked": f"X-linked condition, {copies}",
         "mixed": f"Recessive and dominant forms listed, {copies}",
-        "unknown": f"{copies.capitalize()}; inheritance not stated by ClinVar",
+        "unknown": f"{copies[0].upper()}{copies[1:]}; inheritance not stated by ClinVar",
     }[inheritance]
     per_condition = []
     for name in conditions or []:
@@ -5490,7 +5521,9 @@ def build_opening_summary(
                     "gene": v["gene"], "rsid": v["rsid"], "genotype_str": v["genotype_str"],
                     "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
                     "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
-                    "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"], _conditions(v)),
+                    "x_pair": bool(v.get("x_pair")),
+                    "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"], _conditions(v),
+                                                     single_x=bool(v.get("x_pair"))),
                     "review": None, "in_clinvar": False,
                 })
                 pair = {k: v["inheritance"][k] for k in ("label", "hint", "kind", "two_variants")

@@ -354,7 +354,7 @@ for one person and nothing here measures for chips.
 
 ## Open faults the checks found
 
-Written up for a decision; nothing here is changed by the validation code.
+Written up as the checks found them; an entry that has been fixed says so at its end.
 
 ### A file that names no assembly is read as GRCh38
 
@@ -378,8 +378,9 @@ Every module position in that report is an hg19 coordinate read as a GRCh38 one,
 place in the genome and each "inferred" row is an inference from the wrong neighbourhood. V8 leaves the file out
 (`assembly_unnamed`), which hides nothing about the app: this section is where it is said.
 
-*What a decision would weigh*: refusing every unlabelled file would refuse real GRCh38 files written without
-contig lines; reading them stays convenient. In between: keep reading, but never restore in a file whose assembly
-nobody named, and say on the report that the build was assumed; or check the file's REF bases against GRCh38 at
-a sample of positions before reading it (not tried here on this file).
+**Closed 2026-12-26** (https://github.com/dna-seq/just-dna-lite/issues/57): since normalization version 10 a
+person's file whose header names no build is counted against a table of common variants whose positions differ
+between the two builds. This file hits 59,246 of them read as GRCh37 and 11 read as GRCh38, so it is told as GRCh37
+and lifted; a file its rows do not settle is refused (`docs/LIFTOVER.md`). The V8 tables above were made before this
+and still leave the file out.
 

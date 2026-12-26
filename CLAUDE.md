@@ -1092,14 +1092,15 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   `absence_means` says. just-vcf marks a lifted facet `unknown`, which alone would allow restoration, but a row
   the chain could not carry is absent from the lifted file without being a reference call.
 - **The build is named**: a human file whose facet record has no `assembly_label` (no contig lengths, no
-  reference line) is read as GRCh38 without proof, so restoration is off for it (`BUILD_UNKNOWN_REFUSAL`,
-  `restoration.build_unknown`; GitHub issue 54: a GRCh37 file read so showed APOE e4/e4 as e3/e3). A `blocks`
-  facet keeps its own reason. The report's count of places not read says why (`report_logic.say_build_unknown`),
-  a comparison's column head prints the refusal, and `gnomad_mixture` is at version 2 for it. The cost: a true
-  GRCh38 file with no build in its header loses its inferred results. Not covered: the positions such a file
-  lists are still read as GRCh38, and a GRCh37 file read so listed about 47 disease-causing variants the simulated
-  person did not have (issue 57), so such a report opens on a warning saying that (`opening_summary["build_unknown"]`,
-  the template's `build_unknown_warning`, in a comparison per person above its At a glance table). Tests: `just-dna-pipelines/tests/test_vcf_normalization.py`,
+  reference line; normalized before version 10) was read as GRCh38 without proof, so restoration is off for it
+  (`BUILD_UNKNOWN_REFUSAL`, `restoration.build_unknown`; GitHub issue 54: a GRCh37 file read so showed APOE
+  e4/e4 as e3/e3). A `blocks` facet keeps its own reason. The report's count of places not read says why
+  (`report_logic.say_build_unknown`), a comparison's column head prints the refusal, and `gnomad_mixture` is at
+  version 2 for it. Since normalization version 10 such a file's build is told from its rows or the file is
+  refused (GitHub issue 57, "The build is decided in normalization"), so a true GRCh38 file with no build in its
+  header has its inferred results again, and only a record from before meets this gate; a report made
+  from one opens on a warning saying that (`opening_summary["build_unknown"]`, the template's
+  `build_unknown_warning`, in a comparison per person above its At a glance table). Tests: `just-dna-pipelines/tests/test_vcf_normalization.py`,
   `test_other_species_samples.py` (`test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred`).
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace
@@ -1232,7 +1233,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   names the three largest effects read from the file (`standout_rows`: ratio bars only, so inferred and unsized rows
   never appear, a beta's units being per trait; positions of one trait within `STANDOUT_NEAR_BP` share one place, said as "may be the same finding"; a tier C or D one says its evidence is weak; a figure for one-copy carriers says so), linking a higher-risk one to its row; the table keeps tier, then effect. The copies column counts the study's effect
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
-  (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
+  (`_genotype_marks`). Two equal letters on X outside the ends it shares with Y may be a man's one copy (`x_pair`): the report
+  does not know the sex, so every count of copies says both. The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
   "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
 - **Every variant table shows its heritability, visible with rows closed** (issue 44; the maintainer, 2026-12-20:
   "users see 5x higher odds but do not know if it is 1% or 70% heritable"). `report_logic.readme_heritability` reads
@@ -1675,7 +1677,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Counted in the facet record (`caller_overlap`: `positions_two_callers_wrote`, `of_them_set_aside_as_conflicts`,
   `kept_from`, `one_person`) and on the materialization (`caller_conflict_sites`). **A file none of whose records is
   read raises `EmptyCallsetError`**: no empty genome is written (a two-caller file without INFO/SF gave one, and a
-  successful run). **`NORMALIZATION_VERSION` is 9** for this and for the dropped records' total order (every column
+  successful run). **`NORMALIZATION_VERSION` 9** is for this and for the dropped records' total order (every column
   a sort key: on `chrom, start, ref, alt` two dropped records of one site changed places between runs). A file of
   one facet is otherwise read as before. Tests: `just-dna-pipelines/tests/test_two_caller_files.py` (each shown
   failing on the code before), `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`.
@@ -1768,7 +1770,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `generate_longevity_report` writes the page through `strip_indentation` (a line break stays wherever
   whitespace was); never add a `<pre>`, `<textarea>` or multi-line JS string to the report without moving it
   outside that strip. Keep icons as one `<symbol>` set with
-  `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`); the privacy note lives in
+  `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`), whose question says when the result is
+  inferred or partly inferred; the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
 - **The fifth button, "Local model", is added while the backend serves a report, never by the
   generator.** `GET /api/report/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
@@ -1955,11 +1958,34 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   Fields just-vcf drops (INFO/AC, AF, MQ, FORMAT/VAF, PL, the DRAGEN J* fields) are gone until its
   `keep_fields` is taken here (just-vcf 0.2.0 ships it, RM310; not taken yet). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
   failing on a plain swap.
-- **The build is decided in normalization, from just-vcf's facet** (`normalization.build_action`): GRCh38 is
+- **The build is decided in normalization, from just-vcf's facet and the file's own rows**
+  (`normalization.build_action`, `_human_build`): GRCh38 is
   read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `annotation.liftover`'s
   `LiftoverInputs`: Ensembl's GRCh37 to GRCh38 chain under `<cache>/liftover/`, pinned by SHA-256, and the
   reference store at just-vcf's `reference_dir()` with one GRCh37 and one GRCh38 collection), any other build
-  raises `UnsupportedBuildError` with its reason, and an unknown label is read as GRCh38. Without the lift's
+  raises `UnsupportedBuildError` with its reason. **Nothing is read as GRCh38 on trust** (GitHub issue 57: a
+  GRCh37 file whose header names no build got about 47 false rows a person, nearly all "(likely) pathogenic",
+  and lost about 99 % of its true results; the position join's `ref` check does not see it).
+  `annotation.build_from_rows` counts a human file's rows against a shipped table of 100,000 common autosomal
+  SNVs with their place and reference letter on both builds (`annotation/build_sites/build_sites.parquet`,
+  819 KB; a row hits by its position, REF and the site's other allele among its ALTs): a build is told from at
+  least `MIN_BUILD_HITS` (25) hits that are at least `MIN_HIT_SHARE` (0.03 %) of the file's single-base rows,
+  with at most `MAX_OTHER_BUILD_SHARE` (0.1) as many on the other (measured: real genomes 59,000 to 69,000 hits
+  and 0.67 % or more, 11 at most on the other build; a genome with its positions moved, as another build's
+  would be, 22 to 30 on each, so the floor of 25 alone is not enough). A file whose
+  header names no build takes the build its rows tell (GRCh38: read as written, `assembly_label` ours with
+  `assembly_label_by: "just-dna-lite"`; GRCh37: lifted as a labelled one, its REF read from the collection the
+  rows named) and is refused with the counts when they do not settle it (a small panel, a mix, T2T, another
+  animal); a header the rows contradict is refused naming both; a header the rows cannot judge stands. The facet
+  record keeps `build_from_rows` (`grch38_hits`, `grch37_hits`, `sites_tested`, `rows_tested`, `verdict`). Not checked this
+  way: a chip export's own table (`just_vcf.resolve_ref` places it), a species with its own assemblies
+  (`species_assemblies`), and a species without a table, kept as written and never analysed. `builds.build_refusal`
+  refuses a prepared copy whose record names no build (written before version 10) until it is prepared again, and
+  `analysed_build` answers `unknown` for it, never GRCh38. The table is rebuilt by **`uv run pipelines build-check
+  build-table`** from the Ensembl variation snapshot (core, `frequency`, `consequence`), the pinned chain read
+  backwards and the reference store, downloading nothing; `pipelines build-check count FILE` prints a file's
+  hits. Measured counts and the sources: `docs/LIFTOVER.md`, "A file that does not name its build". Tests:
+  `just-dna-pipelines/tests/test_build_from_rows.py`. Without the lift's
   inputs a GRCh37 file is refused, never read as GRCh38; **`uv run pipelines prepare-liftover`** puts them in
   place (`liftover_problems` is the one readiness check, shared with normalization, so a second run does
   nothing; `--fasta BUILD=PATH` takes a local FASTA; about 2.2 GB of store). **Not UCSC's `hg19ToHg38`**: it
@@ -1982,7 +2008,10 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
   just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype).
-  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). 9 sets aside the positions two callers of one file disagree on and writes the dropped records in a total order. Test:
+  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). 9 sets aside the
+  positions two callers of one file disagree on and writes the dropped records in a total order. 10 tells a human
+  file's build from its rows (issue 57): a file normalized as GRCh38 only because its header named no build is
+  normalized again, and lifted or refused. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Genotyping-chip files (`input_formats`)
@@ -2668,16 +2697,17 @@ fully supported. The **library** scores a GRCh37 sample against the PGS Catalog'
 files for that build. **The web UI does not reach that path**: it analyses human samples on GRCh38
 only, which since RM15 includes a GRCh37 file normalization lifted to GRCh38. The build a sample is
 analysed on is **its parquet's** (`annotation.builds`: `read_parquet_build` reads the facet record's
-`assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) decides only
-before normalization or when just-vcf could not label the file. `builds.build_refusal` is the one verdict:
+`assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) speaks only
+before normalization, which then tells the build from the header and the rows or refuses the file. `builds.build_refusal` is the one verdict:
 the web UI keeps each file's record in `UploadState.parquet_builds` (read in a compute worker on page load
 and after each normalization, never written back as the declared build) and asks it for Start Analysis,
 both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions panel; every
 engine (`annotate_vcf_with_all_modules`, both Ensembl functions) calls `builds.require_analysable` before
 reading the parquet, so the CLI and the MCP worker refuse the same samples, and records the analysed build
 (plus `lifted_from`) as `reference_genome`. A declared GRCh37 file waits for normalization, named as the
-step; one just-vcf could not label stays refused (it was read as GRCh38, not lifted: desk #59's silent
-misread). Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
+step; a prepared copy whose record names no build (written before normalization version 10, when such a file
+was read as GRCh38 on trust: desk #59's silent misread, GitHub issue 57) is refused whatever is declared, until
+it is prepared again. Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
 `tests/test_reference_build_refusal.py`. `initialize_prs_for_file` sets GRCh38: correct, since only a
 GRCh38 parquet passes the gate. `just_prs.liftover` is not a VCF liftover and cannot be reused for
 annotation.
