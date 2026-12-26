@@ -1385,6 +1385,46 @@ def _restored_count(variant_groups) -> int:
     )
 
 
+# The sentences every assistant question repeats. Each is written once on the page (`shared_question_parts`), and a
+# row's `data-q` holds a mark in its place (`with_shared_parts`): they were about 2 MB of a public genome's report
+# (RM14 item 10). A question an assistant receives is unchanged.
+_ASK_VARIANT = (
+    "Explain this genomic annotation in plain, cautious language for research and "
+    "informational use. Explain what the genotype may mean, but do not diagnose or "
+    "recommend treatment. Distinguish association from causation, discuss uncertainty "
+    "and population relevance"
+)
+_ASK_ONE_COPY = (
+    "I carry one copy of this variant. Say whether the condition is usually inherited "
+    "recessively, where one copy usually means carrier status, or dominantly, where one copy "
+    "can be enough, and what that means for me and for children."
+)
+_ASK_SOURCES = (
+    "Check current reliable sources, cite direct links, and say clearly when evidence "
+    "is limited, conflicting, or not clinically actionable."
+)
+_ASK_GENE_RESULT = (
+    "Explain this result from my DNA in plain language for someone without a science background, "
+    "then add a short section for a professional. Explain how the versions of this gene combine "
+    "into the result, what the result means in everyday life, any clear practical implications and "
+    "interesting facts, and what a DNA file can and cannot tell compared with a lab test. Do not "
+    "diagnose or recommend treatment."
+)
+
+
+def shared_question_parts() -> list[str]:
+    """The repeated sentences, URL-encoded as in a question; a part's place in the list is the number in its mark."""
+    return [urllib.parse.quote(part, safe="") for part in (_ASK_VARIANT, _ASK_ONE_COPY, _ASK_SOURCES, _ASK_GENE_RESULT)]
+
+
+def with_shared_parts(question: str) -> str:
+    """An encoded question with each repeated sentence replaced by its mark, `!` and a digit. Encoded text never
+    holds a `!` (it is `%21`), so the page's `wholeQuestion` puts every sentence back exactly."""
+    for i, part in enumerate(shared_question_parts()):
+        question = question.replace(part, f"!{i}")
+    return question
+
+
 def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
     """Build the cautious, evidence-oriented prompt shared by external assistants."""
     fields = (
@@ -1434,19 +1474,14 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
     return "\n".join(
         (
             (
-                "Explain this genomic annotation in plain, cautious language for research and "
-                "informational use. Explain what the genotype may mean, but do not diagnose or "
-                "recommend treatment. Distinguish association from causation, discuss uncertainty "
-                "and population relevance"
+                _ASK_VARIANT
                 + (
                     ", and explain that a module weight is not an absolute clinical risk."
                     if variant.get("weight_shown", True) else "."
                 )
             ),
             *(
-                ("", "I carry one copy of this variant. Say whether the condition is usually inherited "
-                 "recessively, where one copy usually means carrier status, or dominantly, where one copy "
-                 "can be enough, and what that means for me and for children.")
+                ("", _ASK_ONE_COPY)
                 if variant.get("one_copy_pathogenic") else ()
             ),
             "",
@@ -1454,10 +1489,7 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
             *facts,
             f"- dbSNP: https://www.ncbi.nlm.nih.gov/snp/{rsid}",
             "",
-            (
-                "Check current reliable sources, cite direct links, and say clearly when evidence "
-                "is limited, conflicting, or not clinically actionable."
-            ),
+            _ASK_SOURCES,
         )
     )
 
@@ -1527,11 +1559,7 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
                                     for c in r["conclusions"]])
         explanation = " ".join(parts["lead"] + parts["own"] + parts["tail"])
     lines = [
-        "Explain this result from my DNA in plain language for someone without a science background, "
-        "then add a short section for a professional. Explain how the versions of this gene combine "
-        "into the result, what the result means in everyday life, any clear practical implications and "
-        "interesting facts, and what a DNA file can and cannot tell compared with a lab test. Do not "
-        "diagnose or recommend treatment.",
+        _ASK_GENE_RESULT,
         "",
         f"Module: {module_title}",
         f"Gene: {gene.get('gene')}",
@@ -4234,6 +4262,8 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         autoescape=True,
     )
     env.globals["section_icons"] = section_icons()
+    env.globals["shared_question_parts"] = shared_question_parts()
+    env.filters["with_shared_parts"] = with_shared_parts
     env.globals["gene_results_title"] = GENE_RESULTS_TITLE
     env.globals["weak_share"] = round(WEAK_HET_SHARE * 100)
     env.globals["weak_depth"] = WEAK_DEPTH

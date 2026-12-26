@@ -2248,11 +2248,16 @@ function keepInView(input) {
 /* Each row's question is written once, on its `.ai-explain-links` container (`data-q`, already URL-encoded),
    and each assistant link carries only its base URL ending in `?q=`. The question joins the link as it is
    pressed, focused (keyboard) or right-clicked (copy link), before the browser reads the href. */
+const SHARED_QUESTION_PARTS = {{ shared_question_parts | tojson }};
+/* The sentences every question repeats are written once, above; `!0` in a row's question stands for the first. */
+function wholeQuestion(q) {
+    return q ? q.replace(/!(\d)/g, function(mark, i) { return SHARED_QUESTION_PARTS[i]; }) : q;
+}
 function completeAssistantLink(event) {
     const link = event.target.closest ? event.target.closest("a.ai-explain-link") : null;
     if (!link) return;
     const container = link.closest(".ai-explain-links");
-    const q = container ? container.getAttribute("data-q") : null;
+    const q = container ? wholeQuestion(container.getAttribute("data-q")) : null;
     const href = link.getAttribute("href") || "";
     if (q && href.endsWith("?q=")) link.setAttribute("href", href + q);
 }
@@ -2608,7 +2613,7 @@ window.addEventListener("scroll", function() {
         {% if show_measure %}{{ measure_cell(v) }}{% endif %}
         <td class="ai-explain-column"{% if v.ai_explain_links %} data-label="Ask an AI"{% endif %}>
             {% if v.ai_explain_links %}
-            <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q }}">
+            <div class="ai-explain-links" data-q="{{ v.ai_explain_links[0].q | with_shared_parts }}">
                 {% for link in v.ai_explain_links %}
                 <a
                     class="ai-explain-link {{ link.provider }}"
@@ -2719,7 +2724,7 @@ window.addEventListener("scroll", function() {
         <div class="detail-groups">
         {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% elif g.lower_risk %} protective-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}" data-slots="{{ g.slots | join(' ') }}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %} <span class="risk-badge">Higher risk</span>{% elif g.lower_risk %} <span class="protective-badge">Protective</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
             {% if g.kind == "row" %}{% set c = g.cell %}{{ variant_detail_table(c, "", false, g) }}
-            {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q }}">Ask an AI about {{ g.labels[0] }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
+            {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q | with_shared_parts }}">Ask an AI about {{ g.labels[0] }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
             {% elif g.kind == "filled" %}<p>{% if g.fill.restored %}Inferred: no variant is listed here in {{ "these files" if g.shared else "this file" }}, and {{ "they read" if g.shared else "it reads" }} the DNA around it, so the usual (reference) version is assumed{% else %}Read directly from {{ "these files" if g.shared else "the file" }}{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
             {% else %}<p class="muted-note">No reading here: {{ g.text | replace("your ", "their ") }}.</p>{% endif %}
         </div>{% endfor %}

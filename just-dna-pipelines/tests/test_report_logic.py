@@ -633,6 +633,8 @@ def test_a_rendered_report_has_the_hooks_the_local_model_button_needs() -> None:
         hrefs = re.findall(r'<a\s+class="ai-explain-link [a-z]+"\s+href="([^"]+)"', container)
         assert hrefs == [base for _, base in AI_EXPLAIN_ASSISTANTS]
     assert 'var stored = container.getAttribute("data-q");' in snippet
+    # The page's own function puts the repeated sentences back; an older report has none, and needs none.
+    assert "window.wholeQuestion(stored)" in snippet and "function wholeQuestion(q)" in html
     # The generator never writes the button: only the backend adds it, while serving.
     assert "JUST_DNA_LOCAL_LLM" not in html and "local-llm-panel" not in html
 
@@ -2289,12 +2291,34 @@ def test_an_assistant_link_gets_its_rows_question_when_used() -> None:
     script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "completeAssistantLink" in s)
     link = variant["ai_explain_links"][0]
     events = ["mousedown", "touchstart", "focusin", "contextmenu", "click"]
-    payload = json.dumps({"script": script, "q": link["q"], "base": link["base"], "events": events})
+    stored = re.search(r'data-q="([^"]+)"', html).group(1)  # as the page holds it, the repeated sentences marked
+    assert "!0" in stored and len(stored) < len(link["q"]) / 2
+    payload = json.dumps({"script": script, "q": stored, "base": link["base"], "events": events})
     run = subprocess.run(["node", "-e", _LINK_DOM_JS], input=payload, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr[-2000:]
     result = json.loads(run.stdout)
     assert result["out"] == [link["url"]] * len(events)
     assert link["url"] == link["base"] + link["q"]
+
+
+def test_the_repeated_sentences_leave_every_question_and_come_back_whole() -> None:
+    """RM14 item 10: each of the four sentences is on the page once, whichever question it belongs to, and a mark
+    can never be read out of a question's own text, an exclamation mark and digit included."""
+    parts = report_logic.shared_question_parts()
+    assert not any("!" in part for part in parts)
+    one_copy = _build_variant({"rsid": "rs1", "gene": "APOE", "genotype": ["C", "T"], "weight": 0.1,
+                               "conclusion": "Beware!0 of !3 marks"}, {}) | {"one_copy_pathogenic": True}
+    gene = {"gene": "ABO", "status": "called", "phenotype": "A", "readings": [], "sites": []}
+    marks = {}
+    for name, question in (("variant", report_logic._build_variant_ai_links(one_copy)[0]["q"]),
+                           ("gene", _build_phenotype_ai_links("Blood groups", gene)[0]["q"])):
+        stored = report_logic.with_shared_parts(question)
+        marks[name] = re.findall(r"!(\d)", stored)
+        assert re.sub(r"!(\d)", lambda m: parts[int(m.group(1))], stored) == question
+    assert marks == {"variant": ["0", "1", "2"], "gene": ["3"]}
+    html = _render(other_modules=[_module_data([_build_variant(
+        {"rsid": f"rs{i}", "genotype": ["C", "T"], "weight": 0.1}, {}) for i in range(3)])])
+    assert [html.count(part) for part in parts] == [1, 1, 1, 1]
 
 
 def test_stripping_indentation_keeps_every_token_and_the_scripts_working() -> None:
