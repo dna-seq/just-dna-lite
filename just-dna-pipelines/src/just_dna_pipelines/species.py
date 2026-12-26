@@ -307,13 +307,48 @@ def _format_requirement(manifest: ModuleManifest, config: Any) -> Optional[Modul
     return ModuleRequirement(species=_species_of_taxon(read.species), assembly=assembly, source=read.source)
 
 
+# The format's words for where a module's species was read (`module_species`), which a store card repeats.
+_FORMAT_SOURCES: tuple[RequirementSource, ...] = ("stated", "genome_build", "pre_0_14_default", "unknown")
+
+
+def _card_requirement(card: Mapping[str, Any], config: Any) -> Optional[ModuleRequirement]:
+    """A store card's requirement, where the card carries the format's reading of the species as an object
+    (`{"species": 9615, "name": null, "source": "stated"}`, registry 0.44). `None` where it does not, or where
+    the module is from before 0.14 and `modules.yaml` states its species, as for a manifest
+    (`_format_requirement`).
+
+    Only numbers and text were read, so the object was dropped and a dog module on the store read as human
+    (issue 65). No taxon in the object is no species at all: it fits no sample, and `modules.yaml` cannot make
+    it one. A source word this app does not know is read as `stated`: the taxon is there, only its origin is new.
+    """
+    read = card.get("species")
+    if not isinstance(read, Mapping):
+        return None
+    assembly = _stated_assembly(card) or ""
+    taxon = read.get("species")
+    if not isinstance(taxon, int) or isinstance(taxon, bool):
+        return ModuleRequirement(species=UNKNOWN_SPECIES, assembly=assembly, source="unknown")
+    source = read.get("source")
+    if source == "pre_0_14_default":
+        if config is not None and _stated(config, "species") is not None:
+            return None
+        return ModuleRequirement(species=HUMAN_ID, assembly=assembly or DEFAULT_ASSEMBLY, source="pre_0_14_default")
+    if source == "unknown" or source not in _FORMAT_SOURCES:
+        source = "stated"
+    return ModuleRequirement(species=_species_of_taxon(taxon), assembly=assembly, source=source)
+
+
 def module_requirement(manifest: Any = None, config: Any = None) -> ModuleRequirement:
     """A module's requirement from its *manifest* (a model or a mapping; `species`, as a name or an NCBI taxon id,
     and `assembly` or `genome_build`, at its top level or under `identity`), else from its `modules.yaml` entry
     (*config*), else human on GRCh38. The first holder that states a species gives the assembly too.
 
+    A store card whose `species` is the format's reading, an object, is read by `_card_requirement`.
+
     A validated manifest (`ModuleManifest`) is read through the format's own `module_species`, and the result's `source` is the format's word for it (`_format_requirement`)."""
     if isinstance(manifest, ModuleManifest) and (read := _format_requirement(manifest, config)) is not None:
+        return read
+    if isinstance(manifest, Mapping) and (read := _card_requirement(manifest, config)) is not None:
         return read
     holders: list[tuple[RequirementSource, Any]] = []
     if manifest is not None:

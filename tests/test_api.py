@@ -3154,6 +3154,36 @@ def test_a_manifest_of_format_0_14_states_its_species_as_a_taxon_id_and_its_asse
     assert read(None, ModuleMetadata(species=9615)).species == DOG
 
 
+def test_a_store_card_states_its_species_as_the_format_s_reading_an_object() -> None:
+    """Issue 65: since registry 0.44 a store card carries the format's reading of the module's species, an object
+    (`{"species": 9615, "name": null, "source": "stated"}`). Only numbers and text were kept, so the object was
+    dropped and a dog module on the store read as human, on its dog build."""
+    read = species_vocab.module_requirement
+    dog = read({"species": {"species": 9615, "name": None, "source": "stated"}, "genome_build": "ROS_Cfam_1.0"}, None)
+    assert dog.model_dump() == {"species": DOG, "assembly": "ROS_Cfam_1.0", "source": "stated"}
+    assert species_vocab.annotation_refusal("Homo sapiens", {"dogs": dog}) != ""
+    # The object says the same as the plain taxon id did, whatever its other keys say.
+    plain = read({"species": 9615, "genome_build": "ROS_Cfam_1.0"}, None)
+    assert (dog.species, dog.assembly) == (plain.species, plain.assembly)
+    human = read({"species": {"species": 9606, "name": None, "source": "genome_build"}, "genome_build": "GRCh38"}, None)
+    assert human.model_dump() == {"species": HUMAN, "assembly": "GRCh38", "source": "genome_build"}
+    # No species in the object is "unknown": it fits no sample, and modules.yaml cannot make it human.
+    for nothing in ({"species": None, "name": None, "source": "unknown"}, {"name": None}, {}):
+        unknown = read({"species": nothing, "genome_build": "XYZ1"}, ModuleMetadata(species="Homo sapiens"))
+        assert (unknown.species, unknown.assembly, unknown.source) == (species_vocab.UNKNOWN_SPECIES, "XYZ1", "unknown")
+        assert species_vocab.annotation_refusal("Homo sapiens", {"odd": unknown}) != ""
+    # A taxon the vocabulary does not know is kept as its digits, as for a manifest.
+    assert read({"species": {"species": 4932, "source": "stated"}}, None).species == "4932"
+    # A module from before 0.14 is human by default there, unless modules.yaml states its species (the only way then).
+    old = {"species": {"species": 9606, "name": None, "source": "pre_0_14_default"}, "genome_build": "GRCh38"}
+    assert read(old, None).model_dump() == {"species": HUMAN, "assembly": "GRCh38", "source": "pre_0_14_default"}
+    assert read(old, ModuleMetadata(species="dog", assembly="CanFam3.1")).model_dump() == {
+        "species": DOG, "assembly": "CanFam3.1", "source": "config"}
+    # A source word this app does not know, or a bool for the taxon, is not a statement of species.
+    assert read({"species": {"species": 9615, "source": "a new word"}, "genome_build": "CanFam3.1"}, None).source == "stated"
+    assert read({"species": {"species": True, "source": "stated"}, "genome_build": "XYZ1"}, None).source == "unknown"
+
+
 def test_a_requirement_that_states_only_its_assembly_says_where_that_was_stated() -> None:
     """The review of RM22: the source was set on the species branch only, so a stated assembly read as `default`."""
     read = species_vocab.module_requirement
@@ -3622,6 +3652,21 @@ def test_the_store_states_each_module_s_species_and_filters_by_it(client: TestCl
     assert stated["whiskers"] == ("felis_catus", species_vocab.SPECIES_BY_ID["felis_catus"].assemblies[0], "config")
     dogs = client.get("/api/store/modules", params={"species": "dog"}).json()
     assert ([i["name"] for i in dogs["items"]], dogs["filtered_out"]) == (["coat"], 3)
+
+    # Issue 65: since registry 0.44 the card's species is the format's reading, an object. A dog module so stated is
+    # a dog's on the page and under the dog filter, and one with no taxon is no species' at all, a person's least.
+    as_served = [*cards, {"namespace": "vets", "name": "hips", "latest_version": "1.0.0", "genome_build": "ROS_Cfam_1.0",
+                          "species": {"species": 9615, "name": None, "source": "stated"}},
+                 {"namespace": "vets", "name": "riddle", "latest_version": "1.0.0", "genome_build": "XYZ1",
+                  "species": {"species": None, "name": None, "source": "unknown"}}]
+    monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS", as_served)
+    stated = {i["name"]: (i["species"], i["assembly"], i["species_source"]) for i in client.get("/api/store/modules").json()["items"]}
+    assert stated["hips"] == (DOG, "ROS_Cfam_1.0", "stated")
+    assert stated["riddle"] == (species_vocab.UNKNOWN_SPECIES, "XYZ1", "unknown")
+    dogs = client.get("/api/store/modules", params={"species": "dog"}).json()
+    assert ([i["name"] for i in dogs["items"]], dogs["filtered_out"]) == (["coat", "hips"], 4)
+    people = {i["name"] for i in client.get("/api/store/modules", params={"species": HUMAN}).json()["items"]}
+    assert people == {c["name"] for c in STORE_CARDS[:2]}
 
 
 

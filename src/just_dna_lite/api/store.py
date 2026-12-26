@@ -156,9 +156,10 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
            client: Optional[ClientFactory] = None, modules_dir: Optional[Path] = None,
            species: Optional[str] = None, group: Optional[StoreGroup] = None, namespace: Optional[str] = None,
            sort: StoreSort = "name") -> StorePage:
-    """A page of the store's modules. Each states its species and assembly: the store's card when it carries
-    them (it does not yet), else this installation's `modules.yaml`, else human on GRCh38 (RM22). *species* (a
-    vocabulary id) leaves the other species' modules out of the page; the store itself cannot filter by it yet.
+    """A page of the store's modules. Each states its species and assembly: the store's card where it carries
+    them (since registry 0.44, the format's reading as an object; a card without a taxon is of unknown species),
+    else this installation's `modules.yaml`, else human on GRCh38 (RM22). *species* (a vocabulary id) leaves the
+    other species' modules out of the page, here, after the fetch.
     *group* (one of the store's own listings), *namespace* and *sort* are the store's, passed as they are: the old
     Catalog's three choices."""
     store = resolve_store(store_key)
