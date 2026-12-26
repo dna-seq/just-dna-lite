@@ -1900,6 +1900,18 @@ def test_a_gene_two_modules_read_is_gathered_once_with_every_line_of_both(monkey
     assert "no result" in lines[3]                                     # Livia has no row at rs5: said, not left blank
 
 
+def test_a_gene_pair_without_a_genotype_opens_on_its_result_not_on_an_empty_line() -> None:
+    line = {"kind": "pair", "module": "Longevity", "trait": "", "row": None, "shared": 0, "tier": "", "rsid": "", "site": None,
+            "cells": [{"genotype": "", "finding": "APOE e2/e4", "anchor": "phenotype-APOE-0"},
+                      {"genotype": "*1/*2", "finding": "Slower", "anchor": "phenotype-APOE-1"}]}
+    source = "{% from 'longevity_report.html.j2' import module_icon_svg, table_controls with context %}{% include 'by_gene_section.html.j2' %}"
+    gene = {"gene": "APOE", "modules": {"a": "A", "b": "B"}, "module_titles": ["A", "B"], "positions": 0, "lines": [line]}
+    html = report_logic.report_environment().from_string(source).render(
+        by_gene=[gene], comparison_labels=["Anton", "Livia"], preview_row_limit=10, section_icons={})
+    assert re.search(r'<td><a href="#phenotype-APOE-0">APOE e2/e4</a>', html)
+    assert re.search(r"<strong>\*1/\*2</strong><br><a", html)
+
+
 def test_a_comparison_of_one_module_has_no_by_gene_tab(monkeypatch, tmp_path) -> None:
     path = _two_person_page(monkeypatch, tmp_path)
     assert 'id="by-gene"' not in _page(path)
