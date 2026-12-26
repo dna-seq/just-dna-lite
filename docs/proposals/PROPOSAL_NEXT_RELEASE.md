@@ -43,6 +43,39 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
+## After 0.3.27: 0.3.28 must be ready when the stores move again (proposed 2026-12-26)
+
+A scope to push back on, for both leads. main read at eb081fc8.
+
+**The date is not ours.** Format 0.15 with registry 0.45 is expected around 5 January 2027 (their estimate). From that hour an app on 0.14
+is refused, so 0.3.27 loses the store as 0.3.26 did. 0.3.28 is therefore the release on 0.15, published the day the stores move, and
+its candidate is chosen and tried before that day.
+
+**In it:** what main holds since 11c15c1 (112 commits, 11,200 lines added in code):
+
+- new files are read by themselves; a run says what it is doing
+- a file that names no build is told from its rows ([#57](https://github.com/dna-seq/just-dna-lite/issues/57)); its one open case waits on desk [#710](https://github.com/fogbank-isles/desk/issues/710)
+- results to confirm with a doctor come first; a comparison has a *By gene* tab; gene activity
+- missing default modules are named and installed from the page ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)); the Catalog reads a module's species ([#65](https://github.com/dna-seq/just-dna-lite/issues/65))
+
+**Before the tag:**
+
+1. Rows needed on the day in the [format 0.15](../adoption/just-dna-format-0.15.md) (2 to 4) and [registry 0.45](../adoption/just-dna-registry-0.45.md) (1) ledgers, on a branch
+   beforehand, merged when both stores serve 0.15.
+2. A branch cut from a commit whose tests all pass, several days before, and only faults fixed on it. For 0.3.27 that ended the search for a green main.
+3. The installers tried on that branch, each first start installing 19 of 19 modules; the trial reports that number itself (the part of #66 left).
+4. The first start on that format against the moved stores, in an empty folder.
+5. just-prs 0.12.7 with prs-ui 0.5.6 only if their score review is done by the cut ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)); otherwise they wait.
+6. The release notes say that every sample is prepared again once (the way files are read changed twice since 0.3.27), and what an unlabelled file now gets.
+
+**If the stores slip past 15 January,** 0.3.28 goes out on 0.14 rather than wait: the work above is worth having without them.
+
+**The fault behind all three releases:** each format step cuts off every installed app until its owner updates. An app that installs the newest module version
+it can still read would end that. It needs the registry to serve old versions as they were published (asked 2026-12-25, no answer noted yet). Proposed as the
+first thing after 0.3.28.
+
+## The plan for 0.3.27 as it stood before
+
 Everything below is the plan as it stood before; "Release 2" is now part of this release, its other rows following in patches.
 
 ## Why now
