@@ -559,6 +559,7 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .tabulator-row.protective-row { box-shadow: inset 3px 0 0 #15803d; }
 .compare-grid.tabulator .tabulator-row.row-open { background: #f7fafc; }
 .compare-grid.tabulator .tabulator-cell { white-space: normal; vertical-align: top; padding: 0.4rem 0.5rem; border-right: 1px solid #edf1f5; line-height: 1.35; height: auto; }
+.grid-wide { margin: 0.2rem 0.6rem 0.5rem; font-size: 0.88rem; color: #475569; }
 .compare-grid.tabulator .tabulator-cell.tabulator-frozen { background: inherit; }
 .compare-grid.tabulator .tabulator-row .tabulator-cell.tabulator-frozen.tabulator-frozen-left { border-right: 2px solid #9fb3c8; }
 .compare-grid.tabulator .tabulator-cell.person-cell.rank-0 { background: #fdecec; }
@@ -1366,6 +1367,12 @@ function showCompareGrid(tbody, part) {
     shell.appendChild(bar);
     shell.appendChild(more);
     grid.count = tools.querySelector(".grid-count");
+    // Seven people do not fit side by side, and nothing said there was more to the right (statin 0.3.5, 2026-12-26).
+    grid.wide = document.createElement("p");
+    grid.wide.className = "grid-wide";
+    grid.wide.hidden = true;
+    grid.wide.textContent = "The table is wider than the page: scroll it sideways to see all " + people.length + " people.";
+    tools.insertAdjacentElement("afterend", grid.wide);
     grid.more = more;
     grid.table = new Tabulator(mount, {
         data: rows, columns: columns, index: "id", layout: "fitColumns", columnHeaderVertAlign: "top", renderHorizontal: "basic",
@@ -1417,6 +1424,7 @@ function showCompareGrid(tbody, part) {
         mount.style.setProperty("--grid-view", h.clientWidth + "px");
         bar.firstChild.style.width = h.scrollWidth + "px";
         bar.hidden = h.scrollWidth <= h.clientWidth + 1;
+        if (grid.wide) grid.wide.hidden = bar.hidden;
         const tabs = document.querySelector(".report-tabs");
         const stuck = tabs && getComputedStyle(tabs).position === "sticky";
         mount.style.setProperty("--grid-top", (stuck ? Math.round(tabs.getBoundingClientRect().height) : 0) + "px");

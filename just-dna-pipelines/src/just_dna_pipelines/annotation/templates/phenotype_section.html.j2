@@ -200,11 +200,9 @@
             module's build ... diplotype_phase_ambiguous" ended every result (the module seat, 2026-12-23). -#}
         <details class="trait-authors"><summary>Notes for the module's authors</summary>
         <p class="trait-meta">
+            {#- The compiler's codes are the whole module's, stay in its manifest and say nothing of this result:
+                statin 0.3.7 printed eleven of them fourteen times (the module seat, 2026-12-26). -#}
             Caller status <code>{{ gene.status }}</code>.
-            {% if gene.compiler_warnings %}
-            Notes from the module's build:
-            {% for w in gene.compiler_warnings %}<code>{{ w }}</code>{% if not loop.last %} {% endif %}{% endfor %}
-            {% endif %}
         </p>
         </details>
     </div>

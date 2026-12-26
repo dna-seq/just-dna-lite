@@ -1172,6 +1172,10 @@ def test_an_authored_lay_text_reaches_the_reader_on_a_drugless_indeterminate_pai
     assert text.index("LAY:") < text.index("The module's fuller text for this result")
     # the caller's codes sit behind their own fold, never as the result's last line (the module seat, 2026-12-23)
     assert "Notes for the module's authors Caller status called" in text
+    # the module's build codes are not this result's, and say nothing to a reader (the module seat, 2026-12-26)
+    call.compiler_warnings = ["star_allele_undefined", "vrs_id_unverifiable"]
+    coded = _render_calls(tmp_path, [call])
+    assert "star_allele_undefined" not in coded and "Notes from the module's build" not in coded
 
 
 def test_a_resolved_drug_table_prints_only_the_columns_some_row_fills(tmp_path) -> None:
