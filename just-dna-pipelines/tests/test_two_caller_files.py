@@ -102,6 +102,9 @@ def test_one_person_s_two_callers_are_one_genome_and_what_they_disagree_on_is_se
     assert overlap["one_person"]["shared_positions"] == shared + RESPELLED
     assert overlap["one_person"]["same_record_and_genotype"] == len(planted["agree"])
     assert normalization.ONE_PERSON_MIN_CONCORDANCE <= overlap["one_person"]["share"] < 1
+    # Nothing but the four files is left beside the parquet (the merged rows are spooled while it is written).
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == sorted(
+        p.name for p in (result.output_path, result.filtered_out_path, result.filtered_out_calls_path, result.facet_path))
 
 
 @pytest.mark.parametrize("differing_share", [0.29, 0.36])

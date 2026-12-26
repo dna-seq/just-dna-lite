@@ -1609,7 +1609,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `--shard K/N` in N jobs, then `--no-run --json --md`.
   **V8** (`validation/phenotype_concordance.py`, `pipelines validate-phenotypes --cohort --data-dir --work-dir`): a
   cohort with a survey. A cohort is an adapter in `validation/cohorts.py` (`COHORTS`: `pgp_hms`, the Harvard Personal
-  Genome Project, CC0; `giab`, HG002 to HG007 with their Harvard survey rows; `pgp_uk`, the UK project's listing;
+  Genome Project, CC0; `giab`, HG002 to HG007 with their Harvard survey rows (`GIAB_PARTICIPANTS`, each code read
+  from the sample's Coriell catalogue page); `pgp_uk`, the UK project's listing;
   `genom_austria`, the heading line of each person on the project's page and never the project's own reading of the
   genome under it): survey source in, one row of answers per participant in the source's words, and each person's one
   call set (never a g.VCF; two for one person are refused until `--samples` names one). **Cohorts are never pooled**:
@@ -1640,6 +1641,15 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   manifest, requested ones from `requested_prs.json`) and how far a percentile moves between two files
   (`percentile_shifts`). The chip's site list comes from a real export (openSNP's dump, CC0), never from a
   manufacturer manifest without an open licence. Tests: `tests/test_downsample.py`, `tests/test_file_types.py`.
+- **A lifted whole genome keeps its score percentiles, marked approximate** (`module_prs.lifted_from`,
+  `lifted_percentile`, beside `partial_file`, whose verdict is unchanged): just-prs reads a missing variant as the
+  reference in a whole genome, but a row the lift could not carry is absent without being reference, and
+  restoration itself refuses a lifted file. Marked, never withheld (the lead, 2026-12-26): without restoration a
+  variant-only genome matches only the variants it carries, so every GRCh37 file would lose every percentile.
+  Measured on HG002's GRCh37 file lifted against his GRCh38 file, 12 scores: median move 5.6 points, 3 over 10,
+  largest 15.7, part of it the two benchmark sets differing. The row gets `percentile_reliable` false and one
+  sentence, in `just_prs_scorer` and where saved rows are read (`chip_rows`). A g.VCF's scores were not measured
+  and are scored as a whole genome's. Tests: `test_a_lifted_whole_genome_keeps_its_percentile_and_says_it_is_approximate`.
 - **A file two callers wrote is one callset** (`normalization._facet`, `_per_facet`, `_fold_absence`, `_one_callset`): just-vcf reads
   PGP-HMS's merged freeBayes and VarScan2 genomes as one facet per caller (`caller_split`) and resolves and lifts
   one facet at a time. Normalization requires one assembly for the file, lifts each facet and puts the rows
@@ -1659,6 +1669,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   spelling. Both callers' records go to the dropped records with FILTER `CallerConflict` and the position to the
   filtered-out sites, as a DRAGEN `TargetedConflict` does, so it is neither read nor inferred as reference; where
   they agree the facet with the most calls keeps the record, and the rows are sorted back into position order.
+  The merged rows are written once to a spool folder beside the output and scanned from there (`_write` reads
+  them six times; joined and sorted each time, a file with both columns filled took 30 to 40 minutes, and takes 8
+  with the same output row for row).
   Counted in the facet record (`caller_overlap`: `positions_two_callers_wrote`, `of_them_set_aside_as_conflicts`,
   `kept_from`, `one_person`) and on the materialization (`caller_conflict_sites`). **A file none of whose records is
   read raises `EmptyCallsetError`**: no empty genome is written (a two-caller file without INFO/SF gave one, and a

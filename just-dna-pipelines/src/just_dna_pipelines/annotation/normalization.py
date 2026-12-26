@@ -62,6 +62,7 @@ only), `PS`, `AD`, and `genotype`, the called alleles sorted.
 """
 import gzip
 import json
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -673,6 +674,16 @@ def _write(
     lf = _frame(calls)
     conflicts_lf = (_frame(conflicts).with_columns(pl.lit(CALLER_CONFLICT_FILTER).alias("filter"))
                     if conflicts is not None else lf.head(0))
+    spool: tempfile.TemporaryDirectory | None = None
+    if conflicts is not None:
+        # The two callers' rows are joined and sorted to get here, and what follows reads the frame six times
+        # (the counts, the filter, the three files): written once and scanned, not joined and sorted each time.
+        # A five-million-record file with both columns filled took 30 to 40 minutes without this.
+        spool = tempfile.TemporaryDirectory(prefix=f".callers.{run_tag}.", dir=output_dir)
+        lf.sink_parquet(str(Path(spool.name) / "kept.parquet"))
+        conflicts_lf.sink_parquet(str(Path(spool.name) / "set_aside.parquet"))
+        lf = pl.scan_parquet(str(Path(spool.name) / "kept.parquet"))
+        conflicts_lf = pl.scan_parquet(str(Path(spool.name) / "set_aside.parquet"))
     if renames:
         # One batch at a time, as just-vcf maps its own names (`schema.canonical_chrom_expr`): a plain
         # `replace` with a mapping is one in-memory step of a streaming plan.
@@ -743,6 +754,8 @@ def _write(
     filtered_out_calls_temp.replace(filtered_out_calls_path)
     facet_temp.replace(facet_path)
     temp_output_path.replace(output_path)
+    if spool is not None:
+        spool.cleanup()
 
     return NormalizationResult(
         output_path=output_path,

@@ -97,6 +97,8 @@ def pgp_hms_people(source: CohortSource) -> list[Person]:
 
 #: The Genome in a Bottle people who are participants of the Harvard Personal Genome Project, by the project's own
 #: participant code (HG001 / NA12878 is not one). Their survey answers are rows of the Harvard trait table.
+#: Source: the Coriell catalogue page of each sample (NA24385, NA24149, NA24143, NA24631, NA24694, NA24695, read
+#: 2026-12-26) names the participant in its remarks, "Participant (huAA53E0) in the Personal Genome Project".
 GIAB_PARTICIPANTS = {
     "HG002": "huAA53E0", "HG003": "hu6E4515", "HG004": "hu8E87A9",
     "HG005": "hu91BD69", "HG006": "huCA017E", "HG007": "hu38168C",
