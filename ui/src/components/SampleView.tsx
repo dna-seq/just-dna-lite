@@ -218,7 +218,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
       title: "Normalize the file",
       description: normalizeWords(props.sample.normalized ? 0 : 1, 1),
       tab: "Files",
-      disabled: props.readOnly ? "Turned off on this public demo." : reading() !== null && reading()?.state !== "failed" ? "The file is being read already." : undefined,
+      disabled: props.readOnly ? "Turned off on this public demo." : reading() !== null && reading()?.state !== "failed" ? "The file is being normalized already." : undefined,
       run: () => void readFile(),
     },
     {

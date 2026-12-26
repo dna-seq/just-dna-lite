@@ -166,6 +166,9 @@ its status is `queued` and the job says where it stands:
 neither wait nor make another job wait. `uv run annotate` takes no turn: the command line runs at once, beside the
 queue.
 
+A heavy job runs at a lower priority than the page and your other programs (nice 10; "below normal" on Windows), so
+they stay responsive while it uses the cores nobody else wants.
+
 A waiting job is a small process (17 MiB and one thread, measured): it loads the pipeline libraries only when its turn
 comes, so a long queue costs little memory. A job whose worker process died is marked failed the next time the queue
 or a listing looks at it, so it does not hold the queue. A worker is recognised by its process id together with the
@@ -173,7 +176,8 @@ time that process started, so a stale record whose process id now belongs to ano
 cancelling a job never signals a process that is not that job's worker.
 
 Raise `JUST_DNA_MAX_HEAVY_JOBS` only on a machine with memory to spare: two scoring jobs side by side took 2.9 GB
-each and ran 2.2 times slower each than one alone (4 cores, a whole genome).
+each and ran 2.2 times slower each than one alone (4 cores, a whole genome), and three normalizations side by side took
+152 s where one took 63 s (12 cores, 4.3 GB together).
 
 ### Polygenic scores in bounded batches
 

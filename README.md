@@ -48,7 +48,7 @@ Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first
 
 ## What you see
 
-**A cohort is a named group of samples.** The left side lists your cohorts and an example one, Anton & Livia, made of the two public genomes above; if they are not on your machine yet, the card offers to download them. The first picture on this page is a cohort open on **About cohort**: who is in it, where each file is, which modules ran on everyone, and the sequencing quality of each file. **New analysis** has the steps, each started on its own: normalize the files, run modules on the people you tick, compute polygenic scores, and compare everyone when you want one report side by side.
+**A cohort is a named group of samples.** The left side lists your cohorts and an example one, Anton & Livia, made of the two public genomes above; if they are not on your machine yet, the card offers to download them. The first picture on this page is a cohort open on **About cohort**: who is in it, where each file is, which modules ran on everyone, and the sequencing quality of each file. **New analysis** has the steps, each started on its own: normalize the files, choose modules and run them on everyone, compute polygenic scores, and compare everyone when you want one report side by side.
 
 ![A cohort's Reports tab: the comparisons of everyone side by side first, then each person's own reports](images/cohort_reports.jpg)
 
@@ -68,7 +68,7 @@ Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first
 
 ![The Sample editor: Import from Zenodo, Upload a VCF, a search box, and the samples grouped by folder](images/sample_editor.jpg)
 
-**Sample editor**, at the foot of the left side, is where files come in: upload a VCF, or paste a Zenodo address, DOI or record number into **Import from Zenodo**. The app normalizes each new file by itself, and the button at the right end of the top bar shows what it is working on, on every page.
+**Sample editor**, at the foot of the left side, is where files come in: upload a VCF, or paste a Zenodo address, DOI or record number into **Import from Zenodo**. The app normalizes each new file by itself, fills in the species and the sex where the file shows them, and the button at the right end of the top bar shows what it is working on, on every page.
 
 <details>
 <summary><strong>First-time setup, and when a start command complains</strong></summary>

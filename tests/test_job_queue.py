@@ -467,6 +467,8 @@ def test_a_queued_job_s_process_is_small_until_its_turn_comes(home: Path) -> Non
               "the first scores and the second waits", [a, b])
         time.sleep(1.0)                                                  # whatever it would import, it has by now
         waiting = psutil.Process(jobs.worker_pid(jobs.read_job(b)))
+        if sys.platform != "win32":      # the job that runs lets the page and other programs go first
+            assert psutil.Process(jobs.worker_pid(jobs.read_job(a))).nice() == max(turn.HEAVY_NICENESS, os.nice(0))
         rss_mib, threads = waiting.memory_info().rss / 2**20, waiting.num_threads()
         print(f"a waiting job: {rss_mib:.0f} MiB, {threads} thread(s)")
         assert rss_mib < 64 and threads == 1

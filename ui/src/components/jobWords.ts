@@ -28,7 +28,7 @@ export const dagsterRuns = (job: JobView, label: (sampleId: string) => string): 
 
 /** The steps of an annotation run, by the Dagster asset that is going on. */
 const STEP: Record<string, string> = {
-  user_vcf_normalized: "reading the file",
+  user_vcf_normalized: "normalizing the file",
   user_hf_module_annotations: "matching the modules",
   user_longevity_report: "writing the report",
 };
@@ -47,7 +47,7 @@ export function doing(job: JobView, label: (sampleId: string) => string): string
   const going = samples.filter((s) => s.status === "running" || s.status === "preparing");
   if (going.length !== 1) return samples.length > 1 ? `Working on ${samples.length} samples together` : "Working";
   const [now] = going;
-  const step = (now.status === "preparing" ? "reading the file" : STEP[now.step_running ?? ""]) ?? null;
+  const step = (now.status === "preparing" ? "normalizing the file" : STEP[now.step_running ?? ""]) ?? null;
   if (now.progress?.doing) return `${label(now.sample_id ?? now.requested)}: ${now.progress.doing.toLowerCase()}`;
   const share = now.progress ? `${now.progress.done} of ${now.progress.total} ${now.progress.unit}` : null;
   const place = samples.length > 1 ? `${samples.indexOf(now) + 1} of ${samples.length}` : null;

@@ -1,8 +1,8 @@
 import { createRoot, createSignal, onCleanup, type Accessor } from "solid-js";
 import { finishedJob, listJobs, onJobStarted, type JobSample, type JobView } from "../api/client";
 
-/** The runs of this machine, read once for every part of the page that shows them (the runs tab, the notice over a
- * cohort, a sample's status label): every 3 s while one is active, every 15 s otherwise, so a run started elsewhere
+/** The runs of this machine, read once for every part of the page that shows them (the runs tab, the
+ * table of samples, a sample's status label): every 3 s while one is active, every 15 s otherwise, so a run started elsewhere
  * (the MCP, another window) still shows, and at once when this page starts one. Read only while something shows it. */
 export interface JobsFeed {
   /** Undefined until the first answer. */

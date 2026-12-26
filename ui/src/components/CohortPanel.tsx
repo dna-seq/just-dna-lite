@@ -299,7 +299,7 @@ export function CohortView(props: ViewProps) {
       disabled: props.readOnly ? "Turned off on this public demo."
         : props.cohort === null ? "Make this example your own cohort first (About cohort)."
         : members().length === 0 ? "Add samples first (About cohort, Add samples)."
-        : toRead().length === 0 ? "The files are being read already."
+        : toRead().length === 0 ? "The files are being normalized already."
         : undefined,
       run: () => { setTab("about"); const ids = toRead(); void readFiles(ids); requestAnimationFrame(() => showColumn(ids[0])); },
     },

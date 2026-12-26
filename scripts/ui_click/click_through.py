@@ -424,36 +424,56 @@ def step_upload(walk: Walk) -> str:
     said = activity.inner_text().strip()
     activity.click()
     panel = walk.see(page.locator(".activity-panel"), "the panel of what is going on")
-    walk.see(panel.get_by_text("Reading the file").first, "the panel to name the reading")
+    walk.see(panel.get_by_text("Normalization", exact=True).first, "the panel to name the normalization")
     page.screenshot(path=str(walk.settings.shots / "02a-activity.png"))
     page.keyboard.press("Escape")
     walk.gone(panel, "the panel after Escape")
     for sample in ("antku_small", "antku_twin"):
         row = page.locator("li.sample-card", has_text=sample)
-        walk.see(row.locator(".ui.blue.label", has_text="read"), f"{sample}'s status to become “read” without a reload", 180_000)
+        walk.see(row.locator(".ui.blue.label", has_text="normalized"), f"{sample}'s status to become “normalized” without a reload", 180_000)
     readings = [j for j in walk.get("/api/jobs") if j["kind"] == "normalize"]
     check([j["status"] for j in readings] == ["succeeded"] * 2 and all(s["run_id"] for j in readings for s in j["samples"]),
-          "a reading for each file, each a Dagster run", readings)
+          "a normalization for each file, each a Dagster run", readings)
     count = walk.see(page.locator("aside.sidebar .side-editor small"), "the sidebar's sample count").inner_text()
     total = len(walk.get("/api/samples")["samples"])
     check(count.strip().startswith(f"{total} sample"), f"the sidebar to count {total} samples on this machine", count)
-    return f"antku_small.vcf and antku_twin.vcf uploaded to {walk.settings.user}/, on disk byte for byte, and read by themselves; the top bar said “{said}”"
+    return f"antku_small.vcf and antku_twin.vcf uploaded to {walk.settings.user}/, on disk byte for byte, and normalized by themselves; the top bar said “{said}”"
+
+
+def quality_cell(walk: Walk, sample: str) -> Locator:
+    """The *Normalized* cell of *sample*'s column in the table of samples."""
+    heads = [str(h.get_attribute("data-sample")) for h in walk.page.locator(".sample-quality thead th[data-sample]").all()]
+    check(walk.sample_id(sample) in heads, f"a column for {sample} in the table of samples", heads)
+    return walk.page.locator(".sample-quality tbody tr").first.locator("td").nth(heads.index(walk.sample_id(sample)) + 1)
 
 
 def step_new_files(walk: Walk) -> str:
-    """A file that was here before any reading has a button; one that cannot be read says why, on every page."""
+    """A file that was here before has a button in its column; one that cannot be normalized says why there and in the
+    top bar's panel; what the file shows fills the fields nobody filled in, and an edit made in the table is kept."""
     page = walk.page
     before, broken = "antku_before", "antku_old"
     (walk.input_dir() / f"{before}.vcf").write_bytes(walk.settings.vcf.read_bytes())
     walk.open_app(f"sample={quote(walk.sample_id(before), safe='')}")
-    notice = walk.see(page.locator(".reading-notice"), "the notice over the sample")
-    walk.see(notice.get_by_text("1 file not read yet (normalization)"), "the notice that nothing has read the file")
-    walk.click_for_response(notice.get_by_role("button", name="Read 1 file now"), "POST", r"/readings$", 202, "reading the file")
-    walk.see(notice.get_by_text("Reading 1 file"), "the notice that the file is being read")
-    page.screenshot(path=str(walk.settings.shots / "02c-being-read.png"))
-    walk.see(notice.get_by_text("The file is read. No analysis has been run yet"), "the next step once it is read", 180_000)
-    notice.get_by_role("button", name="Choose annotation modules").click()
-    walk.see(page.get_by_role("group", name="Choose annotation modules"), "the module picker, from the notice")
+    walk.open_tab("Files")
+    walk.see(quality_cell(walk, before).get_by_text("Not yet"), "the column of a file nothing has normalized")
+    walk.click_for_response(page.get_by_role("button", name=f"Normalize {before}"), "POST", r"/readings$", 202, "normalizing the file")
+    walk.see(quality_cell(walk, before).locator(".normalizing"), "the progress of the normalization in its column")
+    page.screenshot(path=str(walk.settings.shots / "02c-normalizing.png"))
+    walk.see(quality_cell(walk, before).get_by_text("Yes", exact=True), "the column to say it is normalized, without a reload", 180_000)
+    species = walk.see(page.get_by_label(f"Species of {before}"), "the species field of the column")
+    walk.see(page.locator(".sample-quality .field-row small", has_text="from the file"), "the species read from the file, and said to be")
+    check(species.locator("option:checked").inner_text() == "Homo sapiens" and species.input_value() == "",
+          "the species filled in and not saved", (species.locator("option:checked").inner_text(), species.input_value()))
+    details = f"/api/samples/{quote(walk.settings.user)}/{before}/details"
+    check(walk.get(details)["species"] == "", "nothing saved in the details by it", walk.get(details)["species"])
+    page.get_by_label(f"Sex of {before}").select_option("Female")
+    notes = page.get_by_label(f"Notes of {before}")
+    notes.fill("Grüße")
+    notes.press("Tab")
+    page.wait_for_function("document.querySelectorAll('.field-saved').length === 2", timeout=SEE_TIMEOUT_MS)
+    saved = walk.get(details)
+    check((saved["sex"], saved["notes"]) == ("Female", "Grüße"), "both edits saved", {k: saved[k] for k in ("sex", "notes")})
+    page.screenshot(path=str(walk.settings.shots / "02d-edited.png"))
 
     walk.open_app("page=samples")
     old = b"\n".join([b"##fileformat=VCFv4.2", b"##contig=<ID=chr1,length=247249719>", b"##contig=<ID=chr2,length=242951149>",
@@ -461,27 +481,24 @@ def step_new_files(walk: Walk) -> str:
                       b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1", b"chr1\t100\trs1\tA\tG\t50\tPASS\t.\tGT\t0/1", b""])
     page.get_by_label("Upload files").set_input_files({"name": f"{broken}.vcf", "mimeType": "text/vcf", "buffer": old})
     row = page.locator("li.sample-card", has_text=broken)
-    walk.see(row.locator(".ui.red.label", has_text="could not be read"), "the status of a file that cannot be read", 180_000)
-    walk.see(page.locator("button.activity-button", has_text="1 with a problem"), "the top bar to say that a run had a problem")
+    walk.see(row.locator(".ui.red.label", has_text="could not be normalized"), "the status of a file that cannot be normalized", 180_000)
     page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
-    walk.see(page.locator("button.activity-button", has_text="1 with a problem"), "the top bar of another page to say it too").click()
-    reason = walk.see(page.locator(".activity-panel .activity-error"), "the reason in the panel").inner_text()
+    walk.see(page.locator("button.activity-button"), "the top bar's button on another page").click()
+    reason = walk.see(page.locator(".activity-panel .activity-error").first, "the reason in its panel").inner_text()
     check("GRCh36" in reason and "Error" not in reason, "the reason to name the build it cannot read, in a sentence", reason)
-    page.screenshot(path=str(walk.settings.shots / "02d-problem.png"))
+    page.screenshot(path=str(walk.settings.shots / "02e-could-not-be-normalized.png"))
     page.locator(".activity-panel").get_by_role("link", name=broken).first.click()
-    notice = walk.see(page.locator(".reading-notice"), "the sample's own page, from the panel")
-    walk.see(notice.get_by_text("1 file could not be read"), "the notice over the sample")
-    walk.gone(page.locator("button.activity-button", has_text="with a problem"), "the problem in the top bar, once the person has looked at it")
-    walk.see(notice.get_by_text(re.compile("36")), "the reason in the notice")
-    page.screenshot(path=str(walk.settings.shots / "02e-could-not-be-read.png"))
-    walk.click_for_response(notice.get_by_role("button", name="Try again"), "POST", r"/readings$", 202, "trying again")
-    walk.see(notice.get_by_text("Reading 1 file"), "the notice that it is tried again")
-    walk.see(notice.get_by_text("1 file could not be read"), "the same answer for the same file", 180_000)
-    walk.see(page.locator("button.activity-button", has_text="1 with a problem"), "one problem in the top bar for the one file")
+    walk.see(page.locator(".banner", has_text=broken), "the sample's own page, from the panel")
+    walk.open_tab("Files")
+    walk.see(quality_cell(walk, broken).get_by_text(re.compile("Could not be normalized: .*GRCh36")), "the reason in its column")
+    walk.click_for_response(page.get_by_role("button", name=f"Try again {broken}"), "POST", r"/readings$", 202, "trying again")
+    walk.see(quality_cell(walk, broken).locator(".normalizing"), "the progress of the second try")
+    walk.see(quality_cell(walk, broken).get_by_text(re.compile("Could not be normalized")), "the same answer for the same file", 180_000)
     for sample in (before, broken):
         gone = walk.api.delete(f"/api/samples/{quote(walk.settings.user)}/{sample}")
         check(gone.status_code == 204, f"{sample} removed", gone.status_code)
-    return f"{before} read on a click, then its next step offered; {broken} refused by name on its page, in the list and in the top bar of another page"
+    return (f"{before} normalized on a click in its column, its species read from the file, two fields edited there and kept; "
+            f"{broken} refused with the reason in the list, in its column and in the top bar's panel")
 
 
 def step_annotate_sample(walk: Walk) -> str:
@@ -622,6 +639,12 @@ def step_cohort(walk: Walk) -> str:
     held = walk.get(f"/api/users/{quote(settings.user)}/cohorts")["cohorts"]
     members = next(c["members"] for c in held if c["cohort_id"] == cohort_id)
     check(members == [walk.sample_id(twin)], "the cohort to hold the uploaded sample", members)
+    # Its column is there at once, with the progress in it, and fills by itself (Anton, 2026-12-26: "it should start
+    # normalizing to show what is there with some progress indication").
+    walk.see(quality_cell(walk, twin).get_by_text(re.compile("Waiting its turn|Step|Yes")), "its column in the table of samples at once")
+    page.screenshot(path=str(settings.shots / "04-new-column.png"))
+    walk.see(quality_cell(walk, twin).get_by_text("Yes", exact=True), "its column to say it is normalized, without a reload", 180_000)
+    walk.see(page.locator(".sample-quality tbody tr", has_text="Variants read").locator("td").nth(1).get_by_text(re.compile(r"^\d")), "its values in the column")
     walk.see(page.locator("table.members-table tr", has_text=twin).get_by_role("button", name=re.compile("Remove")), "its Remove button").click()
     walk.gone(page.locator("table.members-table tr", has_text=twin), "the uploaded sample in the members table after Remove")
     for sample in ("antku_small", "antku_twin"):
@@ -671,39 +694,27 @@ def step_compare(walk: Walk) -> str:
     walk.open_app(f"cohort={cohort_id}")
     walk.see(page.locator(".banner", has_text="Cohort"), "the cohort's view")
 
-    # Each step is the person's to start (Anton, 2026-12-26: "should I not be able to first get normalization myself",
-    # "add annotations before I decide on running the cohort"): one member normalized again and annotated from its row,
-    # with nobody compared.
-    row = walk.see(page.locator("table.members-table tr", has_text="antku_small"), "antku_small's row")
-    walk.see(row.locator("td[data-label='Normalized']", has_text="Yes"), "the row to say that the file is normalized")
+    # Each step is the person's to start (Anton, 2026-12-26: "should I not be able to first get normalization myself"),
+    # in the order they are worked in. With every file normalized, the first one does them all again.
     order = walk.new_analysis("Normalize the files").locator("xpath=..").locator("[role=menuitem] b").all_inner_texts()
     check(order == ["Normalize the files", "Choose annotation modules", "Polygenic scores for everyone", "Compare everyone"],
           "New analysis to list the steps in the order they are worked in", order)
     page.keyboard.press("Escape")
     walk.open_app(f"cohort={cohort_id}")
-    walk.see(page.get_by_role("button", name="Annotate antku_small"), "the row's Annotate button").click()
-    whom = walk.see(page.get_by_role("group", name="Whom to annotate"), "the picker to ask whom to annotate")
-    ticks = {box.locator("xpath=..").inner_text().strip(): box.is_checked() for box in whom.get_by_role("checkbox").all()}
-    check(ticks == {"antku_small": True, "antku_twin": False}, "only the row's person ticked", ticks)
-    page.screenshot(path=str(settings.shots / "05-annotate-one.png"))
-    alone = walk.pick_and_run("antku_small")
-    check([s["sample_id"] or s["requested"] for s in alone["samples"]] == members[:1], "the run to take that person alone", alone["samples"])
-    walk.follow_job(alone["job_id"], "Annotation")
-    check(not list((walk.output_dir() / "comparisons").glob("*.html")), "nobody compared by an annotation", "a comparison was written")
     again = walk.click_for_response(walk.new_analysis("Normalize the files"), "POST", r"/readings$", 202, "Normalize the files")
-    check([s["sample_id"] or s["requested"] for s in again["samples"]] == members, "everyone's file to be read again when all are read", again["samples"])
-    walk.follow_job(again["job_id"], "Reading the file (normalization)")
-    walk.open_app(f"cohort={cohort_id}")
+    check([s["sample_id"] or s["requested"] for s in again["samples"]] == members, "everyone's file when all are normalized", again["samples"])
+    check(walk.tab("About cohort").get_attribute("aria-selected") == "true", "the tab with the table of samples to stay open", "another tab")
+    walk.see(quality_cell(walk, "antku_small").locator(".normalizing"), "the progress in the table")
+    walk.see(quality_cell(walk, "antku_twin").get_by_text(re.compile("Waiting its turn|Step")), "the second person waiting in the same table")
+    page.screenshot(path=str(settings.shots / "05-normalizing.png"))
+    for sample in ("antku_small", "antku_twin"):
+        walk.see(quality_cell(walk, sample).get_by_text("Yes", exact=True), f"{sample}'s column to say it is normalized", 180_000)
+    check(not list((walk.output_dir() / "comparisons").glob("*.html")), "nobody compared by a normalization", "a comparison was written")
 
     # antku_twin has no results yet: the comparison runs what is missing itself (Anton, 2026-12-26).
-    item = walk.new_analysis("Compare everyone")
-    check(item.is_enabled(), "“Compare everyone” on although one member has no results", "disabled")
-    walk.see(item.get_by_text("antku_twin: no results yet"), "the menu item to say who is annotated first")
-    page.keyboard.press("Escape")
-    walk.open_app(f"cohort={cohort_id}")
-    notice = walk.see(page.locator(".reading-notice", has_text="Next: annotation"), "the next step over the cohort")
-    page.screenshot(path=str(settings.shots / "05-next-step.png"))
-    compare = walk.see(notice.get_by_role("button", name="Compare everyone"), "its button to compare everyone")
+    compare = walk.new_analysis("Compare everyone")
+    check(compare.is_enabled(), "“Compare everyone” on although one member has no results", "disabled")
+    walk.see(compare.get_by_text("antku_twin: no results yet"), "the menu item to say who is annotated first")
     started = time.monotonic()
     comparison = walk.click_for_response(compare, "POST", rf"^/api/users/{re.escape(quote(settings.user))}/comparisons$", 202, "Compare everyone")
     check(comparison["kind"] == "comparison", "a job of kind comparison", comparison["kind"])

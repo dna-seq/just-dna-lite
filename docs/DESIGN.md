@@ -21,12 +21,11 @@ corners a little rounder (about 10px):
   outline and no line under it, running into a content box with the same outline; closed tabs are grey and flat.
   Each badge counts what its own tab lists.
 - **Work going on is always in sight** (Anton, 2026-12-26: "if any work is happening as a user I should be informed about
-  it in ui"): the top bar's right end says on every page how many runs go and wait, blue while something goes and red
-  when something ended with a problem since the person last looked; a click lists them with what each is doing. What a
-  sample or a cohort needs next stands over its tabs, with the button that does it.
+  it in ui"): the top bar's right end says on every page how many runs go and wait, blue while something goes; a click lists
+  them with what each is doing and what failed. A new sample has its column in the table of samples at once, with a
+  progress bar, then its values; its fields are edited in the same table. No notices are laid over the page for it.
 - **The steps are a person's to take one by one** (Anton, 2026-12-26): normalize, annotate, compare, in that order in the
-  menu and in the notice; each can be run for one person from their row in the cohort's table. Comparing is never the
-  way to get an annotation, only able to do what is missing.
+  menu. Comparing is never the way to get an annotation, only able to do what is missing.
 - **Running something is one menu, not a tab**: *New analysis* in the banner, holding *Choose annotation modules*
   and *Run a prediction*, each with one line saying what it gives, or why it is off (a prediction on the public demo).
 
