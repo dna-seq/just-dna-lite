@@ -312,7 +312,7 @@ def test_a_sample_of_another_species_answers_200_with_the_refusal_and_runs_nothi
     assert "dog (Canis lupus familiaris)" in why
     shown = client.get(url)
     assert shown.status_code == 200, shown.text
-    assert shown.json() == {"species_refusal": why, "default_population_model": "", "models": [
+    assert shown.json() == {"species_refusal": why, "default_population_model": "", "default_population_reason": "", "models": [
         {"id": model_id, "status": "not_assessed", "reason": why, "computed_at": None, "stale": False,
          "default_for_sample": False,
          "stale_reason": "", "downloadable": False, "result": None}

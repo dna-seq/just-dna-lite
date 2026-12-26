@@ -2345,21 +2345,35 @@ likelihood over 185,292 pruned sites, 11 European classes from 752 genomes, coun
 with a prior worth 60 alleles, one temperature (158.5) fitted on scores that leave each person out of their class
 **and of the prior mean** (leaving them in the mean leaked: 0.979 where the exact figure is 0.920). The class
 learned from 96 public Ukrainian genomes is served as `eastern_european`, "Eastern European (Ukrainian reference)",
-never "Ukrainian": Belarusians, Lithuanians, Czechs, Croatians and most Russians tested were all placed in it. A
-result that leads with it carries `reading` (`models.EASTERN_EUROPEAN_READING`), shown beside it and never folded.
-**Three gates, each a `not_assessed` with its reason** (`compute.run_european_population`): the stored continental
-call is EUR at 0.8 or more (`continental_gate`; the registry's `requires` runs `superpopulation` first); restoration
-is on for the file (`european.read_sample` asks `mixture.read_sample` and `likelihood_inputs("restore")`, never a
-second copy of the rules: a chip, an exome, a lifted file, a gVCF and an unknown build are refused there); and 75 %
-of the sites are read (`european.MIN_SITE_SHARE`, measured by removing sites). **Never read the listed sites only**
-for this model: they are the non-reference ones, and the answer changes (`listed_only_copies` exists for the test
-that shows it). `fine_population` stays as it is. **Every model carries `details`** (`ModelDetails`: `method`,
+never "Ukrainian": Belarusians, Lithuanians, Czechs, Croatians and most Russians tested were all placed in it.
+**Every result carries a `reading`, shown beside it and never folded** (`models.european_reading`): the leading
+group's own sentence saying who else is placed there (`EUROPEAN_GROUP_READINGS`: a Tuscan lead is where Greeks,
+Moldavians and the Gagauz land), that a lead under 0.7 is weak, and that one group is named, never a mixture;
+`confidence_words` is weak / fair / strong by `EUROPEAN_CONFIDENCE` (21 of 51, 134 of 151, 535 of 550 leads right
+when held out). A page draws no map dot for this model's groups.
+**Five gates, each a `not_assessed` with its reason** (`compute.run_european_population`): the stored continental
+call is EUR at 0.8 or more (`continental_gate`); **the gnomAD mixture reads the genome as European**
+(`compute.european_gate`, the ancient mixture's gate, one function with each model's `why`: the continental call
+has no Middle Eastern group, and 119 of 120 Druze, Palestinian and Bedouin panel people led "Tuscan" at 0.96 to
+1.00 without it; `requires` runs both first); restoration is on for the file (`european.read_sample` asks
+`mixture.read_sample` and `likelihood_inputs("restore")`, never a second copy of the rules: a chip, an exome, a
+lifted file, a gVCF and an unknown build are refused there); the hard-region map was applied (without it, no
+answer: that reading was not measured); and 75 % of the sites are read (`european.MIN_SITE_SHARE`, measured by
+removing sites). **Never read the listed sites only** for this model: they are the non-reference ones, and the
+answer changes (`listed_only_copies` exists for the test that shows it). **A record that read other models'
+answers keeps their digests** (`ModelRecord.read_from`, `results.inputs_current`): when the continental call or
+the mixture is stored anew with another answer, it is stale (`stale_reason: "inputs"`) and the next run computes it
+again. `fine_population` stays as it is. **Every model carries `details`** (`ModelDetails`: `method`,
 `training`, `validation`, `accuracy`, `fails_on`, one or two plain sentences each with the measured numbers or "not
 measured", no internal codes: `test_every_model_has_details_in_plain_sentences_free_of_internal_codes` holds a new
-model to it), served on the listing with `show_populations` (the leading group may head a page) and `default_for`.
+model to it, and every figure the European model shows a reader must stand in docs/ANCESTRY.md), served on the
+listing with `show_populations` (the leading group may head a page) and `default_for`.
 A sample's state names its default population model (`SampleAncestry.default_population_model`,
-`ModelState.default_for_sample`; `results.default_population_model` reads the stored continental call), and the
-report puts that model's block first where it has an answer. Tests: `just-dna-pipelines/tests/test_ancestry_european.py`.
+`ModelState.default_for_sample`; `results.default_population_model` reads the stored continental call) **only where
+this machine can run it** (`artefacts.can_run`; else `fine_population` with `default_population_reason`: the file
+is `published=None` until the maintainer publishes it), and the report puts that model's block first where it has
+an answer. Measurements on reference people are scripts, not app code: `scripts/ancestry/european_array_people.py`,
+`european_gates_measure.py` (with `ancestry/plink_files.py`). Tests: `just-dna-pipelines/tests/test_ancestry_european.py`.
 
 - **A published file is downloaded on a model's first run, never by the API's process.** `Artefact.published`
   (`repo_id`, `revision`, `path`; `models.published_as`) says where a file lies in the public dataset

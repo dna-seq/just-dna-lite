@@ -79,22 +79,52 @@ European ancestry), Finnish (98), Spanish (107), Tuscan (111), French (27), Russ
 Basque (22), Sardinian (26), Orcadian (15), Adygei (15) and **Eastern European (Ukrainian reference)**, learned
 from 96 unrelated people of the public Ukrainian genomes (GigaDB dataset 100835).
 
-**The eastern group is not called "Ukrainian", because the model cannot tell Ukrainians from their neighbours.**
-A result that leads with it carries this `reading` (`models.EASTERN_EUROPEAN_READING`), which a page shows beside
-the result and never folds: "Closest to our Eastern European reference, 96 people from Ukraine. People with roots
-in Belarus, Russia, Lithuania, Poland, Czechia or Croatia get the same answer; this reading cannot tell them
-apart." The group's id is `eastern_european`, its name "Eastern European (Ukrainian reference)", its short name
-"Eastern European". It has no place on a map: a point in Ukraine would read as an origin for people of seven
-countries who get the same answer.
+**Every result says, in sight, who else gets that answer** (`reading`, never folded; the independent review of
+2026-12-26: a Tuscan lead with no sentence read as "Italian" for a Greek or a Moldavian). The reading is up to
+three sentences (`models.european_reading`):
 
-**It answers only behind three gates**, each a `not_assessed` with its reason (`compute.run_european_population`):
+1. the leading group's own (`models.EUROPEAN_GROUP_READINGS`, one per group, from the table "Who else is placed
+   where" below). The Eastern European one: "Closest to our Eastern European reference, 96 people from Ukraine.
+   People with roots in neighbouring countries get the same answer (every Belarusian, Lithuanian, Latvian, Czech
+   and Croatian tested, and nearly every Russian and Slovak), and so did 7 of 13 Germans read from few positions;
+   this reading cannot tell them apart." It no longer names Poland: that rested on one genome. The Tuscan one says
+   that northern Italians, Greeks, Albanians, Moldavians and the Gagauz are placed there too and that
+   south-eastern Europe has no reference group of its own;
+2. for a lead under 0.7, that the placement is weak, with the measured figure;
+3. always: "The model names the single nearest reference group and does not report a mixture: a person with
+   parents from two groups gets one of them, or a group between the two." (`models.SINGLE_GROUP_READING`).
+
+**`confidence_words`** is `weak`, `fair` or `strong` by the leading probability, and `confidence_reading` the
+sentence behind it. Measured on the 752 reference people held out in five folds (`models.EUROPEAN_CONFIDENCE`):
+
+| Leading probability | Words | Leads | Placed in their own group |
+|---|---|---|---|
+| under 0.7 | weak | 51 | 21 (41 %); under 0.5: 5 of 14, from 0.5 to 0.7: 16 of 37 |
+| 0.7 to 0.9 | fair | 151 | 134 (89 %) |
+| 0.9 and over | strong | 550 | 535 (97 %) |
+
+The eastern group's id is `eastern_european`, its name "Eastern European (Ukrainian reference)", its short name
+"Eastern European". It has no place on a map, and **a page draws no dot for any group of this model**: a dot in
+Tuscany for a Greek, or in Ukraine for a Belarusian, reads as an origin.
+
+**It answers only behind five gates**, each a `not_assessed` with its reason (`compute.run_european_population`):
 
 1. **The continental call is European, with the confidence the app requires** (`compute.continental_gate`): the
    sample's current `superpopulation` answer names EUR at 0.8 or more. All 11 classes are European, so without
    the gate a person from anywhere would be told one of them with a probability. A run computes the continental
    call first (the registry's `requires`); another group, a call under 0.8 and no call each say so. A refused
-   record's `result` is `{gate}` only (nothing where no call is stored), as it is for the two gates below.
-2. **The file is a whole genome on GRCh38 whose absent positions can be read as reference**: restoration's own
+   record's `result` is `{gate}` only (nothing where no call is stored), as it is for the gates below.
+2. **The gnomAD mixture reads the genome as European** (`compute.european_gate`, the ancient mixture's own gate:
+   one function for both models, each giving its own reason): the sample's current `gnomad_mixture` answer, read
+   with absent positions restored, gives gnomAD's African, Admixed American, East Asian and South Asian groups at
+   most 13 % together and its Middle Eastern group at most 30 %. The continental call has five groups and no
+   Middle Eastern one (just-prs leaves the Middle Eastern reference people out), so a Levantine person's nearest
+   neighbours there are Europeans: the independent review scored the panel's 120 Druze, Palestinian and Bedouin
+   people with the first gate alone and 119 led "Tuscan" at 0.96 to 1.00. A child of a European and a
+   non-European parent can pass the continental call too. A run computes the mixture first (`requires`); without
+   a current mixture answer the reason names the model to run. What the gate refuses and what it costs is in
+   "The gate by the gnomAD mixture, measured" below.
+3. **The file is a whole genome on GRCh38 whose absent positions can be read as reference**: restoration's own
    verdict, the one the two mixtures ask (`european.read_sample` calls `mixture.read_sample`; there is no second
    copy of the rules). A genotyping-chip file, an exome, a file lifted from GRCh37, a gVCF, a file whose build
    nothing names and one normalized before the facet record existed are refused with restoration's reason quoted.
@@ -102,7 +132,10 @@ countries who get the same answer.
    the genome differs from the reference, so a score from those alone favours whichever group carries the
    alternate allele more often. Read that way, the two public genomes' leading probabilities fall from 0.98 to
    0.79 and from 0.69 to 0.47, and the second one's runner-up changes from Eastern European to Adygei.
-3. **At least 75 % of the model's positions are read** (`european.MIN_SITE_SHARE`; 138,969 of 185,292). A whole
+4. **The map of hard-to-read regions was applied.** The model leaves the positions inside such regions out (as
+   the mixtures do); when the map cannot be loaded, what the model answers with them left in was not measured, so
+   it gives no answer and says to run again online. (The mixtures answer without the map and say so in `note`.)
+5. **At least 75 % of the model's positions are read** (`european.MIN_SITE_SHARE`; 138,969 of 185,292). A whole
    genome reads 95 to 96 %. The floor is measured, on the two public genomes, by taking positions away at random
    (ten draws each; the probability of the group that leads the full reading):
 
@@ -134,8 +167,20 @@ What it does not mean:
 - **French and Orcadian people are mostly placed in the north-western European group** (0 of 27 and 4 of 15 named
   correctly when held out), and the Russian reference people, a northern sample, mostly in the Eastern European
   one (22 of 25).
-- People with parents from two groups, and people from European populations far from every reference group, were
-  not measured; the model has no "not close to any group" mark.
+- **It names one group, never a mixture.** A child of two European groups gets one of them or a group between
+  (the gate table below has what simulated children got); every reading says so.
+- People from European populations far from every reference group get the nearest one; the model has no "not
+  close to any group" mark. The readings say which peoples are known to land in each group.
+
+**A stored answer does not outlive what it read.** A record keeps `read_from`: the continental call's and the
+mixture's records as digests (`results.record_digest`). When either is stored anew with another answer, the
+European record is `stale` with `stale_reason: "inputs"`, and the next run computes it again (`inputs_current`;
+before, a European answer stayed "computed" after the continental call had changed to another group).
+
+**It is the default only where this machine can run it.** `default_population_model` is `european_population`
+for a confidently European genome when the model's file is installed, or published so that a run downloads it;
+otherwise `fine_population`, and `default_population_reason` says what is missing. The file is not published yet
+(`published=None`), so on a machine without it the default stays the nearest reference populations.
 
 ### `gnomad_mixture`: a mixture over gnomAD's groups
 
@@ -152,7 +197,7 @@ same in fewer words and does not replace it.
 
 **The continental view, `coarse_shares`.** gnomAD's only European groups are non-Finnish European, Finnish and
 Ashkenazi Jewish, so a European from a population it lacks is spread over the three, and the split reads as
-nonsense (24 % Ashkenazi for one public genome, 17 % Finnish for the other). Beside `shares`, a result gives the
+nonsense (24 % Ashkenazi for one public genome, 16 % Finnish for the other). Beside `shares`, a result gives the
 same fit with those three added into one European entry and every other group as its own:
 `coarse_shares: [{id, name, short_name, share, low, high, members}]`, largest first. Which groups are added is
 read from the registry (`Group.region`: `EUR` for the three, none for the others), not from a second list. An
@@ -173,9 +218,10 @@ The reasons a share is no more than "like the group":
 - gnomAD has eight coarse groups and no finer ones. Ukrainians and Romanians are both inside its non-Finnish
   European group.
 - A person from a population gnomAD lacks is fitted as a mixture of the nearest groups. gnomAD has no eastern or
-  south-eastern European group: the Romanian public genome is fitted as 62 % non-Finnish European, 24 % Ashkenazi
-  Jewish, 9 % Middle Eastern and 5 % Finnish, and the Ukrainian one as 78 % non-Finnish European and 17 %
-  Finnish. Neither is evidence of Ashkenazi, Middle Eastern or Finnish ancestry. Whether such shares are the
+  south-eastern European group: the Romanian public genome is fitted as 63 % non-Finnish European, 24 % Ashkenazi
+  Jewish, 9 % Middle Eastern and 5 % Finnish, and the Ukrainian one as 79 % non-Finnish European and 16 %
+  Finnish (the model's version 3; before it left out the markers in hard-to-read regions the two read 62 and
+  78 %, and the Finnish share of the second 17 %). Neither is evidence of Ashkenazi, Middle Eastern or Finnish ancestry. Whether such shares are the
   rule for those regions has not been tested.
 - gnomAD's Admixed American group is itself a mixture; a share of it is not an Indigenous American share.
 
@@ -344,6 +390,29 @@ processing (96 of 97 held out, but the same person called alone was called CEU).
 | One Ukrainian genome processed alone, as a user's file is, and left out of the reference | Eastern European 0.93 on each of two sequencing platforms (the coordinate models that were tried before gave 0.24 and 0.18) |
 | Calibration of the leading probability, held-out folds | error 0.017 to 0.025, by how the bins are cut |
 | Positions removed at random from held-out people: 20, 40, 60 % | accuracy 0.919, 0.923, 0.923; mean change of the Eastern European probability 0.012, 0.036, 0.081, largest 0.19, 0.27, 0.53 |
+
+@@GATES@@
+
+**Who else is placed where** (people in no reference group; the two tables below give the Eastern European group
+in detail). This is what each group's sentence says:
+
+| People tested | Placed in |
+|---|---|
+| Spanish (119) | Spanish 117, Tuscan 2 |
+| French (38) | north-western European 29, Spanish 5, French 2, Basque 2 |
+| Northern Italian (25) | Tuscan 25 |
+| Greek (20 and 16) | Tuscan 36 of 36 |
+| Albanian (6) | Tuscan 6 |
+| Moldavian (10) | Tuscan 10 |
+| Gagauz (9 and 12) | Tuscan 21 of 21 |
+| Romanian (10), Bulgarian (10) | Tuscan 7 and 7, Eastern European 3 and 3 |
+| Norwegian (11) | north-western European 11 |
+| Hungarian (20) | Eastern European 11, north-western European 9 |
+| German (13) | Eastern European 7, north-western European 6 |
+| Russian, not the reference's (51) | Eastern European 49, Russian 2 |
+| Karelian (15), Veps (11) | Finnish 26 of 26 |
+| Russian, Pinega (4) | Finnish 4 of 4 |
+| Komi (16) | Russian 13, Finnish 2, Eastern European 1 |
 
 **Who else is placed in the Eastern European group** (people in no reference group; array-genotyped people read
 at the 75,898 positions their arrays share with the model):
@@ -640,12 +709,14 @@ Beside the sample, one record per model:
 - `note` (the "not close" sentence when it applies), `sites` (panel, used, observed, absent read as reference,
   unusable).
 
-The European model's `result` has the same `ranked` (labels are the registry's group ids, the Ukrainian-trained
+The European model's `result` (and its record's `read_from`, see above) has the same `ranked` (labels are the registry's group ids, the Ukrainian-trained
 class as `eastern_european`), `broad_group` (`EUR`) and `broad_group_name`, `distance` and `close_to_panel` both
-`null` (it measures none), and adds `reading` (the Eastern European sentence when that group leads, else empty),
-`note` (set only when the map of hard-to-read regions could not be loaded), `absent_read_as` (always `restore`),
-`gate` (`{model, model_version, broad_group, confidence, confidence_required}`: what the continental call it read
-said) and, in `sites`, `hard_region_mask`, `left_out_in_hard_regions` and `required` (the floor) beside the fine
+`null` (it measures none), and adds `reading` (never empty: who else is placed in the leading group, that a lead
+under 0.7 is weak, and that one group is named), `confidence_words` (`weak`, `fair`, `strong`) and
+`confidence_reading`, `note` (set when under 90 % of the positions were read: the probabilities are then flatter
+than a full reading gives), `absent_read_as` (always `restore`), `gate` (`{model, model_version, broad_group,
+confidence, confidence_required, mixture}`: what the continental call it read said, and under `mixture` the
+European gate's own record as the ancient mixture stores it, `null` where no mixture answer was read) and, in `sites`, `hard_region_mask`, `left_out_in_hard_regions` and `required` (the floor) beside the fine
 model's five counts (`observed` the positions the file lists, `absent_read_as_reference` the restored ones). A
 `not_assessed` record of it carries `{gate}` and never a `ranked` key.
 
@@ -673,7 +744,7 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 | Route | Answer |
 |---|---|
 | `GET /api/ancestry/models` | `[{id, title, description, kind, version, groups: [{id, name, short_name, region, lat, lon}], caveats, headline, requires, installed, downloadable, reference: {name, licence, source}, artefacts: [{filename, size_bytes, sha256, description, published}], details: {method, training, validation, accuracy, fails_on}, show_populations, default_for}]` |
-| `GET /api/samples/{user}/{sample}/ancestry` | `{species_refusal, default_population_model, models: [{id, status, reason, computed_at, stale, stale_reason, downloadable, default_for_sample, result}]}` |
+| `GET /api/samples/{user}/{sample}/ancestry` | `{species_refusal, default_population_model, default_population_reason, models: [{id, status, reason, computed_at, stale, stale_reason, downloadable, default_for_sample, result}]}` |
 | `POST /api/samples/{user}/{sample}/ancestry` | body `{models: [id], intervals}`; 202 with a job of kind `ancestry` |
 | `GET /api/users/{user}/cohorts/{cohort_id}/ancestry` | `{cohort_id, members: [{sample_id, species_refusal, models}]}`, in member order |
 | `POST /api/users/{user}/cohorts/{cohort_id}/ancestry` | the same body; one job over all members |
@@ -701,17 +772,19 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
   to that (`tests/test_ancestry_european.py`). The HTML report shows them inside each model's fold.
 - **Which population model is the default for a sample**: the sample's `default_population_model` (a model id) and
   `default_for_sample: true` on that one model's state. It is `european_population` when the stored continental
-  call is European with a confidence of 0.8 or more, else `fine_population` (another group, a call under 0.8, or
-  no call stored yet); empty for a species without ancestry. It is read from what is stored and computes nothing.
+  call is European with a confidence of 0.8 or more and this machine can run the model, else `fine_population`
+  (another group, a call under 0.8, no call stored yet, or the model's file neither here nor published, which
+  `default_population_reason` then says); empty for a species without ancestry. It is read from what is stored and computes nothing.
   In the listing, `default_for` says in a reader's words which genomes a population model is the default for
   (empty for the other models), and `show_populations` whether its leading group may head a page (true for the
   European model; false for `fine_population`, whose list stays under a fold).
 - **What a page must read for the European model**: the model's `title`, `headline`, `caveats` and `details` from
   the listing; from the sample's state `default_population_model`, and for `european_population` its `status`
   and `reason` (the three gates' refusals are sentences for a reader), `stale` and `stale_reason`, and in
-  `result`: `ranked[]` (`label`, `name`, `short_name`, `probability`), `reading` (shown beside the result whenever
-  it is not empty, never folded), `note`, `sites` (`used` of `panel`, `required`) and `gate`. The model's groups
-  carry `lat` and `lon` except `eastern_european`, which is to be named under a map and not drawn on it. The HTML
+  `result`: `ranked[]` (`label`, `name`, `short_name`, `probability`), `reading` (always shown beside the result,
+  never folded), `confidence_words`, `note`, `sites` (`used` of `panel`, `required`) and `gate`. **No group of
+  this model is drawn as a dot on a map** (the groups still carry the reference people's sampling places, for a
+  list). `stale_reason` may now be `inputs`. The exact list for the tab is in "What the new UI's tab must change". The HTML
   report already does this: a person's default model's block comes first where it has an answer for them ("Shown
   first: the default reading of populations for this genome"; `fine_population`'s block for a genome that is not
   European or has no continental call stored), and the European model's leads with "Closest reference group: …"
@@ -729,6 +802,36 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
   `compute_ancestry_job` once per sample (asset `user_ancestry`; the run's id is on the sample's entry); nothing is computed in the API's process,
   and nothing is downloaded there: the worker fetches a missing published file before it runs the model. A
   download that fails leaves that model unanswered for the member (`not assessed: model (reason)`, job `partial`).
+
+## What the new UI's tab must change
+
+For the UI seat (the independent review read `ui/src/components/AncestryTab.tsx:119` and `:483`, and
+`AncestryMap.tsx:85` and `:148`; nothing under `ui/` was edited for the European model):
+
+1. **Do not treat `european_population` as the fine model.** The tab decides "finer than continents" from the
+   groups' `region` and folds such a model's populations under *Technical details*. Read the listing's
+   `show_populations`: where true, lead with the first of `ranked` ("Closest reference group: Eastern European
+   (Ukrainian reference), 98 %") and keep the list open; `fine_population` stays folded.
+2. **Show `result.reading` beside the lead, always, never in a fold and never shortened.** It is not empty for any
+   computed result of this model. Do not hide it when it equals something else on the page.
+3. **Show `result.confidence_words`** beside the probability ("a strong placement"), and `confidence_reading` on
+   hover or under it. A `weak` lead should look weak (muted), not like an answer.
+4. **Draw no map dot for this model's groups**, neither for the lead nor for the others, and no map for it at
+   all: a Tuscan lead is where Greeks and Moldavians land, an Eastern European lead where Belarusians do. The
+   groups' `lat`/`lon` (ten of eleven have them) are not to be drawn; `eastern_european` has none.
+5. **Order by `default_population_model`** (the sample's state): that model's block first, the other population
+   model second. Show `default_population_reason` where it is not empty (the European model would lead and
+   cannot be run here).
+6. **Fold each model's `details`** (listing: `method`, `training`, `validation`, `accuracy`, `fails_on`) under
+   "How this model works and its limits", for all five models.
+7. **Word `stale_reason: "inputs"`**: "Computed from another model's answer that has changed since: run it
+   again." (`file` and `model` as before.)
+8. **A `not_assessed` European record is a sentence for the reader** (`reason`), shown as it is: the continental
+   group is not European, the mixture reads part of the genome as from outside Europe, the file is not a whole
+   genome, the map of hard regions was missing, too few positions.
+9. **`result.note`**, when not empty (under 90 % of the positions read), beside the result.
+10. A run of `european_population` also runs `superpopulation` and `gnomad_mixture` first (`requires` in the
+    listing); the job lists all three.
 
 ## Not done
 
