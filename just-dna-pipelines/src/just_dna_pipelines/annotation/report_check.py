@@ -558,11 +558,11 @@ def _check_confirm_first(root: Node, manifest: Optional[dict]) -> list[Finding]:
     bad = []
     warnings = section.find_all("div", "confirm-warning")
     text = _squash(section.text())
-    if len(warnings) != 1 or "before a medical laboratory has confirmed" not in _squash(warnings[0].text()):
+    if len(warnings) != 1 or "without confirmation by a medical lab or a doctor" not in _squash(warnings[0].text()):
         bad.append("the warning to confirm the result first is missing")
     elif section.find_all("details"):
         bad.append("part of the section is folded away")
-    elif "Then:" in text and text.index("Do not act on this list") > text.index("Then:"):
+    elif "Then:" in text and text.index("Do not act on these results") > text.index("Then:"):
         bad.append("a step stands above the warning")
     shown = [sum(len(row.find_all("li")) for row in section.find_all("tr") if key in row.attrs)
              for key in ("data-step", "data-open-step")]

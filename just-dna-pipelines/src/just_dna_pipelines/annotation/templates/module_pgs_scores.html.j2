@@ -33,7 +33,7 @@
 <p class="section-intro">
     {% if asked %}These are published polygenic scores for traits this module covers, some or all of them added when this report was made.{% else %}The module's authors chose these published polygenic scores for its traits.{% endif %} Each adds up many small effects
     across the genome and places a person's total among people in a reference group: a percentile of 80 means a
-    higher score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart
+    higher score than 80 in 100 people there. A percentile only compares people, and it is kept apart
     from the variant results above. Each person is placed among the reference group named under their percentile.
 </p>
 <p class="section-intro">One score per block. In a chart the curve is the reference group and the dashed lines its percentiles; each person's line stands where their score falls. Under the chart are each person's numbers.{% if pgs_mod.pgs_compare | selectattr("chart") | list %} On a wide screen, when the page can load its chart library, a chart answers to the pointer: hover a line for its numbers, click a group in the legend to show or hide its curve. Without a connection the same chart stays as a picture.{% endif %}</p>
@@ -72,7 +72,7 @@
 <p class="section-intro">
     {% if asked %}These are published polygenic scores for traits this module covers, some or all of them added when this report was made.{% else %}The module's authors chose these published polygenic scores for its traits.{% endif %} Each adds up many small effects
     across the genome and places your total among people in a reference group: a percentile of 80 means a higher
-    score than 80 in 100 people there. A percentile is a comparison, not a diagnosis, and it is kept apart from the
+    score than 80 in 100 people there. A percentile only compares people, and it is kept apart from the
     variant results above.
 </p>
 {{ score_summary_views(pgs_mod.score_summaries) }}

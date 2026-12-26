@@ -54,7 +54,7 @@
             {{ m.best.text }}.{% if m.outcomes | length > 1 %} The other outcome{% if m.outcomes | length > 2 %}s{% endif %}:
             {% for o in m.outcomes if o.label != m.best.label %}{{ o.label }} {{ o.text }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
             {% if m.threshold_text %}This reaches the {{ m.threshold_text }} the model's authors ask for before an outcome is named.{% endif %}
-            {% if m.leaning_only %}No outcome is more likely than not, so read this as a leaning, not an answer.{% endif %}
+            {% if m.leaning_only %}No outcome is more likely than not, so read this as a leaning only.{% endif %}
         </p>
         {% endif %}
         {% if m.status != "not_assessed" and m.link == "multinomial_logit" %}
@@ -129,10 +129,10 @@
         {% if m.status != "not_assessed" %}
         <p class="trait-text">
             {% if m.ancestry_note %}{{ m.ancestry_note }} {% endif %}
-            {% if m.link == "multinomial_logit" %}A probability is not a certainty: it describes how often each outcome was
+            {% if m.link == "multinomial_logit" %}A probability describes how often each outcome was
             seen among the people the model was built from who share your letters at these positions.{% endif %}
             The model does not see the rest of your DNA, your age or anything else that shapes the trait, so people
-            with the same result can differ. It is a research result, not a medical one.
+            with the same result can differ. It is a research result.
             {% if m.pmid %}The model is cited to <a href="https://pubmed.ncbi.nlm.nih.gov/{{ m.pmid }}/" target="_blank" rel="noopener">PubMed {{ m.pmid }}</a>.{% endif %}
         </p>
         {% endif %}

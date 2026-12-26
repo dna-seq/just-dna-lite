@@ -34,7 +34,7 @@
                     {% if a.kind == "population" %}
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
                         {% if a.fine %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>.{% if a.lead == "not_close" %} This model cannot say more about this genome.{% endif %}</p>
-                        {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
+                        {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are only the most likely ones.</p>
                         {% else %}<p class="anc-lead">Closest in the panel: <strong title="{{ a.closest_full }}">{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
                         {% if a.note %}{% if a.lead == "not_close" %}<details class="anc-fold"><summary>What this means</summary><p class="anc-note">{{ a.note }}</p></details>{% else %}<p class="anc-note">{{ a.note }}</p>{% endif %}{% endif %}
                         {% if a.fine %}<details class="anc-fold"><summary>Technical details</summary>{% endif %}

@@ -22,7 +22,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant
 from just_dna_pipelines.annotation.run_manifest import run_manifest_path
 
 COMMON, SLOW, FAST = "10:1", "10:2", "10:3"
-WARNING = "Do not act on this list before a medical laboratory has confirmed the result"
+WARNING = "Do not act on these results without confirmation by a medical lab or a doctor. And we are serious about this!"
 
 
 def _panel() -> GeneDefinition:

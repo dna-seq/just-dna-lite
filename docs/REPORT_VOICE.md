@@ -164,6 +164,9 @@ Before and after, from a real row:
 
 ### Rules
 
+- **Say what it is.** No "this is X, not Y" and no "this is not a formality": Anton called that phrasing AI slop
+  (2026-12-26: "we should write like normal humans"). Write the fact alone, as you would say it to a friend. A "not"
+  stays only where it is the fact itself ("the file does not list this place").
 - **Full sentences.** No telegraphic fragments, no noun stacks, no arrows or slashes standing in for
   words. If it would sound odd read aloud to a friend, rewrite it. Simple does not mean short: *"Two ε3
   alleles: the reference genotype most risk estimates are expressed relative to."* is short and

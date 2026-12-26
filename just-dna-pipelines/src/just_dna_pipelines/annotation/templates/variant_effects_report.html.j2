@@ -162,7 +162,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 12px 24px 40px; color: var(
         joined (splicing){% if show_tracks %}, how open and accessible the DNA is, and other measured signals{% else %} and how open and accessible the DNA is{% endif %}. To score a variant, the
         model reads {{ "{:,}".format(model.window) }} bases around it twice, once as in the reference genome and once
         with your variant, and the report shows how much the two predictions differ near the variant.</p>
-    <p>These are predictions, not measurements. Nothing here was measured in your cells. A large predicted change
+    <p>These are predictions. Nothing here was measured in your cells. A large predicted change
         is a reason for a researcher to look more closely; it does not mean the variant causes a disease or any
         noticeable effect, and a small change does not mean the variant is harmless. The scores of one variant are
         not comparable with another module's weights or with a clinical classification.</p>

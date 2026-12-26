@@ -275,7 +275,7 @@
         {% endfor %}
     {% elif gene.status == "ambiguous" %}
         <p class="trait-text">
-            {{ who.DNA }} fits more than one result here, so we list each of them instead of picking one.
+            {{ who.DNA }} fits more than one result here, so we list them all.
             {% if gene.phase_would_decide %}
             {{ who.File }} does not record which of these DNA letters {{ who.you }} inherited together from the same
             parent, and that is exactly what would decide it.
@@ -302,7 +302,7 @@
             The module says a version of this gene may carry more than one letter at a position, and that line could not
             be matched to the positions the result reads: {{ gene.definition_unread|join("; ") }}. Read without it, a
             person who carries that version could be told they do not, so no result, gene-version pair or drug advice is
-            given. This is about the module, not about {{ who.file }}.
+            given. The fault is in the module.
             {% elif gene.undecided_sites %}
             {{ who.File }} has no clear reading at {{ gene.undecided_sites|unique|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.

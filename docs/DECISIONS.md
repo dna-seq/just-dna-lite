@@ -252,6 +252,10 @@ result, and the advice itself can change.
 huge warnings that they have to first revalidate the results and that we say it not to be safe but we actually mean it,
 as we are research grade and it can fully happen that with additional data the conclusions of recommendations can change".
 
+**Amended the same evening** (Anton, of the landed picture): "deslop the red warning. something not something is an AI
+slop. I think we should write like normal humans", with the text to use. The warning is now their own words, typos
+corrected, plus one sentence kept from the first version ("Never start, stop or change a medicine because of this page").
+
 **Why:** they had asked for recommendations beyond "leave healthy, exercise, eat healthy", and nearly all advice in the
 modules was of that kind; the few specific steps were lost among hundreds of small effects.
 

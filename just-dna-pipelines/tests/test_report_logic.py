@@ -3597,7 +3597,7 @@ def test_a_gene_whose_definition_could_not_be_applied_is_said_apart_from_what_th
     html = " ".join(_render(opening_summary=summary, other_modules=two).split())
     assert '<h3 class="summary-heading">Not decided: the module\'s own definition could not be applied</h3>' in html
     assert "the module's own definition of SLCO1B1 could not be applied" in html
-    assert "This is about the module, not about the file." in html
+    assert "The fault is in the module." in html
     assert '<h3 class="summary-heading">Not decided from your file</h3>' not in html
     assert "cannot be said from it" not in html
     assert "and no drug with a prescribing guideline" not in html
@@ -4467,7 +4467,7 @@ def test_the_section_shows_one_line_before_its_table_and_folds_the_rest() -> Non
     section = html[html.index('id="module-synthetic"'):]
     before_table = section[:section.index("<table")]
     visible = re.sub(r"<details.*?</details>", "", before_table, flags=re.S)
-    assert "not a score" in visible and "Inferred means" not in visible and "How to read this section" in before_table
+    assert "not added up into a score" in visible and "Inferred means" not in visible and "How to read this section" in before_table
     assert "<th title=\"The trait this result is about.\">Phenotype</th>" not in html
     assert re.search(r"1\.\d+× the odds, 1 copy<", html) and "per copy)" not in html
 
