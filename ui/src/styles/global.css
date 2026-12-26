@@ -548,6 +548,7 @@ body { background: var(--tint); }
 .run-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
 .run-row > b { flex: 0 0 5.5rem; color: #555; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
 .run-row .ui.label, .run-row .ui.button { margin: 0; }
+.run-row > .muted { flex: 1 1 16rem; min-width: 0; }
 .run-now { flex: 1 1 16rem; min-width: 0; }
 .run-now .ui.progress { margin: 4px 0 0; max-width: 34rem; }
 .run-done { flex: 1 1 16rem; min-width: 0; list-style: none; margin: 0; padding: 0; }
