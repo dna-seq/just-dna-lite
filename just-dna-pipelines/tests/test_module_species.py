@@ -226,3 +226,17 @@ def test_every_build_the_format_knows_is_one_of_ours_under_one_spelling() -> Non
     assert {"T2T-CHM13", "T2T-CHM13v2.0"} <= set(ASSEMBLIES)           # the release knows both spellings (RM679)
     # What we list and the format does not (the preview's item 5): a module there can state its species, never a build.
     assert {by_taxon[t].common_name for t in set(by_taxon) - set(theirs)} == {"rat", "zebrafish"}
+
+
+def test_the_spellings_of_one_build_come_from_the_format_s_same_as() -> None:
+    """Format 0.14 row 14 (RM679): the pairs `our_assembly` folds are the format's `same_as` pairs, none written here
+    by hand; each folds to the spelling this vocabulary lists."""
+    ours = {name for s in species_vocab.SPECIES for name in s.assemblies}
+    pairs = [{name, a.same_as} for name, a in ASSEMBLIES.items() if a.same_as is not None]
+    assert pairs, "the format names no assembly as the same as another"
+    folded = {name for pair in pairs for name in pair}
+    assert set(species_vocab._ASSEMBLY_SPELLINGS) <= folded
+    for pair in pairs:
+        listed = pair & ours
+        assert len(listed) == 1
+        assert {species_vocab.our_assembly(name) for name in pair} == listed

@@ -17,7 +17,7 @@ A module states the species and assembly it is for (`ModuleInfo.species`, `Modul
 which every module compiled before 0.14 is. `annotation_refusal` is the one verdict on whether a set of modules may
 run on a sample of a species (a module on another assembly is `annotation.builds.module_assembly_refusal`'s); `capability_refusal` the one on a single capability.
 
-Besides pydantic this module imports only the format's manifest models, so the web UI, the API and the workers all
+Besides pydantic this module imports only the format's manifest models and its assembly table, so the web UI, the API and the workers all
 load it cheaply.
 """
 
@@ -27,6 +27,7 @@ import re
 from typing import Any, Literal, Mapping, Optional
 
 from just_dna_format.manifest import ModuleManifest, module_species
+from just_dna_format.spelling import ASSEMBLIES
 from pydantic import BaseModel, Field
 
 HUMAN_ID = "homo_sapiens"
@@ -239,14 +240,31 @@ def _stated(holder: Any, name: str) -> Optional[str]:
 
 # The names a manifest may give its assembly under: ours, and the format's own (`genome_build`, format 0.14).
 _ASSEMBLY_KEYS: tuple[str, ...] = ("assembly", "genome_build")
-# Spellings of one assembly that differ between the format (`just_dna_format.spelling.ASSEMBLIES`) and this
-# vocabulary: the one mapping, read through `our_assembly` only.
-_ASSEMBLY_SPELLINGS: dict[str, str] = {"T2T-CHM13": "T2T-CHM13v2.0"}
+
+
+def _assembly_spellings() -> dict[str, str]:
+    """Each spelling the format gives one assembly (`just_dna_format.spelling.ASSEMBLIES`, its `same_as`, RM679),
+    mapped to the one this vocabulary lists: the format's `T2T-CHM13` and `T2T-CHM13v2.0` are one build, ours is
+    `T2T-CHM13v2.0`. A pair this vocabulary lists neither or both of is left as written."""
+    ours = {name for species in SPECIES for name in species.assemblies}
+    spellings: dict[str, str] = {}
+    for name, assembly in ASSEMBLIES.items():
+        if assembly.same_as is None:
+            continue
+        pair = {name, assembly.same_as}
+        listed = pair & ours
+        if len(listed) == 1:
+            spellings.update(dict.fromkeys(pair, next(iter(listed))))
+    return spellings
+
+
+# The one mapping of spellings, read through `our_assembly` only.
+_ASSEMBLY_SPELLINGS: dict[str, str] = _assembly_spellings()
 
 
 def our_assembly(text: Optional[str]) -> str:
-    """An assembly label in this vocabulary's spelling (the format's `T2T-CHM13` is `T2T-CHM13v2.0` here);
-    `""` for none. Every comparison of two assemblies goes through it."""
+    """An assembly label in this vocabulary's spelling (the format's `T2T-CHM13` is `T2T-CHM13v2.0` here, by the
+    format's own `same_as`); `""` for none. Every comparison of two assemblies goes through it."""
     given = (text or "").strip()
     return _ASSEMBLY_SPELLINGS.get(given, given)
 
