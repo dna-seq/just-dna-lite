@@ -156,6 +156,8 @@ only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION
 
 **Registry 0.45 preview** (2026-12-26 ~03:05 CET): note https://github.com/dna-seq/just-dna-registry/blob/55783fd/docs/INTEGRATION_0_45.md (first a95cf2f, corrected at 55783fd: a commercial `/check?pgx=true` still refused whole; if compiler 0.15 is not out by 2027-01-03, only their own items ship as 0.45, so pin a preview to the commit), branch `format-0.15-adoption` on compiler af3efd31; ETA 2027-01-05. 0.44.1 (no client change) is on both servers. Read against our code and posted for pm (655165446): `422 species_unstated` reaches a person as a generic error from `api/registry.py` (a lead item if wanted); `sv_extents.csv` is kept (the folder goes whole to `client.publish`); `publish_notes` is never written to a manifest here; neither CPIC route is called. **Probe** started detached in `.worktrees/preview-015` (repointed to main 3c5073d4; format/compiler/enricher git sources at af3efd31, registry at 55783fd, format override; installs as format 0.15.0, compiler/enricher 0.14.2, registry 0.44.1); `probe045.sh`, logs `probe045-*.log`; `PRS_CACHE_DIR=/just-dna-cache/just-prs` (fresh, off `/data`). Result goes to pm and to just-dna-registry/correspondence.
 
+just-prs 0.12.7 / prs-ui 0.5.6 (PyPI 02:03 UTC 2026-12-26, cdfcd08) carry #20 (6bd8f25) and #19's wording (6a1da9b); relayed to pm. That owed item is closed.
+
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
 reciprocal overlap at least 0.7 matches, 0.5 to 0.7 unknown; INS within 500 bases and size similarity 0.7; a call with
