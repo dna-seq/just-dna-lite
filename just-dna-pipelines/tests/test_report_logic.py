@@ -5028,11 +5028,12 @@ def test_two_equal_letters_on_x_are_not_called_two_copies_for_everyone(chrom, st
     assert ("1 of 1 for a person with a single X chromosome" in html) is one_possible
 
 
-def test_no_copy_on_x_is_no_copy_of_one() -> None:
+def test_no_copy_on_x_needs_no_note() -> None:
+    """None of two is none of one, so the note only lengthened the line (a real clots page, 2026-12-26)."""
     variant = _build_variant({"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["A", "A"],
                               "module": "m", "weight": 0.1, "state": "risk", "effect_allele": "G"}, {})
     html = " ".join(_render(other_modules=[_module_data([variant])]).split())
-    assert "0 of 2 (G); 0 of 1 for a person with a single X chromosome" in html
+    assert "0 of 2 (G)" in html and "single X" not in html
 
 
 @pytest.mark.parametrize(("kind", "label"), [
