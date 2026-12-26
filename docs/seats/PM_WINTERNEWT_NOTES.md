@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 05:25
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 20:10
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -14,7 +14,8 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 - **Waiting on the person: desk [#1344](https://github.com/fogbank-isles/desk/issues/1344)**, publish now, after one person's Windows try, or not. On silence
   nothing is published. On a yes lead-winternewt tags e140aec3; then check the release page and its three files, and take up #1321 (old issues).
 - **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
-- For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (branch `fix/66`), #65, the night's interface work.
+- For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
+  report work since (By gene tab, results to confirm with a doctor first).
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
@@ -32,8 +33,7 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 ## The 0.14 ledgers
 
 `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`: the rows needed on the day are closed with commits and tests.
-Left: format 5 to 7, 10, 12, 13, 15, 16 and 23 (0.14.2, only for a rebuild); registry 2 ([#65](https://github.com/dna-seq/just-dna-lite/issues/65), the store's
-species card, unclaimed), 3, 7, 8, and of 6 only that old reports still open. Largest: format 6 (`meta_rules.parquet`). Row 10 is the leads' to decide. The merge had kept this
+Left: format 5 to 7, 10, 12, 13, 15, 16 and 23 (0.14.2, only for a rebuild); registry 7, 8, and of 6 only that old reports still open. Largest: format 6 (`meta_rules.parquet`). Row 10 is the leads' to decide. The merge had kept this
 seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; they were written again from the commits.
 
 ## Open
@@ -56,7 +56,8 @@ First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all 
 day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. RM6 waits on the 0.14
 move, then the next upstream pin (a4af36d), checked by the other side's correspondence. The sorting is done by
 correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on desk #1321, #42 is lead-winternewt's. So every item has a date or a chain.
- Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Next: RM17 and RM20 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
+ Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Third look, 2026-12-26 evening: RM17's checks V5 to V9 are on main (00cb8084); RM20's Family tab is in the cohort view, its landing line to be
+ updated by report-ui-builder; RM19 left the plan, done. Next: RM17's eye-colour check on the 28th, RM29 on the 29th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
@@ -83,13 +84,13 @@ just-prs 0.12.7 (2026-12-26) withholds absolute risk where it came from case sha
 ## A question as the way in (R6): tried 2026-12-26
 
 `docs/probes/QUESTIONS_TO_MODULES.md`: 16 questions; a lookup by gene or rsID proposed, filed as an issue for after 0.3.27. Longevity
-Map has rows with an empty gene cell (MUC5B's rs35705950), so a gene search misses them: named in the issue, not yet told to
-just-dna-curation.
+Map 3.0.4 has no gene for 119 of its 171 variants (MUC5B's rs35705950 among them), so a gene search and the comparison's By gene tab miss
+them: told to just-dna-curation through correspondence-winternewt, 2026-12-26.
 
-## Registry 0.45: a draft note
+## Registry 0.45: ledger started from the draft
 
-`docs/INTEGRATION_0_45.md` in just-dna-registry at 55783fd, ETA 2027-01-05. correspondence-winternewt read it against our code (655165446): one
-small item, a worded message for the new refusal `422 species_unstated` when a module is published. Start the ledger from it when idle.
+`docs/adoption/just-dna-registry-0.45.md`, 2026-12-26, against a412900d; expected 2027-01-05. Read the note again at the release. Its move cuts
+off 0.3.27 as 0.44 cut off 0.3.26: a release on 0.15 must be ready with it.
 
 ## Rival watch (duty rival-watch)
 
@@ -110,8 +111,3 @@ This seat's key is not among their contacts.
 ## Dream
 
 The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9; R10 to R12 are from the surveys).
-
-## To file with the kit (unattended)
-
-- A release's `announcements` line tells this seat "you move this clone's pin", but the clone pins nothing: `move-to-tag.py --take v0.8.8`
-  exits 1, "this clone has no pin to move" (2026-12-26, on 0.8.7). The seats here follow the machine's release: only react to such a post.
