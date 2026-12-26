@@ -4666,6 +4666,15 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
     assert "1 other had nothing to check" in cells[2] and "None recorded" not in cells[2] and "<strong>" not in cells[2]
 
 
+@pytest.mark.parametrize("reason", ["no_credential", "no_client"])
+def test_a_check_the_author_s_computer_could_not_run_says_so_and_never_blames_the_module(tmp_path, reason: str) -> None:
+    """Format 0.15's two new reasons (upstream RM689, RM711) printed as their bare names before."""
+    manifest = {"verification": {"checks": [{"check": "variant_impact_agreement", "skipped": reason}]}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    words = report_logic.skipped_checks(tmp_path)[0]["words"]
+    assert words.startswith("not run: the author's computer") and reason.replace("_", " ") not in words
+
+
 def test_a_row_the_study_cannot_be_matched_to_is_neither_marked_nor_counted_higher_risk() -> None:
     """The module seat's review of Bones, joints and pain, 2026-12-23: a red Higher risk badge over "The study's
     version cannot be matched to yours ... No effect is shown for you", and the row counted and listed."""

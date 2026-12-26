@@ -294,13 +294,9 @@ def _format_requirement(manifest: ModuleManifest, config: Any) -> Optional[Modul
     format does not know) is no species at all: `modules.yaml` cannot make it one, and it fits no sample.
     """
     assembly = our_assembly(manifest.genome_build)
-    try:
-        read = module_species(manifest)
-    except ValueError:
-        # No species stated, and a compiler stamp the format cannot parse (`0.14.0+local`, someone's own build;
-        # a stated species never reaches the stamp). Whether the module is from before 0.14 cannot be told, so
-        # its species is unknown, never a default, and the discovery probe goes on instead of stopping here.
-        return ModuleRequirement(species=UNKNOWN_SPECIES, assembly=assembly, source="unknown")
+    # A compiler stamp the format cannot read (`0.14.0+local`, someone's own build) reads by the assembly since
+    # format 0.15 (0.14 raised here): the species of a build it knows, `unknown` for any other.
+    read = module_species(manifest)
     if read.source == "pre_0_14_default":
         if config is not None and _stated(config, "species") is not None:
             return None

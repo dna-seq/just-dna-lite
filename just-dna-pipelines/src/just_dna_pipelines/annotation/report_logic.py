@@ -620,11 +620,14 @@ def category_words(category: str) -> str:
     return words[:1].upper() + words[1:]
 
 
-#: Why a check of a module did not run, in a reader's words (just-dna-curation's module seat, 2026-12-23): the two
-#: reasons are not the same absence. Nothing to compare against is the module's gap; nothing to check does not apply.
+#: Why a check of a module did not run, in a reader's words (just-dna-curation's module seat, 2026-12-23): the
+#: reasons are not the same absence. Nothing to compare against is the module's gap; nothing to check does not apply;
+#: no key and no program (format 0.15) are about the author's computer, never a fault of the module.
 SKIPPED_CHECK_WORDS: dict[str, str] = {
     "no_reference": "not run: there was no reference to compare against",
     "nothing_to_check": "does not apply: the module has nothing of this kind to check",
+    "no_credential": "not run: the author's computer had no access key for the service this check asks",
+    "no_client": "not run: the author's computer did not have the program this check needs",
 }
 
 
