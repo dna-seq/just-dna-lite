@@ -15,7 +15,7 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
   nothing is published. On a yes lead-winternewt tags e140aec3; then check the release page and its three files, and take up #1321 (old issues).
 - **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
-  2026-12-26. Desk #1344 carries the update that 0.3.27 then loses the store. Until 00:30 CET on the 27th no heavy run on october (film).
+  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Desk #1344 carries the update that 0.3.27 then loses the store. Until 00:30 CET on the 27th no heavy run on october (film).
 - For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
   report work since (By gene tab, results to confirm with a doctor first).
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
@@ -68,8 +68,7 @@ october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan th
 Trial done and run again 2026-12-25: `docs/probes/BUILD_FROM_DATA.md`. lead-winternewt landed the harder
 known-limit sentence and a red warning that opens the report (dd99945, cd76456). The other side's paper cites the probe rightly (5.4). The
 real fix (a shipped table of common variants) is taken by the other side's lead (#57, 2026-12-25), after the 0.14 move:
-the table, and a file it cannot decide refused. That last part is the open owner question desk #710 (its default is to read such a
-file as GRCh38); said on #57 and to lead-winternewt, who asked it. Before its limits are set it needs real public genomes, which
+the table, and a file it cannot decide refused. That last part is the open owner question desk #710 (its default since 2026-12-26: refuse it); said on #57 and to lead-winternewt, who asked it. Before its limits are set it needs real public genomes, which
 this seat's rule keeps it from reading: the builder's to run. Files: `/data/just-dna-cache/pm-trials/build-from-data` (4.4 GB, this
 seat's); its scripts and results are also on the private surveys branch.
 
