@@ -1877,6 +1877,9 @@ _PER_COPY_UNIT = re.compile(
 _DOSAGE_DOUBT = re.compile(
     r"\b(?:not\s+(?:stated|given|reported|confirmed|clear|known|specified)|unknown|unclear|uncertain|unconfirmed|"
     r"unspecified|assumed|presumed|presumably|probably|possibly)\b|\?|"
+    # The same denial with a verb: "the study does not say whether this is per copy" doubled the figure of 196 results
+    # for two copies (gut 0.3.10; the module seat, 2026-12-26).
+    r"\b(?:does|do|did)(?:\s+not|n['\u2019]t)\s+(?:say|state|give|report|specify|tell|show|print|explain|make)\b|"
     # A unit saying no rule is stated ("with no stated rule for what two copies do": Skin's 105 Hair colour rows read
     # as an estimate for two copies; the lead, 2026-12-24) names copies only to deny a model. "no copy" stays out.
     r"\bno\s+(?:stated|given|reported|known|clear|specified|rule|model)\b|"

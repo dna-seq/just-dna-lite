@@ -3025,8 +3025,12 @@ def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
     ("odds ratio per T allele", True),
     ("per Gene", False),
     ("Martingale residual of a Cox model of own survival per C (13-T) allele", True),
+    ("odds ratio of inguinal hernia for the effect allele; the study does not say whether this is per copy", False),
+    ("odds ratio for the risk allele; the paper doesn't state per copy or per carrier", False),
+    ("change in the score per copy of T; the study does not say the unit", True),
 ], ids=["or-per-copy", "eye-per-copy", "not-stated", "assumed", "unclear", "carrier", "scale-doubt-only", "blank",
-        "per-named-allele", "per-named-allele-or", "not-a-letter", "named-allele-with-a-note"])
+        "per-named-allele", "per-named-allele-or", "not-a-letter", "named-allele-with-a-note",
+        "does-not-say", "does-not-state", "unit-doubt-only"])
 def test_only_an_unqualified_per_copy_unit_counts_as_additive(unit, states) -> None:
     """The model reviewer, 2026-12-14: "per copy not stated" passed as per copy on 107 draft Skin rows."""
     assert report_logic._states_per_copy({"effect_unit": unit}) is states
