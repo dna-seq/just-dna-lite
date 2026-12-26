@@ -4,19 +4,17 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 05:55 CET)
+## Now (2026-12-26, 12:15 CET)
 
-- **Landing at 12:00 CET, branch `species-filter`** (pushed): species and assembly filter and icons (fixes #65), the
-  missing-default-modules notice (#66 part 2), the scroll hint on wide comparisons, build codes out of the results, the
-  rounded inverse in `_is_inverse`. Anton was told in general chat (655153493, 655164586, 655190215). At noon: read the
-  replies and reactions there, fetch, merge main, rerun what main changed, push `HEAD:main` as a fast-forward, tell
-  Anton and correspondence (it deletes `fix/65`), confirm #65 closed.
+- **Landed at 12:10 CET** (a338271c): species and reference genome filters and icons (#65, closed), the notice for missing
+  default modules (#66 part 2; part 3, the installer trial's count, is open), the scroll hint, build codes out of the
+  results, the rounded inverse, and a unit that says the study "does not say" whether it is per copy (gut 0.3.10).
 - **Waits for Anton's word, never lands without it:** branch `key-finding` (worktree `missing-defaults`), a violet edge
   and "Key finding" label for rows a module flags `key_finding` (picture 655192239). It still needs a test. No module
   carries the flag until the look is settled.
 - **Module pages:** `runs/title-pages/`: rows in `batch2.tsv`, `render3.sbatch`, then `handover.sh` copies a page to the
   curation hand-over folder only if the digest is the asked one and check-report has no failure. All eleven of the night
-  are delivered; cognition 3.0.5 comes next. Each delivery mentions the module seat and the model reviewer.
+  are delivered; a new gut build and cognition 3.0.5 come next. Each delivery mentions the module seat and the model reviewer.
 - A comparison packs its detail rows until opened: read a page in a browser, never by searching its HTML.
 - The kit pin (v0.8.9) was not moved: `move-to-tag.py --take` rewrites the clone's settings, which needs Anton's word.
 
