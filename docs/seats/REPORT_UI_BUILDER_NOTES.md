@@ -4,7 +4,7 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 13:00 CET)
+## Now (2026-12-26, 13:35 CET)
 
 - **Landed at 12:10 CET** (a338271c): species and reference genome filters and icons (#65, closed), the notice for missing
   default modules (#66 part 2; part 3, the installer trial's count, is open), the scroll hint, build codes out of the
@@ -12,6 +12,13 @@ beside this file. Everything before 26 December, with each day's landings: this 
 - **Landed at 13:00 CET** (52c12515): a gene pair's section is introduced above its gene (`gene_pair_sections`, from the
   pair table's `category`), heritability that does not apply is said in words, and *How it was measured* compares two
   versions, never carriers with non-carriers, where the study is silent on the dose. Statin's F3 and F7 are done.
+- **Landed at 13:30 CET** (a7e92942): a bar is scaled to its own table (`_effect_scale_key` holds the category); in a
+  comparison a gene pair's section stands above everyone's results and each "result in full" link reaches its own gene
+  (`_pair_anchor`); a study silent on the dose names no comparison group (the model reviewer's sentence).
+- **Checks to reuse:** `runs/mainclick/look.py statin|gut|thr` clicks those pages in a browser; `runs/title-pages/
+  intro.sbatch` redraws a comparison from annotations already made, with another worktree's code.
+- **Next, small:** "What stands out" in gut gives 2.07 times the odds of alcohol-related cirrhosis without saying it is
+  about heavy drinkers (VERDICT_gut_liver_teeth_0.3.10.md, no. 11).
 - **Waits for Anton's word, never lands without it:** branch `key-finding` (worktree `missing-defaults`), a violet edge
   and "Key finding" label for rows a module flags `key_finding` (picture 655192239). Tested and rebased on main locally;
   origin's copy is the older base, since a force push is not in the grant. No module carries the flag until then.
