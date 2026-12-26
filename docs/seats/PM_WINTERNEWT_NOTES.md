@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 02:25
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 02:36
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -11,8 +11,9 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
 - **Left: 10, its last part.** The fresh first start passed (19 of 19). The installer trial on f71d24f passed on Windows and both Macs
   ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)); its start logs show 19, 19 and, on Intel, 12 modules (HTTP 502 from the store, the other 7 at the
   second start: [#66](https://github.com/dna-seq/just-dna-lite/issues/66), for after the release).
-- **Asked of lead-winternewt (655158213):** cut from d860d4d if its tests are green (f71d24f's had one stale test), run `release.yml` once
-  more on it, and correct INSTALL.md's "1-3 minutes" (measured: 3.5 to 9, up to 17). This session watches d860d4d's tests.
+- **The candidate is 11c15c1 on a branch `release/0.3.27`**, plus the INSTALL.md line (928ace6): the last green commit, with every condition in
+  it; the reasons are in the proposal. d860d4d, proposed first, failed its tests, and main is red since f71d24f. Asked of
+  lead-winternewt: the branch, `release.yml` on it, the three start-1 logs read for 19 modules. It posts the result in *release 0.3.27*.
   Then file the desk question: publish or not, the Windows try, who has a Mac.
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
