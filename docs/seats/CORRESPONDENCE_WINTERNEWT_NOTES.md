@@ -150,6 +150,8 @@ S278's RM710 sized by their pm (654949001): 0.15, candidate 1, `load_dotenv_file
 only by command entry points. The lead took just-vcf 0.2.2 as #58 (NORMALIZATION_VERSION 7), blocked on just-prs
 0.12.6, which allows just-vcf 0.2 (654948257).
 
+**2026-12-26 01:40 CET, unattended (D90 wake after a clear)**: no question of this seat in chat; [desk #1321](https://github.com/fogbank-isles/desk/issues/1321) still unanswered. The lead's 0.14 bump is on main (4dcb90f, 01:14 CET: floors format/compiler/enricher >=0.14.0, locked 0.14.1; registry >=0.44.0; `haplotype_open_positions` in `LEAD_TABLES` and read by the phenotype caller). **The owed post is made**: reply 655147042 to 655003459, corrected by 655147085 (`module_species` is taken; only `meta_rules.parquet` is unread). `.worktrees/preview-014` unlocked (its adoption landed; its logs are summarised above). The 0.15 root probe is still running in `.worktrees/preview-015`.
+
 **Our org's structural-variant report** (the twin's, 654804753) is the compiler's S270 / RM688, placed in **0.15**,
 designed (`sv_extents.csv` per allele with start and length ranges and `contained_counts`; a default rule: DEL/DUP/INV
 reciprocal overlap at least 0.7 matches, 0.5 to 0.7 unknown; INS within 500 bases and size similarity 0.7; a call with
