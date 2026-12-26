@@ -575,6 +575,35 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
         assert gone not in people_part, gone
 
 
+def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reaches_its_own_gene(monkeypatch, tmp_path) -> None:
+    """The module seat on statins, 2026-12-26: both genes' "result in full" links went to the top of the person's results,
+    and the explanation stood above the first person's block alone, where the others' links never led."""
+    builts = []
+    for _ in range(2):
+        module = _unknown_gene_module("pgx")
+        response = [{"drug": "fluvastatin", "response": "slower", "recommendation_strength": "strong", "clinical_context": ""}]
+        module["genes"] = [{**module["genes"][0], "gene": gene, "topic": gene, "status": "called", "phenotype": f"{gene} usual",
+                            "called_conclusions": [], "conclusion_parts": report_logic.factor_conclusions([]),
+                            "drug_rows": response} for gene in ("SLCO1B1", "CYP2C9")]
+        module["sections"] = [{"title": "Fluvastatin: how it is cleared", "slug": "fluvastatin-how-it-is-cleared", "genes": ["CYP2C9"],
+                               "description": ["One enzyme clears it."], "heritability": {"found": False}}]
+        built = _built([_module([_row("rs1", ["A", "G"])])], {"m": ("1.0.0", "sha256:aa")})
+        built["context"]["phenotype_modules"] = [module]
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    assert html.count("One enzyme clears it.") == 1
+    assert html.index("One enzyme clears it.") < html.index('class="ui compare-scores gene-pairs"')
+    ids = set(re.findall(r'id="([^"]+)"', html))
+    for slot, name in enumerate(("Anton", "Livia")):
+        for gene in ("SLCO1B1", "CYP2C9"):
+            target = f"phenotype-{gene}-{slot}"
+            assert target in ids and re.search(rf'<a href="#{target}">{name}(?:\'|&#39;)s result in full</a>', html), target
+    assert "about-pgx-fluvastatin-how-it-is-cleared" in ids
+    assert html.count('href="#about-pgx-fluvastatin-how-it-is-cleared"') == 2          # beside each person's CYP2C9 only
+
+
 # --- Rows written once, compressed, filled in on demand (the 367 MB comparison, 2026-12-22) ------------------
 
 import shutil
@@ -1342,7 +1371,7 @@ def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None
     gene, acs, nvi = table["rows"]                                  # the setting stays in the row: two rows, not one
     assert [c["headline"] for c in gene["cells"]] == ["More than one result fits", "Poor Metabolizer"]
     assert [c["called"] for c in gene["cells"]] == [False, True] and gene["cells"][1]["pair"] == "*2/*2"
-    assert [c["anchor"] for c in gene["cells"]] == ["m-0", "m-1"]
+    assert [c["anchor"] for c in gene["cells"]] == ["phenotype-CYP2C19-0", "phenotype-CYP2C19-1"]
     assert (acs["medicine"], acs["setting"], nvi["setting"]) == ("Clopidogrel", "setting ACS", "setting NVI")
     assert [c["response"] for c in acs["cells"]] == ["", "Lower active drug"]      # no response for an undecided gene
     assert [c["response"] for c in nvi["cells"]] == ["", "Lower active drug, stroke setting"]

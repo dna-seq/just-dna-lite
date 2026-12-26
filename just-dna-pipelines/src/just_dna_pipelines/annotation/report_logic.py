@@ -2422,11 +2422,11 @@ def measure_note(variant: dict) -> dict:
         dose = f"for {_carrier_words(model)}" + (f" of {allele}" if allele else "")
         versus = _genotype_comparison(str(variant.get("effect_unit") or ""), model, version)
     else:
-        dose = f"for {version}; the study does not say how it changes with each copy"
-        # Two versions are compared, not people with it against people without it: a study silent on the dose never said
-        # that its figure sets carriers against non-carriers (the module seat on gut 0.3.10, 2026-12-26).
-        other = {"longer": "the shorter one", "shorter": "the longer one"}.get(length, "the other version")
-        versus = f"{version} compared with {other}" if allele else "the comparison group is not given by the module"
+        dose = f"for {version}"
+        # No comparison group is named: a study silent on the dose never said that its figure sets carriers against
+        # people without a copy (the module seat and the model reviewer on gut 0.3.10, 2026-12-26; the reviewer's words).
+        versus = (f"The study reported this figure for {version}. It did not say how the result differs between people "
+                  "with one copy and people with two.")
     return {"stated": True, "ratio": key in _RATIO_MEASURES, "how": f"{what}, {dose}", "versus": versus}
 
 
@@ -3787,6 +3787,7 @@ def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dic
     sections = describe_groups([{"title": t, "category": t} for t in titles if t.strip()], module_dir) or []
     for s in sections:
         s["genes"] = rows.filter(pl.col("category") == s["title"])["gene"].to_list()
+        s["slug"] = re.sub(r"[^a-z0-9]+", "-", s["title"].lower()).strip("-")
     return [s for s in sections if s["description"] or s["heritability"].get("found")]
 
 

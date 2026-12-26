@@ -2557,7 +2557,7 @@ window.addEventListener("scroll", function() {
                 {# Who a measure compares and whose a method is (the module seat's sleep review, 2026-12-24: "odds ratio (OR)" and
                    "gwas-lead" said nothing of whom they were about). #}
                 {% set measure_versus = v.measure_note.versus if v.measure_note and v.measure_note.stated else "" %}
-                {{ variant_detail_row("Effect measure", ((v.effect_measure_words or v.effect_measure) ~ "; " ~ measure_versus) if (v.effect_measure and measure_versus) else (v.effect_measure_words or v.effect_measure)) }}
+                {{ variant_detail_row("Effect measure", ((v.effect_measure_words or v.effect_measure) ~ (". " if measure_versus.startswith("The study") else "; ") ~ measure_versus) if (v.effect_measure and measure_versus) else (v.effect_measure_words or v.effect_measure)) }}
                 {{ variant_detail_row("Effect unit", v.effect_unit) }}
                 {{ variant_detail_row("Statistical significance", v.stat_significance) }}
                 {{ variant_detail_row("p-value", v.p_value) }}

@@ -4621,17 +4621,17 @@ def test_a_row_whose_study_cannot_be_matched_states_no_direction_in_its_details(
     ({"effect_size": -3, "effect_measure": "beta", "effect_allele": "C", "effect_unit": "percent change, e2 carriers against e3"},
      "A shift in a measured value (percent change, e2 carriers against e3), for carriers of C", "compared with e3"),
     ({"effect_size": 1.2, "effect_measure": "HR", "effect_allele": "C", "effect_unit": ""},
-     "Risk, for the C version; the study does not say how it changes with each copy",
-     "the C version compared with the other version"),
+     "Risk, for the C version",
+     "The study reported this figure for the C version. It did not say how the result differs between people with one copy and people with two."),
     ({"effect_size": 0.96, "effect_measure": "OR", "effect_allele": "AT", "ref": "A", "alts": ["AT"], "genotype_str": "A/AT",
       "effect_unit": "odds ratio of diverticular disease for the risk allele; the study does not say whether this is per copy"},
-     "Odds, for the longer version; the study does not say how it changes with each copy",
-     "the longer version compared with the shorter one"),
+     "Odds, for the longer version",
+     "The study reported this figure for the longer version. It did not say how the result differs between people with one copy and people with two."),
     ({"effect_size": 0.2, "effect_measure": "beta", "effect_allele": "A", "effect_unit": "cm, per copy of the effect allele"},
      "A shift in a measured value (cm), per copy of A", "each copy compared with one copy fewer of the A version"),
     ({"effect_size": 2.0, "effect_measure": "OR", "effect_allele": "", "effect_unit": ""},
-     "Odds, for the version studied; the study does not say how it changes with each copy",
-     "the comparison group is not given by the module"),
+     "Odds, for the version studied",
+     "The study reported this figure for the version studied. It did not say how the result differs between people with one copy and people with two."),
 ])
 def test_a_row_says_how_its_effect_was_measured_and_against_whom(row, how, versus) -> None:
     """Anton, 2026-12-24: an odds figure says nothing without what it is compared with. Only what the module states:

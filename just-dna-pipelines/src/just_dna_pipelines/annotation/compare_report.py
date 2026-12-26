@@ -412,6 +412,12 @@ def _pair_cell(gene: Optional[dict], anchor: str) -> Optional[dict]:
             **report_logic.positions_assumed(gene)}
 
 
+def _pair_anchor(module: dict, gene: Optional[dict]) -> str:
+    """Where "NAME's result in full" goes: that gene's own block (`phenotype_section.html.j2` gives it this id). Both
+    genes' links went to the top of the person's results, where another gene stands first (the module seat)."""
+    return f"phenotype-{gene['gene']}-{module['person_slot']}" if gene else module["anchor"]
+
+
 def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> list[dict]:
     """Every person's combined results side by side (Anton, 2026-12-23: "combined results are a mess, instead of
     Anton vs Livia we have a shit where I see anton only"): per module a row for each gene with each person's
@@ -430,7 +436,7 @@ def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> lis
         for symbol in genes:
             per = [next((g for g in (m.get("genes") or []) if g["gene"] == symbol), None) if m else None for m in each]
             rows.append({"gene": symbol, "medicine": "", "setting": "", "kind": "gene",
-                         "cells": [_pair_cell(g, m["anchor"]) if m else None for g, m in zip(per, each)]})
+                         "cells": [_pair_cell(g, _pair_anchor(m, g)) if m else None for g, m in zip(per, each)]})
             settings = list(dict.fromkeys((r["drug"], r.get("clinical_context") or "", r.get("context_words") or "")
                                           for g in per if g for r in g.get("drug_rows") or []))
             for drug, context, words in settings:
@@ -440,12 +446,16 @@ def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> lis
                                 if r["drug"] == drug and (r.get("clinical_context") or "") == context), None)
                     cells.append({"response": str(row.get("response") or "") if row and g.get("status") == "called" else "",
                                   "strength": str(row.get("recommendation_strength") or "").replace("_", " ") if row else "",
-                                  "anchor": m["anchor"] if m else "",
+                                  "anchor": _pair_anchor(m, g) if m else "",
                                   "called": bool(g and g.get("status") == "called")} if g is not None else None)
                 if any(c and c["response"] for c in cells):
                     rows.append({"gene": symbol, "medicine": str(drug).capitalize(), "kind": "medicine",
                                  "setting": "" if words in ("", "general") else words, "code": context, "cells": cells})
-        tables.append({"module_name": name, "title": str(first["display_name"]).rsplit(" · ", 1)[0], "rows": rows})
+        # What each section of these pairs is about stands above the table, where everyone's results are: above the first
+        # person's block, the other people's links landed far below it (the module seat, statins, 2026-12-26).
+        sections = list({s["title"]: s for m in each if m for s in m.get("sections") or []}.values())
+        tables.append({"module_name": name, "title": str(first["display_name"]).rsplit(" · ", 1)[0], "rows": rows,
+                       "sections": sections})
     return tables
 
 

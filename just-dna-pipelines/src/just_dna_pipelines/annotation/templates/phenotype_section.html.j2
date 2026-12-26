@@ -418,6 +418,14 @@
     {% for m in pgx_compare | default([]) %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
 {% endif %}
 
+{% macro pair_section_intro(module_name, s) %}
+        <div class="pair-section-intro" id="about-{{ module_name }}-{{ s.slug }}">
+            <h4>{{ s.title }}</h4>
+            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
+            {{ heritability_label(s.heritability) }}
+        </div>
+{% endmacro %}
+
 {% macro trait_module(mod, who) %}
     <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
         {% if multi_section %}
@@ -438,15 +446,11 @@
         {% endif %}
 
         {% for gene in mod.genes %}
-        {#- What the section this gene's pair belongs to is about, right above the gene's result: once, so in a
-            comparison only for the first person. -#}
-        {% for s in mod.sections or [] if gene.gene in s.genes and (mod.module_name, s.title) not in introduced %}
-        {% set _ = introduced.append((mod.module_name, s.title)) %}
-        <div class="pair-section-intro">
-            <h4>{{ s.title }}</h4>
-            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
-            {{ heritability_label(s.heritability) }}
-        </div>
+        {#- What the section this gene's pair belongs to is about, right above the gene's result; in a comparison it
+            stands above the table of everyone's results, and each person's block links there. -#}
+        {% for s in mod.sections or [] if gene.gene in s.genes %}
+        {% if combined_compare %}<p class="pair-section-link"><a href="#about-{{ mod.module_name }}-{{ s.slug }}">What this section is about: {{ s.title }}</a></p>
+        {% elif (mod.module_name, s.title) not in introduced %}{% set _ = introduced.append((mod.module_name, s.title)) %}{{ pair_section_intro(mod.module_name, s) }}{% endif %}
         {% endfor %}
         {{ trait_result(gene, who) }}
         {% endfor %}
@@ -488,6 +492,7 @@
     {% if combined_compare %}
     {% for tbl in combined_compare %}{% if tbl.rows %}
     <h3 class="module-group">{{ tbl.title }}</h3>
+    {% for s in tbl.sections or [] %}{{ pair_section_intro(tbl.module_name, s) }}{% endfor %}
     <div class="table-shell"><div class="table-scroll">
     <table class="ui compare-scores gene-pairs">
         <thead><tr><th>Gene</th><th>Medicine and setting</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>
