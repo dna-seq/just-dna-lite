@@ -6,11 +6,10 @@ beside this file. Everything before 26 December, with each day's landings: this 
 
 ## Now (2026-12-26, 14:55 CET; Anton away)
 
-- **Gene activity (RM19, GTEx v8)**: branch `expression-effect`, worktree `expression`. Two readers reviewed the rendered report
-  and the scientific one cleared it at 6b406652 (199 of 201 rows recomputed equal, the other two true). Before landing: the
-  test jobs of `runs/final8/t14/sp19.ids`; the redrawn clotting page (`runs/title-pages/look-thr-activity.log`), its
-  source link clicked with `runs/mainclick/src.py`; one sentence to correct (state `several`: the study may well name the
-  reference version, so say only that GTEx tested more than one other version). Then push and post it with a picture.
+- **Gene activity (RM19, GTEx v8)** is on main: an opened row says whether a nearby gene is more or less active with the
+  variant. Two readers reviewed the rendered report; the scientific one recomputed all 201 rows. It shows only where the
+  data are fetched (`pipelines prepare-caches --lane gtex_eqtl`, 900 MB): this machine has them, the live demo does not.
+  Left, optional: a gene known only by its clone name is listed last even where its link is the widest.
 - **On main today:** "What stands out" names the group a figure is about (b50ca29f); the sentences every assistant question
   repeats are stored once a page (d2462db8). Posted with a picture (655267391).
 - **Cohort pages:** the six asked for are all handed over (cognition 3.0.5, Big Five 3.2.17, bones 0.1.7, gut 0.3.11, eyes

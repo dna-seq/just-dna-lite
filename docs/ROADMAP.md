@@ -280,10 +280,10 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM19 — What kind of variant each row is (Ensembl's prediction), and its expression effect
 
-**State:** the expression half is built and reviewed on branch `expression-effect` (2026-12-26); the Ensembl half landed 2026-12-14 ·
+**State:** done; the expression half landed 2026-12-26, the Ensembl half 2026-12-14 ·
 **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
-**Landing (report-ui-builder, as of 2026-12-26):** the predicted kind of variant is on main. Gene activity as GTEx v8 measured it (`annotation/variant_expression.py`) lands once its last test run and redrawn page are clean. It shows only on a machine that fetched the data (`pipelines prepare-caches --lane gtex_eqtl`, about 900 MB).
+**Landing (report-ui-builder, as of 2026-12-26):** the predicted kind of variant is on main. Gene activity as GTEx v8 measured it (`annotation/variant_expression.py`) is on main too, reviewed by a lay and a scientific reader on the rendered report. It shows only on a machine that fetched the data (`pipelines prepare-caches --lane gtex_eqtl`, about 900 MB).
 
 Anton, 2026-12-14, reading Longevity Map: the report "gives zero information what type of the mutation it is".
 Agreed with longevity-loci and just-dna-curation: the consequence label (collapsed row) and the protein-change
