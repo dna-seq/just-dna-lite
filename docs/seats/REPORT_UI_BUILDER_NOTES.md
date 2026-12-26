@@ -4,7 +4,19 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, 18:35 CET; Anton present)
+## Now (2026-12-26, 20:45 CET; Anton present)
+
+- **Landed since 18:35:** two equal letters on X may be a man's one copy, said wherever copies are counted (`x_pair`); an
+  assistant question about a gene result says when it is partly inferred; the red warning in Anton's own words, and no
+  "this, not that" phrasing (docs/REPORT_VOICE.md, "Say what it is"). Pictures: report steps.
+- **Handed over for the model-reviewer (back 01:00 CET, 27 December):** the seven-person Lactose tolerance 2.0.4 page. Eyes 0.3.9,
+  bodybuilding 2.0.9 and statin 0.3.8 are public; coronary 2.4.13 waits on the curator dropping rs527052.
+- The module texts for men on X (fourteen spots) are the curation team's; they have the list.
+- **Reading a comparison page by script:** on a wide screen its rows are `.tabulator-row`, drawn once scrolled into view;
+  on a phone they are `tr.compare-row`. `runs/title-pages/xpair.sbatch` redraws a page from annotations already made;
+  `xwatch.sh` waits for a page and its test parts.
+
+## Earlier (18:35 CET)
 
 - **On main since 15:30:** "How common is it" above a table, from the module's README (63d67553); a comparison's bars and an
   opened row name their unit (63d67553, f15e8f5a); one paper's same number for two outcomes takes the unit by the row's
