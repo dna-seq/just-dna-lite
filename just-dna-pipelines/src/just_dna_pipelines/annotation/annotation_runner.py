@@ -376,3 +376,9 @@ def run_annotation(
         outcome.total_variants_annotated = manifest.total_variants_annotated
         outcome.total_variants_restored = manifest.total_variants_restored
     return outcome
+
+
+if __name__ == "__main__":
+    # `process.create_dagster_storage_first`: the launchers create Dagster's storage here, in a child, before they
+    # start anything that opens it.
+    ensure_dagster_home()

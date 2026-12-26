@@ -39,6 +39,8 @@ DG_MODULE = "just_dna_lite.dg"
 WEBUI_RUN_MODULE = "webui.run"
 LITE_MCP_MODULE = "just_dna_pipelines.lite_mcp"
 API_MODULE = "just_dna_lite.api"
+# Run in a child by `create_dagster_storage_first`: its `__main__` creates Dagster's storage once.
+DAGSTER_STORAGE_MODULE = "just_dna_pipelines.annotation.annotation_runner"
 
 DAGSTER_CMDLINE_MARKERS: tuple[str, ...] = (
     "dagster._daemon",
@@ -79,6 +81,20 @@ def install_default_modules_first() -> int:
     a refused version) is printed and the start goes on with what is installed. Returns the child's exit code.
     """
     return subprocess.run(python_module_argv("just_dna_pipelines.module_store"), check=False).returncode
+
+
+def create_dagster_storage_first() -> int:
+    """Create Dagster's SQLite files in a new home, in a child process, before anything that opens them starts.
+
+    `dg dev` (its webserver and daemon), the web UI and the MCP server all open Dagster's home as they start; on an
+    empty home they created and migrated its databases together, and the home was left with two heads in
+    `alembic_version`, after which nothing could open it ("more than one head present"). The Windows installer trial
+    on release/0.3.27 failed so at its first start (run 51878540950, 2026-12-26). The child runs
+    `annotation_runner.ensure_dagster_home` (`create_dagster_storage_once`: a file lock, then the `.storage_ready`
+    marker, so a second start costs one `exists`), and the launcher loads neither Dagster nor Polars itself.
+    `DAGSTER_HOME` must be set before this is called. Returns the child's exit code.
+    """
+    return subprocess.run(python_module_argv(DAGSTER_STORAGE_MODULE), check=False).returncode
 
 
 def dg_dev_argv(dagster_file: Path, port: int, host: str) -> list[str]:

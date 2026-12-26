@@ -36,7 +36,11 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   and could leave two heads in `alembic_version`, after which every request that opens Dagster answered 500 (the
   writer, 2026-12-25, with the API polled on a fresh home; measured 5 of 6 processes failing). The first caller does it
   under a file lock and leaves `.storage_ready`. A home already broken that way is deleted, not repaired: it holds no
-  sample data. Tests: `just-dna-pipelines/tests/test_dagster_first_run.py`.
+  sample data. **The launchers make it first** (`process.create_dagster_storage_first`, a child running
+  `ensure_dagster_home`, in `start`, `start-next`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
+  child): `dg dev` opens the home outside that lock, its webserver and daemon together, and on an empty home it and the
+  web UI left two heads; the Windows installer trial died so (issue 67). Tests:
+  `just-dna-pipelines/tests/test_dagster_first_run.py`, `tests/test_dagster_storage_first.py`.
 - **The launchers hold Dagster's shared SQLite files open** (`just_dna_lite.dagster_sqlite.DagsterDatabaseKeepalive`
   in `start`, `dagster` and `serve`: one idle read-only connection each to `history/runs.db` and
   `schedules/schedules.db`). Dagster connects per query (`NullPool`); when the last connection closes, SQLite

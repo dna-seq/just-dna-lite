@@ -31,6 +31,7 @@ from just_dna_lite.process import (
     api_argv,
     install_default_modules_first,
     detached_popen_kwargs,
+    create_dagster_storage_first,
     dg_dev_argv,
     find_dagster_instance_pids,
     find_port_listeners,
@@ -333,6 +334,8 @@ def start_dagster(
             fg=typer.colors.YELLOW,
         )
     
+    # dg dev starts its webserver and daemon together; on an empty home both migrated it (#67).
+    create_dagster_storage_first()
     # cwd=root, as in start_all: definitions.py resolves some paths against the working directory.
     with DagsterDatabaseKeepalive(dagster_home_path):
         exit_code = _run_managed_foreground(
@@ -437,6 +440,8 @@ def start_all(
     typer.secho("🏗️  Starting full Just DNA Pipelines stack...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     # The default modules a new user gets, from the module store (RM21); nothing is fetched once they are present.
     install_default_modules_first()
+    # Before any child opens Dagster: on an empty home they migrated it together and left two heads (#67).
+    create_dagster_storage_first()
 
     leftover = reap_dagster_instance(dagster_home_path)
     if leftover:
@@ -620,6 +625,7 @@ def start_next(
 
     typer.secho("🏗️  Starting Just DNA Lite with the new UI...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     install_default_modules_first()
+    create_dagster_storage_first()  # before any child opens Dagster (#67)
     leftover = reap_dagster_instance(dagster_home_path)
     if leftover:
         typer.secho(f"🧹 Killed {len(leftover)} leftover Dagster process(es) from a previous session.", fg=typer.colors.YELLOW)
