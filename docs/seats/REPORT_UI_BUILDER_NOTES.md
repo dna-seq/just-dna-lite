@@ -4,7 +4,27 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-27, 07:10 CET; Anton away since 22:20)
+## Now (2026-12-27, 19:45 CET)
+
+- **On main today,** pictures in report steps: a comparison's At a glance is one table, a row per finding and a column per
+  person (a8a19632), with wide columns that never shrink and a sideways scroll (5b06e8f2, Anton's word); wide tables show
+  that they scroll; a short table keeps its inferred positions, greyed. The Ancestry tab leads with the European model for
+  a European genome (ad5b135e; docs/ANCESTRY.md says how the tab reads it).
+- **Not looked at:** a full seven-person page with every module, drawn with 5b06e8f2. Seen: the Statins page at a8a19632,
+  and the wide columns on the section alone.
+- **Waiting:** the Medicines page, `test-just-dna-curation/drug_response` 0.3.1 from the test registry (job 7053858, behind
+  the shared core cap; `look/onepage.sh` hands it over). First to the module seat, under 655501752: for TPMT, NUDT15 and
+  CYP2D6, how many of the seven genomes get a called pair, an ambiguous one or none (each run's `*_phenotypes.parquet`).
+- **Next:** a Cholesterol and blood fats build with `actionability` marks, when the module seat names one: draw it, look at
+  "Worth confirming with a doctor", post the picture.
+- **Checks to reuse** in `runs/glance`: `preview.py PICKLE OUT "" t` draws At a glance alone from `s7.pkl`; `act.py` presses
+  its controls at three widths; `cells.py` clicks every person's cell of a full page. `check-report` measures table widths
+  only with a browser named `chromium` on the PATH.
+- **App pages in Chromium** need the proxy flags with 127.0.0.1 bypassed, else the stylesheet from the web is missing and the
+  page looks broken.
+- **Kit:** v0.8.24 is out, held for the batch at 20:11 CET today.
+
+## Earlier (07:10 CET; Anton away since 22:20)
 
 - **On main tonight,** each with a picture in report steps: the X chromosome effect is no longer doubled (befa8ee0); every
   medicine a gene result decides about has its row and is named in its one line (ae36beb2); a comparison's tables become
@@ -21,7 +41,6 @@ beside this file. Everything before 26 December, with each day's landings: this 
   missed files that were there two minutes later. Wait, then rerun only what failed.
 - **Checks to reuse** in `runs/title-pages/look`: `rotate.py PAGE PNG TABLE` (wide, phone, wide, phone; the table needs seven
   rows shown), `rowlink.py PAGE` (links after widening), `medtable.py PAGE OUTDIR`, `redraw.sh MODULE USERDIR TREE OUT`.
-- **Kit:** v0.8.22 is out and held for the daily batch, due 20:11 CET today: run `move-to-tag.py --take` on the newest then.
 
 ## Earlier (2026-12-26, midnight)
 
