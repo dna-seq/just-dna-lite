@@ -1023,6 +1023,14 @@ export interface AncestryModel {
   downloadable?: boolean;
   reference: { name: string; licence: string; source: string };
   artefacts: { filename: string; size_bytes: number; description: string }[];
+  /** What a reader may unfold: how it works, what it was made from, how it was tested and where it goes wrong. */
+  details?: { method: string; training: string; validation: string; accuracy: string; fails_on: string } | null;
+  /** The leading group may head the page, its `reading` beside it (the European model); false folds the groups. */
+  show_populations?: boolean;
+  /** The genomes this population model is the default for, in words. */
+  default_for?: string;
+  /** Models a run of this one computes first. */
+  requires?: string[];
 }
 
 /** A population model's answer. `close_to_panel` and `distance` are null for a model that does not measure them
@@ -1037,7 +1045,13 @@ export interface PopulationResult {
   close_to_panel: boolean | null;
   confident?: boolean | null;
   note?: string;
-  sites?: { panel: number; used: number; observed: number; absent_read_as_reference: number; unusable: number };
+  /** What the leading group stands for; shown beside it, never folded. */
+  reading?: string;
+  confidence_words?: "weak" | "fair" | "strong";
+  confidence_reading?: string;
+  absent_read_as?: string;
+  sites?: { panel: number; used: number; observed: number; absent_read_as_reference: number; unusable: number;
+            hard_region_mask?: boolean | string | null; left_out_in_hard_regions?: number; required?: number };
 }
 
 /** A mixture model's answer. Each share's `name` already reads "like gnomAD's ... group"; `reading` is the sentence
@@ -1076,8 +1090,10 @@ export interface AncestryAnswer {
   reason: string;
   computed_at: string | null;
   stale: boolean;
-  /** Why it is stale: the sample's file changed, or the model did. */
-  stale_reason?: "" | "file" | "model";
+  /** Why it is stale: the sample's file changed, the model did, or another model's answer it was computed from did. */
+  stale_reason?: "" | "file" | "model" | "inputs";
+  /** This is the population model to show first for this sample. */
+  default_for_sample?: boolean;
   result: PopulationResult | MixtureResult | ShareResult | null;
 }
 
@@ -1085,6 +1101,9 @@ export interface AncestryAnswer {
 export interface SampleAncestry {
   sample_id?: string;
   species_refusal: string;
+  /** The population model to show first, and why the European one, which would lead, cannot. */
+  default_population_model?: string;
+  default_population_reason?: string;
   models: AncestryAnswer[];
 }
 

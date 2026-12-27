@@ -120,7 +120,10 @@ const Swatch = (props: { colour: string }) => (
 );
 
 /** Whether a population model is finer than continents: its groups belong to a region that is not themselves. */
-const isFine = (model: AncestryModel): boolean => model.groups.some((g) => g.region && g.region !== g.id);
+const isFine = (model: AncestryModel): boolean => !model.show_populations && model.groups.some((g) => g.region && g.region !== g.id);
+
+/** The leading group of a model whose groups may head the page, with how sure the placement is. */
+const placement = (words: PopulationResult["confidence_words"]): string => (words ? `, a ${words} placement` : "");
 
 /** What a genome outside the panel is told in place of a population; the HTML report says the same (`ancestry_report.NOT_CLOSE_NOTE`). */
 const NOT_CLOSE_NOTE = "Most of the world's peoples are not in the panel. This genome lies too far from every population that is, "
@@ -138,7 +141,8 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
   const top = () => r().ranked.slice(0, 5);
   const notClose = () => r().close_to_panel === false;
   const unsure = () => r().close_to_panel === null && r().confident === false;
-  const muted = () => notClose() || unsure();
+  const muted = () => notClose() || unsure() || r().confidence_words === "weak";
+  const leads = () => props.model.show_populations === true;
   const broad = () => r().broad_group_name || r().broad_group;
   /** The listed populations under their region, regions in the order of their share (the result's own
    * `broad_groups` where it gives them, else the sum of the listed rows); one region alone still gets its heading. */
@@ -155,18 +159,18 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
       share: stated.get(region)?.probability ?? rows.reduce((sum, row) => sum + row.probability, 0),
     })).sort((a, b) => b.share - a.share);
   };
-  const showRegions = () => regions().some((g) => g.region) && r().ranked.length > 1;
+  const showRegions = () => !leads() && regions().some((g) => g.region) && r().ranked.length > 1;
   /** The distance, the ranked populations and the positions read; folded for a model finer than continents. */
   const details = () => (
     <>
       <Show when={r().distance != null && r().distance_threshold}>
         <DistanceGauge distance={r().distance!} threshold={r().distance_threshold!} />
       </Show>
-      <Show when={broad() && !isFine(props.model) && r().ranked.length > 1}>
+      <Show when={broad() && !isFine(props.model) && !leads() && r().ranked.length > 1}>
         <p class="ancestry-broad">{muted() ? "Broad group of the nearest populations" : "Broad group"}: {broad()}</p>
       </Show>
       <Show when={r().ranked.length > 1 || muted() || isFine(props.model)}>
-        <h6 class="ancestry-list-head">{isFine(props.model) ? `Nearest of the panel's ${props.model.groups.length} populations` : muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
+        <h6 class="ancestry-list-head">{leads() ? `Closest of ${props.model.groups.length} reference groups` : isFine(props.model) ? `Nearest of the panel's ${props.model.groups.length} populations` : muted() ? "Nearest populations" : "Populations in the panel, most likely first"}</h6>
         <For each={regions()}>
           {(group) => (
             <>
@@ -206,6 +210,14 @@ function PopulationAnswer(props: { result: PopulationResult; model: AncestryMode
           <Show when={notClose()}>
             <details class="ancestry-small"><summary>What this means</summary><p class="ancestry-note">{NOT_CLOSE_NOTE}</p></details>
           </Show>
+        </Match>
+        <Match when={leads()}>
+          <p class={`ancestry-lead${r().confidence_words === "weak" ? " ancestry-weak" : ""}`}>Closest reference group: <strong title={top()[0]?.name}>{top()[0]?.name ?? "none"}</strong>
+            {top()[0] ? `, ${percent(top()[0].probability)}` : ""}<span title={r().confidence_reading}>{placement(r().confidence_words)}</span>.</p>
+          <Show when={r().reading}><p class="ancestry-reading">{r().reading}</p></Show>
+          {/* A weak placement's reading ends on this very sentence. */}
+          <Show when={r().confidence_reading && !(r().reading ?? "").includes(r().confidence_reading!)}><p class="ancestry-note">{r().confidence_reading}</p></Show>
+          <Show when={r().note}><p class="ancestry-note">{r().note}</p></Show>
         </Match>
         <Match when={unsure()}>
           <p class="ancestry-lead ancestry-not-close"><i class="compass outline icon" aria-hidden="true" />
@@ -420,6 +432,8 @@ function ShareScale(props: { rows: { label: string; result?: ShareResult; under?
 const StaleNote = (props: { reason?: string }) => (
   <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />{props.reason === "model"
     ? "The model has changed since this was computed: run it again for the model's answer as it is now."
+    : props.reason === "inputs"
+      ? "Computed from another model's answer that has changed since: run it again."
     : props.reason === "file"
       ? "Computed before this file last changed: run it again for an answer about the file as it is."
       : "Computed before this file or the model last changed: run it again for a current answer."}</p>
@@ -488,7 +502,7 @@ function Scope() {
   return (
     <ul class="ancestry-scope">
       <li><strong>Good enough for polygenic scores.</strong> They need only the continental group, to choose the people a score is compared with. In our test the method behind it named the right group for about 99 of 100 people.</li>
-      <li><strong>Not a match for commercial ancestry services on countries and regions.</strong> Those compare a genome with far more people. The public panel used here has about 3,300, and many peoples are missing from it, Ukrainians and Romanians among them.</li>
+      <li><strong>Not a match for commercial ancestry services on countries and regions.</strong> Those compare a genome with far more people. The public panel used here has about 3,300, and many peoples are missing from it. For a European genome a second model adds one group learned from 96 people from Ukraine; it stands for eastern Europe as a whole, and Romanians still have no group of their own.</li>
     </ul>
   );
 }
@@ -505,6 +519,16 @@ function ModelAbout(props: { model: AncestryModel; reading?: string }) {
       <details class="ancestry-about">
         <summary>How this model works and its limits</summary>
         <p>{props.model.description}</p>
+        <Show when={props.model.details}>
+          {(d) => (
+            <dl class="ancestry-details">
+              <For each={[["How it works", d().method], ["Made from", d().training], ["How it was tested", d().validation],
+                          ["How well it did", d().accuracy], ["Where it goes wrong", d().fails_on]].filter(([, text]) => text)}>
+                {([head, text]) => <><dt>{head}</dt><dd>{text}</dd></>}
+              </For>
+            </dl>
+          )}
+        </Show>
         <Show when={rest().length}>
           <ul class="ancestry-caveats"><For each={rest()}>{(c) => <li><i class="info circle icon" aria-hidden="true" />{c}</li>}</For></ul>
         </Show>
@@ -528,14 +552,16 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
     <Switch fallback={<p class="muted">{a()?.status === "not_computed" ? "Not computed yet." : a()?.reason || "No answer."}</p>}>
       <Match when={props.refusal}><p class="muted">{props.refusal}</p></Match>
       <Match when={a()?.status === "computed" && a()?.result && props.model.kind === "population"}>
-        <p class="ancestry-summary">
+        <p class={`ancestry-summary${pop().confidence_words === "weak" ? " ancestry-weak" : ""}`}>
           <Show when={!isFine(props.model)} fallback={<>Broad group: <strong>{pop().broad_group_name || pop().broad_group || "not known"}</strong></>}>
           <Show when={top()}><Swatch colour={props.colours(top().label)} /></Show>
           {pop().close_to_panel === null && pop().confident === false ? "No confident answer; most likely: " : ""}
           <strong title={top()?.name}>{top() ? top().short_name || shortName(props.model, top().label, top().name) : "none"}</strong>
-          {top() ? ` (${percent(top().probability)})` : ""}
+          {top() ? ` (${percent(top().probability)}${placement(pop().confidence_words)})` : ""}
           </Show>
         </p>
+        <Show when={props.model.show_populations && pop().reading}><p class="ancestry-reading">{pop().reading}</p></Show>
+        <Show when={props.model.show_populations && pop().note}><p class="ancestry-note">{pop().note}</p></Show>
       </Match>
       <Match when={props.model.kind === "share" && shareOf(a(), props.refusal)}>
         {(r) => (
@@ -603,9 +629,24 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
     order.push(...[...sums].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([group]) => group));
     return modelColours(order);
   };
-  /** The people a model's map can show: those whose genome is close to the panel, where the panel has places. */
+  const personOf = (i: number): SampleAncestry | undefined =>
+    (answers() ?? []).find((p) => p.sample_id === props.members[i].id) ?? (answers() ?? [])[i];
+  /** The models in reading order: the population model that is the default for the given people (for a cohort, for most of
+   * them) first, then the other population model; the rest keep the server's order. */
+  const ordered = (members: number[]): AncestryModel[] => {
+    const votes = members.map((i) => personOf(i)?.default_population_model).filter(Boolean);
+    const place = (m: AncestryModel) => m.kind === "population" ? -1 - votes.filter((v) => v === m.id).length : 0;
+    return [...(models() ?? [])].sort((a, b) => place(a) - place(b));
+  };
+  const everyoneIndex = () => props.members.map((_, i) => i);
+  /** Why the European model, which would lead for a person, cannot run here. */
+  const reasons = () => everyoneIndex().flatMap((i) => {
+    const reason = personOf(i)?.default_population_reason;
+    return reason ? [{ label: props.members[i].label, reason }] : [];
+  });
+  /** The people a model's map can show: never those of a model whose group stands for a wide area (`show_populations`), else those whose genome is close to the panel, where the panel has places. */
   const mapped = (model: AncestryModel): { label: string; result: PopulationResult }[] =>
-    model.kind !== "population" || placesOf(model).length === 0 ? [] : props.members.flatMap((member, i) => {
+    model.kind !== "population" || model.show_populations || placesOf(model).length === 0 ? [] : props.members.flatMap((member, i) => {
       const { answer, refusal } = answerOf(i, model.id);
       return !refusal && answer?.status === "computed" && answer.result && (answer.result as PopulationResult).close_to_panel !== false ? [{ label: member.label, result: answer.result as PopulationResult }] : [];
     });
@@ -656,13 +697,16 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
         </div>
       </Show>
       <Show when={error()}><div class="ui negative message">{error()}</div></Show>
+      <For each={reasons()}>
+        {(r) => <p class="ancestry-note">{props.members.length > 1 ? `${r.label}: ` : ""}{r.reason}</p>}
+      </For>
       <Show when={!narrow()} fallback={
         <>
           <For each={props.members}>
             {(member, i) => (
               <section class="ui segment ancestry-card">
                 <h4 class="ui header">{member.label}</h4>
-                <For each={models() ?? []}>
+                <For each={ordered([i()])}>
                   {(model) => (
                     <div class="ancestry-card-row">
                       <h5>{model.title}</h5>
@@ -695,11 +739,11 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
           </For>
           <section class="ui segment ancestry-card ancestry-card-models">
             <h4 class="ui header">About the models</h4>
-            <For each={models() ?? []}>{(model) => <div class="ancestry-card-row"><ModelAbout model={model} /></div>}</For>
+            <For each={ordered(everyoneIndex())}>{(model) => <div class="ancestry-card-row"><ModelAbout model={model} /></div>}</For>
           </section>
         </>
       }>
-        <For each={models() ?? []}>
+        <For each={ordered(everyoneIndex())}>
           {(model) => { const colours = () => coloursOf(model); return (
             <section class="ui segment ancestry-model">
               <ModelAbout model={model} reading={sharesOf(model)[0]?.reading} />
