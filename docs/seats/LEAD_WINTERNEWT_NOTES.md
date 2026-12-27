@@ -113,8 +113,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   **Item 9, [#68](https://github.com/dna-seq/just-dna-lite/issues/68) is on main** (744c4be2, 2026-12-27): install takes
   the newest readable version in both directions; told the pm (655566627), who passes it to the other side's lead for
   the 0.15 floors (format and compiler 0.15.0, enricher 0.15.1 if on PyPI at the cut). Not re-run: a 0.15 client
-  against a 0.14 store (stand-in only); the new Catalog card's label not clicked. Production stays on 0.14 until 0.3.28
-  is out or 5 January.
+  against a 0.14 store (stand-in only; the pm then ran it: 19/19 on production 0.14.2, 655568047). **Production moved
+  to registry 0.45 / format 0.15 at 21:08 CET 12-27** (desk #1379, the person's call): public 0.3.27 gets no modules
+  until 0.3.28; I asked for the cut on 28 or 29 Dec once the other side's floors and the trial are green. Open,
+  unattended: click the new Catalog label on drug_response 0.3.1 / statin_response 0.3.8 (test store, 0.14.4
+  build) before the cut, the API on its own port with private folders, never `uv run start`.
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
   ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
   opens on it, release notes' known limit in the pm's words). Open: the real fix, telling the build from the data
