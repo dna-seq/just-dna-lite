@@ -78,8 +78,8 @@ its candidate is chosen and tried before that day.
    serves them as published; only the client library in our app refuses. Measured with a format 0.13 client on today's stores: all 19 defaults
    have a readable version, found in 2 to 6 lookups. The app takes that one and says it is behind. Without it 0.3.28 is cut off by the
    format step after it, as 0.3.26 was and 0.3.27 will be.
-   **Waits on just-dna-registry's word:** it refuses older clients on purpose (its decision of 2026-12-23), and the way around that works today without
-   being promised. Asked 2026-12-26, before 0.45 is cut. A no takes this item off the list.
+   **Can be built:** just-dna-registry promised on 2026-12-27, with a test, that reading published modules stays open to every format
+   ([6d9bf1a](https://github.com/dna-seq/just-dna-registry/commit/6d9bf1a), part of 0.45). lead-winternewt builds it.
 
 **If the stores slip past 15 January,** 0.3.28 goes out on 0.14 rather than wait: the work above is worth having without them.
 
