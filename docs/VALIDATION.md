@@ -238,6 +238,13 @@ The first full call sets on GRCh38 (reads realigned to Ensembl's reference, Deep
   gets those two results by inference; his g.VCF, which holds the evidence, gets none. Reading reference blocks
   as reference calls is the missing piece (the `requires_callable` seam).
 
+### Polygenic scores against reported IQ, education and height (openSNP), 2026-12-27
+
+On chip files of openSNP members, a height score follows reported height (rank correlation 0.37, 147 people), which shows the
+method works. One of three intelligence scores follows reported IQ (0.34, 93 people, P = 0.001); the other two do not, and
+the education scores are weak (main one 0.13, 225 people, P = 0.06). The IQ result needs a second cohort. Numbers, limits and
+how to repeat it: [opensnp_scores_2026-12-27.md](validation/opensnp_scores_2026-12-27.md).
+
 ## V9: the same person as a genome, an exome and a chip
 
 A result must not depend on the kind of file a person brings, except by what the file does not hold. V9 makes the
