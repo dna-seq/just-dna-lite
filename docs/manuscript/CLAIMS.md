@@ -192,6 +192,21 @@ there are superseded by this table. Read at origin/main 1a52dff.
 | Table S7 compares 24 tools (23 until 25 December 2026): BioVault's browser app has a row; none of the 24 documents a graphical interface, annotation sets added as data without code, PGS Catalog scoring and ancestry-matched percentiles together | 1.1; Supplementary S7 | `v0.8/supplementary/S7_reread_2026-12-25.md`, "BioVault: read against the table's columns and given a row" (the project's site, app page, README and source files, read 2026-12-25) | done by reading; the app was not run | none |
 | Files can be uploaded or imported from Zenodo inside an open cohort as well as in the Sample editor, and such a file joins that cohort | 2.3 | the builder's 66e3ac6f on origin/main (`ui/src/components/SampleSources.tsx`, `CohortPanel.tsx`) | done by reading the commit; not clicked by this seat | none |
 
+### The Neanderthal share (entered 2026-12-27; in the v0.8 master, segments NS1 and NS2)
+
+Read at origin/main 8e49c316: `docs/ancestry/neanderthal_share.md` and `docs/ANCESTRY.md` (fa4d4b3a).
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| The Neanderthal share is an f4 ratio with two Neanderthal genomes over 185,779 autosomal sites, with 125 Yoruba people as the African reference, a jackknife error over 5 Mb stretches, and no number for an exome, chip, gVCF or lifted file or under 90,000 sites | 1.2, 3.2.2 | `docs/ancestry/neanderthal_share.md`, "How it is estimated" | described from the committed document | none |
+| On 3,816 present-day people: Europeans 1.77% (497), East Asians 1.91% (498), South Asians 1.62% (483), West Africans 0.09% (298); one European's error 0.33 points against a spread of 0.25 | 4.4 | the same document, "What it was measured on" | done | published order of the groups; no figure of another method is compared |
+| Two Neanderthals outside the panel score 100.0% and 99.7%; Oase 1 scores 6.0% against a published 6 to 9%; 0, 2, 5 and 20% of Vindija put into twenty West African genomes come back as 0.1, 2.0, 4.9 and 18.8% | 4.4 | the same document, "People whose answer is known" | done | the known answers |
+| Papuans score 2.85% (too high, Denisovan descent); transversions alone give 0.7 to 1.4 points more outside Africa; every share is slightly low because the Africans are set to zero | 4.4 | the same document, "Limits" and the table | done, said as limits | none |
+| The two public genomes: 1.8% (1.1 to 2.5%) and 2.1% (1.4 to 2.7%) | 4.4 | the same document, "The two public genomes" | done, two people | none |
+| The estimate's file (1.1 MB) is published since 27 December 2026 and downloaded on first run like the other two | 3.2.2 | `docs/ANCESTRY.md`, "Files a run needs"; `ancestry/models.py` (1,053,046 bytes) | done by reading | none |
+
+Not in the master: the mixture of three ancient source populations (`ancient_mixture`). Its reference file is not published and the publications its 366 people must cite are not compiled (`docs/ANCESTRY.md`, "Not done"), so an installation has it only after a local build; it is written when the file is published.
+
 ### Checks against public people (planned 2026-12-24; first results in the v0.8 master since 2026-12-27, Section 4.6)
 
 From 2026-12-25 to 2026-12-27 Section 5.5 named this check as planned. Since 2026-12-27 Section 4.6 (segment PP1) reports the rows marked done below, each from `docs/VALIDATION.md` and `docs/validation/` at origin/main f4edeadd and 9afe94e1, and the planned sentence of 5.5 is gone.
