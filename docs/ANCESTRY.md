@@ -123,7 +123,9 @@ Tuscany for a Greek, or in Ukraine for a Belarusian, reads as an origin.
    people with the first gate alone and 119 led "Tuscan" at 0.96 to 1.00. A child of a European and a
    non-European parent can pass the continental call too. A run computes the mixture first (`requires`); without
    a current mixture answer the reason names the model to run. What the gate refuses and what it costs is in
-   "The gate by the gnomAD mixture, measured" below.
+   "The gate by the gnomAD mixture, measured for the European model" below: it refuses every Levantine person
+   and every simulated child of a non-European parent tried, and also all 15 of the model's own Adygei reference
+   people, one of 107 Spanish ones, all 16 Komi and 3 of 7 Greeks from Macedonia.
 3. **The file is a whole genome on GRCh38 whose absent positions can be read as reference**: restoration's own
    verdict, the one the two mixtures ask (`european.read_sample` calls `mixture.read_sample`; there is no second
    copy of the rules). A genotyping-chip file, an exome, a file lifted from GRCh37, a gVCF, a file whose build
@@ -391,7 +393,108 @@ processing (96 of 97 held out, but the same person called alone was called CEU).
 | Calibration of the leading probability, held-out folds | error 0.017 to 0.025, by how the bins are cut |
 | Positions removed at random from held-out people: 20, 40, 60 % | accuracy 0.919, 0.923, 0.923; mean change of the Eastern European probability 0.012, 0.036, 0.081, largest 0.19, 0.27, 0.53 |
 
-@@GATES@@
+**The gate by the gnomAD mixture, measured for the European model** (2026-12-26,
+`scripts/ancestry/european_gates_measure.py`; three hours on 8 cores). For each person the gnomAD mixture is fitted
+with the app's own fit, the gate's rule is applied (`compute.reads_as_european`: at most 13 % outside Europe, at
+most 30 % Middle Eastern) and the installed model scores the person, so that the table says both whom the gate
+refuses and what the model would have told them. Three sets of people:
+
+- 824 whole genomes of the HGDP + 1000 Genomes panel: its 667 unrelated Europeans and the 157 people it labels
+  Middle Eastern (Druze, Palestinian, Bedouin, Mozabite), read at the 212,552 of the 250,227 gnomAD markers and the
+  168,083 of the model's 185,292 positions (91 %) the panel holds with the same alleles;
+- 200 simulated children and grandchildren, 20 of each kind: one allele drawn from each parent at every position,
+  the parents drawn from the panel's people (fixed seed), a grandchild from such a child and another person;
+- the 170 array-genotyped people of the Estonian Biocentre's files (described below), at 16,073 or 30,205 gnomAD markers (6
+  and 12 % of the table) and 29,482 or 46,285 of the model's positions.
+
+What the numbers can and cannot carry. The genotypes are known at every position read: no variant-only file, no
+restoration and no hard-region map are in this measurement. 656 of the 667 panel Europeans are the model's own
+reference people, so their probabilities (1.00 for each) say nothing new and only the gate's verdict on them does;
+a simulated child's parents are in the reference too, which flatters the child's probability. gnomAD's group
+frequencies were computed with the panel's people among many others. The array people's mixture is fitted on a
+sixteenth to an eighth of the markers a genome reads, so their shares are noisier than a genome's.
+
+*People the gate is there to refuse* (the model's answer for them is what a reader would have been shown without it):
+
+| Who | People | Refused: outside Europe over 13 % | Refused: Middle Eastern over 30 % | Kept | What the model says of them |
+|---|---|---|---|---|---|
+| Druze | 41 | 0 | 41 | 0 | Tuscan 41, at 0.96 to 0.99 |
+| Palestinian | 44 | 2 | 42 | 0 | Tuscan 44, at 0.95 to 0.99 |
+| Bedouin | 46 | 6 | 40 | 0 | Tuscan 45, at 0.94 to 1.00; Adygei 1, at 0.93 |
+| Mozabite (Algeria) | 26 | 25 | 1 | 0 | Tuscan 21, at 0.56 to 0.81; Spanish 4, at 0.52 to 0.59; Adygei 1, at 0.56 |
+| Children of a north-western European and a Han Chinese | 20 | 20 | 0 | 0 | Russian 20, at 0.52 to 0.75 |
+| Children of a north-western European and a Yoruba | 20 | 20 | 0 | 0 | Spanish 17, at 0.37 to 0.65; Adygei 3, at 0.35 to 0.43 |
+| Children of a Tuscan and a Punjabi | 20 | 20 | 0 | 0 | Tuscan 20, at 0.92 to 0.98 |
+| Children of a north-western European and a Druze | 20 | 0 | 19 | **1** | refused: Tuscan 15, at 0.47 to 0.72, north-western European 4, at 0.48 to 0.62; kept: Tuscan, at 0.56 |
+| Grandchildren with one Han Chinese grandparent, three north-western European | 20 | 20 | 0 | 0 | north-western European 20, at 0.91 to 0.98 |
+| Grandchildren with one Punjabi grandparent, three Tuscan | 20 | 20 | 0 | 0 | Tuscan 20, at 1.00 |
+| Grandchildren with one Druze grandparent, three north-western European | 20 | 0 | 0 | **20** | north-western European 20, at 0.92 to 0.99 |
+
+All 157 Middle Eastern and North African people are refused, and all 100 children and grandchildren with an East
+Asian, African or South Asian parent or grandparent. Without the gate nearly all of them would have read a European
+group, most with a fair or strong probability: each of the 131 Levantine people "Tuscan" or "Adygei" at 0.93 or more.
+
+*What the gate costs Europeans, and what the model says of those it keeps:*
+
+| Who | People | Refused | Kept | Outside Europe, lowest to highest | Middle Eastern, lowest to highest | Placed in (kept people) |
+|---|---|---|---|---|---|---|
+| North-western European (CEU, GBR), reference | 210 | 0 | 210 | 0 to 0.03 | 0 to 0.05 | own group |
+| Finnish, reference | 98 | 0 | 98 | 0 to 0.04 | 0 to 0.05 | own group |
+| Spanish, reference | 107 | **1** (Middle Eastern 0.34) | 106 | 0 to 0.04 | 0 to 0.34 | own group |
+| Tuscan (1000 Genomes and HGDP), reference | 111 | 0 | 111 | 0 to 0.01 | 0.10 to 0.28 | own group |
+| Sardinian, reference | 26 | 0 | 26 | 0 | 0.15 to 0.27 | own group |
+| French, Basque, Orcadian, reference | 64 | 0 | 64 | 0 to 0.01 | 0 to 0.14 | own group |
+| Russian, reference (northern Russia) | 25 | 0 | 25 | 0.02 to 0.125 | 0 | own group |
+| **Adygei, reference** | 15 | **15** (outside Europe) | 0 | 0.13 to 0.26 | 0.05 to 0.24 | none kept; each "Adygei" at 1.00 |
+| Italian from Bergamo (whole genomes, in no reference group) | 11 | 0 | 11 | 0 | 0.05 to 0.20 | Tuscan 11, at 0.43 to 0.81 |
+| Children of a Tuscan and a Finn | 20 | 0 | 20 | 0 to 0.03 | 0.02 to 0.11 | Finnish 16, at 0.69 to 0.99; Tuscan 4, at 0.48 to 0.85 |
+| Children of a north-western European and a Spaniard | 20 | 0 | 20 | 0 to 0.01 | 0 to 0.12 | Spanish 15, at 0.54 to 0.92; north-western European 5, at 0.51 to 0.68 |
+| Children of a Sardinian and a Finn | 20 | 0 | 20 | 0 | 0.04 to 0.15 | Sardinian 20, at 0.99 to 1.00 |
+| Arrays: Russians of seven regions | 33 | 0 | 33 | 0 to 0.09 | 0 to 0.04 | Eastern European 33 (the table of regions below) |
+| Arrays: Russian, Pinega | 4 | 0 | 4 | 0.05 to 0.115 | 0 | Finnish 4 |
+| Arrays: Belarusian, Latvian, Estonian, Slovak, Slovenian | 50 | 0 | 50 | 0 to 0.04 | 0 to 0.08 | Eastern European 45, north-western European 4, Finnish 1 |
+| Arrays: German | 13 | 0 | 13 | 0 to 0.11 | 0 to 0.03 | Eastern European 7, north-western European 6 |
+| Arrays: Karelian, Veps | 26 | 0 | 26 | 0.01 to 0.09 | 0 | Finnish 26 |
+| Arrays: Gagauz | 12 | 0 | 12 | 0 to 0.05 | 0.05 to 0.26 | Tuscan 12 |
+| Arrays: Greek, Peloponnese | 9 | 0 | 9 | 0 to 0.127 | 0.19 to 0.29 | Tuscan 9 |
+| **Arrays: Greek, Macedonia** | 7 | **3** (Middle Eastern, up to 0.40) | 4 | 0 to 0.08 | 0.10 to 0.40 | Tuscan 4; the refused three also Tuscan |
+| **Arrays: Komi** | 16 | **16** (outside Europe) | 0 | 0.15 to 0.27 | 0 | none kept; Russian 13, Finnish 2, Eastern European 1 |
+
+In all: 651 of the 667 panel Europeans are kept (every one but the 15 Adygei and one Spaniard), 60 of 60
+children of two European groups, and 151 of the 170 array people.
+
+Where it is weak, as plainly as where it works:
+
+- **The gate refuses every one of the model's own 15 Adygei reference people** (13 to 26 % outside Europe; the
+  limit is 13 %). The model has an Adygei group that a genome like theirs cannot reach in the app: such a person is
+  told that part of the genome reads as from outside Europe and gets no answer. The ancient mixture's measurement
+  already counted the Adygei with the Caucasus; here the two parts disagree, and whether to keep the group in the
+  model is not decided.
+- **One of 107 Spanish reference people is refused** (Middle Eastern share 0.34): a European whom the model names
+  correctly gets no answer. The other 640 reference people who are not Adygei are kept.
+- **All 16 Komi are refused** (15 to 27 % outside Europe: gnomAD has no group for north-eastern Europe and reads
+  their ancestry as East Asian-like). They are a European people; the gate takes them for partly non-European.
+  The Russians next to them come close to the limit without crossing it: the reference Russians reach 12.5 %, the
+  Pinega Russians 11.5 %, the one from Arkhangelsk 9 %. Other peoples of north-eastern Europe (Saami, Mari,
+  Udmurts, Chuvash, Tatars) were not measured and are likely to be refused.
+- **Three of 7 Greeks from Macedonia are refused** (Middle Eastern share up to 0.40) and the 9 from the Peloponnese
+  are kept at the edge of both limits (Middle Eastern up to 0.29 of 0.30, outside Europe up to 0.127 of 0.13). They
+  are array people, read at a tenth of the markers, so what a Greek whole genome gets was not measured; but the
+  southern reference people read from whole genomes leave little room either (Tuscans to 0.28, Sardinians to
+  0.27). South-eastern Europeans are the Europeans most likely to be refused.
+- **A person with one Levantine grandparent passes and gets a strong answer.** All 20 grandchildren with one Druze
+  grandparent are kept (Middle Eastern share 0.10 to 0.19) and read north-western European at 0.92 to 0.99; one
+  of 20 children of a Druze parent passes too (Tuscan, 0.56). Nothing in such a result says a quarter of the
+  genome is from outside the model's groups.
+- **A child of two European groups gets one of them, often with confidence**: a child of a Sardinian and a Finn
+  reads Sardinian at 0.99 or more (20 of 20), a child of a Tuscan and a Finn mostly Finnish (16 of 20, up to
+  0.99). The sentence every result carries says that one group is named; the probability does not show it.
+- The grandchildren with one Punjabi grandparent are refused with little to spare (the lowest reads 15.6 % outside
+  Europe against the limit of 13 %); great-grandchildren were not simulated here; in the ancient mixture's measurement 91 of 174 passed.
+- One Bedouin person's fit gives 100 % to the groups outside Europe (refused either way); why that fit is so
+  one-sided was not looked into.
+- Real people of mixed parentage, and any of these people read from a variant-only file as a user's is, were not
+  measured.
 
 **Who else is placed where** (people in no reference group; the two tables below give the Eastern European group
 in detail). This is what each group's sentence says:
@@ -841,8 +944,10 @@ For the UI seat (the independent review read `ui/src/components/AncestryTab.tsx:
   European model's `reading` yet; until it does, its tab shows the European model as it shows `fine_population`,
   the list folded.
 - `european_population`: its file is not published (built or installed by hand); its temperature does not scale
-  with the positions read; no "not close to any group" mark; people of mixed parentage, exomes, chips, lifted
-  files and non-Europeans sent to it were not measured (the last four are refused); the choice of the prior and of
+  with the positions read; no "not close to any group" mark; real people of mixed parentage were not measured
+  (simulated children were), nor were exomes, chips and lifted files (all refused); its gate refuses the model's
+  own Adygei reference people, the Komi and some Greeks, and lets a person with one Levantine grandparent through
+  ("The gate by the gnomAD mixture, measured for the European model"); the choice of the prior and of
   the positions was not nested inside the folds; relatives between the cohort and the panel were not looked for;
   the reference-preparation scripts were not run again in their repository form.
 - The European gate lets through most grandchildren of a Middle Eastern or Caucasian person and some of a Latin

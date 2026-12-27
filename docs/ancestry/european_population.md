@@ -117,8 +117,11 @@ class's counts, the prior mean, the prior's 60 alleles, the temperature and the 
   chromosomes it gave about twice the d' of frequencies, but on people called and phased together, which is the
   within-batch figure that misled before; the test that matters, one genome called alone, was not run. It would
   raise the information per genome, not the number of reference people, which is the limit above.
-- Exomes, chips and lifted files (refused, not measured); people of mixed parentage; non-Europeans sent to the
-  model (refused by the continental gate, not measured).
+- Exomes, chips and lifted files (refused, not measured); real people of mixed parentage, and reference people
+  read from a variant-only file. Simulated children and the panel's Middle Eastern people were scored on
+  2026-12-26 for the gate (docs/ANCESTRY.md, "The gate by the gnomAD mixture, measured for the European model"):
+  the gate refuses all of the non-Europeans tried, and with them the model's own 15 Adygei reference people, one
+  of 107 Spanish ones, all 16 Komi and 3 of 7 Greeks from Macedonia.
 - The cohort's own array data; a nested choice of the prior; pruning and site choice inside the folds;
   relatives between the cohort and the panel.
 - The reference-preparation scripts run again in their repository form.

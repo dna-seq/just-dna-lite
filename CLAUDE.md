@@ -2355,7 +2355,10 @@ when held out). A page draws no map dot for this model's groups.
 call is EUR at 0.8 or more (`continental_gate`); **the gnomAD mixture reads the genome as European**
 (`compute.european_gate`, the ancient mixture's gate, one function with each model's `why`: the continental call
 has no Middle Eastern group, and 119 of 120 Druze, Palestinian and Bedouin panel people led "Tuscan" at 0.96 to
-1.00 without it; `requires` runs both first); restoration is on for the file (`european.read_sample` asks
+1.00 without it; `requires` runs both first; measured 2026-12-26, docs/ANCESTRY.md "The gate by the gnomAD
+mixture, measured for the European model": it refuses all 157 Middle Eastern panel people and every simulated child
+of a non-European parent, and also the model's own 15 Adygei reference people, 1 of 107 Spanish ones, all 16 Komi
+and 3 of 7 Greeks from Macedonia, and keeps a simulated person with one Druze grandparent); restoration is on for the file (`european.read_sample` asks
 `mixture.read_sample` and `likelihood_inputs("restore")`, never a second copy of the rules: a chip, an exome, a
 lifted file, a gVCF and an unknown build are refused there); the hard-region map was applied (without it, no
 answer: that reading was not measured); and 75 % of the sites are read (`european.MIN_SITE_SHARE`, measured by
