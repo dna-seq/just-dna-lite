@@ -1,41 +1,30 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 00:25
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 18:30
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
-## Release 0.3.27, on format 0.14: what it waits on
+## Release 0.3.27: published. Now 0.3.28
 
-The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Conditions 1 to 9 are met** (2026-12-26): the adoption is on main
-(4dcb90f, 38ce022 green), both stores serve format 0.14.0 / registry 0.44.0 and their sweeps ended at 01:28 CET.
+**0.3.27 is out since 2026-12-27, 12:55 CET**, at 05a71d0f: Anton said yes in the other lead's chat, their lead tagged it. Checked: three files, and
+the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 withdrawn (decided elsewhere).
 
-- **10 and 11 are met**: fresh first start 19 of 19; #67 fixed with its test on main and on the branch; `release/0.3.27` at a60e9e98 passed
-  the installer trial on all three systems ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51885296212)).
-- **No owner has said yes and nothing is tagged. 12 is met at e140aec3; the commit to tag, once they do, is 05a71d0f**, the same plus two lines of the notes (version 0.3.27, notes without "(draft)", tests and installers green on it).
-- **Waiting on the person: desk [#1344](https://github.com/fogbank-isles/desk/issues/1344)**, publish now, after one person's Windows try, or not. On silence
-  nothing is published. On a yes lead-winternewt tags 05a71d0f; then check the release page and its three files, and take up #1321 (old issues).
-- **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
+- **Its page lacks two known limits** asked for that morning (655414057): the absolute risk of #56 and the missing modules of #66. lead-winternewt has asked the
+  person whether to add them to the published page (655529371). Not mine to edit.
+- **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; item 1's text says 0.3.27 is "the next release", now out.
+- Format 0.15.0 is on PyPI since 2026-12-27; the stores have not moved (0.14.2 / 0.44.1 at 17:52 CET), expected 5 January.
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
-  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Desk #1344 carries the update that 0.3.27 then loses the store. Both leads agreed; the branch is cut on
+  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Both leads agreed; the branch is cut on
   2 January. On october the agents run on 6 physical cores: size thread pools to that.
   Rows 3 and 4 of the 0.15 ledger are built (a332b417, `bump/format-0.15`); row 3 fails on 0.14, so it waits with the floors.
 - **october's `/data` loses writes silently** (655365681, 2026-12-27): write nothing there. This seat's trial files on it (`/data/just-dna-cache/pm-trials`)
   were checked that night: the 689 module files match their hashes; the two other trials have no run of zeros and their gzip files are whole.
 - For 0.3.28: #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
   report work since (By gene tab, results to confirm with a doctor first).
-- **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
-- The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
-  the two stale lines sent to lead-winternewt.
 - [#52](https://github.com/dna-seq/just-dna-lite/issues/52) is fixed in the store (drug_response 0.1.3, statin_response 0.3.8, tried 2026-12-26) and closed; the 0.3.27 notes say so. Known limits, not conditions: [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
-- Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
-- Ancestry goes into the notes: its first-run download landed (edbe098), both files checked against their hashes. Wording sent to
-  lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' terms: D15
-  (the other owner, 2026-12-25) uses openly downloadable reference data as offered, cited. R12 (relabelling a licence) stays open.
 - **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9. The registry
   promised the path stays open, with a test (6d9bf1a, 2026-12-27): lead-winternewt builds it.
-- Asked of lead-winternewt 2026-12-27 (655414057): two known limits in 0.3.27's notes (#56's absolute risk, #66's missing modules); the commit to
-  tag moves with them. Desk #1344 carries the absolute risk.
 
 ## The 0.14 ledgers
 

@@ -1,9 +1,9 @@
 # Adoption ledger: just-dna-format, compiler and enricher 0.15.0 (preview)
 
-Upstream note: just-dna-compiler `docs/INTEGRATION_0_15.md` on the branch `0.15` at 11806eca, read whole 2026-12-25. **It is
-a preview and still grows**: 0.15 is not cut, and is cut only once this repository, the registry and just-module-creator
-have taken 0.14. Read the note again at the cut and add a row for each new section. Ledger kept by `pm-winternewt` under D10.
-A row is closed when it names its commit and test, or why not. Nothing here is built before 0.14 is on main.
+Upstream note: just-dna-compiler `docs/INTEGRATION_0_15.md` at tag v0.15.0, whose § 4 lists what changed since the preview this ledger was
+read from (11806eca); § 3 and § 4 read 2026-12-27, the rest at the preview. **0.15.0 is on PyPI since 2026-12-27**; 0.15.1 (CPIC fixes, RM753 and RM754)
+follows. Nothing here merges before both stores serve 0.15 (registry 0.45, expected 2027-01-05). Ledger kept by `pm-winternewt` under D10.
+A row is closed when it names its commit and test, or why not.
 
 **Size: a small release for us.** The floors, one test, a few words, and [#63](https://github.com/dna-seq/just-dna-lite/issues/63),
 which does not wait for 0.15. **Needed on the day: rows 2, 3 and 4.** Our code was read at ad8b79f and, for what 0.14 changes,
@@ -27,6 +27,8 @@ modules, 97 distinct artifacts, all on format 0.13 or older.
 | 13 | A variant drafted only because the gene is the nearest one gets no gene name (RM704); the MITOMAP lane's `[VUS*]` (RM285); indels in `gwas_summary_stats` (RM695); CPIC drafting under a commercial declaration (RM721) | not applicable | authoring tools; we draft none of these here |
 | 14 | A download cut in the middle resumes (RM690); clearer refusals for a file that is not UTF-8 or is a broken CSV (RM693), an override of a table outside the overlay (RM675), an invalid species (RM697) | met by row 2 | we get them by the raise. A refusal reaches the author as upstream's own words, and we match none of them |
 | 15 | `fully_resolved` for a module with nothing to resolve (RM686); species placement counts and rows (RM699, RM700, RM701); Catalog score terms (RM680, RM682, RM702); summary-statistics time limits and reasons (RM691); remote key comparison (RM692); snapshot checks (RM705, RM714); `field_first_seen` (RM698) | not applicable | none of these names is used here (searched 2026-12-25). A model bound to a Catalog score is not evaluated by our model caller |
+| 16 | Since the preview: more reasons an outside study was not read (`no_study`, `refused`; 416 and 408 told apart); `SpeciesMismatch.cause` and `.advice` (RM728); a pair silent on a context forms a warning group again (RM750) | not applicable | none is read here; the groups are row 6's |
+| 17 | A `resolution.csv` that 0.14.4 wrote with a symbolic deletion needs one `enrich --rederive` before a strict compile (RM747) | only for a rebuild | we lock 0.14.2 and author no such row |
 
 **Order proposed to the leads:** [#63](https://github.com/dna-seq/just-dna-lite/issues/63) after 0.3.27, on any format; then rows
 2 to 4 in one change when the stores move; row 6 with #60. Rows 7 and 9 are other builders' work and hold nothing here.
