@@ -2090,13 +2090,12 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         # (the lead, Bones, 2026-12-25).
         no_unit = "" if measured_unit(str(variant.get("effect_unit") or "")) else " (the module gives no unit)"
         times = lambda x: ("+" if x > 0 else "") + _effect_number(x, 0)  # noqa: E731
-    single_x = "; a person with a single X chromosome has one copy" if variant.get("x_pair") and copies == 2 else ""
     if model is not None:
         who = _carrier_words(model)
         if copies == 0:
             allele = str(variant.get("effect_allele") or "the effect allele")
             return f"You carry no {allele}: the study's {times(per_copy)} is for {who}"
-        return f"{times(per_copy)} for {who}, like you{single_x}{no_unit}"
+        return f"{times(per_copy)} for {who}, like you{no_unit}"
     if copies == 0:
         # The version by its letter and a beta with its unit (the module seat's sleep review, 2026-12-24: a phone card
         # read "(+0.013 per copy in the study)" with no unit, and "effect allele" is a term no reader was told).
@@ -2105,6 +2104,9 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         unit = "" if kind == "log-ratio" else short_unit(measured_unit(str(variant.get("effect_unit") or "")))
         figure = f"{times(per_copy)} {unit}".strip() if unit else times(per_copy)
         return f"You carry no copy of {version} ({figure} per copy in the study{'; the module gives no unit' if no_unit else ''})"
+    if _one_or_two_copies(variant):
+        # "per copy", never "for one copy": that read as the person's total, false for two X chromosomes (the reviewer).
+        return f"{times(per_copy)} per copy; the file does not show whether it is one copy or two here (X chromosome){no_unit}"
     # The effect once (three simulated readers, 2026-12-21: "1.04× for 1 copy (1.04× per copy)" said it twice).
     if copies == 1:
         # Mirror letters, one of each (`_strand_settled`): one copy whichever strand, said on the bar itself, since the
@@ -2112,7 +2114,7 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         if variant.get("strand_settled"):
             return f"{times(per_copy)}, 1 copy whichever strand the study used{no_unit}"
         return f"{times(per_copy)}, 1 copy{no_unit}"
-    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each){single_x}{no_unit}"
+    return f"{times(copies * per_copy)}, {copies} {plural} ({times(per_copy)} each){no_unit}"
 
 
 def _reported_number(variant: dict) -> str:
@@ -2198,6 +2200,14 @@ def _bar_colour(tone: str, offset: float) -> str:
     return "#%02x%02x%02x" % tuple(round(g + (e - g) * share) for g, e in zip(_BAR_GREY, end))
 
 
+def _one_or_two_copies(variant: dict) -> bool:
+    """Two equal letters on X that carry the version studied: two copies, or a man's one (`x_pair`). Nothing is
+    multiplied by two there. Whether a man's one copy counts as one or as two depends on how the study coded men, which
+    no module states, so the study's figure per copy stands alone, in words and in the bar (the model reviewer,
+    Big Five 3.2.19, 2026-12-27: "+0.0084, 2 copies" stood first, with the one-copy note after it)."""
+    return bool(variant.get("x_pair")) and variant.get("effect_copies") == 2
+
+
 def _bar_missing_reason(variant: dict) -> Optional[str]:
     """Why a row gets no bar, in the run manifest's words; None when it gets one."""
     if variant.get("effect_size") in (None, ""):
@@ -2215,6 +2225,9 @@ def _bar_missing_reason(variant: dict) -> Optional[str]:
         model = genotype_model_copies(variant)
         if model is None:
             return "the structured study unit (effect_unit) is missing or does not say per copy"
+        if _one_or_two_copies(variant) and model != frozenset({1, 2}):
+            return (f"the study's estimate is for {_carrier_words(model)}, and at this place on the X chromosome a file "
+                    "writes one copy and two the same way")
         if variant["effect_copies"] and variant["effect_copies"] not in model:
             return f"the study's estimate is for {_carrier_words(model)}, not your genotype"
     return None
@@ -2494,7 +2507,8 @@ def measure_note(variant: dict) -> dict:
 def apply_effect_bars(variants: list[dict]) -> bool:
     """Place each row on a no-effect-centred bar; returns whether any row has one (the maintainer, 2026-12-14).
 
-    Position = copies of the effect allele × the per-copy effect (`_effect_per_copy`), divided by the
+    Position = copies of the effect allele × the per-copy effect (`_effect_per_copy`; one copy where two equal letters
+    on X may be one, `_one_or_two_copies`), divided by the
     largest two-copy effect among the rows sharing its scale (`_effect_scale_key`), so the bar's edge is
     the strongest effect this table could show on that scale. A row gets no bar without an effect allele
     it can count, a usable size, an `effect_unit` stating a per-copy model (`_states_per_copy`), or with a
@@ -2532,7 +2546,8 @@ def apply_effect_bars(variants: list[dict]) -> bool:
     apply_study_estimates(variants)
     for v, key, copies, per_copy, kind, model in placed:
         span = spans[key]
-        effect = (per_copy if copies else 0.0) if model is not None else copies * per_copy
+        counted = 1 if _one_or_two_copies(v) else copies
+        effect = (per_copy if copies else 0.0) if model is not None else counted * per_copy
         offset = (effect / span) if span else 0.0
         direction = bar_tone(v, offset)
         v["effect_bar"] = {

@@ -5010,6 +5010,22 @@ def test_the_dose_of_an_insertion_or_deletion_names_its_length_not_a_letter(ref:
     assert report_logic.measure_note(_build_variant(row, {}))["how"] == f"Odds, per copy of {word}"
 
 
+@pytest.mark.parametrize(("unit", "drawn"), [("odds ratio, carriers against non-carriers", True),
+                                             ("odds ratio, homozygotes against non-carriers", False),
+                                             ("odds ratio, heterozygotes against non-carriers", False)])
+def test_an_estimate_for_a_number_of_copies_is_not_the_reader_s_where_the_number_is_unknown(unit: str, drawn: bool) -> None:
+    """Two equal letters on X: "11x for carriers of two copies, like you" would be false for a man."""
+    row = {"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["G", "G"], "module": "m",
+           "weight": 0.1, "state": "risk", "effect_allele": "G", "effect_size": 1.3, "effect_measure": "OR", "effect_unit": unit}
+    v = _build_variant(row, {})
+    apply_effect_bars([v])
+    assert bool(v["effect_bar"]) is drawn
+    assert drawn or "one copy and two the same way" in v["effect_missing"]
+    autosome = _build_variant(row | {"chrom": "1"}, {})
+    apply_effect_bars([autosome])
+    assert bool(autosome["effect_bar"]) is ("hetero" not in unit)
+
+
 @pytest.mark.parametrize(("chrom", "start", "genotype", "one_possible"), [
     ("X", 139_530_000, ["G", "G"], True),
     ("chrX", 139_530_000, ["G", "G"], True),
@@ -5030,9 +5046,17 @@ def test_two_equal_letters_on_x_are_not_called_two_copies_for_everyone(chrom, st
     apply_effect_bars([study, drawn])
     copies = genotype.count("G")
     assert study["x_pair"] is one_possible and study["effect_copies"] == copies
-    assert drawn["effect_bar"] and ("a single X chromosome has one copy" in drawn["effect_bar"]["text"]) is one_possible
+    # Nothing is doubled where the two letters may be one copy, in the words or in the bar's length (the model reviewer,
+    # Big Five 3.2.19, 2026-12-27).
+    bar = drawn["effect_bar"]
+    assert ("per copy; the file does not show whether it is one copy or two" in bar["text"]) is one_possible and ("2 copies" in bar["text"]) is (
+        copies == 2 and not one_possible)
+    assert bar["effect"] == pytest.approx(math.log(1.3) * (1 if one_possible else copies))
+    assert abs(bar["offset"]) == pytest.approx(0.5 if one_possible else copies / 2, abs=1e-3)
     assert ("one in a person with a single X" in report_logic._build_variant_ai_prompt(study)) is one_possible
     html = " ".join(_render(other_modules=[_module_data([study])]).split())
+    keyed = " ".join(_render(other_modules=[_module_data([drawn])]).split())
+    assert ("there the number and the bar show the effect per copy" in keyed) is one_possible
     assert f"{copies} of 2" in html
     assert ("1 of 1 for a person with a single X chromosome" in html) is one_possible
 

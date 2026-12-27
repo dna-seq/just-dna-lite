@@ -2856,7 +2856,7 @@ window.addEventListener("scroll", function() {
 <details class="section-howto effect-key-fold"><summary>How to read the effect bars</summary><div class="effect-bar-key">
     <span class="effect-bar" aria-hidden="true"><span class="effect-bar-centre"></span></span>
     <p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what {{ "a person's" if many else "your" }}
-    copies of the allele the study measured add up to: the study's effect for one copy, times the copies {{ "they have" if many else "you have" }}. Its length is relative to the strongest effect two copies could have among the rows of this table that
+    copies of the allele the study measured add up to: the study's effect for one copy, times the copies {{ "they have" if many else "you have" }}. {% if variants | selectattr("effect_bar") | selectattr("x_pair") | selectattr("effect_copies") | list %}Two equal letters on the X chromosome can be two copies or a man's only one, and the file does not say which: there the number and the bar show the effect per copy, and the row says so. {% endif %}Its length is relative to the strongest effect two copies could have among the rows of this table that
     share its measure and trait, so a full bar is the largest effect in this table, and it can still be a small one.
     {% if "risk" in toned or "protective" in toned %}Red bars raise risk and green bars lower it: as the
     module marks the row, or, for a disease where the module marks neither, by which way {{ "the person's" if many else "your" }} own copies move
