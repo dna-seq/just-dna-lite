@@ -53,7 +53,7 @@
                 </div>
             </div>
             {% if sc.overlap %}<p class="anc-note">All these ranges overlap, so the numbers cannot tell who has more.</p>{% endif %}
-            <p class="anc-note">The dot is the estimate and the bar is the range the true share most likely lies in. The dashed lines are the averages of present-day groups, measured the same way:</p>
+            <p class="anc-note">The dot is the estimate and the bar is this method's own error; methods that read other positions can give about 1 percentage point more. The dashed lines are the averages of present-day groups, measured the same way:</p>
             <ul class="anc-share-groups">
             {% for g in sc.groups %}
                 <li><span class="anc-share-key" style="border-color: {{ g.colour }}" aria-hidden="true"></span>{{ g.name }}: <strong>{{ g.words }}</strong> <small>({{ "{:,}".format(g.people) }} people)</small></li>

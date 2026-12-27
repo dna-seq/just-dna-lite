@@ -397,8 +397,8 @@ function ShareScale(props: { rows: { label: string; result?: ShareResult; under?
         </div>
       </div>
       <Show when={overlap()}><p class="ancestry-note">All these ranges overlap, so the numbers cannot tell who has more.</p></Show>
-      <p class="ancestry-note">The dot is the estimate and the bar is the range the true share most likely lies in. The dashed
-        lines are the averages of present-day groups, measured the same way:</p>
+      <p class="ancestry-note">The dot is the estimate and the bar is this method's own error; methods that read other
+        positions can give about 1 percentage point more. The dashed lines are the averages of present-day groups, measured the same way:</p>
       <ul class="ancestry-share-groups">
         <For each={groups()}>
           {(g, i) => <li><span class="ancestry-share-key" style={{ "border-color": PALETTE[i()] }} aria-hidden="true" />{g.name}: <strong>{tenths(g.share)} %</strong> <small>({count(g.people)} people)</small></li>}
