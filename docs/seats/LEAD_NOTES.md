@@ -29,7 +29,7 @@ this file, and the kit's role. Rewritten to the present on 2026-12-28, about 00:
    genomes. Clean: it adds the reviewed pair and I land it. Anything moved: it posts how many, the largest change and
    the cause, and I decide between repairing stored scores and raising the row format.
 3. **The six cats**, when curation's first cat module arrives (below).
-4. **28 December:** check whether `skin_looks` now carries an eye-colour model, for the comparison ROADMAP names.
+4. **30 December:** check again whether `skin_looks` carries the eye-colour model (ROADMAP, the validation item).
 5. **29 December:** the relatedness test on real files of mixed callers. **30 December:** the 90 % rule in the old
    web UI's score computation. Both promised.
 
