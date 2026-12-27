@@ -241,6 +241,11 @@ How much of the genome comes from Neanderthals, by an f4 ratio over 185,779 site
 group, which the `reading` says and a page shows beside the number, never folded. Not assessed for an exome, a chip, a
 gVCF or a file lifted from GRCh37. It needs no European gate.
 
+**How it is shown** (the new UI's `ShareScale`, the report's `ancestry_report.share_scale`): a row per person on one scale, the
+number with its range, the group means as dashed lines through every row, the `reading` above the rows. People stand in the
+cohort's own order, never by share. Where every range overlaps the page says that the numbers cannot tell who has more.
+The scale ends at 4 %, or at the next whole percent above the highest range.
+
 ## Measured accuracy
 
 **`fine_population`**, on the panel's own 3,329 scorable people, held out by person in five folds, relatives to

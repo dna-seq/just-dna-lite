@@ -1009,7 +1009,7 @@ export interface AncestryModel {
   id: string;
   title: string;
   description: string;
-  kind: "population" | "mixture";
+  kind: "population" | "mixture" | "share";
   version: number;
   /** `region`: the broad group a population belongs to (a continental group is its own); null where the model names none. */
   /** `short_name`: the name a list shows, the whole `name` on hover; `lat`/`lon`: where a panel population was
@@ -1057,6 +1057,19 @@ export interface MixtureResult {
   reading?: string;
 }
 
+/** One number with its range (the Neanderthal share), fractions of the genome; `comparison` holds the mean share of
+ * present-day groups measured the same way, `reading` the sentence that must be shown with the number. */
+export interface ShareResult {
+  share: number;
+  low: number;
+  high: number;
+  error: number;
+  comparison: { name: string; people: number; share: number }[];
+  markers: { in_table: number; used: number; called: number; restored: number; absent: number; unreadable: number };
+  note?: string;
+  reading?: string;
+}
+
 export interface AncestryAnswer {
   id: string;
   status: "computed" | "not_computed" | "not_installed" | "not_assessed";
@@ -1065,7 +1078,7 @@ export interface AncestryAnswer {
   stale: boolean;
   /** Why it is stale: the sample's file changed, or the model did. */
   stale_reason?: "" | "file" | "model";
-  result: PopulationResult | MixtureResult | null;
+  result: PopulationResult | MixtureResult | ShareResult | null;
 }
 
 /** One sample's answers; `species_refusal` non-empty (and every model `not_assessed`) for a sample that is not human. */

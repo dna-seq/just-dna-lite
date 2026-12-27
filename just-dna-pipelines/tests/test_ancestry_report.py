@@ -12,7 +12,16 @@ import pytest
 from markupsafe import escape
 
 from just_dna_pipelines.annotation import ancestry_report
-from just_dna_pipelines.ancestry.models import FINE_POPULATION, GNOMAD_MIXTURE, MIXTURE_READING, MODELS, SUPERPOPULATION
+from just_dna_pipelines.ancestry.models import (
+    FINE_POPULATION,
+    GNOMAD_MIXTURE,
+    MIXTURE_READING,
+    MODELS,
+    NEANDERTHAL_COMPARISON,
+    NEANDERTHAL_READING,
+    NEANDERTHAL_SHARE,
+    SUPERPOPULATION,
+)
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
 from just_dna_pipelines.annotation.ancestry_report import (
     PALETTE,
@@ -323,3 +332,71 @@ def test_a_sample_of_another_species_is_said_to_be_not_assessed(two_people) -> N
     people = [two_people[0], ("Rex", two_people[1][1], "Dog (Canis lupus familiaris)")]
     rex = [m["people"][1] for m in ancestry_models_view(people)]
     assert {p["status"] for p in rex} == {"not_assessed"} and all(p["reason"] for p in rex)
+
+
+def _share(share: float, low: float, high: float) -> dict:
+    return {"share": share, "low": low, "high": high, "error": round((high - low) / 3.92, 4),
+            "comparison": [{"name": n, "people": k, "share": s} for n, k, s in NEANDERTHAL_COMPARISON],
+            "markers": {"in_table": 100, "used": 95, "called": 60, "restored": 35, "absent": 5, "unreadable": 0},
+            "reading": NEANDERTHAL_READING, "note": ""}
+
+
+def _share_section(people: list[tuple[str, Path, None]]) -> tuple[dict, str]:
+    """The Neanderthal model's view, and its block of the rendered page."""
+    view = ancestry_models_view(people)
+    html = _page(ancestry_models=view)
+    return (next(m for m in view if m["id"] == NEANDERTHAL_SHARE.id),
+            html[html.index("<h3>Neanderthal share</h3>"):html.index("</section>", html.index("<h3>Neanderthal share</h3>"))])
+
+
+def test_everyone_s_share_stands_on_one_scale_in_the_page_s_order_with_its_range(tmp_path: Path) -> None:
+    """The lead's 655436319: the number with its range, one scale, the groups' means as marks, no ranking."""
+    stored = {"Livia": _share(0.0209, 0.0144, 0.0274), "Anton": _share(0.0177, 0.0109, 0.0245), "Dad": _share(0.0194, 0.0128, 0.0261)}
+    people = []
+    for label, result in stored.items():
+        folder = _sample(tmp_path, label)
+        _store(folder, NEANDERTHAL_SHARE.id, result)
+        people.append((label, folder, None))
+    model, html = _share_section(people)
+    assert re.findall(r'class="anc-share-row" data-person="(\w+)"', html) == list(stored)      # given order, not by share
+    assert "<strong>1.8 %</strong> <small>(1.1 to 2.5 %)</small>" in html
+    # A place on the scale is the number over the scale's end, the same for people and groups.
+    end = 0.04
+    for person, result in zip(model["people"], stored.values()):
+        a = person["answer"]
+        assert a["at"] == pytest.approx(result["share"] / end * 100, abs=0.01)
+        assert (a["low_at"], a["low_at"] + a["width"]) == pytest.approx((result["low"] / end * 100, result["high"] / end * 100), abs=0.02)
+    assert {g["name"]: g["at"] for g in model["share_scale"]["groups"]} == pytest.approx(
+        {name: mean / end * 100 for name, _, mean in NEANDERTHAL_COMPARISON}, abs=0.01)
+    assert html.count('class="anc-share-mean"') == len(stored) * len(NEANDERTHAL_COMPARISON)
+    assert "All these ranges overlap" in html and "anc-ring" not in html
+    # The reading stands once, above the rows and outside every fold; the near-same headline makes way for it.
+    reading = str(escape(NEANDERTHAL_READING))
+    shown = re.sub(r"<details.*?</details>", "", html, flags=re.S)
+    assert shown.count(reading) == 1 and shown.index(reading) < shown.index("anc-share-row")
+    assert str(escape(NEANDERTHAL_SHARE.headline)) not in html
+
+
+def test_ranges_apart_are_not_said_to_overlap_and_a_high_one_stretches_everyone_s_scale(tmp_path: Path) -> None:
+    low, high = _sample(tmp_path, "low"), _sample(tmp_path, "high")
+    _store(low, NEANDERTHAL_SHARE.id, _share(0.0, 0.0, 0.004))
+    _store(high, NEANDERTHAL_SHARE.id, _share(0.0602, 0.0465, 0.0739))        # Oase 1's
+    model, html = _share_section([("Low", low, None), ("High", high, None)])
+    assert "All these ranges overlap" not in html and "0.0 %" in html
+    scale = model["share_scale"]
+    assert [t["words"] for t in scale["ticks"]] == ["0 %", "2 %", "4 %", "6 %", "8 %"] and scale["ticks"][-1]["at"] == 100
+    assert model["people"][1]["answer"]["at"] == pytest.approx(0.0602 / 0.08 * 100, abs=0.01)
+
+
+def test_one_person_has_no_word_on_overlap_and_one_without_an_answer_keeps_the_reason(tmp_path: Path) -> None:
+    anton, livia = _sample(tmp_path, "anton"), _sample(tmp_path, "livia")
+    _store(anton, NEANDERTHAL_SHARE.id, _share(0.0177, 0.0109, 0.0245))
+    assert "All these ranges overlap" not in _share_section([("Anton", anton, None)])[1]
+    _, html = _share_section([("Anton", anton, None), ("Livia", livia, None)])
+    row = html[html.index('data-person="Livia"'):html.index("anc-share-axis")]
+    assert "anc-share-other" in row and "Not computed for this file yet" in row and "anc-share-dot" not in row
+
+
+@pytest.mark.parametrize(("x", "words"), [(0.0177, "1.8"), (0.0125, "1.3"), (0.0009, "0.1"), (0.0, "0.0"), (0.0739, "7.4")])
+def test_a_small_share_is_rounded_as_the_tab_rounds_it(x: float, words: str) -> None:
+    assert ancestry_report.tenths_words(x) == words
