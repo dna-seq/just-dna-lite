@@ -341,7 +341,7 @@
         possibility whose text says the guideline gives no advice. A column no row fills is not printed ("not stated"
         ten times over; the module seat, 2026-12-23). -#}
     {% if gene.drug_rows and gene.status == "called" %}
-    {% set has_response = gene.drug_rows | selectattr("response") | list | length > 0 %}
+    {% set has_response = gene.drug_rows | selectattr("answer") | list | length > 0 %}
     {% set has_level = gene.drug_rows | selectattr("evidence_level") | list | length > 0 %}
     {% set has_strength = gene.drug_rows | selectattr("recommendation_strength") | list | length > 0 %}
     <div class="table-scroll">
@@ -349,7 +349,7 @@
         <thead><tr><th>Drug</th>{% if has_response %}<th>Expected response</th>{% endif %}{% if has_level %}<th>Evidence</th>{% endif %}{% if has_strength %}<th title="How strongly the guideline makes its recommendation for this result, in the guideline's own word.">Strength of the guideline's recommendation</th>{% endif %}<th>When it applies</th></tr></thead>
         <tbody>
         {% for d in gene.drug_rows %}
-            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.response or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap"{% if d.clinical_context and d.context_words != d.clinical_context %} title="CPIC's code for this setting: {{ d.clinical_context }}"{% endif %}>{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
+            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.answer or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap"{% if d.clinical_context and d.context_words != d.clinical_context %} title="CPIC's code for this setting: {{ d.clinical_context }}"{% endif %}>{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

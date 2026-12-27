@@ -424,9 +424,10 @@ def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> lis
     """Every person's combined results side by side (Anton, 2026-12-23: "combined results are a mess, instead of
     Anton vs Livia we have a shit where I see anton only"): per module a row for each gene with each person's
     result, then a row for each medicine and clinical setting the module's rules name for that gene, with each
-    person's response. The setting stays in the row: CPIC scopes clopidogrel differently after a heart attack,
+    person's response, or the module's short line where it states no response. The setting stays in the row: CPIC scopes clopidogrel differently after a heart attack,
     after a stroke and otherwise, and one row for all three would be wrong for two of them (just-dna-curation's
-    lead). A person whose gene is not called has no response; a setting row no one has a response for is left out.
+    lead). A person whose gene is not called has no response; a setting row no one has a text for is left out (the short line was not read until drug_response 0.2.0, which
+    fills no response for six of its seven medicines: the table showed one; 2026-12-27).
     ``modules_each`` are each person's phenotype modules (`person_slot` and ``anchor`` set), in label order."""
     names = list(dict.fromkeys(m["module_name"] for mods in modules_each for m in mods))
     tables = []
@@ -441,12 +442,13 @@ def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> lis
                          "cells": [_pair_cell(g, _pair_anchor(m, g)) if m else None for g, m in zip(per, each)]})
             settings = list(dict.fromkeys((r["drug"], r.get("clinical_context") or "", r.get("context_words") or "")
                                           for g in per if g for r in g.get("drug_rows") or []))
+            settings.sort(key=lambda s: str(s[0]))                  # by medicine; a medicine's settings keep their order
             for drug, context, words in settings:
                 cells = []
                 for g, m in zip(per, each):
                     row = next((r for r in (g or {}).get("drug_rows") or []
                                 if r["drug"] == drug and (r.get("clinical_context") or "") == context), None)
-                    cells.append({"response": str(row.get("response") or "") if row and g.get("status") == "called" else "",
+                    cells.append({"response": str(row.get("answer") or row.get("response") or "") if row and g.get("status") == "called" else "",
                                   "strength": str(row.get("recommendation_strength") or "").replace("_", " ") if row else "",
                                   "anchor": _pair_anchor(m, g) if m else "",
                                   "called": bool(g and g.get("status") == "called")} if g is not None else None)

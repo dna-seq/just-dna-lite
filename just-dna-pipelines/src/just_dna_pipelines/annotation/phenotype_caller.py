@@ -356,6 +356,9 @@ class DrugRow(BaseModel):
     # The module's reading of this pair for this medicine (`risk`, `neutral`, ...): what tells advice to change
     # something from strong advice to take the ordinary dose (`action_steps.calls_for_step`).
     direction: Optional[str] = None
+    # The module's own short line for this pair and medicine ("Omeprazole cleared faster than usual"): what a table
+    # says where the module fills no `response` (drug_response 0.2.0's six new medicines, 2026-12-27).
+    concise: Optional[str] = None
 
 
 class PhenotypeCall(BaseModel):
@@ -1393,6 +1396,7 @@ def _drug_rows(diplotypes: list[dict]) -> list[DrugRow]:
                 recommendation_strength=diplo.get("recommendation_strength"),
                 clinical_context=diplo.get("clinical_context"),
                 direction=diplo.get("direction"),
+                concise=diplo.get("conclusion_concise") or None,
             )
         )
     return rows
@@ -1471,6 +1475,7 @@ _DRUG_STRUCT = pl.Struct(
         "recommendation_strength": pl.String,
         "clinical_context": pl.String,
         "direction": pl.String,
+        "concise": pl.String,
     }
 )
 _STRUCTURAL_STRUCT = pl.Struct(

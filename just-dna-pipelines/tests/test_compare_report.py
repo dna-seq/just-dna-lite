@@ -1406,6 +1406,14 @@ def test_gene_pairs_are_one_row_per_gene_then_per_medicine_and_setting() -> None
     assert (acs["medicine"], acs["setting"], nvi["setting"]) == ("Clopidogrel", "setting ACS", "setting NVI")
     assert [c["response"] for c in acs["cells"]] == ["", "Lower active drug"]      # no response for an undecided gene
     assert [c["response"] for c in nvi["cells"]] == ["", "Lower active drug, stroke setting"]
+    # A medicine without a response shows the module's short line; one with neither text is left out.
+    drug = {"clinical_context": "general", "context_words": "general", "recommendation_strength": "moderate"}
+    more = [drug | {"drug": "omeprazole", "response": None, "answer": "Omeprazole cleared more slowly than usual"},
+            drug | {"drug": "citalopram", "response": None, "answer": ""}]
+    livia[0]["genes"][0]["drug_rows"] += more
+    rows = compare_report.compare_gene_pairs([anton, livia], ["Anton", "Livia"])[0]["rows"]
+    assert [r["medicine"] for r in rows] == ["", "Clopidogrel", "Clopidogrel", "Omeprazole"]
+    assert rows[-1]["cells"][1]["response"] == "Omeprazole cleared more slowly than usual" and rows[-1]["cells"][0]["response"] == ""
     # A module one person did not run keeps an empty cell for them; a name holding its pair does not repeat it.
     assert blood["rows"][0]["cells"][0] is None and blood["rows"][0]["cells"][1]["pair"] == ""
 

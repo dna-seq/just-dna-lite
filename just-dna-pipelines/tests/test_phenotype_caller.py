@@ -1201,10 +1201,23 @@ def test_a_resolved_drug_table_prints_only_the_columns_some_row_fills(tmp_path) 
     for heading, shown in filled.items():
         assert (f" {heading} " in full) is shown, heading
     bare = call.model_copy(update={"drug_rows": [d.model_copy(update={"response": None, "evidence_level": None,
-                                                                    "recommendation_strength": None}) for d in call.drug_rows]})
+                                                                    "recommendation_strength": None, "concise": None}) for d in call.drug_rows]})
     text = _render_calls(tmp_path, [bare])
     assert "clopidogrel" in text and "When it applies" in text
     assert all(f" {heading} " not in text for heading in filled) and "not stated not stated" not in text
+    # The module's short line stands where it states no response (drug_response 0.2.0's six new medicines, 2026-12-27).
+    short = [d.model_copy(update={"response": None, "concise": "Clopidogrel switched on less"}) for d in call.drug_rows]
+    said = _render_calls(tmp_path, [call.model_copy(update={"drug_rows": short})])
+    assert " Expected response " in said and "Clopidogrel switched on less" in said
+
+
+def test_a_medicine_row_carries_the_module_s_short_line() -> None:
+    gene = _with_registers(_cyp_panel(), ("*1", "*2"), None, drug=True)
+    for diplo in gene.diplotypes:
+        diplo["conclusion_concise"] = "Switched on less"
+    read = {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, read))
+    assert call.drug_rows and {d.concise for d in call.drug_rows} == {"Switched on less"}
 
 
 def test_the_drug_table_is_not_shown_under_a_result_that_fits_several_pairs(tmp_path) -> None:

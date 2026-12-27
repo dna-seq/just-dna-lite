@@ -3826,6 +3826,29 @@ def plain_result(candidates: list[dict]) -> str:
     return line if len(line) <= _PLAIN_HEADING_CHARS else ""
 
 
+def _joined(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def medicines_line(drug_rows: list[dict]) -> str:
+    """One line for a gene result that decides about several medicines: "Omeprazole and pantoprazole cleared faster than
+    usual; clopidogrel switched on: usual or more". The first medicine's line alone stood for the gene, so two people
+    with one result read of two medicines (drug_response 0.2.0, 2026-12-27). "" unless two medicines or more have a line."""
+    said: dict[str, list[str]] = {}
+    for row in sorted(drug_rows, key=lambda r: str(r.get("drug") or "")):
+        drug, line = str(row.get("drug") or ""), str(row.get("concise") or "").strip().rstrip(".")
+        if not drug or not line:
+            continue
+        named = line.lower().startswith(f"{drug.lower()} ")
+        drugs = said.setdefault(line[len(drug):] if named else f": {line}", [])
+        if drug not in drugs:
+            drugs.append(drug)
+    if len({d for drugs in said.values() for d in drugs}) < 2:
+        return ""
+    text = "; ".join(f"{_joined(drugs)}{rest}" for rest, drugs in said.items())
+    return text[0].upper() + text[1:]
+
+
 def positions_assumed(gene: dict) -> dict[str, int]:
     """How many of a gene result's positions were taken as the usual letters (``assumed``) and how many were left open
     (``unread``), of how many (``positions``): what marks a result *inferred* or *partly inferred* everywhere."""
@@ -3971,8 +3994,13 @@ def build_phenotype_report_data(
                                     if c.get("conclusion_concise") and not c.get("not_assessable")), None)
             gene["plain"] = (plain_result(gene["candidates"]) if gene["status"] == "called"
                              and gene["tested_change_found"] is not False else "")
-            for d in gene["drug_rows"] or []:
+            # By name, in every person's report: a module lists each pair's medicines in an order of its own.
+            gene["drug_rows"] = sorted(gene["drug_rows"] or [], key=lambda d: str(d.get("drug") or ""))
+            for d in gene["drug_rows"]:
                 d["context_words"] = clinical_context_words(d.get("clinical_context"))
+                d["answer"] = d.get("response") or d.get("concise") or ""
+            if gene["status"] == "called":
+                gene["concise"] = medicines_line(gene["drug_rows"]) or gene["concise"]
             gene["shared_explanation"] = factor_shared_sentences(gene["readings"])
             gene["topic"] = phenotype_topic(gene["readings"], gene["gene"])
         # Firm results first, then partial ones, then what the file could not read: a reader should

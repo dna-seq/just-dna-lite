@@ -4245,6 +4245,17 @@ def test_the_assistant_question_names_no_empty_list_and_repeats_no_sentence() ->
     assert prompt.count(shared) == 1 and "For a stroke" in prompt and "For a heart attack" in prompt
 
 
+def test_a_result_for_several_medicines_names_each_of_them_whatever_their_order() -> None:
+    """drug_response 0.2.0: of two people with one result, one read of citalopram only and the other of clopidogrel only."""
+    rows = [{"drug": "clopidogrel", "clinical_context": c, "concise": "Clopidogrel switched on: usual or more"} for c in ("ACS", "NVI")]
+    rows += [{"drug": d, "concise": f"{d.capitalize()} cleared faster than usual."} for d in ("omeprazole", "citalopram")]
+    line = "Citalopram and omeprazole cleared faster than usual; clopidogrel switched on: usual or more"
+    assert report_logic.medicines_line(rows) == report_logic.medicines_line(rows[::-1]) == line
+    assert report_logic.medicines_line(rows[:2]) == "" and report_logic.medicines_line([]) == ""      # one medicine: its own line
+    other = [*rows[:1], {"drug": "warfarin", "concise": "A lower dose is usual"}, {"drug": "aspirin", "concise": None}]
+    assert report_logic.medicines_line(other) == "Clopidogrel switched on: usual or more; warfarin: A lower dose is usual"
+
+
 def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
     rows = [{**_drug_candidate("x", "A."), "conclusion": f"c{i}"} for i in range(3)]
     readings = report_logic.phenotype_readings(rows)

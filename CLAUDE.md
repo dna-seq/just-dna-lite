@@ -1350,7 +1350,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   pairs side by side** (`compare_report.compare_gene_pairs`, `combined_compare`, `phenotype_section.html.j2`): per
   module a row for each gene with each person's result (or *Not decided* and why), then a row for each medicine and
   clinical setting with each person's response; the setting stays in the row (CPIC scopes clopidogrel per setting), a
-  person whose gene is not called has no response, and a setting no one has a response for is left out. Each
+  person whose gene is not called has no response, the module's short line
+  (`DrugRow.concise`) stands where it states no response, and a setting no one has either for is left out; medicines are listed by name, and a result for
+  several names them all in its one line (`report_logic.medicines_line`; drug_response 0.2.0, 2026-12-27). Each
   person's own blocks follow under *Each person's result in full*, linked from their cell. **ClinPGx's evidence level is never a bare code** (`report_logic.pgx_evidence_label`,
   `PGX_EVIDENCE_WORDS`, the `pgx_evidence` filter; his "wtf is 1A?"): "Guideline-backed (ClinPGx level 1A)", its
   meaning on hover and in the details, in single reports too. **Above a module's score table stand the PRS tab's
