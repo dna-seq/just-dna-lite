@@ -11,8 +11,8 @@ beside this file. Everything before 26 December, with each day's landings: this 
   grids when the window widens (b9600ae3) and phone cards again when it narrows, the reader's row, open rows and search
   kept (64602f93).
 - **Cohort pages handed over:** Clots 3.0.12, Gut 0.3.14, Big Five 3.2.20, Eyes and ears 0.3.11, Coronary 2.4.15 and 2.4.17,
-  Bones 0.1.9, Sleep 1.0.18, Drug response 0.2.1. Coronary 2.4.17 passed its review and is drawn again with 64602f93 for
-  release (`-main-64602f93`), the only page still to hand over at this time.
+  Bones 0.1.9, Sleep 1.0.18, Drug response 0.2.1. Coronary 2.4.17 passed its review; its page for the release, drawn with
+  64602f93, is handed over (`-main-64602f93`). Nothing asked for is left to draw.
 - **Drug response for Mom:** no medicine has an answer, because the call at rs4244285 was dropped for low quality.
 - **Tests:** `final8/t14/part-v.sbatch` and `files-v.sbatch` with `TREE=<worktree>` run on the `.venv` of the worktree
   `medicine-rows` (just-prs 0.12.7, prs-ui 0.5.6), kept for that; `main-click`'s is older and serves the page jobs. Four files
