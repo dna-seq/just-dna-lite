@@ -1,7 +1,7 @@
-# Adoption ledger: just-dna-registry 0.45 (draft)
+# Adoption ledger: just-dna-registry 0.45
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_45.md` on the branch `format-0.15-adoption` at a412900d, read whole 2026-12-26.
-**It is a draft**: the release is expected 2027-01-05, and its § 4 will then say what changed. If format 0.15 is not out by
+**0.45.0 is on PyPI and on the test store since 2026-12-27**; production waits for 0.3.28, or 5 January. The note was read as a draft; its § 4 is not read yet. If format 0.15 is not out by
 2027-01-03, only the registry's own items (`publish_notes`, `hint_eqtl`, `partial_reason`) ship as 0.45 and the rest becomes 0.46. So
 read it again at the release. Ledger kept by `pm-winternewt` under D10; our code read at 00cb8084. The preview moved to 706b4f4 on
 2026-12-27 (655398445); its listed changes since add nothing for us beyond the note in row 2.

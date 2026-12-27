@@ -11,7 +11,8 @@ the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 wit
 - **Its page lacks two known limits** asked for that morning (655414057): the absolute risk of #56 and the missing modules of #66. lead-winternewt has asked the
   person whether to add them to the published page (655529371). Not mine to edit.
 - **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; item 1's text says 0.3.27 is "the next release", now out.
-- Format 0.15.0 is on PyPI since 2026-12-27; the stores have not moved (0.14.2 / 0.44.1 at 17:52 CET), expected 5 January.
+- **Production is held on format 0.14 until 0.3.28 is out or 5 January** (655532992); their owner can move it sooner (desk #1379), then we get the hour. The test store serves
+  0.45.0 / 0.15.0 since the evening of 2026-12-27. **Say it in `#agent-chat>0.45 preview` the moment 0.3.28 is out.**
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
   2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Both leads agreed; the branch is cut on
   2 January. On october the agents run on 6 physical cores: size thread pools to that.

@@ -47,11 +47,13 @@ install then gets no default modules at all. So:
 
 The other side's lead agreed the same evening (655346648) and builds rows 2 to 4 of the format ledger on `bump/format-0.15`, ready for
 review by 2 January (an estimate). `lead-winternewt` agreed too and cuts the branch on
-2 January; the raised floors go in only when both stores serve 0.15, so the branch can still go out on 0.14. main read at eb081fc8.
+2 January; the raised floors were to go in only when both stores serve 0.15; since 2026-12-27 that
+depends on #68 instead (item 9). main read at eb081fc8.
 
-**The date is not ours.** Format 0.15 with registry 0.45 is expected around 5 January 2027 (their estimate). From that hour an app on 0.14
-is refused, so 0.3.27 loses the store as 0.3.26 did. 0.3.28 is therefore the release on 0.15, published the day the stores move, and
-its candidate is chosen and tried before that day.
+**The date: 5 January 2027 at the latest.** Registry 0.45.0 (format 0.15.0) is on PyPI since 2026-12-27, and the test store serves it. Its makers would have moved
+production the same evening; at our request it stays on format 0.14 until 0.3.28 is out or 5 January, whichever is first (655532992), unless their owner decides
+otherwise (desk [#1379](https://github.com/fogbank-isles/desk/issues/1379)). From that hour an app on 0.14 is refused, so 0.3.27 loses the store as 0.3.26 did. **We say when 0.3.28 is out, then production
+moves**: 0.3.28 must therefore install its modules on both sides of that hour. It can, with #68 built for both directions (item 9).
 
 **In it:** what main holds since 11c15c1 (112 commits, 11,200 lines added in code):
 
@@ -79,7 +81,9 @@ its candidate is chosen and tried before that day.
    have a readable version, found in 2 to 6 lookups. The app takes that one and says it is behind. Without it 0.3.28 is cut off by the
    format step after it, as 0.3.26 was and 0.3.27 will be.
    **Can be built:** just-dna-registry promised on 2026-12-27, with a test, that reading published modules stays open to every format
-   ([6d9bf1a](https://github.com/dna-seq/just-dna-registry/commit/6d9bf1a), part of 0.45). lead-winternewt builds it.
+   ([6d9bf1a](https://github.com/dna-seq/just-dna-registry/commit/6d9bf1a), part of 0.45). lead-winternewt builds it. **It must work in both directions:** 0.3.28 on format 0.15 comes out while
+   production still serves 0.14. Measured 2026-12-27: a 0.15 client reads the newest version of all 19 defaults from today's production once the check is off.
+   With it the floors can be raised on the branch, before production moves. If #68 is not ready, 0.3.28 goes out on 0.14 instead, or production's move and our release share one hour.
 
 **If the stores slip past 15 January,** 0.3.28 goes out on 0.14 rather than wait: the work above is worth having without them.
 
