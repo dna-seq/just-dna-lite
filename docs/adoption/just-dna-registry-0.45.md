@@ -2,7 +2,7 @@
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_45.md`, read whole as a draft (a412900d, 2026-12-26); its § 4 (what changed since the
 preview) and § 5 (known limits) read at the release commit 181d276 on 2026-12-27. **0.45.0 is on PyPI and on the test store since 2026-12-27**; production waits for
-0.3.28, or 5 January. Its next version, 0.45.1, takes format 0.15.1. Ledger kept by `pm-winternewt` under D10; our code read at 00cb8084.
+0.3.28, or 5 January. Its next version, 0.45.1, takes enricher 0.15.1. Ledger kept by `pm-winternewt` under D10; our code read at 00cb8084.
 
 **Size: small.** Needed on the day: row 1, which is row 2 of the [format 0.15 ledger](just-dna-format-0.15.md). Rows 2 and 3 are small
 and make a publish easier to understand. `correspondence-winternewt`'s probe on 55783fd found no fault for us.
