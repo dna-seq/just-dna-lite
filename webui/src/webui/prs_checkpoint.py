@@ -19,7 +19,7 @@ from typing import Any, Literal
 from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
 from pydantic import BaseModel
 
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
 from webui.dagster_env import get_dagster_instance
 
 logger = logging.getLogger(__name__)
@@ -52,8 +52,14 @@ READABLE_FORMATS = frozenset({
 #: 0.12.6 / 0.5.4 against 0.12.5 / 0.5.4, library against library on two copies of one cache (EBI refused downloads that
 #: day, so the 61 scores already cached; GitHub issue 58): 47 rows on Anton's genome and 56 on Livia's, every score and
 #: percentile equal; one summary sentence reworded ("from the scoring file's allele frequencies of the variants scored").
+#: 0.12.7 / 0.5.6 against 0.12.6 / 0.5.4, library against library on two copies of one cache: 137 scores on each of the
+#: two public genomes, every percentile equal, one score of 274 different by one in its sixth decimal. The absolute risk
+#: changed on purpose: every figure the old pair gave there was measured against a study's share of cases, and the new
+#: pair gives none (GitHub issue 56). Rows saved earlier lose the same figures as they are read
+#: (`prs_files.withhold_study_share_risk`), so the row format stays 1.
 REVIEWED_LIBRARIES = frozenset({
     ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"), ("0.5.4", "0.12.6"),
+    ("0.5.6", "0.12.7"),
 })
 
 
@@ -196,7 +202,7 @@ def restore_prs_checkpoint(instance: DagsterInstance, partition_key: str) -> Prs
     rows = _read_prs_checkpoint_file(Path(path_text))
     if rows is None:
         return PrsCheckpoint(status="absent")
-    rows = [row for row in rows if not str(row.get("sample") or "")]
+    rows = [withhold_study_share_risk(row) for row in rows if not str(row.get("sample") or "")]
     count_text = _metadata_text(mat.metadata, "row_count")
     return PrsCheckpoint(
         status="restored",

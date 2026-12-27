@@ -69,7 +69,7 @@ from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
 from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_variant_expression
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.input_formats import INPUT_FORMAT_KEY, format_by_id, input_kind_of_record
@@ -5778,7 +5778,7 @@ def load_prs_results(sample_dir: Path) -> list[dict]:
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         log_message(message_type="prs_checkpoint_unreadable", path=str(path))
         return []
-    return chip_rows(sample_dir, rows)
+    return chip_rows(sample_dir, [withhold_study_share_risk(row) for row in rows])
 
 
 def merge_prs_rows(checkpoint: list[dict], requested: list[dict]) -> list[dict]:

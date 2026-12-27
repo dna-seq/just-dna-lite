@@ -2688,7 +2688,7 @@ to be and an estimate of relatedness, never a paternity test, and every place th
 - Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
   crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
 
-## PRS (`just-prs>=0.12.6`, `prs-ui>=0.5.4`)
+## PRS (`just-prs>=0.12.7`, `prs-ui>=0.5.6`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
@@ -2735,6 +2735,12 @@ annotation.
   (`tests/test_prs_review.py`). Rows in a format no longer shown are set aside, not overwritten.
   A machine without stored rows (`prs_results.json`) cannot run that review; 0.12.5 / 0.5.4 was instead compared with
   0.12.2 / 0.5.2 library against library, the same ids through `prs_review._recompute` on copies of one cache.
+- **An absolute risk needs a population prevalence** (GitHub issue 56). just-prs up to 0.12.6 measured it against a
+  study's share of cases, which follows recruitment; 0.12.7 withholds it and keeps the odds against the average
+  person. Rows saved earlier are corrected as they are read, never rescored: every reader of `prs_results.json`
+  (`load_prs_results`, `restore_prs_checkpoint`, the cohort view's `_checkpoint_rows`) passes each row through
+  `prs_files.withhold_study_share_risk`, which knows such a row by the prevalence source in its own detail text. A new
+  reader must do the same. The new UI shows no line where there is no figure. Tests: `test_prs_saved_risk.py`.
 - **Since just-prs 0.12.4 the catalog's score list refreshes itself**: at load, and from 0.12.5 in a running catalog
   from a background thread, at most once per `PRS_CATALOG_MAX_AGE_HOURS` (default 24), it asks Hugging Face whether the
   published list is newer than the local one and swaps it in. `0` asks at every load and starts no thread. **`runtime.load_env` sets it to `0` unless the environment or `.env` names an age**: a thread doing Polars work inside the web process is what hung the demo (below), and the 0.12.5 thread was not tested under the server. A list that

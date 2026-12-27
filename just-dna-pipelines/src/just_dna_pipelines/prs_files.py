@@ -6,6 +6,7 @@ discovery when it is imported.
 
 import os
 import re
+from typing import Any
 
 #: The PRS checkpoint beside each sample's normalized parquet (`webui.prs_checkpoint` writes it).
 PRS_CHECKPOINT_FILENAME = "prs_results.json"
@@ -63,3 +64,39 @@ def normalize_pgs_ids(pgs_ids: list[str]) -> list[str]:
         if pgs_id not in out:
             out.append(pgs_id)
     return out
+
+
+#: How a row saved before just-prs 0.12.7 names a prevalence that is a study's share of cases, in its
+#: ``absolute_risk_detail``. That share follows how the study recruited, not how common the trait is.
+_STUDY_SHARE_SOURCE = re.compile(r"Prevalence source: (gwas_catalog_cohort|pgs_eval_cohort)\b")
+#: The values just-prs 0.12.7 writes for such a row (`just_prs.absolute_risk.NO_POPULATION_PREVALENCE`,
+#: `just_prs.models.AbsoluteRiskStatus`), restated because this module stays free of heavy imports; a test holds them equal.
+RISK_WITHHELD_TEXT = "N/A (no population prevalence)"
+RISK_WITHHELD_STATUS = "withheld_no_population_prevalence"
+RISK_WITHHELD_DETAIL = (
+    "Absolute risk withheld: the only prevalence for this trait is a study's share of cases, which follows how the "
+    "study recruited, not how common the trait is in the population")
+_HERITABILITY_RISK = re.compile(r", risk=[^,|]*, ratio=[^,|]*")
+
+
+def withhold_study_share_risk(row: dict[str, Any]) -> dict[str, Any]:
+    """A saved PRS row without an absolute risk measured against a study's share of cases (GitHub issue 56).
+
+    just-prs up to 0.12.6 saved such figures ("39.1% (pop. avg: 9.9%)"); 0.12.7 gives none. Every reader of saved
+    rows passes them through here, so a result computed earlier loses the figure without being scored again. The
+    score, the percentile and every other field stay; a row of another source is returned as it is.
+    """
+    if not _STUDY_SHARE_SOURCE.search(str(row.get("absolute_risk_detail") or "")):
+        return row
+    withheld = {
+        **row, "absolute_risk": RISK_WITHHELD_TEXT, "absolute_risk_detail": RISK_WITHHELD_DETAIL,
+        "absolute_risk_status": RISK_WITHHELD_STATUS, "absolute_risk_percent": None, "absolute_risk_method": "",
+        "population_average_percent": None, "risk_ratio_value": None, "risk_agreement": "",
+        "risk_estimate_methods": [], "risk_estimates_by_method": {},
+    }
+    if isinstance(row.get("heritability_metrics"), list):
+        withheld["heritability_metrics"] = [
+            {**metric, "risk": RISK_WITHHELD_TEXT, "ratio": "N/A"} for metric in row["heritability_metrics"]]
+    if row.get("heritability_detail"):
+        withheld["heritability_detail"] = _HERITABILITY_RISK.sub("", str(row["heritability_detail"]))
+    return withheld

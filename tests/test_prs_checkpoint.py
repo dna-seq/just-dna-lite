@@ -96,6 +96,16 @@ def test_round_trip_returns_the_same_rows(instance: DagsterInstance, parquet_pat
     assert restored.row_count == 3
 
 
+def test_a_saved_risk_from_a_studys_case_share_is_not_restored(instance: DagsterInstance, parquet_path: str) -> None:
+    """GitHub issue 56: the scores table shows a stored row's fields as they are, so the figure goes on reading."""
+    row = {**_rows()[0], "absolute_risk": "39.1% (pop. avg: 9.9%)", "absolute_risk_percent": 39.1,
+           "absolute_risk_detail": "Best estimate: 39.1% | Prevalence source: gwas_catalog_cohort"}
+    checkpoint_prs_results(instance, parquet_path, [row], "GRCh38", "EUR", "whole_genome")
+    restored = restore_prs_checkpoint(instance, _prs_partition_key(parquet_path)).rows[0]
+    assert restored["absolute_risk_percent"] is None and "39.1" not in json.dumps(restored)
+    assert (restored["pgs_id"], restored["score"]) == (row["pgs_id"], row["score"])
+
+
 def test_the_event_does_not_grow_with_the_rows(instance: DagsterInstance, parquet_path: str) -> None:
     partition_key = _prs_partition_key(parquet_path)
     _checkpoint(instance, parquet_path, _rows(padding=10))

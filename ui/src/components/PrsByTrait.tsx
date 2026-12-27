@@ -193,7 +193,7 @@ function TraitSummary(props: {
               <div class="summary-card">
                 <small>Overall</small>
                 <b>{person.signal ?? "not said"}</b>
-                <span class="muted">{person.absolute_risk ? `absolute risk: ${person.absolute_risk}` : ""}</span>
+                <span class="muted">{person.absolute_risk && !person.absolute_risk.startsWith("N/A") ? `absolute risk: ${person.absolute_risk}` : ""}</span>
               </div>
             </div>
           )}
