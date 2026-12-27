@@ -4,6 +4,23 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
+## Making a cohort report (the builder's when the lead does not respond: decision D17, 2026-12-27)
+
+The worked example is the run folder `cohort-1227` under the account's runs, seven people on 24 modules. In order:
+
+1. **Newest code:** a fresh worktree at `origin/main` that nothing else edits while jobs run from it.
+2. **Newest modules, in an empty output folder:** `install.py` installs each `just-dna-seq` module at the version the
+   production store serves. Never start from an older cohort's results: they carry that day's versions. A version
+   "needs a newer app" is said in the post; compare its content signature with the installed one's before calling it old.
+3. **People:** `person.sbatch`, one array task a person (2 cores, 32 GB, about 45 minutes with every module's scores).
+   Ask for few cores: the group's shared cap leaves only small gaps, and 6-core tasks waited where 2-core ones started.
+4. **Read each person's `modules/manifest.json`:** the module count, skipped and failed, before comparing.
+5. **Comparison:** `compare.sbatch` runs `compare-report`, then `check-report`.
+6. **Click it:** `look.py PAGE OUTDIR` opens every tab at 1440 and 390 px, takes a picture of each and clicks every
+   person's cell in At a glance. Look at the pictures before posting.
+7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
+   pages go to #just-dna-lite only, never into the repository.
+
 ## Now (2026-12-27, 19:45 CET)
 
 - **On main today,** pictures in report steps: a comparison's At a glance is one table, a row per finding and a column per

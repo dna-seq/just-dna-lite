@@ -263,3 +263,11 @@ modules was of that kind; the few specific steps were lost among hundreds of sma
 listed only where its module marks it, never from the size of an effect.
 
 **The alternative rejected:** the list with one sentence saying that a doctor decides, as first drawn.
+
+## D17 — When the lead does not respond, the report and UI builder makes the cohort reports (2026-12-27)
+
+The maintainer, in the report and UI builder's own session: "if for some reason we will be out of Fable (i.e. lead will
+not respond) the role to make cohort reports will be on you". The lead runs on the Fable model, so it falls silent when
+that model's quota runs out. Until then the lead and the builder share the work as before. The steps are in
+`docs/seats/REPORT_UI_BUILDER_NOTES.md`, "Making a cohort report". Rejected: leaving cohort reports waiting until the
+lead is back.
