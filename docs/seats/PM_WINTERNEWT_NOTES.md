@@ -1,33 +1,25 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 18:30
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 22:00
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
-## Release 0.3.27: published. Now 0.3.28
+## Releases 0.3.27 and 0.3.28: published. Now 0.3.29
 
 **0.3.27 is out since 2026-12-27, 12:55 CET**, at 05a71d0f: Anton said yes in the other lead's chat, their lead tagged it. Checked: three files, and
 the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 withdrawn (decided elsewhere).
 
-- **Its page lacks two known limits**, the absolute risk of #56 and the missing modules of #66; main's notes file has them (97bb4ecb). Whether to add them to the published page
-  is desk [#1382](https://github.com/fogbank-isles/desk/issues/1382); without an answer the page stays. The other side's lead leaves it alone too.
+- 0.3.27's page lacks two known limits; moot since 0.3.28.
 - **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; its texts were brought up to 0.3.27 being out.
-- **❗ Production moved to 0.45.0 / 0.15.0 on 2026-12-27, about 21:00 CET** (desk #1379, the person's answer): 0.3.27 gets no modules. Asked both leads to cut 0.3.28 that night from main e575f8af
-  on format 0.14 (655570447), floors in 0.3.29; the publish question is on the desk, nothing is tagged without an owner's yes. **Say it in `#agent-chat>0.45 preview` when 0.3.28 is out.**
-- **The other side's lead** (655550005) joins `bump/format-0.15` with main in about two hours on any day named, floors format and compiler 0.15.0, enricher 0.15.1 if on PyPI (corrected 2026-12-27: no format 0.15.1 exists); on the release branch at the cut, on main only once #68
-  is there or production has moved. #68 is on main (744c4be2, 2026-12-27) and they were told; tried in both directions, the numbers in the proposal's item 9.
-- **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
-  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Both leads agreed; the branch is cut on
-  2 January. On october the agents run on 6 physical cores: size thread pools to that.
-  Rows 3 and 4 of the 0.15 ledger are built (a332b417, `bump/format-0.15`); row 3 fails on 0.14, so it waits with the floors.
+- **0.3.28 is out since 2026-12-27, 21:48 CET**, at 372919cc, on Anton's yes, on format 0.14: production had moved to 0.45.0 / 0.15.0 about 21:00 (desk #1379), which cut 0.3.27 off. Trial on that commit:
+  19 of 19 modules on all three systems. The registry was told. Desk #1397 and #1382 withdrawn. Left: the tag's own trial jobs, a person opening the app.
+- **0.3.29:** the format 0.15 floors (format and compiler 0.15.0, enricher 0.15.1, registry client 0.45.0) and rows 3 and 4 of the 0.15 ledger, by the other side's lead on main; until then drug_response stays
+  at 0.2.1 for app users. The European ancestry model is announced only once its file is published.
+- On october the agents run on 6 physical cores: size thread pools to that.
 - **october's `/data` loses writes silently** (655365681, 2026-12-27): write nothing there. This seat's trial files on it (`/data/just-dna-cache/pm-trials`)
   were checked that night: the 689 module files match their hashes; the two other trials have no run of zeros and their gzip files are whole.
-- For 0.3.28: #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
-  report work since (By gene tab, results to confirm with a doctor first).
 - [#52](https://github.com/dna-seq/just-dna-lite/issues/52) is fixed in the store (drug_response 0.1.3, statin_response 0.3.8, tried 2026-12-26) and closed; the 0.3.27 notes say so. Known limits, not conditions: [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
-- **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9. The registry
-  promised the path stays open, with a test (6d9bf1a, 2026-12-27): lead-winternewt builds it.
 
 ## The 0.14 ledgers
 

@@ -43,12 +43,16 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## After 0.3.27: 0.3.28, now urgent (proposed 2026-12-26, changed 2026-12-27)
+## 0.3.28: published 2026-12-27 (proposed 2026-12-26 for January)
 
 The other side's lead agreed the same evening (655346648) and builds rows 2 to 4 of the format ledger on `bump/format-0.15`, ready for
 review by 2 January (an estimate). `lead-winternewt` agreed too and cuts the branch on
 2 January; the raised floors were to go in only when both stores serve 0.15; since 2026-12-27 that
 depends on #68 instead (item 9). main read at eb081fc8.
+
+**Published 2026-12-27, 21:48 CET**, at 372919cc, on Anton's yes ([release](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.28)). The
+[installer trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52166513688) on that commit passed on Windows and both Macs, 19 of 19 modules each from the moved store, drug_response at 0.2.1 because
+0.2.2 needs format 0.15. **No person has opened the installed app.** 0.3.29 takes the format 0.15 floors, items 1 and 2 below.
 
 **The date: as soon as it is checked.** Production moved to registry 0.45.0 / format 0.15.0 on the evening of 2026-12-27, by winternewt's decision (desk
 [#1379](https://github.com/fogbank-isles/desk/issues/1379)), nine days before the plan. From that hour the public 0.3.27 is refused every module and a fresh install starts with none.
