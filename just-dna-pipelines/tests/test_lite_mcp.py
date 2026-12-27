@@ -297,7 +297,7 @@ EXPECTED_TOOLS = {
     "list_cohorts", "get_cohort", "create_cohort", "change_cohort", "delete_cohort", "list_example_cohorts",
     "add_example_cohort", "download_public_samples", "search_prs_scores", "get_cohort_scores", "get_sample_scores",
     "score_cohort", "score_sample", "get_score_chart", "start_comparison", "list_comparisons", "get_sample_quality",
-    "get_sample_details", "change_sample_details",
+    "get_sample_details", "change_sample_details", "start_relatedness", "get_relatedness",
 }
 
 
@@ -325,6 +325,7 @@ CHANGING_TOOLS = {
     "score_sample": {"user": "public", "sample": "s", "pgs_ids": ["PGS000018"]},
     "start_comparison": {"user": "public", "samples": ["public/a", "public/b"]},
     "change_sample_details": {"user": "public", "sample": "s", "change": {}},
+    "start_relatedness": {"user": "public", "cohort_id": "c-00000000"},
 }
 
 

@@ -15,7 +15,7 @@ install then gets no default modules at all. So:
 - **9. The adoption's rows needed on the day are closed**: format ledger 1 to 4 and 11, registry ledger 1, 2 and 4.
 - **10. Tried against the real stores after they move**: a fresh first start installs all 19 default modules, and the
   installers are built and tried again on that commit.
-- **State, 2026-12-26:** 1 to 9 are met. The adoption is on main (4dcb90f), both stores serve 0.14 and have rebuilt every
+- **State, 2026-12-26:** all conditions are met (10 to 12 below). The adoption is on main (4dcb90f), both stores serve 0.14 and have rebuilt every
   module. Of 10, the fresh first start passed (19 of 19) and the installers passed on all three systems, at f71d24f.
 - **Cut from 11c15c1, on a branch `release/0.3.27`**, with one change on top: the corrected first-start time in INSTALL.md
   (928ace6). 11c15c1 is the last commit with green tests, and holds every condition. After it, 79 code files changed the same
@@ -28,12 +28,62 @@ install then gets no default modules at all. So:
 - **11. The first start does not break its own database** ([#67](https://github.com/dna-seq/just-dna-lite/issues/67), added 2026-12-26). The launcher starts Dagster beside
   other programs that open the same new database; now and then that leaves it unusable for good. One of the last 9 trials hit it.
   Proven by a test that repeats the start on an empty folder, not by one green trial; then the installers once more.
+  **Met, 2026-12-26:** the fix and its test are on main (d6075dee, 6493ca82) and on the branch (854c6508, a60e9e98); the installers passed
+  on all three systems, 19 of 19 modules at each first start ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51885296212)).
+- **12. The branch is the release as it goes out** (added 2026-12-26): the version says 0.3.27 (it still says 0.3.26), the notes lose
+  "(draft)", the Tests workflow passes on the branch (it runs by itself on main and develop only), and the installers are tried on that last commit.
+  **Met, 2026-12-26, at e140aec3:** [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/51895968600) and
+  [installers](https://github.com/dna-seq/just-dna-lite/actions/runs/51895971330), 19 of 19 modules on each system.
+- **Every condition is met. Publish or not is on the owner's desk** ([#1344](https://github.com/fogbank-isles/desk/issues/1344)); **there is no answer yet, so no tag**, and
+  the commit to tag after a yes is 05a71d0f: e140aec3, the one tried, plus two lines of the release notes.
 - **Not taken into this release:** just-prs 0.12.7 (absolute risk withheld, [#56](https://github.com/dna-seq/just-dna-lite/issues/56)), which needs its score review first; the store retry
   ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)), since a second start already repairs that. Both go into 0.3.28.
 - The release notes' *Why update* then names format 0.14.
 - **Not taken: publishing on 0.13 tonight and again tomorrow.** Whoever downloads the first gets an app that loses the store
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
+
+## After 0.3.27: 0.3.28 must be ready when the stores move again (proposed 2026-12-26)
+
+The other side's lead agreed the same evening (655346648) and builds rows 2 to 4 of the format ledger on `bump/format-0.15`, ready for
+review by 2 January (an estimate). `lead-winternewt` agreed too and cuts the branch on
+2 January; the raised floors go in only when both stores serve 0.15, so the branch can still go out on 0.14. main read at eb081fc8.
+
+**The date is not ours.** Format 0.15 with registry 0.45 is expected around 5 January 2027 (their estimate). From that hour an app on 0.14
+is refused, so 0.3.27 loses the store as 0.3.26 did. 0.3.28 is therefore the release on 0.15, published the day the stores move, and
+its candidate is chosen and tried before that day.
+
+**In it:** what main holds since 11c15c1 (112 commits, 11,200 lines added in code):
+
+- new files are read by themselves; a run says what it is doing
+- a file that names no build is told from its rows ([#57](https://github.com/dna-seq/just-dna-lite/issues/57)); the one case they do not settle is item 8 below
+- results to confirm with a doctor come first; a comparison has a *By gene* tab; gene activity
+- missing default modules are named and installed from the page ([#66](https://github.com/dna-seq/just-dna-lite/issues/66)); the Catalog reads a module's species ([#65](https://github.com/dna-seq/just-dna-lite/issues/65))
+
+**Before the tag:**
+
+1. Rows needed on the day in the [format 0.15](../adoption/just-dna-format-0.15.md) (2 to 4) and [registry 0.45](../adoption/just-dna-registry-0.45.md) (1) ledgers, on a branch
+   beforehand, merged when both stores serve 0.15.
+2. A branch cut from a commit whose tests all pass, several days before, and only faults fixed on it. For 0.3.27 that ended the search for a green main.
+3. The installers tried on that branch, each first start installing 19 of 19 modules; the trial prints that number since ff84f70a.
+4. The first start on that format against the moved stores, in an empty folder.
+5. **Done:** just-prs 0.12.7 with prs-ui 0.5.6 (6426a297). By the lead's review every percentile on two public genomes is unchanged, and the absolute risk
+   taken from a study's share of cases is gone, saved results included ([#56](https://github.com/dna-seq/just-dna-lite/issues/56), closed).
+6. The release notes say that every sample is prepared again once (the way files are read changed twice since 0.3.27), and what an unlabelled file now gets.
+7. The suites run on a clean checkout, with no settings from another folder. On 0d7f3beb the lead's run had 8 failures, the same 8 without the
+   build check; two were settings of that setup, **six are not traced** and are counted at the cut. GitHub's own run on main is the other reading.
+8. A file whose build neither its header nor its rows tell is refused, as on main. That is the default of desk [#710](https://github.com/fogbank-isles/desk/issues/710)
+   since its update of 2026-12-26 (it was "read as GRCh38" before), so the cut does not wait for the answer; another answer changes that one case.
+9. **An installed app keeps getting modules across a format step** ([#68](https://github.com/dna-seq/just-dna-lite/issues/68), added 2026-12-26). The store keeps versions an older app can read and
+   serves them as published; only the client library in our app refuses. Measured with a format 0.13 client on today's stores: all 19 defaults
+   have a readable version, found in 2 to 6 lookups. The app takes that one and says it is behind. Without it 0.3.28 is cut off by the
+   format step after it, as 0.3.26 was and 0.3.27 will be.
+   **Can be built:** just-dna-registry promised on 2026-12-27, with a test, that reading published modules stays open to every format
+   ([6d9bf1a](https://github.com/dna-seq/just-dna-registry/commit/6d9bf1a), part of 0.45). lead-winternewt builds it.
+
+**If the stores slip past 15 January,** 0.3.28 goes out on 0.14 rather than wait: the work above is worth having without them.
+
+## The plan for 0.3.27 as it stood before
 
 Everything below is the plan as it stood before; "Release 2" is now part of this release, its other rows following in patches.
 

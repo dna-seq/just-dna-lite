@@ -32,6 +32,7 @@ from just_dna_lite.process import (
     api_argv,
     install_default_modules_first,
     detached_popen_kwargs,
+    create_dagster_storage_first,
     dg_dev_argv,
     find_dagster_instance_pids,
     find_port_listeners,
@@ -72,6 +73,7 @@ from just_dna_pipelines.agents.cli import app as agent_app
 from just_dna_pipelines.module_compiler.cli import app as module_compiler_app
 from just_dna_pipelines.v1_port.cli import app as v1_port_app
 from just_dna_pipelines.ancestry.cli import app as ancestry_app
+from just_dna_pipelines.build_check_cli import app as build_check_app
 from just_dna_pipelines.kinship_cli import app as kinship_app
 from just_dna_pipelines.predictions.cli import app as predict_app
 from just_dna_enricher.cli import app as enricher_app
@@ -82,7 +84,15 @@ from just_dna_enricher.download import ensure_snapshot
 from just_dna_enricher.locations import ensembl_release_label
 from just_dna_enricher.resolver import EnsemblReferenceError
 from just_dna_pipelines.annotation.resources import get_default_ensembl_cache_dir
-from just_dna_pipelines.cli import check_report_command, compare_report_command, install_defaults_command, show_manifest, validate_module_command
+from just_dna_pipelines.cli import (
+    check_report_command,
+    compare_report_command,
+    install_defaults_command,
+    show_manifest,
+    validate_file_types_command,
+    validate_module_command,
+    validate_phenotypes_command,
+)
 from just_dna_registry.client_cli import app as registry_client_app
 from just_dna_lite.registry_org_cli import app as registry_org_app
 
@@ -103,6 +113,8 @@ app.add_typer(predict_app, name="predict")
 app.add_typer(ancestry_app, name="ancestry")
 # Relatedness: `pipelines kinship pairs SAMPLE_DIR SAMPLE_DIR...`, `pipelines kinship import-pedigree FILE -u U`.
 app.add_typer(kinship_app, name="kinship")
+# A file's human reference build told from its rows: `pipelines build-check build-table`, `... count FILE`.
+app.add_typer(build_check_app, name="build-check")
 app.add_typer(agent_app, name="agent")
 # The enricher's own Typer app, mounted whole rather than re-declared. It is the authoring
 # tier that fills `resolution.csv` and the 0.5 fact sidecars, which `module compile` then
@@ -124,6 +136,8 @@ app.command("api")(api_serve)
 # The library's own commands. This app is the installed `pipelines`, so a command added to
 # `just_dna_pipelines.cli` has to be registered here too (tests/test_cli_entrypoints.py checks it).
 app.command("validate-module")(validate_module_command)
+app.command("validate-phenotypes")(validate_phenotypes_command)
+app.command("validate-file-types")(validate_file_types_command)
 app.command("check-report")(check_report_command)
 app.command("compare-report")(compare_report_command)
 app.command("install-defaults")(install_defaults_command)
@@ -336,6 +350,8 @@ def start_dagster(
             fg=typer.colors.YELLOW,
         )
     
+    # dg dev starts its webserver and daemon together; on an empty home both migrated it (#67).
+    create_dagster_storage_first()
     # cwd=root, as in start_all: definitions.py resolves some paths against the working directory.
     with DagsterDatabaseKeepalive(dagster_home_path):
         exit_code = _run_managed_foreground(
@@ -440,6 +456,8 @@ def start_all(
     typer.secho("🏗️  Starting full Just DNA Pipelines stack...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     # The default modules a new user gets, from the module store (RM21); nothing is fetched once they are present.
     install_default_modules_first()
+    # Before any child opens Dagster: on an empty home they migrated it together and left two heads (#67).
+    create_dagster_storage_first()
 
     leftover = reap_dagster_instance(dagster_home_path)
     if leftover:
@@ -623,6 +641,7 @@ def start_next(
 
     typer.secho("🏗️  Starting Just DNA Lite with the new UI...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     install_default_modules_first()
+    create_dagster_storage_first()  # before any child opens Dagster (#67)
     leftover = reap_dagster_instance(dagster_home_path)
     if leftover:
         typer.secho(f"🧹 Killed {len(leftover)} leftover Dagster process(es) from a previous session.", fg=typer.colors.YELLOW)
@@ -672,8 +691,9 @@ def start_next(
         raise typer.Exit(exit_code)
 
 
-# Enricher lanes no code here reads: a bare `prepare-caches` leaves them out (format 0.14 row 17).
-NOT_READ_HERE: tuple[str, ...] = ("gtex_eqtl", "gwas_catalog")
+# Enricher lanes a bare `prepare-caches` leaves out (format 0.14 row 17): nothing here reads `gwas_catalog`; the report
+# reads `gtex_eqtl` where it is present (`variant_expression`), but it is 900 MB and its commercial use is unknown.
+LEFT_OUT_LANES: tuple[str, ...] = ("gtex_eqtl", "gwas_catalog")
 
 
 @app.command("prepare-caches")
@@ -686,8 +706,8 @@ def prepare_caches_cmd(
     lane: Optional[list[str]] = typer.Option(
         None,
         "--lane", "-l",
-        help="Only these lanes (repeatable). Default: every lane the enricher registers but those nothing here "
-        "reads (NOT_READ_HERE, named in the output); name one with --lane to take it anyway.",
+        help="Only these lanes (repeatable). Default: every lane the enricher registers but the "
+        "optional ones (LEFT_OUT_LANES, named in the output); name one with --lane to take it.",
     ),
 ) -> None:
     """
@@ -724,14 +744,12 @@ def prepare_caches_cmd(
             raise typer.Exit(2)
         selected = [by_name[name] for name in lane]
     else:
-        # Format 0.14 row 17: the enricher registered lanes nothing in this app reads, gtex_eqtl about 900 MB
-        # (RM555) and gwas_catalog (RM607); a bare prepare-caches downloaded them on every deploy.
-        selected = [cache_lane for name, cache_lane in by_name.items() if name not in NOT_READ_HERE]
-        left_out = sorted(set(by_name) & set(NOT_READ_HERE))
+        selected = [cache_lane for name, cache_lane in by_name.items() if name not in LEFT_OUT_LANES]
+        left_out = sorted(set(by_name) & set(LEFT_OUT_LANES))
         if left_out:
             typer.echo(
-                f"Left out, nothing here reads them: {', '.join(left_out)} "
-                f"(take one with --lane NAME; gtex_eqtl is about 900 MB)."
+                f"Left out: {', '.join(left_out)} (take one with --lane NAME). gtex_eqtl, about 900 MB, adds to each "
+                "report result whether a nearby gene's activity goes with it; its commercial use is unknown."
             )
 
     outcomes = prepare_caches(selected, declared_use=use)

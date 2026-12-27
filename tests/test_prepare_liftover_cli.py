@@ -26,7 +26,9 @@ def test_check_reports_what_is_missing_and_fetches_nothing(tmp_path: Path, monke
     monkeypatch.delenv("JUST_VCF_CACHE_DIR", raising=False)
     result = CliRunner().invoke(pipelines_app, ["prepare-liftover", "--check"])
     assert result.exit_code == 1, result.output
-    assert result.output.count("missing:") == 2 and "GRCh37 or GRCh38" in result.output
+    assert result.output.count("missing:") == 2
+    # The console wraps at its own width, and the paths before these words are as long as the temp folder makes them.
+    assert "GRCh37 or GRCh38" in " ".join(result.output.split())
     assert not store.exists() and not (cache / "liftover").exists()
 
 

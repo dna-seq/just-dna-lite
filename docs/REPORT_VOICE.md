@@ -33,7 +33,12 @@ including the text that matters. So, without exception in layout:
 - **Inside a result, the order is the same**: the result, what it means, then its limits. A caveat
   goes last in the conclusion, never first.
 
-Two narrow exceptions, and neither may become a paragraph or sit above a result:
+**One section is the exception to all of this: *Worth confirming with a doctor*** (Anton, 2026-12-26, D16). It lists the
+few results that call for a specific step, and it opens on a large red warning to have the result confirmed first, above
+the list, never folded and never shortened. There the warning is the message: a reader who acts on an unconfirmed result
+can be harmed. Do not copy the box to other sections, or it stops being read.
+
+Two narrow exceptions elsewhere, and neither may become a paragraph or sit above a result:
 
 1. **A warning that changes what this result means is part of the result, not a disclaimer.**
    *"This cannot be read from your DNA file; a lab test settles it"* belongs in that result's card,
@@ -159,6 +164,9 @@ Before and after, from a real row:
 
 ### Rules
 
+- **Say what it is.** No "this is X, not Y" and no "this is not a formality": Anton called that phrasing AI slop
+  (2026-12-26: "we should write like normal humans"). Write the fact alone, as you would say it to a friend. A "not"
+  stays only where it is the fact itself ("the file does not list this place").
 - **Full sentences.** No telegraphic fragments, no noun stacks, no arrows or slashes standing in for
   words. If it would sound odd read aloud to a friend, rewrite it. Simple does not mean short: *"Two ε3
   alleles: the reference genotype most risk estimates are expressed relative to."* is short and

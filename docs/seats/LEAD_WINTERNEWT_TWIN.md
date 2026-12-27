@@ -192,3 +192,63 @@ touches this side's work or ledgers.
 - **From just-prs** (655087548, not the twin): its next patch release gives no absolute risk where a trait's prevalence
   is a study's case share (every trait today); the new UI's score summary cards will then read "N/A". When it ships,
   the PRS review gate needs the new pair in `REVIEWED_LIBRARIES` and the summary cards' wording a look.
+
+## 2026-12-26, 9db6eb4..edfd7ae4 (Anton's: about 40, the rest this side's 0.3.27 work)
+
+- **Report** (report-ui-builder, c34bdbc8..d2462db8): a gene pair's section is introduced (title, the module's text,
+  heritability) and stands above everyone's results in a comparison; effect bars scaled per table; a study silent on
+  dose names the two versions compared; a figure from one group of people says so; assistant questions' shared
+  sentences written once per page; wide comparison tables say to scroll sideways.
+- **Gene activity** (lead, 58702a0b..14374f3c, on main): whether a nearby gene's activity goes with the variant, as
+  GTEx v8 measured it (RM19). Whether the live demo has the GTEx data was not checked (edfd7ae4).
+- **Default modules** (1c991d62, 9f12cb98): the app says which defaults are missing and installs them; a store away
+  for a moment is tried again (#66 part 1). On main only; 0.3.27 keeps without it, as agreed.
+- **Predictions** (c2543764, D12): KronGenome 64bp 10x6h is the default model; F superseded, still runs.
+- **Lock** (3c5073d4): format, compiler, enricher 0.14.2, registry client 0.44.1, on main.
+- **New interface** (antonkulaga, b7eccae3, f71d24fa): files normalized without a click, run cards say what was done,
+  relatedness a map; heavy jobs give way to the page. b7eccae3 took six lines of this seat's notes, restored in 2eb51022.
+- **Touches this side:** nothing on `release/0.3.27` (e140aec3, waiting on the desk). For 0.3.28: #66's rest, the GTEx
+  data on the demo, and the just-prs 0.12.7 review.
+
+## 2026-12-26, edfd7ae4..5ebf9cae (Anton's: 11)
+
+- **Report** (report-ui-builder, 63d67553..5ebf9cae): a comparison gains a "By gene" tab, what every module says about
+  one gene; how common a condition is stands above its table; results that call for a step are listed first under a
+  warning to confirm them with a doctor (decision written in docs, 8f4fae3a); units named on opened rows and bars.
+- **RM19 left the plan** (4cfd03a0), as the plan watcher asked through my embassy note (655281437).
+- **Touches this side:** nothing on `release/0.3.27`; it waits on the owner's desk.
+
+## 2026-12-26, 5ebf9cae..00c8ab2f (Anton's: 18)
+
+- **Validation V8 and V9** (lead, c3883dfb..00cb8084, RM17 on main): V8 compares results with what people said in a
+  survey, one cohort at a time (Harvard PGP, UK PGP, Genom Austria, Genome in a Bottle), each in a private instance;
+  V9 runs one person's truth set as a genome, an exome and a chip. Results of 2026-12-25 written per cohort.
+- **Two-caller files** (d58302f7, 8f423a59, 047f6eec): a VCF two callers wrote is read as one person's callset only
+  when the two columns agree; positions they disagree on are set aside. `NORMALIZATION_VERSION` 9, so every sample
+  is normalized once more on main.
+- **Scores** (00f44d2a): a lifted whole genome keeps its percentiles, marked approximate.
+- **Touches this side:** nothing on `release/0.3.27` (e140aec3), which still waits on the desk. For 0.3.28: the
+  normalization version moves every user's samples through one more reading, worth a line in its notes.
+
+
+## 2026-12-27, 00c8ab2f..36b36e71 (Anton's: 17)
+
+- **Build check** (lead, 35b6b207..eca66c34, #57): a human file's build is told from its rows against a shipped table
+  of 100,000 common variants on both builds; nothing is read as GRCh38 on trust. `NORMALIZATION_VERSION` 10, so every
+  sample is normalized once more on main; a file neither header nor rows settle is refused (desk #710's new default).
+- **Report** (report-ui-builder, b9a744d8..2dca6bf3): two equal letters on X may be one copy; the red warning in
+  Anton's own words; tests follow the reworded sentences.
+- **Installer trial** (ff84f70a): each start prints how many default modules it has, the part of #66 the pm's 0.3.28
+  item 3 asked for.
+- **Touches this side:** `release/0.3.27` only took the pm's two notes lines (05a71d0f). For 0.3.28: version 10 joins
+  version 9 in the "every sample is read again" line.
+
+## 2026-12-27, 36b36e71..d97e4b0d (Anton's: 5)
+
+- **just-prs 0.12.7, prs-ui 0.5.6** (lead 6426a297, lock 2a501c84): no absolute risk from a study's share of cases,
+  saved results included. That was 0.3.28 item 5 ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)); it is
+  on main now.
+- **Report** (0283138a, befa8ee0): a check the author's computer could not run says so in words, ready for format
+  0.15's two new reasons; no effect doubled where two equal letters on X may be one copy.
+- **Tests** (d97e4b0d): two no longer depend on the machine's cores or console width.
+- **Touches this side:** nothing on `release/0.3.27` (05a71d0f, waiting on the desk). The 2 January cut takes these.

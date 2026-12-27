@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createResource, createSignal, For, type JSX, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { AncestryMap, placesOf } from "./AncestryMap";
 import {
   finishedJob,
@@ -12,6 +12,7 @@ import {
   type MixtureResult,
   type PopulationResult,
   type SampleAncestry,
+  type ShareResult,
   type SampleInfo,
 } from "../api/client";
 
@@ -341,7 +342,94 @@ function MixtureAnswer(props: { result: MixtureResult; model: AncestryModel; col
   );
 }
 
-function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | undefined; refusal: string | null;
+/** A share in percent to one decimal: "1.8". */
+const tenths = (x: number): string => (Math.round(x * 1000) / 10).toFixed(1);
+const rangeWords = (r: ShareResult): string => `${tenths(r.low)} to ${tenths(r.high)} %`;
+
+/** The end of the one scale everyone's share is drawn on: 4 %, or the next whole percent above the highest range. */
+const scaleEnd = (results: ShareResult[]): number =>
+  Math.max(4, ...results.flatMap((r) => [r.high, ...r.comparison.map((g) => g.share)]).map((x) => Math.ceil(x * 100 - 1e-9))) / 100;
+
+/** A share model's answers (the Neanderthal share; the lead's 655436319): a row per person on one scale, in the cohort's own
+ * order and never ranked, each range a bar and the estimate a dot, the groups' means as lines through every row. One
+ * genome's error is larger than the differences between people, so the ranges are seen to overlap and the `reading`
+ * stands above them (unless the card has said it already, `readingSaid`). `other` is what a person without an answer gets in place of a bar. The HTML report draws the same
+ * (`ancestry_report.share_scale`). */
+function ShareScale(props: { rows: { label: string; result?: ShareResult; under?: JSX.Element; other?: JSX.Element }[]; end: number; readingSaid?: boolean }) {
+  const results = () => props.rows.flatMap((row) => (row.result ? [row.result] : []));
+  const groups = () => [...(results()[0]?.comparison ?? [])].sort((a, b) => b.share - a.share);
+  const at = (x: number) => `${Math.min(100, (x / props.end) * 100)}%`;
+  const ticks = () => {
+    const whole = Math.round(props.end * 100), step = Math.ceil(whole / 6);
+    return Array.from({ length: Math.floor(whole / step) + 1 }, (_, i) => i * step);
+  };
+  const overlap = () => results().length > 1 && Math.max(...results().map((r) => r.low)) <= Math.min(...results().map((r) => r.high));
+  return (
+    <div class="ancestry-share">
+      <Show when={!props.readingSaid && results()[0]?.reading}><p class="ancestry-reading">{results()[0].reading}</p></Show>
+      <div class="ancestry-share-rows">
+        <For each={props.rows}>
+          {(row) => (
+            <div class="ancestry-share-row">
+              <Show when={row.label}><span class="ancestry-share-name">{row.label}</span></Show>
+              <Show when={row.result} fallback={<div class="ancestry-share-other">{row.other}</div>}>
+                {(r) => (
+                  <>
+                    <span class="ancestry-share-value"><strong>{tenths(r().share)} %</strong> <small>({rangeWords(r())})</small></span>
+                    <span class="ancestry-share-track" role="img" aria-label={`${row.label ? `${row.label}: ` : ""}about ${tenths(r().share)} %, range ${rangeWords(r())}`}>
+                      <For each={groups()}>{(g, i) => <span class="ancestry-share-mean" style={{ left: at(g.share), "border-color": PALETTE[i()] }} />}</For>
+                      <span class="ancestry-share-range" style={{ left: at(r().low), width: at(r().high - r().low) }} />
+                      <span class="ancestry-share-dot" style={{ left: at(r().share) }} />
+                    </span>
+                    <Show when={row.under || r().note}>
+                      <div class="ancestry-share-under">{row.under}<Show when={r().note}><p class="ancestry-note">{r().note}</p></Show></div>
+                    </Show>
+                  </>
+                )}
+              </Show>
+            </div>
+          )}
+        </For>
+        <div class="ancestry-share-row ancestry-share-axis" aria-hidden="true">
+          <Show when={props.rows.some((row) => row.label)}><span class="ancestry-share-name" /></Show>
+          <span class="ancestry-share-value" />
+          <span class="ancestry-share-track"><For each={ticks()}>{(t) => <span style={{ left: at(t / 100) }}>{t} %</span>}</For></span>
+        </div>
+      </div>
+      <Show when={overlap()}><p class="ancestry-note">All these ranges overlap, so the numbers cannot tell who has more.</p></Show>
+      <p class="ancestry-note">The dot is the estimate and the bar is this method's own error; methods that read other
+        positions can give about 1 percentage point more. The dashed lines are the averages of present-day groups, measured the same way:</p>
+      <ul class="ancestry-share-groups">
+        <For each={groups()}>
+          {(g, i) => <li><span class="ancestry-share-key" style={{ "border-color": PALETTE[i()] }} aria-hidden="true" />{g.name}: <strong>{tenths(g.share)} %</strong> <small>({count(g.people)} people)</small></li>}
+        </For>
+      </ul>
+      <details class="ancestry-small"><summary>Positions read</summary>
+        <For each={props.rows.filter((row) => row.result)}>
+          {(row) => { const m = row.result!.markers; return (
+            <p class="muted ancestry-markers">{row.label ? `${row.label}: ` : "Positions: "}{count(m.used)} of the table's {count(m.in_table)} used,
+              {" "}{count(m.called)} read from the file and {count(m.restored)} taken as the reference where the file is silent; {count(m.absent)} left out.</p>
+          ); }}
+        </For>
+      </details>
+    </div>
+  );
+}
+
+/** Why a stored answer is out of date. */
+const StaleNote = (props: { reason?: string }) => (
+  <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />{props.reason === "model"
+    ? "The model has changed since this was computed: run it again for the model's answer as it is now."
+    : props.reason === "file"
+      ? "Computed before this file last changed: run it again for an answer about the file as it is."
+      : "Computed before this file or the model last changed: run it again for a current answer."}</p>
+);
+
+/** A share model's result where the person has one. */
+const shareOf = (answer: AncestryAnswer | undefined, refusal: string | null): ShareResult | undefined =>
+  !refusal && answer?.status === "computed" && answer.result && "comparison" in answer.result ? answer.result : undefined;
+
+function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | undefined; refusal: string | null; scaleEnd: number;
                              loading: boolean; readOnly: boolean; busy: boolean; onRun: () => void; colours: Colours }) {
   const regionOf = (label: string) => props.model.groups.find((g) => g.id === label)?.region ?? null;
   const a = () => props.answer;
@@ -370,16 +458,19 @@ function AnswerCell(props: { model: AncestryModel; answer: AncestryAnswer | unde
         </Match>
         <Match when={a()?.status === "computed" && a()?.result}>
           <Show when={a()?.stale}>
-            <p class="ancestry-stale"><i class="exclamation triangle icon" aria-hidden="true" />{a()?.stale_reason === "model"
-              ? "The model has changed since this was computed: run it again for the model's answer as it is now."
-              : a()?.stale_reason === "file"
-                ? "Computed before this file last changed: run it again for an answer about the file as it is."
-                : "Computed before this file or the model last changed: run it again for a current answer."}</p>
+            <StaleNote reason={a()?.stale_reason} />
           </Show>
-          <Show when={props.model.kind === "population"}
-                fallback={<MixtureAnswer result={a()!.result as MixtureResult} model={props.model} colours={props.colours} />}>
-            <PopulationAnswer result={a()!.result as PopulationResult} model={props.model} colours={props.colours} regionOf={regionOf} />
-          </Show>
+          <Switch>
+            <Match when={props.model.kind === "population"}>
+              <PopulationAnswer result={a()!.result as PopulationResult} model={props.model} colours={props.colours} regionOf={regionOf} />
+            </Match>
+            <Match when={props.model.kind === "mixture"}>
+              <MixtureAnswer result={a()!.result as MixtureResult} model={props.model} colours={props.colours} />
+            </Match>
+            <Match when={props.model.kind === "share"}>
+              <ShareScale rows={[{ label: "", result: a()!.result as ShareResult }]} end={props.scaleEnd} readingSaid />
+            </Match>
+          </Switch>
           <Show when={a()?.computed_at}>
             <p class="muted ancestry-when">Computed {new Date(a()!.computed_at!).toLocaleDateString()}</p>
           </Show>
@@ -402,12 +493,13 @@ function Scope() {
   );
 }
 
-function ModelAbout(props: { model: AncestryModel }) {
-  const rest = () => props.model.caveats.filter((c) => c !== headlineOf(props.model));
+function ModelAbout(props: { model: AncestryModel; reading?: string }) {
+  // `reading`: the sentence already in sight beside the answers, which neither the headline nor the fold says again.
+  const rest = () => props.model.caveats.filter((c) => c !== headlineOf(props.model) && c !== props.reading);
   return (
     <>
       <h4 class="ui header ancestry-title">{props.model.title}</h4>
-      <Show when={headlineOf(props.model)}>
+      <Show when={headlineOf(props.model) && !props.reading}>
         <p class="ancestry-headline"><i class="info circle icon" aria-hidden="true" />{headlineOf(props.model)}</p>
       </Show>
       <details class="ancestry-about">
@@ -445,7 +537,15 @@ function SummaryLine(props: { model: AncestryModel; answer: AncestryAnswer | und
           </Show>
         </p>
       </Match>
-      <Match when={a()?.status === "computed" && a()?.result}>
+      <Match when={props.model.kind === "share" && shareOf(a(), props.refusal)}>
+        {(r) => (
+          <>
+            <p class="ancestry-summary">About <strong>{tenths(r().share)} %</strong> ({rangeWords(r())})</p>
+            <Show when={r().reading}><p class="ancestry-reading">{r().reading}</p></Show>
+          </>
+        )}
+      </Match>
+      <Match when={props.model.kind === "mixture" && a()?.status === "computed" && a()?.result}>
         <div class="ancestry-summary-ring">
           <ShareRing rows={inOneOrder(shares(), props.colours)} colours={props.colours} small />
           <p class="ancestry-summary">
@@ -498,7 +598,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       const result = answerOf(i, model.id).answer?.result;
       if (!result) return;
       if ("ranked" in result) order.push(...result.ranked.map((row) => row.label));
-      else for (const row of mergedShares(result)) if (row.share > 0) sums.set(row.group, (sums.get(row.group) ?? 0) + row.share);
+      else if ("shares" in result) for (const row of mergedShares(result)) if (row.share > 0) sums.set(row.group, (sums.get(row.group) ?? 0) + row.share);
     });
     order.push(...[...sums].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([group]) => group));
     return modelColours(order);
@@ -509,6 +609,23 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
       const { answer, refusal } = answerOf(i, model.id);
       return !refusal && answer?.status === "computed" && answer.result && (answer.result as PopulationResult).close_to_panel !== false ? [{ label: member.label, result: answer.result as PopulationResult }] : [];
     });
+  /** A share model's results, everyone's, and the end of the scale they share. */
+  const sharesOf = (model: AncestryModel): ShareResult[] => model.kind !== "share" ? [] : props.members.flatMap((_, i) => {
+    const { answer, refusal } = answerOf(i, model.id);
+    return shareOf(answer, refusal) ?? [];
+  });
+  const cell = (model: AncestryModel, i: number, colours: Colours) => (
+    <AnswerCell model={model} answer={answerOf(i, model.id).answer} refusal={answerOf(i, model.id).refusal} scaleEnd={scaleEnd(sharesOf(model))}
+                loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])} colours={colours} />
+  );
+  /** Everyone's share on one scale; a person without one keeps their cell (why, and Run) in the row. */
+  const everyone = (model: AncestryModel) => (
+    <ShareScale end={scaleEnd(sharesOf(model))} rows={props.members.map((member, i) => {
+      const { answer, refusal } = answerOf(i, model.id), result = shareOf(answer, refusal);
+      return { label: member.label, result, under: result && answer?.stale ? <StaleNote reason={answer.stale_reason} /> : undefined,
+               other: result ? undefined : cell(model, i, coloursOf(model)) };
+    })} />
+  );
   const runnable = () => (models() ?? []).filter(canRun)
     .filter(({ id }) => props.members.some((_, i) => {
       const { answer, refusal } = answerOf(i, id);
@@ -552,9 +669,7 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
                       <SummaryLine model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal} colours={coloursOf(model)} />
                       <details class="ancestry-card-more">
                         <summary>All of it</summary>
-                        <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
-                                    loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])}
-                                    colours={coloursOf(model)} />
+                        {cell(model, i(), coloursOf(model))}
                       </details>
                     </div>
                   )}
@@ -570,6 +685,14 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
               </section>
             )}
           </For>
+          <For each={props.members.length > 1 ? (models() ?? []).filter((m) => sharesOf(m).length > 0) : []}>
+            {(model) => (
+              <section class="ui segment ancestry-card">
+                <h4 class="ui header">{model.title}, everyone on one scale</h4>
+                {everyone(model)}
+              </section>
+            )}
+          </For>
           <section class="ui segment ancestry-card ancestry-card-models">
             <h4 class="ui header">About the models</h4>
             <For each={models() ?? []}>{(model) => <div class="ancestry-card-row"><ModelAbout model={model} /></div>}</For>
@@ -579,20 +702,20 @@ export function AncestryTab(props: { target: AncestryTarget; members: { id: stri
         <For each={models() ?? []}>
           {(model) => { const colours = () => coloursOf(model); return (
             <section class="ui segment ancestry-model">
-              <ModelAbout model={model} />
+              <ModelAbout model={model} reading={sharesOf(model)[0]?.reading} />
               <Show when={mapped(model).length > 0}><AncestryMap model={model} people={mapped(model)} colours={colours()} /></Show>
+              <Show when={sharesOf(model).length === 0} fallback={everyone(model)}>
               <div class="ancestry-people">
                 <For each={props.members}>
                   {(member, i) => (
                     <div class="ancestry-person">
                       <h5>{member.label}</h5>
-                      <AnswerCell model={model} answer={answerOf(i(), model.id).answer} refusal={answerOf(i(), model.id).refusal}
-                                  loading={answers.loading} readOnly={props.readOnly} busy={running()} onRun={() => void run([model.id])}
-                                  colours={colours()} />
+                      {cell(model, i(), colours())}
                     </div>
                   )}
                 </For>
               </div>
+              </Show>
             </section>
           ); }}
         </For>

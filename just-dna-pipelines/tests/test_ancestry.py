@@ -438,7 +438,7 @@ def test_a_computed_result_is_reused_until_the_file_or_the_model_changes(
     assert {m.id: (m.status, m.stale) for m in state.models} == {
         "superpopulation": ("computed", False), "european_population": ("not_installed", False),
         "fine_population": ("not_installed", False), "gnomad_mixture": ("computed", False),
-        "ancient_mixture": ("not_installed", False)}
+        "ancient_mixture": ("not_installed", False), "neanderthal_share": ("not_installed", False)}
 
     # The normalized file changes: what is stored is stale, and the next run computes again.
     pl.DataFrame({"chrom": ["1", "2"], "start": [100, 200]}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(
@@ -482,7 +482,10 @@ def test_a_sample_of_another_species_is_refused_and_nothing_is_stored(tmp_path: 
     folder = sample_folder(tmp_path)
     counting = Counting()
     records = run_models(folder, None, species="Canis lupus familiaris", runners=counting.runners())
-    assert [r.model for r in records] == list(models.MODELS)
+    # Every registered model once, each after the models whose answer it reads (the order of a run).
+    order = [r.model for r in records]
+    assert sorted(order) == sorted(models.MODELS)
+    assert all(order.index(needed) < order.index(m.id) for m in models.MODELS.values() for needed in m.requires)
     assert {r.status for r in records} == {"not_assessed"} and len({r.reason for r in records}) == 1
     assert "dog" in records[0].reason.lower() or "canis" in records[0].reason.lower()
     assert counting.calls == [] and not (folder / results.ANCESTRY_FILENAME).exists()

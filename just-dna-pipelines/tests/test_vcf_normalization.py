@@ -8,9 +8,11 @@ record restoration reads. The VCFs are written at test time, each record chosen 
 import json
 from pathlib import Path
 
+import just_vcf
 import polars as pl
 import pytest
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
+from just_dna_pipelines.annotation.builds import UnsupportedBuildError
 from just_dna_pipelines.annotation.normalization import (
     NORMALIZED_PARQUET_NAME,
     normalize_vcf,
@@ -127,29 +129,27 @@ def test_a_variant_only_vcf_leaves_restoration_to_the_callset_gates(tmp_path: Pa
     assert absence_refusal(result.output_path.with_name(VCF_FACET_NAME)) == ""
 
 
-def test_a_file_that_names_no_build_keeps_restoration_off_and_its_calls(tmp_path: Path) -> None:
-    """GitHub issue 54: a header with neither chromosome lengths nor a reference line names no build, so the file is
-    read as GRCh38 without proof. A GRCh37 file read so has nothing at the GRCh38 places, and restoration filled them
-    with the reference letters (APOE e4/e4 shown as e3/e3). The same records with GRCh38 lengths keep restoration to
-    the callset gates, and the unlabelled file's own calls are all still read."""
+def test_a_file_that_names_no_build_is_not_read_on_trust(tmp_path: Path) -> None:
+    """GitHub issues 54 and 57: a header with neither chromosome lengths nor a reference line names no build, and
+    the file was read as GRCh38 without proof. A GRCh37 file read so shows false findings, and restoration filled
+    its GRCh38 places with the reference letters (APOE e4/e4 shown as e3/e3). Now the rows must tell the build
+    (`test_build_from_rows.py`), and these few do not: the file is refused and nothing is written. The same
+    records with GRCh38 lengths are read, and restoration is left to the callset gates."""
     records = [r for r, _, _ in RECORDS]
-    labelled, labelled_frame = _normalize(tmp_path, "4.2", records)
+    labelled, _ = _normalize(tmp_path, "4.2", records)
     assert labelled.facet["assembly_label"] == "GRCh38"
     assert absence_refusal(labelled.facet_path) == "" and not build_unknown(labelled.facet_path)
+    assert labelled.facet["build_from_rows"]["verdict"] == "undecided"
 
     bare = tmp_path / "bare"
     bare.mkdir()
     header = "\n".join(line for line in HEADER.format(version="4.2").split("\n") if not line.startswith("##contig"))
     vcf = bare / "in.vcf"
     vcf.write_text(header + "\n".join(records) + "\n", encoding="utf-8")
-    result = normalize_vcf(vcf, FILTERS, bare / "out", run_tag="test")
-    assert result.facet["assembly_label"] is None
-    assert absence_refusal(result.facet_path) == BUILD_UNKNOWN_REFUSAL
-    assert build_unknown(result.facet_path)
-    frame = pl.read_parquet(result.output_path)
-    assert frame.select("chrom", "start").sort(["chrom", "start"]).rows() == (
-        labelled_frame.select("chrom", "start").sort(["chrom", "start"]).rows()
-    )
+    assert just_vcf.load(vcf).facets.select("assembly_label").collect().item() is None
+    with pytest.raises(UnsupportedBuildError, match="do not settle it"):
+        normalize_vcf(vcf, FILTERS, bare / "out", run_tag="test")
+    assert not any((bare / "out").iterdir())
 
 
 @pytest.mark.parametrize("record, refused", [

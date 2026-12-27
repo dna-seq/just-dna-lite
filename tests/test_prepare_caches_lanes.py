@@ -1,4 +1,4 @@
-"""`pipelines prepare-caches` leaves out the enricher lanes nothing here reads (format 0.14 row 17).
+"""`pipelines prepare-caches` leaves out the enricher's optional lanes (format 0.14 row 17).
 
 The enricher registered `gtex_eqtl` (about 900 MB, RM555) and `gwas_catalog` (RM607) in 0.14; a bare
 `prepare-caches` takes every lane it registers, so every deploy downloaded both. Nothing is downloaded here: the
@@ -27,13 +27,13 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[list[str] | None]:
     return calls
 
 
-def test_a_bare_prepare_caches_takes_every_lane_but_those_nothing_here_reads(asked: list) -> None:
+def test_a_bare_prepare_caches_takes_every_lane_but_the_optional_ones(asked: list) -> None:
     result = CliRunner().invoke(cli.app, ["prepare-caches"])
     assert result.exit_code == 0, result.output
     registered = {lane.name for lane in CACHE_LANES}
-    assert set(cli.NOT_READ_HERE) <= registered, "a lane named here is no longer the enricher's"
-    assert asked == [[lane.name for lane in CACHE_LANES if lane.name not in cli.NOT_READ_HERE]]
-    for name in cli.NOT_READ_HERE:
+    assert set(cli.LEFT_OUT_LANES) <= registered, "a lane named here is no longer the enricher's"
+    assert asked == [[lane.name for lane in CACHE_LANES if lane.name not in cli.LEFT_OUT_LANES]]
+    for name in cli.LEFT_OUT_LANES:
         assert name in result.output
 
 

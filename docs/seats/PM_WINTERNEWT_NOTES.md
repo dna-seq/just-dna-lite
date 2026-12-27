@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-26, 03:08
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 00:25
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Release 0.3.27, on format 0.14: what it waits on
@@ -8,35 +8,39 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Conditions 1 to 9 are met** (2026-12-26): the adoption is on main
 (4dcb90f, 38ce022 green), both stores serve format 0.14.0 / registry 0.44.0 and their sweeps ended at 01:28 CET.
 
-- **Left: 10, its last part.** The fresh first start passed (19 of 19). The installer trial on f71d24f passed on Windows and both Macs
-  ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51875355873)); its start logs show 19, 19 and, on Intel, 12 modules (HTTP 502 from the store, the other 7 at the
-  second start: [#66](https://github.com/dna-seq/just-dna-lite/issues/66), for after the release).
-- **The candidate is the branch `release/0.3.27`** (11c15c1, the last green commit, plus the INSTALL.md line; now c0e9e97); reasons in the
-  proposal. Its trial: Macs passed, Windows stopped at the first start on the database race [#67](https://github.com/dna-seq/just-dna-lite/issues/67), now condition 11.
-  lead-winternewt found the cause and builds the fix (main and the release branch); asked on the issue for a repeated-start test and a
-  line for people already stuck. Then the installers again, then the desk question: publish or not, the Windows try, who has a Mac.
+- **10 and 11 are met**: fresh first start 19 of 19; #67 fixed with its test on main and on the branch; `release/0.3.27` at a60e9e98 passed
+  the installer trial on all three systems ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/51885296212)).
+- **No owner has said yes and nothing is tagged. 12 is met at e140aec3; the commit to tag, once they do, is 05a71d0f**, the same plus two lines of the notes (version 0.3.27, notes without "(draft)", tests and installers green on it).
+- **Waiting on the person: desk [#1344](https://github.com/fogbank-isles/desk/issues/1344)**, publish now, after one person's Windows try, or not. On silence
+  nothing is published. On a yes lead-winternewt tags 05a71d0f; then check the release page and its three files, and take up #1321 (old issues).
 - **The other side's lead agreed to the cut** (655167060, 2026-12-26): nothing after 11c15c1 is needed in 0.3.27. They fix main's red test.
-- For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (branch `fix/66`), #65, the night's interface work.
+- **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
+  2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Desk #1344 carries the update that 0.3.27 then loses the store. Both leads agreed; the branch is cut on
+  2 January. On october the agents run on 6 physical cores: size thread pools to that.
+  Rows 3 and 4 of the 0.15 ledger are built (a332b417, `bump/format-0.15`); row 3 fails on 0.14, so it waits with the floors.
+- **october's `/data` loses writes silently** (655365681, 2026-12-27): write nothing there. This seat's trial files on it (`/data/just-dna-cache/pm-trials`)
+  were checked that night: the 689 module files match their hashes; the two other trials have no run of zeros and their gzip files are whole.
+- For 0.3.28: #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
+  report work since (By gene tab, results to confirm with a doctor first).
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
   the two stale lines sent to lead-winternewt.
-- **The person's part comes once, when 10 is met**: publish or not, the Windows try, who has a Mac. On the desk if they are away.
-- Known limits, not conditions: [#52](https://github.com/dna-seq/just-dna-lite/issues/52): its drug_response half is fixed in 0.1.3 (tried
-  2026-12-25), its statin_response 0.3.0 half is not on the store (0.3.4, on the test store only, fixes it: tried 2026-12-25; it waits on just-dna-curation publishing it). [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
+- [#52](https://github.com/dna-seq/just-dna-lite/issues/52) is fixed in the store (drug_response 0.1.3, statin_response 0.3.8, tried 2026-12-26) and closed; the 0.3.27 notes say so. Known limits, not conditions: [#60](https://github.com/dna-seq/just-dna-lite/issues/60) (one result though the pairs'
   texts differ) and [#61](https://github.com/dna-seq/just-dna-lite/issues/61) (a haplotype row without `ref`) were filed by this seat, are unclaimed,
   and were named to lead-winternewt (655043798).
 - Their lead calls main final by 22:00 CET on the 25th and lands at the stores' switch; the merged branch's rehearsal passed (655042289).
 - Ancestry goes into the notes: its first-run download landed (edbe098), both files checked against their hashes. Wording sent to
   lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' terms: D15
   (the other owner, 2026-12-25) uses openly downloadable reference data as offered, cited. R12 (relabelling a licence) stays open.
-- Proposed, not a condition, unclaimed: installing the newest module version an older app can read. It waits on
-  just-dna-registry serving old manifests as published (asked, 654906410).
+- **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9. The registry
+  promised the path stays open, with a test (6d9bf1a, 2026-12-27): lead-winternewt builds it.
+- Asked of lead-winternewt 2026-12-27 (655414057): two known limits in 0.3.27's notes (#56's absolute risk, #66's missing modules); the commit to
+  tag moves with them. Desk #1344 carries the absolute risk.
 
 ## The 0.14 ledgers
 
 `docs/adoption/just-dna-format-0.14.md` and `just-dna-registry-0.44.md`: the rows needed on the day are closed with commits and tests.
-Left: format 5 to 7, 10, 12, 13, 15, 16 and 23 (0.14.2, only for a rebuild); registry 2 ([#65](https://github.com/dna-seq/just-dna-lite/issues/65), the store's
-species card, unclaimed), 3, 7, 8, and of 6 only that old reports still open. Largest: format 6 (`meta_rules.parquet`). Row 10 is the leads' to decide. The merge had kept this
+Left: format 5 to 7, 10, 12, 13, 15, 16 and 23 (0.14.2, only for a rebuild); registry 7, 8, and of 6 only that old reports still open. Largest: format 6 (`meta_rules.parquet`). Row 10 is the leads' to decide. The merge had kept this
 seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; they were written again from the commits.
 
 ## Open
@@ -59,7 +63,8 @@ First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all 
 day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. RM6 waits on the 0.14
 move, then the next upstream pin (a4af36d), checked by the other side's correspondence. The sorting is done by
 correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on desk #1321, #42 is lead-winternewt's. So every item has a date or a chain.
- Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Next: RM17 and RM20 on the 27th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
+ Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Third look, 2026-12-26 evening: RM17's checks V5 to V9 are on main (00cb8084); RM20's Family tab is in the cohort view, its landing line to be
+ updated by report-ui-builder; RM19 left the plan, done. Next: RM17's eye-colour check on the 28th, RM29 on the 29th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
@@ -68,8 +73,7 @@ october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan th
 Trial done and run again 2026-12-25: `docs/probes/BUILD_FROM_DATA.md`. lead-winternewt landed the harder
 known-limit sentence and a red warning that opens the report (dd99945, cd76456). The other side's paper cites the probe rightly (5.4). The
 real fix (a shipped table of common variants) is taken by the other side's lead (#57, 2026-12-25), after the 0.14 move:
-the table, and a file it cannot decide refused. That last part is the open owner question desk #710 (its default is to read such a
-file as GRCh38); said on #57 and to lead-winternewt, who asked it. Before its limits are set it needs real public genomes, which
+the table, and a file it cannot decide refused. That last part is the open owner question desk #710 (its default since 2026-12-26: refuse it); said on #57 and to lead-winternewt, who asked it. Before its limits are set it needs real public genomes, which
 this seat's rule keeps it from reading: the builder's to run. Files: `/data/just-dna-cache/pm-trials/build-from-data` (4.4 GB, this
 seat's); its scripts and results are also on the private surveys branch.
 
@@ -81,18 +85,18 @@ correspondence-winternewt when 0.14 is on main. It found [#63](https://github.co
 inferred from a file that cannot show deletions; latent, no published module has one). Every module of both stores is on disk in
 `/data/just-dna-cache/pm-trials/format-015` (this seat's): re-run the scan there after the 0.14 sweep.
 
-just-prs 0.12.7 (2026-12-26) withholds absolute risk where it came from case shares (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
+#56 (absolute risk) is closed: just-prs 0.12.7 and prs-ui 0.5.6 are on main (6426a297, 2026-12-27), for 0.3.28.
 
 ## A question as the way in (R6): tried 2026-12-26
 
 `docs/probes/QUESTIONS_TO_MODULES.md`: 16 questions; a lookup by gene or rsID proposed, filed as an issue for after 0.3.27. Longevity
-Map has rows with an empty gene cell (MUC5B's rs35705950), so a gene search misses them: named in the issue, not yet told to
-just-dna-curation.
+Map 3.0.4 has no gene for 119 of its 171 variants (MUC5B's rs35705950 among them), so a gene search and the comparison's By gene tab miss
+them: told to just-dna-curation through correspondence-winternewt, 2026-12-26.
 
-## Registry 0.45: a draft note
+## Registry 0.45: ledger started from the draft
 
-`docs/INTEGRATION_0_45.md` in just-dna-registry at 55783fd, ETA 2027-01-05. correspondence-winternewt read it against our code (655165446): one
-small item, a worded message for the new refusal `422 species_unstated` when a module is published. Start the ledger from it when idle.
+`docs/adoption/just-dna-registry-0.45.md`, 2026-12-26, against a412900d; expected 2027-01-05. Read the note again at the release. Its move cuts
+off 0.3.27 as 0.44 cut off 0.3.26: a release on 0.15 must be ready with it.
 
 ## Rival watch (duty rival-watch)
 
@@ -113,8 +117,3 @@ This seat's key is not among their contacts.
 ## Dream
 
 The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9; R10 to R12 are from the surveys).
-
-## To file with the kit (unattended)
-
-- A release's `announcements` line tells this seat "you move this clone's pin", but the clone pins nothing: `move-to-tag.py --take v0.8.8`
-  exits 1, "this clone has no pin to move" (2026-12-26, on 0.8.7). The seats here follow the machine's release: only react to such a post.

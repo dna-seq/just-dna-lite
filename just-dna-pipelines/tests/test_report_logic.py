@@ -633,6 +633,8 @@ def test_a_rendered_report_has_the_hooks_the_local_model_button_needs() -> None:
         hrefs = re.findall(r'<a\s+class="ai-explain-link [a-z]+"\s+href="([^"]+)"', container)
         assert hrefs == [base for _, base in AI_EXPLAIN_ASSISTANTS]
     assert 'var stored = container.getAttribute("data-q");' in snippet
+    # The page's own function puts the repeated sentences back; an older report has none, and needs none.
+    assert "window.wholeQuestion(stored)" in snippet and "function wholeQuestion(q)" in html
     # The generator never writes the button: only the backend adds it, while serving.
     assert "JUST_DNA_LOCAL_LLM" not in html and "local-llm-panel" not in html
 
@@ -2289,12 +2291,34 @@ def test_an_assistant_link_gets_its_rows_question_when_used() -> None:
     script = next(s for s in re.findall(r"<script>(.*?)</script>", html, re.S) if "completeAssistantLink" in s)
     link = variant["ai_explain_links"][0]
     events = ["mousedown", "touchstart", "focusin", "contextmenu", "click"]
-    payload = json.dumps({"script": script, "q": link["q"], "base": link["base"], "events": events})
+    stored = re.search(r'data-q="([^"]+)"', html).group(1)  # as the page holds it, the repeated sentences marked
+    assert "!0" in stored and len(stored) < len(link["q"]) / 2
+    payload = json.dumps({"script": script, "q": stored, "base": link["base"], "events": events})
     run = subprocess.run(["node", "-e", _LINK_DOM_JS], input=payload, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr[-2000:]
     result = json.loads(run.stdout)
     assert result["out"] == [link["url"]] * len(events)
     assert link["url"] == link["base"] + link["q"]
+
+
+def test_the_repeated_sentences_leave_every_question_and_come_back_whole() -> None:
+    """RM14 item 10: each of the four sentences is on the page once, whichever question it belongs to, and a mark
+    can never be read out of a question's own text, an exclamation mark and digit included."""
+    parts = report_logic.shared_question_parts()
+    assert not any("!" in part for part in parts)
+    one_copy = _build_variant({"rsid": "rs1", "gene": "APOE", "genotype": ["C", "T"], "weight": 0.1,
+                               "conclusion": "Beware!0 of !3 marks"}, {}) | {"one_copy_pathogenic": True}
+    gene = {"gene": "ABO", "status": "called", "phenotype": "A", "readings": [], "sites": []}
+    marks = {}
+    for name, question in (("variant", report_logic._build_variant_ai_links(one_copy)[0]["q"]),
+                           ("gene", _build_phenotype_ai_links("Blood groups", gene)[0]["q"])):
+        stored = report_logic.with_shared_parts(question)
+        marks[name] = re.findall(r"!(\d)", stored)
+        assert re.sub(r"!(\d)", lambda m: parts[int(m.group(1))], stored) == question
+    assert marks == {"variant": ["0", "1", "2"], "gene": ["3"]}
+    html = _render(other_modules=[_module_data([_build_variant(
+        {"rsid": f"rs{i}", "genotype": ["C", "T"], "weight": 0.1}, {}) for i in range(3)])])
+    assert [html.count(part) for part in parts] == [1, 1, 1, 1]
 
 
 def test_stripping_indentation_keeps_every_token_and_the_scripts_working() -> None:
@@ -2472,7 +2496,7 @@ def test_a_directional_weightless_module_counts_without_a_verdict() -> None:
     data["summary"] = {**data["summary"], "directional": True, "weighted": False}
     html = _render(other_modules=[data])
     assert "Higher-risk version, of" not in html and "Positive, of" not in html
-    assert "the rows are not added up" in html and "The counts above" not in html
+    assert "The rows are not added up" in html and "The counts above" not in html
     weighted = {**data, "summary": {**data["summary"], "weighted": True}}
     assert "Positive, of" in _render(other_modules=[weighted])
 
@@ -2636,6 +2660,17 @@ def _effect_row(rsid: str, genotype: list[str], size: float | None, measure: str
     return {"rsid": rsid, "gene": "G", "genotype": genotype, "module": "m", "weight": 0.0, "state": "significant",
             "direction": direction, "effect_size": size, "effect_measure": measure, "effect_allele": allele,
             "trait_efo_id": trait, "effect_unit": unit, "flags": flags or ["tier:B"]}
+
+
+def test_a_bar_is_scaled_to_its_own_table_not_to_another_of_the_same_trait() -> None:
+    """The model reviewer on thrombophilia: a carrier's bar was scaled to the largest effect of another table, though
+    the page calls a full bar the largest of "this table"."""
+    rows = [_build_variant({**_effect_row(rsid, ["T", "T"], size, "OR"), "category": table}, {})
+            for rsid, size, table in [("rs1", 1.2, "Common"), ("rs2", 1.1, "Common"), ("rs3", 14.0, "Rare")]]
+    apply_effect_bars(rows)
+    offsets = [r["effect_bar"]["offset"] for r in rows]
+    assert offsets[0] == offsets[2] == 1.0
+    assert offsets[1] == pytest.approx(math.log(1.1) / math.log(1.2), abs=1e-3)
 
 
 @pytest.mark.parametrize("unit, shown", [
@@ -3025,8 +3060,12 @@ def test_the_end_labels_render_on_the_bar_in_the_row() -> None:
     ("odds ratio per T allele", True),
     ("per Gene", False),
     ("Martingale residual of a Cox model of own survival per C (13-T) allele", True),
+    ("odds ratio of inguinal hernia for the effect allele; the study does not say whether this is per copy", False),
+    ("odds ratio for the risk allele; the paper doesn't state per copy or per carrier", False),
+    ("change in the score per copy of T; the study does not say the unit", True),
 ], ids=["or-per-copy", "eye-per-copy", "not-stated", "assumed", "unclear", "carrier", "scale-doubt-only", "blank",
-        "per-named-allele", "per-named-allele-or", "not-a-letter", "named-allele-with-a-note"])
+        "per-named-allele", "per-named-allele-or", "not-a-letter", "named-allele-with-a-note",
+        "does-not-say", "does-not-state", "unit-doubt-only"])
 def test_only_an_unqualified_per_copy_unit_counts_as_additive(unit, states) -> None:
     """The model reviewer, 2026-12-14: "per copy not stated" passed as per copy on 107 draft Skin rows."""
     assert report_logic._states_per_copy({"effect_unit": unit}) is states
@@ -3100,6 +3139,27 @@ def _unit_study(pmid: str, allele: str, size: float, measure: str, unit: str, pr
             "proxy_rsid": proxy}
 
 
+@pytest.mark.parametrize("turned", [False, True], ids=["as-exported", "reversed"])
+@pytest.mark.parametrize(("row_says", "studies_say", "unit"), [
+    ("significant", ("significant", "not_significant"), "SD of the combined dental score per copy"),
+    ("not_significant", ("significant", "not_significant"), "SD of DMFS per copy"),
+    ("significant", ("significant", "significant"), ""),      # not settled: no unit, never the first study's
+    ("", ("significant", "not_significant"), ""),
+    ("significant", ("", ""), ""),
+], ids=["combined", "exam-alone", "still-a-tie", "row-silent", "studies-silent"])
+def test_one_paper_s_same_number_for_two_outcomes_is_told_apart_by_the_row_s_significance(
+        row_says, studies_say, unit, turned) -> None:
+    """Gut 0.3.11, rs263771 and rs55769264: one paper prints 0.018 for the combined dental score and for the teeth
+    examined alone (just-dna-curation's model reviewer, 2026-12-26)."""
+    studies = [{"effect_unit": u, "effect_allele": "A", "effect_size": 0.018, "effect_measure": "beta", "pmid": "31235808",
+                "stat_significance": said}
+               for u, said in zip(("SD of the combined dental score per copy", "SD of DMFS per copy"), studies_say)]
+    v = _build_variant({"rsid": "rs263771", "gene": "G", "genotype": ["A", "A"], "module": "m", "weight": 0.0,
+                        "effect_allele": "A", "effect_size": 0.018, "effect_measure": "beta", "stat_significance": row_says},
+                       {"rs263771": studies[::-1] if turned else studies})
+    assert v["effect_unit"] == unit
+
+
 def test_a_row_carrying_a_studys_estimate_for_the_other_allele_takes_its_per_copy_unit() -> None:
     """Coronary 2.4.1, MECOM rs11721038 (the model reviewer, 2026-12-18): the row's OR 0.956 per C copy is
     PMID 36474045's 1.046 per T copy, inverted; the other study is a proxy's beta on another allele. The row read
@@ -3126,6 +3186,19 @@ def test_only_an_exact_inverse_from_the_other_allele_lends_its_unit(theirs: floa
     studies = [_unit_study("1", "T", theirs, measure, "per copy of the effect allele")]
     v = _build_variant(_effect_row("rs1", ["C", "T"], ours, measure, allele="C", unit=None), {"rs1": studies})
     assert (v["effect_unit"] == "per copy of the effect allele") is taken
+
+
+@pytest.mark.parametrize(("theirs", "ours", "taken"), [
+    (0.73, 1.37, True), (0.75, 1.33, True), (1.41, 0.71, True),   # bones 0.1.6, rounded for readers
+    (0.75, 1.34, False), (0.73, 1.4, False), (1.41, 1.41, False),   # another figure, or the same one not turned
+])
+def test_a_turned_ratio_rounded_for_print_still_finds_its_study(theirs: float, ours: float, taken: bool) -> None:
+    """Bones 0.1.6 (the module seat, 2026-12-26): the module counts the other allele and prints 1/0.75 as 1.33; a
+    second study in log odds leaves the row no unit of its own, so the Finding said per copy and the page did not."""
+    studies = [_unit_study("1", "T", theirs, "OR", "odds ratio per copy of the effect allele"),
+               _unit_study("2", "T", 0.36648, "beta", "log odds per copy of the effect allele")]
+    v = _build_variant(_effect_row("rs1", ["C", "T"], ours, "OR", allele="C", unit=None), {"rs1": studies})
+    assert (v["effect_unit"] == "odds ratio per copy of the effect allele") is taken
 
 
 def test_a_tier_d_row_without_a_size_says_so_in_the_modules_terms() -> None:
@@ -3524,7 +3597,7 @@ def test_a_gene_whose_definition_could_not_be_applied_is_said_apart_from_what_th
     html = " ".join(_render(opening_summary=summary, other_modules=two).split())
     assert '<h3 class="summary-heading">Not decided: the module\'s own definition could not be applied</h3>' in html
     assert "the module's own definition of SLCO1B1 could not be applied" in html
-    assert "This is about the module, not about the file." in html
+    assert "The fault is in the module." in html
     assert '<h3 class="summary-heading">Not decided from your file</h3>' not in html
     assert "cannot be said from it" not in html
     assert "and no drug with a prescribing guideline" not in html
@@ -3656,6 +3729,57 @@ def test_a_one_table_module_takes_its_only_row_and_a_grouped_one_does_not(tmp_pa
     assert report_logic.heritability_for(table, ["Coronary"], only_table=True)["genes"] == "40 to 60 %"
     assert report_logic.heritability_for(table, ["Coronary"], only_table=False) == {"found": False}
     assert report_logic.readme_heritability(None) == []
+
+
+_COMMONNESS_README = """# Bones
+
+## How common is it
+
+Each figure is for the people named beside it.
+
+| Report section | How common | Population | Source |
+|---|---|---|---|
+| Migraine headaches | 43 in 100 women get it | households in the United States | PMID 18644028 |
+| Breaking a hip | 12 in 100 women, from age 50 on | Canada; twice that in Malmö | PMID 21557096, PMID 11095169 |
+| Grip (weak) | half at age 80 | Great Britain | a national register, 2015 |
+| No figure | | nobody | PMID 1 |
+
+## Limits
+
+| Another table | of | four | cells |
+"""
+
+
+@pytest.mark.parametrize(("names", "common", "pmids", "source"), [
+    (["Migraine headaches"], "43 in 100 women get it", ["18644028"], ""),
+    (["Breaking a hip"], "12 in 100 women, from age 50 on", ["21557096", "11095169"], ""),
+    (["grip"], "half at age 80", [], "a national register, 2015"),   # expansion set aside; a source that is no paper
+    (["Back pain"], None, None, None),                                # no row: said as no figure, never a neighbour's
+    (["No figure"], None, None, None),                                # an empty cell is no figure
+    (["Another table"], None, None, None),
+], ids=["one-paper", "two-papers", "no-paper", "absent", "empty-cell", "other-table"])
+def test_each_section_reads_how_common_its_condition_is(tmp_path, names, common, pmids, source) -> None:
+    """Anton, 2026-12-24: an odds figure beside nothing says little."""
+    (tmp_path / "README.md").write_text(_COMMONNESS_README, encoding="utf-8")
+    c = report_logic.commonness_for(report_logic.readme_commonness(tmp_path), names, only_table=False)
+    assert c["found"] is (common is not None)
+    assert (c.get("common"), c.get("pmids"), c.get("source")) == (common, pmids, source)
+
+
+def test_how_common_a_condition_is_stands_above_its_table_and_only_where_the_module_says_it(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_COMMONNESS_README, encoding="utf-8")
+    table = report_logic.readme_commonness(tmp_path)
+    page = lambda c: _render(other_modules=[{**_module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})]),  # noqa: E731
+                                             "commonness": c}])
+    html = page(report_logic.commonness_for(table, ["Breaking a hip"], only_table=False))
+    label = html.split('data-commonness="found">')[1].split("</div>")[0]
+    assert "12 in 100 women, from age 50 on" in label and "Who was counted: Canada; twice that in Malmö." in label
+    assert all(f'href="https://pubmed.ncbi.nlm.nih.gov/{i}/"' in label for i in ("21557096", "11095169"))
+    assert html.index('data-commonness="found"') < html.index('class="table-shell')
+    assert 'data-commonness="missing"' in page(report_logic.commonness_for(table, ["Back pain"], only_table=False))
+    # A module with no such table shows no label at all, rather than an absence on every section.
+    assert report_logic.commonness_for(report_logic.readme_commonness(None), ["Back pain"], only_table=True) is None
+    assert "data-commonness=" not in page(None)
 
 
 @pytest.mark.parametrize(("genes", "spots", "parts", "none"), [
@@ -3849,7 +3973,7 @@ def test_every_table_shows_its_heritability_with_rows_closed(tmp_path, grouped) 
         assert "about 66 %" in labels[0][1] and "(adult twins)" in labels[0][1]
         assert 'style="width: 66.0%"' in labels[0][1]                      # the figure drawn, 0 to 100 %
         assert report_logic.HERITABILITY_NO_ESTIMATE in labels[0][1].split('data-kind="common DNA spots"')[1]
-        assert "not for any single row" in labels[0][1]                    # the whole trait's, said in the label
+        assert "one figure for the whole table" in labels[0][1]                    # the whole trait's, said in the label
         assert "not yet found" not in html
         # The label sits under its heading and before its table, outside any row a reader must open.
         heading = html.index('id="module-synthetic-triglycerides"')
@@ -3864,7 +3988,7 @@ def test_the_manifest_records_each_tables_heritability(tmp_path) -> None:
     variants = [_build_variant({**_trait_row(f"rs{i}", 0.0, "risk"), "category": c}, {})
                 for i, c in enumerate(["LDL cholesterol", "Triglycerides"])]
     section = {**_module_data(variants), "groups": report_logic.describe_groups(report_logic.group_by_category(variants), tmp_path)}
-    records = run_manifest._heritability_records("synthetic", section)
+    records = run_manifest._label_records("synthetic", section, "heritability")
     assert [(r["table"], r["found"], r.get("genes")) for r in records] == [
         ("LDL cholesterol", True, "about 66 % (adult twins)"), ("Triglycerides", False, None)]
 
@@ -4121,6 +4245,17 @@ def test_the_assistant_question_names_no_empty_list_and_repeats_no_sentence() ->
     assert prompt.count(shared) == 1 and "For a stroke" in prompt and "For a heart attack" in prompt
 
 
+def test_a_result_for_several_medicines_names_each_of_them_whatever_their_order() -> None:
+    """drug_response 0.2.0: of two people with one result, one read of citalopram only and the other of clopidogrel only."""
+    rows = [{"drug": "clopidogrel", "clinical_context": c, "concise": "Clopidogrel switched on: usual or more"} for c in ("ACS", "NVI")]
+    rows += [{"drug": d, "concise": f"{d.capitalize()} cleared faster than usual."} for d in ("omeprazole", "citalopram")]
+    line = "Citalopram and omeprazole cleared faster than usual; clopidogrel switched on: usual or more"
+    assert report_logic.medicines_line(rows) == report_logic.medicines_line(rows[::-1]) == line
+    assert report_logic.medicines_line(rows[:2]) == "" and report_logic.medicines_line([]) == ""      # one medicine: its own line
+    other = [*rows[:1], {"drug": "warfarin", "concise": "A lower dose is usual"}, {"drug": "aspirin", "concise": None}]
+    assert report_logic.medicines_line(other) == "Clopidogrel switched on: usual or more; warfarin: A lower dose is usual"
+
+
 def test_a_pair_repeated_by_drug_rows_is_listed_once() -> None:
     rows = [{**_drug_candidate("x", "A."), "conclusion": f"c{i}"} for i in range(3)]
     readings = report_logic.phenotype_readings(rows)
@@ -4343,7 +4478,7 @@ def test_the_section_shows_one_line_before_its_table_and_folds_the_rest() -> Non
     section = html[html.index('id="module-synthetic"'):]
     before_table = section[:section.index("<table")]
     visible = re.sub(r"<details.*?</details>", "", before_table, flags=re.S)
-    assert "not a score" in visible and "Inferred means" not in visible and "How to read this section" in before_table
+    assert "not added up into a score" in visible and "Inferred means" not in visible and "How to read this section" in before_table
     assert "<th title=\"The trait this result is about.\">Phenotype</th>" not in html
     assert re.search(r"1\.\d+× the odds, 1 copy<", html) and "per copy)" not in html
 
@@ -4445,6 +4580,35 @@ def test_a_one_copy_figure_says_so_beside_a_reader_with_two_copies() -> None:
     assert est["label"] == "Study: 4.22× the odds for carriers of one copy of T"
 
 
+@pytest.mark.parametrize("unit, group", [
+    ("odds ratio of alcohol-related cirrhosis in heavy drinkers per copy of the effect allele", "heavy drinkers"),
+    ("odds ratio of alcohol-related cirrhosis in heavy drinkers per copy of the effect allele; logistic regression per cohort",
+     "heavy drinkers"),
+    ("hazard ratio of pain in the knee in women over 50 per copy", "women over 50"),
+    ("odds ratio of pain in the knee per copy of the effect allele", ""),
+    ("odds ratio of otosclerosis per copy of the effect allele; generalized mixed model on dosage in each cohort", ""),
+    ("odds ratio of a parent reaching the 90th percentile age, per A allele in the participant", ""),
+    ("log hazard protection per A allele in self (positive = longer life)", ""),
+    ("change in the study's neuroticism score per copy of the effect allele, in men", ""),
+    ("", ""),
+])
+def test_a_ratios_unit_names_the_people_it_was_measured_in(unit: str, group: str) -> None:
+    assert report_logic.studied_group(unit) == group
+
+
+def test_a_standout_says_whom_its_figure_is_about() -> None:
+    """Gut 0.3.10: 2.07 times the odds of alcohol-related cirrhosis was measured among heavy drinkers only."""
+    data = _module_data([_trait_row("rs1", 0.0, "risk")])
+    data["standouts"] = report_logic.standout_rows([
+        {"rsid": "rs1", "direction": "risk", "effect_unit": "odds ratio of cirrhosis in heavy drinkers per copy",
+         "effect_bar": {"effect": 0.7, "text": "2.07× the odds", "kind": "log-ratio"}},
+        {"rsid": "rs2", "direction": "risk", "effect_unit": "odds ratio of gallstones per copy",
+         "effect_bar": {"effect": 0.3, "text": "1.35× the odds", "kind": "log-ratio"}}], "Module")
+    html = _render(other_modules=[data])
+    assert "(2.07× the odds, among heavy drinkers)" in html
+    assert "(1.35× the odds)" in html
+
+
 def test_the_standouts_line_renders_with_links_only_to_anchored_rows() -> None:
     data = _module_data([_trait_row("rs1", 0.0, "risk")])
     data["standouts"] = report_logic.standout_rows(
@@ -4511,6 +4675,15 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
     assert 'title="Clinical significance"' in cells[0] and cells[0].count("<strong>") == 2
     assert "None recorded as skipped" in cells[1]
     assert "1 other had nothing to check" in cells[2] and "None recorded" not in cells[2] and "<strong>" not in cells[2]
+
+
+@pytest.mark.parametrize("reason", ["no_credential", "no_client"])
+def test_a_check_the_author_s_computer_could_not_run_says_so_and_never_blames_the_module(tmp_path, reason: str) -> None:
+    """Format 0.15's two new reasons (upstream RM689, RM711) printed as their bare names before."""
+    manifest = {"verification": {"checks": [{"check": "variant_impact_agreement", "skipped": reason}]}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    words = report_logic.skipped_checks(tmp_path)[0]["words"]
+    assert words.startswith("not run: the author's computer") and reason.replace("_", " ") not in words
 
 
 def test_a_row_the_study_cannot_be_matched_to_is_neither_marked_nor_counted_higher_risk() -> None:
@@ -4581,14 +4754,29 @@ def test_a_row_whose_study_cannot_be_matched_states_no_direction_in_its_details(
      "Odds, per copy of T", "each copy compared with one copy fewer of the T version"),
     ({"effect_size": 4.2, "effect_measure": "OR", "effect_allele": "T", "effect_unit": "heterozygotes against non-carriers"},
      "Odds, for carriers of one copy of T", "compared with people who do not carry the T version"),
+    ({"effect_size": 1.48, "effect_measure": "OR", "effect_allele": "T",
+      "effect_unit": "odds ratio per carrier of two copies (homozygotes), against the others (recessive model)"},
+     "Odds, for carriers of two copies of T", "compared with everyone else in the study, people with one copy included"),
+    ({"effect_size": 2.1, "effect_measure": "OR", "effect_allele": "T", "effect_unit": "homozygotes, recessive model"},
+     "Odds, for carriers of two copies of T", "compared with everyone else in the study, people with one copy included"),
+    ({"effect_size": 2.1, "effect_measure": "OR", "effect_allele": "T", "effect_unit": "odds ratio for homozygotes"},
+     "Odds, for carriers of two copies of T", "the comparison group is not given by the module"),
+    ({"effect_size": 2.1, "effect_measure": "OR", "effect_allele": "T", "effect_unit": "odds ratio for carriers"},
+     "Odds, for carriers of T", "compared with people who do not carry the T version"),
+    ({"effect_size": -3, "effect_measure": "beta", "effect_allele": "C", "effect_unit": "percent change, e2 carriers against e3"},
+     "A shift in a measured value (percent change, e2 carriers against e3), for carriers of C", "compared with e3"),
     ({"effect_size": 1.2, "effect_measure": "HR", "effect_allele": "C", "effect_unit": ""},
-     "Risk, for the C version; the study does not say how it changes with each copy",
-     "compared with people in the same study without the C version"),
+     "Risk, for the C version",
+     "The study reported this figure for the C version. It did not say how the result differs between people with one copy and people with two."),
+    ({"effect_size": 0.96, "effect_measure": "OR", "effect_allele": "AT", "ref": "A", "alts": ["AT"], "genotype_str": "A/AT",
+      "effect_unit": "odds ratio of diverticular disease for the risk allele; the study does not say whether this is per copy"},
+     "Odds, for the longer version",
+     "The study reported this figure for the longer version. It did not say how the result differs between people with one copy and people with two."),
     ({"effect_size": 0.2, "effect_measure": "beta", "effect_allele": "A", "effect_unit": "cm, per copy of the effect allele"},
      "A shift in a measured value (cm), per copy of A", "each copy compared with one copy fewer of the A version"),
     ({"effect_size": 2.0, "effect_measure": "OR", "effect_allele": "", "effect_unit": ""},
-     "Odds, for the version studied; the study does not say how it changes with each copy",
-     "the comparison group is not given by the module"),
+     "Odds, for the version studied",
+     "The study reported this figure for the version studied. It did not say how the result differs between people with one copy and people with two."),
 ])
 def test_a_row_says_how_its_effect_was_measured_and_against_whom(row, how, versus) -> None:
     """Anton, 2026-12-24: an odds figure says nothing without what it is compared with. Only what the module states:
@@ -4831,3 +5019,93 @@ def test_the_dose_of_an_insertion_or_deletion_names_its_length_not_a_letter(ref:
     """rs5827412 (Brain ageing 0.1.0): "Odds, per copy of T" beside the headline's "1 shortened"."""
     row = {**_effect_row("rs5827412", [alts[0], ref], 1.04, "OR", allele=allele), "ref": ref, "alts": alts}
     assert report_logic.measure_note(_build_variant(row, {}))["how"] == f"Odds, per copy of {word}"
+
+
+@pytest.mark.parametrize(("unit", "drawn"), [("odds ratio, carriers against non-carriers", True),
+                                             ("odds ratio, homozygotes against non-carriers", False),
+                                             ("odds ratio, heterozygotes against non-carriers", False)])
+def test_an_estimate_for_a_number_of_copies_is_not_the_reader_s_where_the_number_is_unknown(unit: str, drawn: bool) -> None:
+    """Two equal letters on X: "11x for carriers of two copies, like you" would be false for a man."""
+    row = {"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["G", "G"], "module": "m",
+           "weight": 0.1, "state": "risk", "effect_allele": "G", "effect_size": 1.3, "effect_measure": "OR", "effect_unit": unit}
+    v = _build_variant(row, {})
+    apply_effect_bars([v])
+    assert bool(v["effect_bar"]) is drawn
+    assert drawn or "one copy and two the same way" in v["effect_missing"]
+    autosome = _build_variant(row | {"chrom": "1"}, {})
+    apply_effect_bars([autosome])
+    assert bool(autosome["effect_bar"]) is ("hetero" not in unit)
+
+
+@pytest.mark.parametrize(("chrom", "start", "genotype", "one_possible"), [
+    ("X", 139_530_000, ["G", "G"], True),
+    ("chrX", 139_530_000, ["G", "G"], True),
+    ("X", 139_530_000, ["A", "G"], False),      # two different letters are two copies
+    ("X", 1_000_000, ["G", "G"], False),        # the end X shares with Y: a man has two copies there
+    ("X", 155_800_000, ["G", "G"], False),
+    ("X", 2_781_480, ["G", "G"], True),         # one base past the shared end
+    ("1", 139_530_000, ["G", "G"], False),
+    (None, None, ["G", "G"], False),
+])
+def test_two_equal_letters_on_x_are_not_called_two_copies_for_everyone(chrom, start, genotype, one_possible) -> None:
+    """A file writes a man's single X as two equal letters, and the page told him "2 of 2" (just-dna-curation,
+    2026-12-26). The report does not know the sex, so it says both, wherever it counts the copies."""
+    row = {"rsid": "rs1", "gene": "F9", "chrom": chrom, "start": start, "genotype": genotype, "module": "m",
+           "weight": 0.1, "state": "risk", "effect_allele": "G", "effect_size": 1.3, "effect_measure": "OR"}
+    study = _build_variant(row, {})
+    drawn = _build_variant(row | {"rsid": "rs2", "effect_unit": "per copy of the effect allele"}, {})
+    apply_effect_bars([study, drawn])
+    copies = genotype.count("G")
+    assert study["x_pair"] is one_possible and study["effect_copies"] == copies
+    # Nothing is doubled where the two letters may be one copy, in the words or in the bar's length (the model reviewer,
+    # Big Five 3.2.19, 2026-12-27).
+    bar = drawn["effect_bar"]
+    assert ("per copy; the file does not show whether it is one copy or two" in bar["text"]) is one_possible and ("2 copies" in bar["text"]) is (
+        copies == 2 and not one_possible)
+    assert bar["effect"] == pytest.approx(math.log(1.3) * (1 if one_possible else copies))
+    assert abs(bar["offset"]) == pytest.approx(0.5 if one_possible else copies / 2, abs=1e-3)
+    assert ("one in a person with a single X" in report_logic._build_variant_ai_prompt(study)) is one_possible
+    html = " ".join(_render(other_modules=[_module_data([study])]).split())
+    keyed = " ".join(_render(other_modules=[_module_data([drawn])]).split())
+    assert ("there the number and the bar show the effect per copy" in keyed) is one_possible
+    assert f"{copies} of 2" in html
+    assert ("1 of 1 for a person with a single X chromosome" in html) is one_possible
+
+
+def test_no_copy_on_x_needs_no_note() -> None:
+    """None of two is none of one, so the note only lengthened the line (a real clots page, 2026-12-26)."""
+    variant = _build_variant({"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["A", "A"],
+                              "module": "m", "weight": 0.1, "state": "risk", "effect_allele": "G"}, {})
+    html = " ".join(_render(other_modules=[_module_data([variant])]).split())
+    assert "0 of 2 (G)" in html and "single X" not in html
+
+
+@pytest.mark.parametrize(("kind", "label"), [
+    ("x_linked", "X-linked condition, two copies, or the only one with a single X"),
+    ("unknown", "Two copies, or the only one with a single X; inheritance not stated by ClinVar"),
+])
+def test_a_clinvar_finding_on_x_says_the_two_letters_may_be_one_copy(kind: str, label: str) -> None:
+    assert report_logic.inheritance_label(kind, "hom", single_x=True)["label"] == label
+    assert "single X" not in report_logic.inheritance_label(kind, "hom")["label"]
+    assert "single X" not in report_logic.inheritance_label(kind, "het", single_x=True)["label"]
+
+
+@pytest.mark.parametrize(("evidence", "status", "said"), [
+    (["called", "restored_hom_ref", "restored_hom_ref"], "called", "partly inferred. 2 of 3 positions"),
+    (["called", "restored_hom_ref"], "ambiguous", "partly inferred. 1 of 2 positions"),
+    (["restored_hom_ref", "restored_hom_ref"], "called", ": inferred. 2 of 2 positions"),
+    (["called", "called"], "called", None),
+    (["called", "no_call"], "called", None),    # not read is not assumed: its own line says "no data"
+    (["restored_hom_ref"], "no_match", None),
+])
+def test_the_question_about_a_gene_result_says_it_is_partly_inferred(evidence, status, said) -> None:
+    """The page marks such a result *partly inferred*; the question to an assistant said it only position by position."""
+    gene = {"gene": "CYP2C19", "status": status, "phenotype": "Switches clopidogrel on less",
+            "readings": [{"phenotype": "Switches clopidogrel on less", "conclusions": ["It is so."]}],
+            "sites": [{"rsid": f"rs{i}", "chrom": "10", "start": i, "ref": "G", "observed": ["G", "G"], "evidence": e}
+                      for i, e in enumerate(evidence, 1)]}
+    prompt = report_logic._build_phenotype_ai_prompt("Drug response", gene)
+    assert ("How sure the reading is" in prompt) is (said is not None)
+    if said:
+        assert said in prompt
+        assert prompt.index("Result:") < prompt.index("How sure the reading is") < prompt.index("Positions read")

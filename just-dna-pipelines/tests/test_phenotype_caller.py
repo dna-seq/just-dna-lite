@@ -335,6 +335,7 @@ class TestPhaseSets:
         vcf_path = tmp_path / "hfe_split.vcf"
         vcf_path.write_text(
             "##fileformat=VCFv4.2\n"
+            + GRCH38_CONTIGS +
             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
@@ -347,6 +348,13 @@ class TestPhaseSets:
         assert site.observed == ["A", "C"]
         assert site.phased_alleles == ["A", "C"]
         assert site.phase_set == 26092913
+
+
+#: GRCh38's lengths of four chromosomes: a header must name the build, or the file's rows must (GitHub issue 57).
+GRCH38_CONTIGS = (
+    "##contig=<ID=1,length=248956422>\n##contig=<ID=2,length=242193529>\n"
+    "##contig=<ID=3,length=198295559>\n##contig=<ID=6,length=170805979>\n"
+)
 
 
 def _normalized(vcf_path: Path, tmp_path: Path) -> pl.LazyFrame:
@@ -364,6 +372,7 @@ class TestPipeDelimitedMultiAllelicAlt:
         vcf_path = tmp_path / "hfe_multiallelic.vcf"
         vcf_path.write_text(
             "##fileformat=VCFv4.2\n"
+            + GRCH38_CONTIGS +
             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
@@ -387,6 +396,7 @@ class TestPipeDelimitedMultiAllelicAlt:
         vcf_path = tmp_path / "hfe_alt2.vcf"
         vcf_path.write_text(
             "##fileformat=VCFv4.2\n"
+            + GRCH38_CONTIGS +
             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
             '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">\n'
             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
@@ -1172,6 +1182,10 @@ def test_an_authored_lay_text_reaches_the_reader_on_a_drugless_indeterminate_pai
     assert text.index("LAY:") < text.index("The module's fuller text for this result")
     # the caller's codes sit behind their own fold, never as the result's last line (the module seat, 2026-12-23)
     assert "Notes for the module's authors Caller status called" in text
+    # the module's build codes are not this result's, and say nothing to a reader (the module seat, 2026-12-26)
+    call.compiler_warnings = ["star_allele_undefined", "vrs_id_unverifiable"]
+    coded = _render_calls(tmp_path, [call])
+    assert "star_allele_undefined" not in coded and "Notes from the module's build" not in coded
 
 
 def test_a_resolved_drug_table_prints_only_the_columns_some_row_fills(tmp_path) -> None:
@@ -1187,10 +1201,23 @@ def test_a_resolved_drug_table_prints_only_the_columns_some_row_fills(tmp_path) 
     for heading, shown in filled.items():
         assert (f" {heading} " in full) is shown, heading
     bare = call.model_copy(update={"drug_rows": [d.model_copy(update={"response": None, "evidence_level": None,
-                                                                    "recommendation_strength": None}) for d in call.drug_rows]})
+                                                                    "recommendation_strength": None, "concise": None}) for d in call.drug_rows]})
     text = _render_calls(tmp_path, [bare])
     assert "clopidogrel" in text and "When it applies" in text
     assert all(f" {heading} " not in text for heading in filled) and "not stated not stated" not in text
+    # The module's short line stands where it states no response (drug_response 0.2.0's six new medicines, 2026-12-27).
+    short = [d.model_copy(update={"response": None, "concise": "Clopidogrel switched on less"}) for d in call.drug_rows]
+    said = _render_calls(tmp_path, [call.model_copy(update={"drug_rows": short})])
+    assert " Expected response " in said and "Clopidogrel switched on less" in said
+
+
+def test_a_medicine_row_carries_the_module_s_short_line() -> None:
+    gene = _with_registers(_cyp_panel(), ("*1", "*2"), None, drug=True)
+    for diplo in gene.diplotypes:
+        diplo["conclusion_concise"] = "Switched on less"
+    read = {_S1: ["A", "G"], _S2: ["A", "G"], _S3: ["C", "C"], _S4: ["G", "G"], _S5: ["A", "A"]}
+    call = call_gene("drug_response", gene, _evidence(gene, read))
+    assert call.drug_rows and {d.concise for d in call.drug_rows} == {"Switched on less"}
 
 
 def test_the_drug_table_is_not_shown_under_a_result_that_fits_several_pairs(tmp_path) -> None:

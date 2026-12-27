@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation import hf_modules
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
-from just_dna_pipelines.annotation.builds import read_parquet_build
+from just_dna_pipelines.annotation.builds import UNKNOWN_BUILD, read_parquet_build
 from just_dna_pipelines.annotation.module_icons import chosen_icon, manifest_display
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.input_formats import (
@@ -93,7 +93,8 @@ class SampleInfo(BaseModel):
     label: Optional[str] = None
     aliases: list[str] = Field(default_factory=list)
     license: Optional[str] = None
-    reference_genome: str = Field("GRCh38", description="analysed_build, else declared_build, else GRCh38; for a "
+    reference_genome: str = Field("GRCh38", description="analysed_build, else declared_build, else GRCh38 before "
+                                  "normalization and `unknown` for a prepared copy that names no build; for a "
                                   "sample of another species never GRCh38: its declared build when that is one "
                                   "of the species' assemblies, else empty until normalization names it")
     analysed_build: Optional[str] = Field(None, description="The build the normalized parquet is on; null before normalization")
@@ -166,12 +167,14 @@ def annotated_module_names(modules_dir: Path) -> list[str]:
     })
 
 
-def _declared_or_default(species: Optional[Species], declared: Optional[str]) -> str:
-    """The build to show for a sample not normalized yet: its declared one, else GRCh38, for a human sample
-    (and one whose species the app does not know, as before); for a known other species its declared build
-    only when that is one of the species' assemblies, else nothing. A dog's file is never shown as GRCh38."""
+def _declared_or_default(species: Optional[Species], declared: Optional[str], prepared: bool = False) -> str:
+    """The build to show for a sample whose prepared copy names none: its declared one, else GRCh38 before it is
+    normalized (the upload's default, which normalization then checks), for a human sample (and one whose species
+    the app does not know, as before); for a known other species its declared build only when that is one of the
+    species' assemblies, else nothing. A dog's file is never shown as GRCh38, and neither is a person's prepared
+    copy whose record names no build (`prepared`: written before the rows were asked, GitHub issue 57)."""
     if species is None or species.id == HUMAN_ID:
-        return declared or "GRCh38"
+        return declared or (UNKNOWN_BUILD if prepared else "GRCh38")
     return declared if declared in species.assemblies else ""
 
 
@@ -214,7 +217,7 @@ def _sample_infos(found: list[tuple[str, Path]]) -> tuple[list[SampleInfo], set[
                 label=default.label if default else None,
                 aliases=sorted(default_sample_aliases(default)) if default else [],
                 license=default.license or None if default else None,
-                reference_genome=analysed or _declared_or_default(species.species, declared),
+                reference_genome=analysed or _declared_or_default(species.species, declared, parquet_build is not None),
                 analysed_build=analysed,
                 lifted_from=parquet_build.lifted_from if parquet_build else None,
                 declared_build=declared,

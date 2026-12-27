@@ -34,7 +34,8 @@ ANCESTRY_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
     ("POST", "/api/users/{user}/cohorts/{cohort_id}/ancestry"),
 }
-MODEL_IDS = ["superpopulation", "european_population", "fine_population", "gnomad_mixture", "ancient_mixture"]
+MODEL_IDS = ["superpopulation", "european_population", "fine_population", "gnomad_mixture", "ancient_mixture",
+             "neanderthal_share"]
 POPULATION_RESULT = {"ranked": [{"label": "EUR", "name": "European", "probability": 0.98}], "broad_group": "EUR",
                      "distance": None, "close_to_panel": None}
 MIXTURE_RESULT = {"shares": [{"group": "nfe", "name": "like gnomAD's non-Finnish European group", "share": 1.0,
@@ -202,10 +203,10 @@ def test_the_models_are_listed_with_their_groups_caveats_and_whether_they_are_in
     by_id = {m["id"]: m for m in listed}
     assert {i: m["installed"] for i, m in by_id.items()} == {
         "superpopulation": True, "european_population": False, "fine_population": False, "gnomad_mixture": True,
-        "ancient_mixture": False}
+        "ancient_mixture": False, "neanderthal_share": False}
     assert {i: m["kind"] for i, m in by_id.items()} == {
         "superpopulation": "population", "european_population": "population", "fine_population": "population",
-        "gnomad_mixture": "mixture", "ancient_mixture": "mixture"}
+        "gnomad_mixture": "mixture", "ancient_mixture": "mixture", "neanderthal_share": "share"}
     # The sentence a mixture may not be shown without is served with the model.
     assert models.MIXTURE_READING in by_id["gnomad_mixture"]["caveats"]
     assert all(g["name"].startswith("like gnomAD's") for g in by_id["gnomad_mixture"]["groups"])
@@ -224,7 +225,7 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
     assert before["species_refusal"] == ""
     assert states(before) == {"superpopulation": "not_computed", "european_population": "not_installed",
                               "fine_population": "not_installed", "gnomad_mixture": "not_computed",
-                              "ancient_mixture": "not_installed"}
+                              "ancient_mixture": "not_installed", "neanderthal_share": "not_installed"}
     assert all(set(m) == {"id", "status", "reason", "computed_at", "stale", "stale_reason", "downloadable",
                           "default_for_sample", "result"} for m in before["models"])
     # No continental call is stored yet, so the default population model is the one for every continent.
@@ -255,7 +256,7 @@ def test_a_sample_s_state_goes_from_not_computed_to_computed_to_stale(
     after = {m["id"]: m for m in client.get(url).json()["models"]}
     assert {i: m["status"] for i, m in after.items()} == {
         "superpopulation": "computed", "european_population": "not_installed", "fine_population": "not_installed",
-        "gnomad_mixture": "computed", "ancient_mixture": "not_installed"}
+        "gnomad_mixture": "computed", "ancient_mixture": "not_installed", "neanderthal_share": "not_installed"}
     assert after["superpopulation"]["result"] == POPULATION_RESULT
     assert after["gnomad_mixture"]["result"] == {**MIXTURE_RESULT, "intervals": True}
     assert after["gnomad_mixture"]["result"]["reading"] == models.MIXTURE_READING
@@ -395,7 +396,7 @@ def test_a_cohort_shows_every_member_in_order_and_one_job_runs_them_each_on_its_
 
     after = {m["sample_id"]: states(m) for m in client.get(url).json()["members"]}
     computed = {"superpopulation": "computed", "european_population": "not_installed", "fine_population": "not_installed",
-                "gnomad_mixture": "computed", "ancient_mixture": "not_installed"}
+                "gnomad_mixture": "computed", "ancient_mixture": "not_installed", "neanderthal_share": "not_installed"}
     assert after["alice/anna"] == computed == after["alice/ben"]
     assert after["alice/bad"]["superpopulation"] == "not_computed" and set(after["alice/rex"].values()) == {"not_assessed"}
     assert not (home / "output" / "alice" / "rex" / results.ANCESTRY_FILENAME).exists()
@@ -492,7 +493,7 @@ def test_a_published_model_can_be_run_before_its_file_is_here_and_the_worker_dow
     listed = {m["id"]: m for m in client.get("/api/ancestry/models").json()}
     assert {i: (m["installed"], m["downloadable"]) for i, m in listed.items()} == {
         "superpopulation": (True, False), "european_population": (False, False), "fine_population": (False, True),
-        "gnomad_mixture": (False, False), "ancient_mixture": (False, False)}
+        "gnomad_mixture": (False, False), "ancient_mixture": (False, False), "neanderthal_share": (False, False)}
     shown = {m["id"]: m for m in client.get(url).json()["models"]}
     assert (shown["fine_population"]["status"], shown["fine_population"]["downloadable"]) == ("not_installed", True)
     assert "is downloaded on its first run" in shown["fine_population"]["reason"]

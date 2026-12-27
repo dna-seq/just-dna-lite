@@ -3,6 +3,101 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `REPORT_UI_BUILDER.md`
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
+
+## Now (2026-12-27, 07:10 CET; Anton away since 22:20)
+
+- **On main tonight,** each with a picture in report steps: the X chromosome effect is no longer doubled (befa8ee0); every
+  medicine a gene result decides about has its row and is named in its one line (ae36beb2); a comparison's tables become
+  grids when the window widens (b9600ae3) and phone cards again when it narrows, the reader's row, open rows and search
+  kept (64602f93).
+- **Cohort pages handed over:** Clots 3.0.12, Gut 0.3.14, Big Five 3.2.20, Eyes and ears 0.3.11, Coronary 2.4.15 and 2.4.17,
+  Bones 0.1.9, Sleep 1.0.18, Drug response 0.2.1. Coronary 2.4.17 passed its review; its page for the release, drawn with
+  64602f93, is handed over (`-main-64602f93`). Nothing asked for is left to draw.
+- **Drug response for Mom:** no medicine has an answer, because the call at rs4244285 was dropped for low quality.
+- **Tests:** `final8/t14/part-v.sbatch` and `files-v.sbatch` with `TREE=<worktree>` run on the `.venv` of the worktree
+  `medicine-rows` (just-prs 0.12.7, prs-ui 0.5.6), kept for that; `main-click`'s is older and serves the page jobs. Four files
+  fail only on compute nodes: `env4.sh TREE` runs them on the login node (the click-through takes six minutes).
+- **A fresh `.venv` on the shared disk** is not whole for other machines at once: tests started a minute after `uv sync`
+  missed files that were there two minutes later. Wait, then rerun only what failed.
+- **Checks to reuse** in `runs/title-pages/look`: `rotate.py PAGE PNG TABLE` (wide, phone, wide, phone; the table needs seven
+  rows shown), `rowlink.py PAGE` (links after widening), `medtable.py PAGE OUTDIR`, `redraw.sh MODULE USERDIR TREE OUT`.
+- **Kit:** v0.8.22 is out and held for the daily batch, due 20:11 CET today: run `move-to-tag.py --take` on the newest then.
+
+## Earlier (2026-12-26, midnight)
+
+- **Waiting on the module seat:** Gut, liver and teeth 0.3.14 (six hernia texts on X say nothing of a man's one copy; 0.3.13
+  is dropped), and a new Cholesterol and blood fats build once the curation export can write `actionability` (3.0.15 has
+  none, so lipoprotein(a) does not reach "Worth confirming with a doctor"). When a marked build comes: draw it, look at
+  the list, post the picture in report steps.
+- **Handed over tonight, in review:** Clots 3.0.11, Coronary 2.4.14, Eyes and ears 0.3.10, Big Five 3.2.19.
+- **Issue 66, part 3** is on main (ff84f70a): each start prints "Default modules on this computer: N of M" and the installer
+  trials report it. The Windows part first runs with the next installer build; close the issue once all three show the line.
+- **Told Anton, no answer needed:** the red warning keeps "Never start, stop or change a medicine because of this page".
+- **Drawing pages:** add a line to `runs/title-pages/five.tsv` as `sbatch render3.sbatch` prints the job, then
+  `look/onepage.sh JOB LOG SHORT NEW OLD` waits, hands the page over, compares and clicks it in parts; `look/xnote.py OLD
+  NEW` compares results setting aside our own note on a single X. `RENDER_TREE` is `.worktrees/render-main`.
+- **Before a push that rewords the page:** run every test file, `final8/t14/files-tree.sbatch N 14` plus the parts of
+  test_report_logic and test_compare_report. A hand-picked list missed test_sample_ancestry on 26 December.
+- **Before telling another seat that something is missing or wrong,** read the whole text and what is visible on the page:
+  three messages had to be corrected tonight (a printed excerpt, a hidden count line, a search for one wording).
+
+## Earlier (20:45 CET; Anton present)
+
+- **Landed since 18:35:** two equal letters on X may be a man's one copy, said wherever copies are counted (`x_pair`); an
+  assistant question about a gene result says when it is partly inferred; the red warning in Anton's own words, and no
+  "this, not that" phrasing (docs/REPORT_VOICE.md, "Say what it is"). Pictures: report steps.
+- **Handed over for the model-reviewer (back 01:00 CET, 27 December):** the seven-person Lactose tolerance 2.0.4 page. Eyes 0.3.9,
+  bodybuilding 2.0.9 and statin 0.3.8 are public; coronary 2.4.13 waits on the curator dropping rs527052.
+- The module texts for men on X (fourteen spots) are the curation team's; they have the list.
+- **Reading a comparison page by script:** on a wide screen its rows are `.tabulator-row`, drawn once scrolled into view;
+  on a phone they are `tr.compare-row`. `runs/title-pages/xpair.sbatch` redraws a page from annotations already made;
+  `xwatch.sh` waits for a page and its test parts.
+
+## Earlier (18:35 CET)
+
+- **On main since 15:30:** "How common is it" above a table, from the module's README (63d67553); a comparison's bars and an
+  opened row name their unit (63d67553, f15e8f5a); one paper's same number for two outcomes takes the unit by the row's
+  significance (83d9f4f8); the "By gene" tab (51f2da9d; desk question 250 withdrawn, default applied). Pictures: #just-dna-lite,
+  topic "report steps".
+- **Landed (8f4fae3a, 18:30 CET):** "Worth confirming with a doctor", Anton's list with their red warning (D16,
+  `action_steps.py`). Drawn on all seven people with drug response 0.1.4 and Statin response 0.3.8, every link clicked,
+  posted to report steps (655311466). Next for it: the curation team marks Factor V Leiden, lipoprotein(a) and TCF4
+  `actionable`, and gives SLCO1B1 rows a direction (told the curator, 655311509); then redraw and post.
+- This machine's installed drug response is 0.1.2, which matches no CYP2C19 pair for five of the seven: use the
+  published 0.1.4 (`runs/title-pages/modules/confirm_first/`) when drawing. `runs/title-pages/confirm.sbatch` draws both.
+- **Cohort pages asked by just-dna-curation: the queue is empty.** All handed over and clicked at 1440 and 390 px. Waiting
+  for a reviewer (the model-reviewer is back at 20:00 CET): eyes 0.3.9, coronary 2.4.13, bodybuilding 2.0.9.
+- **Open at coronary rs527052:** the A/A finding reads "cannot be told" while the effect line still says "carries no copy of
+  G". The module seat chooses: empty effect allele and size on that row (no code here), or a new flag built here.
+- **CYP2C9 is undecided for all seven people** because rs1304490498 is missing in every file; the curator was asked whether
+  that rare place must be read before the common pairs are named (655301155).
+- **How a page is made and checked:** `runs/title-pages/batch3.tsv` lists the jobs, `watch.sh` reports each end once, and
+  `look/full.sh LOG SHORT NEW OLD` copies a page to the hand-over folder (never over one), compares every person's rows with
+  the old page and clicks tabs, links, folds, rows, searches and sorting (a page with many links outlasts its two minutes:
+  run `clickall.py` alone in the background). A module needs its own `<module>.yaml` there; `render3.sbatch` says so. A job that "FAILED" with exit 4 only lacked a browser.
+
+## Earlier on 2026-12-26 (14:55 CET)
+
+- **Gene activity (RM19, GTEx v8)** is on main: an opened row says whether a nearby gene is more or less active with the
+  variant. Two readers reviewed the rendered report; the scientific one recomputed all 201 rows. It shows only where the
+  data are fetched (`pipelines prepare-caches --lane gtex_eqtl`, 900 MB): this machine has them; the live demo was not checked.
+  Left, optional: a gene known only by its clone name is listed last even where its link is the widest.
+- **On main today:** "What stands out" names the group a figure is about (b50ca29f); the sentences every assistant question
+  repeats are stored once a page (d2462db8). Posted with a picture (655267391).
+- **Cohort pages:** the six asked for are all handed over (cognition 3.0.5, Big Five 3.2.17, bones 0.1.7, gut 0.3.11, eyes
+  0.3.6, blood fats 3.0.14), drawn from d2462db8, none clicked by me; the model reviewer rechecks them.
+- **Module pages:** `runs/title-pages/`: rows in `batch2.tsv`, `render3.sbatch`, then `handover.sh` copies a page to the
+  curation hand-over folder only if the digest is the asked one and check-report has no failure.
+- **Checks to reuse:** `runs/mainclick/ask2.py PAGE RSID PNG` opens a row and clicks an assistant link; tables exist only once
+  scrolled into view, and a short table has no search box. `runs/title-pages/intro.sbatch` and `look-*.sbatch` redraw a
+  comparison from annotations already made, with another worktree's code.
+- **DuckDB:** join a registered table; spelling positions out in an IN list took 27 s where the join took 0.6.
+- **Waits for Anton's word, never lands without it:** branch `key-finding` (worktree `missing-defaults`), a violet edge and
+  "Key finding" label for rows a module flags `key_finding`: [desk question 266](https://github.com/longevity-genie/desk/issues/266),
+  whose default leaves it off.
+- A comparison packs its detail rows until opened: read a page in a browser, never by searching its HTML.
+- The kit pin (v0.8.9) was not moved: `move-to-tag.py --take` rewrites the clone's settings, which needs Anton's word.
+
 ## State, 01:50 CET, 2026-12-26 (Anton away, unattended)
 
 **On main:** module logos and icons, the score block, undecided genes, larger tabs with larger logos (2f11e219), and the
@@ -16,13 +111,8 @@ c-f1cd1dee), `real.py sample|cohort|catalog`, `deep.py report|install`. Never le
 removed `bump-014` after landing while my tests ran from it.
 
 **Next, in order**
-1. statin_response 0.3.5 redrawn on main (job `title-statin035c`; the first page is handed over, 655124554): copy it over
-   curation-seed-audits/cohort_pages_2100/statin-0.3.5.html and tell the module seat.
-2. Statin's smaller template points (cohort_pages_1630/review_statin/VERDICT.md): F3 (gene pairs have no introduction or
-   heritability), F6 (build tokens in the notes for authors), F7 (raw "Indeterminate" in a heading), F9 (sideways scroll). Thrombophilia's: a carrier's bar is scaled to another table's largest effect.
 3. Ancestry: a tab per model with "About this model" (655034607, mockup 655037886), once `details` is served.
 4. The queue and progress fields on the score page (655033073); more than 200 score ids is a 400.
-5. Desk question 250 (a "By gene" tab) is open and still holds as written (read 26 December).
 6. A position is about 2,300 px tall on a phone; drug response's "Marks the version" column; the assistant question
    does not say "partly inferred".
 7. `cohort-ui` (branch ancestry-ring, landed as cecd4e20) stays: two API servers I did not start run from it.
@@ -68,7 +158,7 @@ or a test job runs from. Report tests: `runs/final8/t14/part.sbatch FILE i n` or
   per position, a column group per person, each person's details side by side; picture sent to Anton under 653510094
   (653518479), his population note answered (653518525). The expanded row was checked by tests only, not viewed
   (headless screenshot cannot click). Anton's follow-up (653527071, Evidence before the people) landed in 4d30ce1, pictured (653588295). Step 3 landed (4164957, 7cadc3a): the cohort panel in the new UI, built by a subagent, reviewed and viewed by me; picture posted (653601056). Layout A (cohort above, samples by folder) landed c12955e on Anton's pick (653604196). RM20 left: UI labels, a live demo comparison (needs a visitor identity).
-- **RM14** (the report as its owner reads it) and **RM19** (variant biology; parked on just-dna-compiler S199).
+- **RM14** (the report as its owner reads it) and **RM19** (variant biology and gene activity; see Now).
 - **The UI rewrite stages:** stage 1 and the first page of stage 2 are on main; the API's tests are `tests/test_api.py`.
 
 ## Small items to file or fix (unattended)

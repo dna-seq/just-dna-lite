@@ -305,7 +305,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           <Show when={items().length > 0}>
             <NewAnalysisPanel items={items()}>
               <Show when={picking()}>
-                <ModulePicker sampleIds={[props.sample.sample_id]} user={props.sample.user} who={sampleTitle(props.sample)}
+                <ModulePicker genomes={[props.sample]} user={props.sample.user} who={sampleTitle(props.sample)}
                               onClose={() => setPicking(false)}
                               onStarted={() => { setPicking(false); setRunsActive(true); }} />
               </Show>

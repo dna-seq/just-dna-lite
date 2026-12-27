@@ -407,7 +407,7 @@ export function CohortView(props: ViewProps) {
         <div hidden={tab() !== "runs"}>
           <NewAnalysisPanel items={items()}>
             <Show when={picking()}>
-              <ModulePicker sampleIds={canAnnotate()} user={props.user} who={samplesWord(canAnnotate().length)}
+              <ModulePicker genomes={canAnnotate().map(sampleOf).filter((s): s is SampleInfo => s !== undefined)} user={props.user} who={samplesWord(canAnnotate().length)}
                             onClose={() => setPicking(false)}
                             onStarted={() => { setPicking(false); setRunsActive(true); }} />
             </Show>

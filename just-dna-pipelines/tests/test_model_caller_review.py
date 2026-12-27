@@ -384,7 +384,7 @@ def test_at_or_over_the_threshold_the_outcome_is_named_without_a_leaning_note(co
 
 def test_without_a_threshold_under_one_half_is_still_a_leaning(colour_info, tmp_path) -> None:
     text = _render(_entries(tmp_path, "toy_colour", colour_info, HET_BOTH))
-    assert "Most likely: blue (48%)" in text and "read this as a leaning, not an answer" in text
+    assert "Most likely: blue (48%)" in text and "read this as a leaning only" in text
 
 
 # 12. The mixed path: a module with variant rows and a model.

@@ -893,7 +893,7 @@ items:
   where: '2. System and Methods: Platform Architecture'
   line: 107
   status: addressed
-  now: '**Figure 2. How the components of Just-DNA-Lite work together.** (**a**) Making a module. Tables written by hand, or drafted by an AI assistant with the just-module-creator plugin, are completed with positions and alleles from Ensembl (just-dna-enricher), checked and compiled (just-dna-compiler) and published as a fixed version (just-dna-registry); just-dna-format holds the rules all of them share (Sections 2.2 and 3.4). (**b**) Reading a genome. just-vcf reads the VCF and, where needed, lifts it from the GRCh37 to the GRCh38 reference genome; just-dna-pipelines filters it for quality and stores it as one Parquet file (Section 2.1). Module annotation, polygenic scoring with just-prs (Section 3.2) and the ancestry models (Section 3.2.2) read that file, and their results meet in the report for one person and in the comparison of a cohort (Section 2.3). KronGenome F, a research model at an intermediate training checkpoint, predicts the effect of single-nucleotide variants, by default those the annotation matched; its report is separate (Section 3.5). (**c**) Ways to start a run. AI assistants reach annotation, scoring and comparison through MCP servers; the ancestry models and KronGenome F are started from the web interface or the command line. The small pictures inside the boxes are schematic, not data. Drawn for this paper from the code.'
+  now: '**Figure 2. How the components of Just-DNA-Lite work together.** (**a**) Making a module. Tables written by hand, or drafted by an AI assistant with the just-module-creator plugin, are completed with positions and alleles from Ensembl (just-dna-enricher), checked and compiled (just-dna-compiler) and published as a fixed version (just-dna-registry); just-dna-format holds the rules all of them share (Sections 2.2 and 3.4). (**b**) Reading a genome. just-vcf reads the VCF and, where needed, lifts it from the GRCh37 to the GRCh38 reference genome; just-dna-pipelines filters it for quality and stores it as one Parquet file (Section 2.1). Module annotation, polygenic scoring with just-prs (Section 3.2) and the ancestry models (Section 3.2.2) read that file, and their results meet in the report for one person and in the comparison of a cohort (Section 2.3). KronGenome 64bp 10x6h, a research model at an intermediate training checkpoint (Section 3.5), predicts the effect of single-nucleotide variants, by default those the annotation matched; its report is separate (Section 3.5). (**c**) Ways to start a run. AI assistants reach annotation, scoring and comparison through MCP servers; the ancestry models and the KronGenome model are started from the web interface or the command line. The small pictures inside the boxes are schematic, not data. Drawn for this paper from the code.'
   why: 'A system overview diagram opens Section 2 as Figure 2. Drafted by the reviser under desk #75''s default,
     open for veto; the old Figures 2 and 3 are now 4 and 5. The diagrams are plain Graphviz drafts (figures/*.dot)
     and may need redrawing before submission.'
@@ -3040,14 +3040,7 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: "A file whose header does not show its build is read as GRCh38, and nothing is inferred for it. A GRCh37 file
-    read so gives wrong results, not slightly shifted ones. In a trial on three simulated genomes, drawn from public
-    allele frequencies, such a file lost about 99% of its true results and showed about 47 false ones per person,
-    nearly all of them marked pathogenic or likely pathogenic (`docs/probes/BUILD_FROM_DATA.md` in the repository).
-    A common variant of one build can lie at the position number of a rare disease variant of the other, with the
-    same letters, so the check of the reference letters does not catch it. No real person's file was read in that
-    trial. A report on a file that names no build opens with a warning that says this. Users should check their
-    file's build."
+  now: "Before this check the software read such a file as GRCh38, and a GRCh37 file read so gives wrong results, not slightly shifted ones. In a trial on three simulated genomes, drawn from public allele frequencies, such a file lost about 99% of its true results and showed about 47 false ones per person, nearly all of them marked pathogenic or likely pathogenic"
   why: 'The sentence says how bad a build mismatch is (results unusable, not slightly off) and is updated to the
     code: since commit 5e31431 the web interface refuses a sample that names another build. Applied by the reviser.'
   category: Claims and evidence
@@ -4028,7 +4021,7 @@ items:
   comment: i also think section 4 should be made more accessible and part of it moved out
   where: 4.3 PGS Catalog Coverage
   status: partly
-  now: This section reports five tests, each answering one question about the software.
+  now: This section reports seven tests, each answering one question about the software.
   why: A reply under Georg Fuellen's C108, posted after the round's last pull and found on 2026-12-22. Answered
     in part on 2026-12-22 (segments ST5, T5, A3b, A3h). Section 4 now opens with its five questions, each with the
     finding in plain words and the limit of what it shows; 4.3 opens by saying what it counts; 4.2 no longer repeats

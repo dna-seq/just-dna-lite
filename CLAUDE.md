@@ -36,7 +36,11 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   and could leave two heads in `alembic_version`, after which every request that opens Dagster answered 500 (the
   writer, 2026-12-25, with the API polled on a fresh home; measured 5 of 6 processes failing). The first caller does it
   under a file lock and leaves `.storage_ready`. A home already broken that way is deleted, not repaired: it holds no
-  sample data. Tests: `just-dna-pipelines/tests/test_dagster_first_run.py`.
+  sample data. **The launchers make it first** (`process.create_dagster_storage_first`, a child running
+  `ensure_dagster_home`, in `start`, `start-next`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
+  child): `dg dev` opens the home outside that lock, its webserver and daemon together, and on an empty home it and the
+  web UI left two heads; the Windows installer trial died so (issue 67). Tests:
+  `just-dna-pipelines/tests/test_dagster_first_run.py`, `tests/test_dagster_storage_first.py`.
 - **The launchers hold Dagster's shared SQLite files open** (`just_dna_lite.dagster_sqlite.DagsterDatabaseKeepalive`
   in `start`, `dagster` and `serve`: one idle read-only connection each to `history/runs.db` and
   `schedules/schedules.db`). Dagster connects per query (`NullPool`); when the last connection closes, SQLite
@@ -380,7 +384,13 @@ with the person's name (`ui/src/components/CohortPanel.tsx`: `CohortCard`, `Coho
 `NewAnalysisPanel`, `NewAnalysisButton`, `TabButton`; `SampleBrowser.tsx`: the shell, `SampleEditor` with Upload and remove on the sample routes, and each row's *Details* (`SampleDetailsForm.tsx` on `.../details`: the Reflex form's fields as free text with its choices as suggestions, a field of the person's own added or removed there, kept by Save (one typed but not added is saved too), Save sending only the fields that changed, *Saved* kept across the list refresh it causes)). **New files come in by two equal paths** (`SampleSources.tsx`; Anton, 2026-12-25: "There must be two alternative paths: through cohorts and form sample editor"): the Sample editor and a cohort's Add samples, open by itself in an empty cohort, show the same upload (several files at once), Zenodo import and species choice, saved on each new sample before anything reads it; in a cohort the new samples also join it, by the cohort's id (`SampleBrowser.join`), so one finished after another cohort was opened still reaches its own. **Polygenic scores** (`CohortPrs.tsx`, on `.../cohorts/{id}/prs`, and the sample's tab on `/api/samples/{user}/{sample}/prs`, scoring through its POST as a cohort of one): it opens **By trait** (`PrsByTrait.tsx`): a row per `traits` entry with each person's middle percentile over its scores, the open row (the first at first) drawing `.../prs/chart`'s Vega-Lite spec (given the report's look by `prsChartLook.reportLook`: legend labels whole, the reference percentiles' labels at the top edge, on a phone the legend below; Anton, 2026-12-24) (its series named as the UI labels people, `names`; `seriesNames` keeps them distinct) with vega 6, vega-lite 6 and vega-embed 7 loaded from jsdelivr (just-prs's own versions; no npm dependency), a trait with no reference saying so in words; **By score** is the table (over 600 px `PrsScoreGrid.tsx`, Tabulator in local mode: the trait frozen, a click on a person sorts by their percentile, one without a percentile last, the ticks the tab's own selection, kept for scores a search hides; a click on a row opens that score's distribution chart under it, a second click closes it; on a phone the plain table, each result under the person's name). Scores added by PGS Catalog id (or New analysis → Polygenic scores for everyone) are computed for every member, each against their own inferred ancestry; one row per score, a column per sample with its percentile bar, or "No population percentile yet" with the reason on hover, never an empty or zero bar; ticked rows are scored again; a finished job that left an id unscored for someone (the worker's per-sample `error`) says so instead of *Scored*; the tab badges and pulses while a run goes. **Ancestry** (`AncestryTab.tsx`, a sample's tab where its species allows `ancestry`, and a cohort's; Anton, 2026-12-24: "ancestry tab in results with possible models"): built against the lead's contract (`GET /api/ancestry/models`, `GET`/`POST .../ancestry` for a sample or a cohort, a job of kind `ancestry`) before its backend lands; a block per model with its description, reference and caveats shown, never in a tooltip; a population model finer than continents leads with the broad group alone ("Broad group: European") for everyone, its nearest populations folded under *Technical details*, here and in the HTML report, and a genome not close to the panel is not on the map (Anton, 2026-12-25, a Ukrainian shown as "North-western European 92 %" and a Romanian as "Tuscan 89 %": "going to granular shows users some shit"); the tab and the report's section open on what this is good for (`Scope`: the continental group polygenic scores need) and what it is not (commercial services' countries and regions; Anton, 2026-12-25); a mixture share reads "like <reference>'s group X"; `not_installed` says the files are not on this machine and offers no Run; uncertainty ranges are a box, off by default (minutes per genome). Each group has a colour of its own, the same for every person within a model (assigned in the order the answers rank them; Anton, 2026-12-24, of commercial pages: "more colorful"), a population list is headed by region (each served group's `region`: a fine population's broad group, a continental group its own, none for gnomAD's), a mixture opens on a stacked bar with gnomAD's three European groups as one share and the three folded (`ancestry_report.merged_shares` and the tab's `mergedShares`, one rule; a Ukrainian read 17 % "Finnish", a Romanian 24 % "Ashkenazi"), and a muted answer keeps its colours faded. **The map** (`AncestryMap.tsx`; Anton, 2026-12-24: "a nice interactive map like ancestry"): a population model whose groups carry `lat`/`lon` gets one, plain SVG over `ui/public/world-land.svg` (Natural Earth 1:110m, public domain; no map library): a dot is where the panel's people were sampled, said under it as not where the person's ancestors lived, one person's nearest in the lists' colours (only people close to the panel have one), a dot clicked giving each person's number, a group without a place named under the map. A model runs when `installed` or `downloadable` (its first run fetches the files, the cell saying their size). **Relatedness** (`KinshipTab.tsx`; Anton, 2026-12-24: "relatedness feature and labels for it in samples"): built against the lead's contract before its backend (branch `exomes-kinship`) lands, every word from `GET /api/kinship/vocabulary`: the Details form's *Family* fields (family name, role, father and mother picked from this machine's samples, note; shown only when the server's details carry `family_role`), a role label on each sample card and cohort chip (`FamilyLabel`, from the listing's `family_role`/`family_id`), and a cohort's *Family* tab (neither it nor the form asks for the vocabulary unless the server's samples carry `family_role`: a refused request is a console error, which fails the browser test): a map of everyone against everyone (`KinshipMap`; Anton, 2026-12-26: "a heatmap with relatedness in cell and colors"; the kinship coefficient in every cell, unrelated people's near 0 too, one hue darker the closer the relation, red kept for a disagreement with the labels, a hatched cell where there is no answer), a click on a cell opening its pair under the map, and under a fold every pair as a list: the DNA's relation (kinship and IBS0 on hover), the labels' relation and from where, the server's `agreement_words` as given, disagreements first and red, an estimate that can only understate (`lower_bound`) as "at least …" with the server's reason and never red by itself, a refused parent link (422) said beside the two parent fields, a Run control (a `kinship` job, followed like ancestry). **Sequencing quality** (`SampleQuality.tsx`, `SampleQualityTable`, on `.../qc`): a row per measure, a column per
 person, each measure in plain words with its term beneath and what it means and what is usual on hover; a value the file does
 not state reads "not recorded". Above them the progress of a new sample and its editable fields ("A new sample shows in
-the table of samples at once"). On the sample's Files tab and at the foot of About cohort for the members on this machine. *Choose from the catalog* (`ScorePicker`, on `GET /api/prs/scores`; over 600 px its list is `ScorePickerGrid.tsx`, Tabulator loading 200 rows at a time as it scrolls, in the catalog's own order, a click on a row ticking it; its *By trait* list is `TraitPickerGrid.tsx`, the same in `GET /api/prs/traits`' order, as tall as its rows up to 440 px; both pickers sort the whole list on the server, `sort` and `descending` on the two routes, empty cells last, and every grid's sortable head shows one arrow, `gridSort.ts`: strong and pointing the way the list is sorted, pale otherwise, never the double icon; **a funnel in every head opens a filter form** (`gridFilter.tsx`, `GridFilters`, `FilterBar`: words, bounds, choices, filled or empty; applied by Apply, Enter or a click elsewhere, never while typing, dropped by Escape), sent as `filter=column:op:value` to the table routes and to both picker routes (`search_scores` / `search_traits`' `where`, over the cells as shown, `prs_catalog._shown_scores`), never held for the loaded rows alone; only the computed-scores grid, whose rows are all in the page, filters there: Anton, 2026-12-25) searches names, traits and curated concepts, ticks rows (curated first, *Show 50 more*), marks a score already scored and one that gives no percentile today, and scores the chosen for everyone. `?user=`, `&cohort=ID`, `&example=KEY`,
+the table of samples at once"). On the sample's Files tab and at the foot of About cohort for the members on this machine. *Choose from the catalog* (`ScorePicker`, on `GET /api/prs/scores`; over 600 px its list is `ScorePickerGrid.tsx`, Tabulator loading 200 rows at a time as it scrolls, in the catalog's own order, a click on a row ticking it; its *By trait* list is `TraitPickerGrid.tsx`, the same in `GET /api/prs/traits`' order, as tall as its rows up to 440 px; both pickers sort the whole list on the server, `sort` and `descending` on the two routes, empty cells last, and every grid's sortable head shows one arrow, `gridSort.ts`: strong and pointing the way the list is sorted, pale otherwise, never the double icon; **a funnel in every head opens a filter form** (`gridFilter.tsx`, `GridFilters`, `FilterBar`: words, bounds, choices, filled or empty; applied by Apply, Enter or a click elsewhere, never while typing, dropped by Escape), sent as `filter=column:op:value` to the table routes and to both picker routes (`search_scores` / `search_traits`' `where`, over the cells as shown, `prs_catalog._shown_scores`), never held for the loaded rows alone; only the computed-scores grid, whose rows are all in the page, filters there: Anton, 2026-12-25) searches names, traits and curated concepts, ticks rows (curated first, *Show 50 more*), marks a score already scored and one that gives no percentile today, and scores the chosen for everyone. **Missing default modules are said on
+every page** (issue 66): `GET /api/store/missing-defaults` lists the defaults neither installed nor removed by the user, from
+disk, and `MissingModules.tsx` names them and installs them. **The Module Catalog opens on human**, a
+species filter first and then a reference-genome filter (Anton, 2026-12-26: "by default we show human"; `?species=all` for
+every one); each store card, installed module and report heading says what the module is for ("Human · GRCh38", the species'
+icon from `annotation/icons/species.json`, one file for both), and the module picker offers only what fits the open genomes,
+naming the rest. The store is asked for the species itself (`browse`; its card states it as an object, issue 65). `?user=`, `&cohort=ID`, `&example=KEY`,
 `&sample=USER/SAMPLE` and `&page=samples` name a view in the address. **Under 900 px the shell is one column** (`global.css`, the last two media blocks; the independent review, 2026-12-22: at 390 px the page was up to 690 px wide): the panels take the window's width, the sidebar is as tall as its cards, the top bar's pages, the banner and the tabs wrap, and an opened view is brought to the top (`toOpenedView`), also from a link, until the person scrolls. Measured by a script beside the seat's notes on every view and tab at 390, 768 and 1500 px: nothing past the window. **Explain** (`ExplainScore.tsx`, under a score's distribution chart in both views; the old PRS tab's): one person's one score, asked of the local model through `POST /api/explain-local` with the question `GET /api/samples/{user}/{sample}/prs/{pgs_id}/question` serves (`cohort_prs.score_question`: just-prs's `build_prs_ai_prompt`, no name and no file), which *Show the question* shows whole; Stop, and the answer is plain text naming the model that wrote it. **A row the PRS tab saved spells two fields differently** from a cohort job's: `percentile` is text and `match_rate` a percentage (`_percentile`, `_match_share` read both; until 2026-12-25 such a row showed no percentile), and the prompt wants a percentage. A sample's *New analysis* menu also opens **Run a prediction** (`PredictionPanel.tsx`): the model cards of `GET /api/predictions/models`, the variant set, the cap, Run; every refusal is the API's own words, and the started job opens Analysis runs. **What the old app had and this one now has too** (Anton, 2026-12-22, after cloning main: dead top-bar tabs, an empty
 start page, no runs, no module choice): the top bar's three pages are links (`AppHeader.tsx`: `/`, `/catalog/` listing
 `GET /api/modules` in `ModuleCatalog.tsx`, `/faq/` being `docs/FAQ.md` written in at build, `pages/faq.astro`); with
@@ -802,7 +812,7 @@ does not call it.
   session, 2026-12-25). Its own internal calls still climb; that is upstream's.
 - **Provision caches with `uv run pipelines prepare-caches`** (`caches.prepare_caches` after our bounded
   `load_env()`, plus the GIAB mask). With no `--lane` it takes every lane the enricher registers except
-  `cli.NOT_READ_HERE` (`gtex_eqtl`, about 900 MB, and `gwas_catalog`: nothing here reads them; format 0.14 row 17),
+  `cli.LEFT_OUT_LANES` (`gwas_catalog`, which nothing here reads, and `gtex_eqtl`, about 900 MB, optional; format 0.14 row 17),
   naming what it left out; `--lane NAME` still takes one. Tests: `tests/test_prepare_caches_lanes.py`. The enricher's own commands are mounted whole as `pipelines enrich`
   (`enrich cache status`, `enrich cache pull --only ensembl`); run them through `pipelines`, not the bare
   `just-dna-enricher` script, so `.env` is ours.
@@ -1082,14 +1092,15 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   `absence_means` says. just-vcf marks a lifted facet `unknown`, which alone would allow restoration, but a row
   the chain could not carry is absent from the lifted file without being a reference call.
 - **The build is named**: a human file whose facet record has no `assembly_label` (no contig lengths, no
-  reference line) is read as GRCh38 without proof, so restoration is off for it (`BUILD_UNKNOWN_REFUSAL`,
-  `restoration.build_unknown`; GitHub issue 54: a GRCh37 file read so showed APOE e4/e4 as e3/e3). A `blocks`
-  facet keeps its own reason. The report's count of places not read says why (`report_logic.say_build_unknown`),
-  a comparison's column head prints the refusal, and `gnomad_mixture` is at version 2 for it. The cost: a true
-  GRCh38 file with no build in its header loses its inferred results. Not covered: the positions such a file
-  lists are still read as GRCh38, and a GRCh37 file read so listed about 47 disease-causing variants the simulated
-  person did not have (issue 57), so such a report opens on a warning saying that (`opening_summary["build_unknown"]`,
-  the template's `build_unknown_warning`, in a comparison per person above its At a glance table). Tests: `just-dna-pipelines/tests/test_vcf_normalization.py`,
+  reference line; normalized before version 10) was read as GRCh38 without proof, so restoration is off for it
+  (`BUILD_UNKNOWN_REFUSAL`, `restoration.build_unknown`; GitHub issue 54: a GRCh37 file read so showed APOE
+  e4/e4 as e3/e3). A `blocks` facet keeps its own reason. The report's count of places not read says why
+  (`report_logic.say_build_unknown`), a comparison's column head prints the refusal, and `gnomad_mixture` is at
+  version 2 for it. Since normalization version 10 such a file's build is told from its rows or the file is
+  refused (GitHub issue 57, "The build is decided in normalization"), so a true GRCh38 file with no build in its
+  header has its inferred results again, and only a record from before meets this gate; a report made
+  from one opens on a warning saying that (`opening_summary["build_unknown"]`, the template's
+  `build_unknown_warning`, in a comparison per person above its At a glance table). Tests: `just-dna-pipelines/tests/test_vcf_normalization.py`,
   `test_other_species_samples.py` (`test_a_report_on_a_file_naming_no_build_says_why_nothing_was_inferred`).
 - **Whole-genome**, per `detect_callset_scope`: `MIN_WGS_SITES` (1M) and `MIN_WGS_BREADTH` (0.75, share
   of span within one flank of a call; WGS measures ~0.95, a clustered callset ~0.21). Do not replace
@@ -1185,6 +1196,17 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   guideline-level drug with inferred results only (`inferred_drugs`); a comparison gives them its last row. One
   variant in several modules is named once. Sections order clinical (a row with `clin_sig`), then directional,
   then trait (`medical_sections_first`). Tests: `tests/test_report_logic.py`.
+- **Results that call for a step come first, under a warning** (`annotation/action_steps.py`,
+  `confirm_first_section.html.j2`; Anton, 2026-12-26, D16): *Worth confirming with a doctor*, at the top of a single
+  report and of a comparison, where people with the same result and step share a line. Listed only by the module's word: a
+  read genotype with `actionability: actionable` (the step is `conclusion_concise`), or a called gene pair's medicine row
+  with a strong or moderate `recommendation_strength` **and** `direction: risk`. The strength alone listed people with a
+  normal result, whose strong advice is the ordinary dose; an empty direction is never guessed. `DrugRow.direction` carries
+  it, so a run from before it lists no medicine until it is annotated again. An undecided gene is listed apart where the
+  file shows a change that is a risk on two copies and that no neutral version carries
+  (`phenotype_caller.open_medicines`). Results resting only on unlisted positions stay out, and no list means no section,
+  never "nothing to act on". The red warning is never folded, and `check-report` ("steps") fails a list without it or one
+  that differs from the manifest's `confirm_first`. Tests: `tests/test_action_steps.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
   empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing
@@ -1211,7 +1233,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   names the three largest effects read from the file (`standout_rows`: ratio bars only, so inferred and unsized rows
   never appear, a beta's units being per trait; positions of one trait within `STANDOUT_NEAR_BP` share one place, said as "may be the same finding"; a tier C or D one says its evidence is weak; a figure for one-copy carriers says so), linking a higher-risk one to its row; the table keeps tier, then effect. The copies column counts the study's effect
   allele (`_effect_copies`, "1 of 2 (G)"), never "same" / "different", and the genotype cell bolds that allele
-  (`_genotype_marks`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
+  (`_genotype_marks`). Two equal letters on X outside the ends it shares with Y may be a man's one copy (`x_pair`): the report
+  does not know the sex, so every count of copies says both, and no effect is doubled there: words and bar show the figure per copy and say so (`_one_or_two_copies`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
   "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
 - **Every variant table shows its heritability, visible with rows closed** (issue 44; the maintainer, 2026-12-20:
   "users see 5x higher odds but do not know if it is 1% or 70% heritable"). `report_logic.readme_heritability` reads
@@ -1225,6 +1248,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   found" read as "no genes were found")). One sentence per section (`heritability_note`) says it describes a population, not the reader,
   and is not what the panel explains. The run manifest lists each table's label under `heritability`. Tests:
   `tests/test_report_logic.py`.
+- **Above a table, how common its condition is** (`readme_commonness`, `commonness_for`; Anton, 2026-12-24: an odds figure
+  beside nothing says little): the README's `## How common is it` table (`| Report section | How common | Population |
+  Source |`), matched as heritability is (`readme_row_for`). A module without that table shows no label (`None`); a
+  section it gives no figure for says so. Never derived from case counts, and never multiplied by a row's odds: many of
+  these conditions are common, where that sum is wrong. The manifests list it under `commonness`. A comparison's bar names its
+  unit in each person's cell (`effect_bar(c, true)`), whose column scrolls away from the one naming it.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
   Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").
   `report_logic.apply_risk_order` marks a read row of a directional module higher risk by the summary card's own rule
@@ -1321,7 +1350,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   pairs side by side** (`compare_report.compare_gene_pairs`, `combined_compare`, `phenotype_section.html.j2`): per
   module a row for each gene with each person's result (or *Not decided* and why), then a row for each medicine and
   clinical setting with each person's response; the setting stays in the row (CPIC scopes clopidogrel per setting), a
-  person whose gene is not called has no response, and a setting no one has a response for is left out. Each
+  person whose gene is not called has no response, the module's short line
+  (`DrugRow.concise`) stands where it states no response, and a setting no one has either for is left out; medicines are listed by name, and a result for
+  several names them all in its one line (`report_logic.medicines_line`; drug_response 0.2.0, 2026-12-27). A table read as a phone's cards
+  becomes a grid when the window widens past 600 px (`takeCards`), and cards again when it
+  narrows (`cardsAgain`); open rows, the search and the reader's row (`noteReadingRow`) are kept. Each
   person's own blocks follow under *Each person's result in full*, linked from their cell. **ClinPGx's evidence level is never a bare code** (`report_logic.pgx_evidence_label`,
   `PGX_EVIDENCE_WORDS`, the `pgx_evidence` filter; his "wtf is 1A?"): "Guideline-backed (ClinPGx level 1A)", its
   meaning on hover and in the details, in single reports too. **Above a module's score table stand the PRS tab's
@@ -1359,6 +1392,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over
   its text. Tests match these cells with their `data-label`. Every other table (summary panels, the comparison's overview, score, members and trait tables) is a card per row too: `labelPhoneTables` copies the lowest header cell over each column (merged cells counted) into its cells' `data-label`, labels floated beside the value, a cell spanning the row keeps none, and rows a deferred block adds are labelled when it loads; the table toolbar wraps, its search on a line of its own (Anton, 2026-12-22: "html reports must have a way to be read on phone"); the rule per screen size is [docs/REPORT_LAYOUT.md](docs/REPORT_LAYOUT.md). Test: `test_on_a_phone_every_other_table_names_each_cell_after_its_column`.
+- **A comparison's "By gene" tab** (`compare_report.genes_across_modules`, `by_gene_section.html.j2`; Livia, 2026-12-24)
+  gathers each gene two or more modules read: every module's own row there (gene pairs and drug response included) with
+  each person's genotype and finding, linked by `row_target`. Genes match by exact name; nothing is added up or judged,
+  and a position several modules read says so on each line. Its table is not `variants`, so check-report does not count
+  its lines twice; the manifest lists genes and rows under `by_gene`. Tests: `tests/test_compare_report.py`.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided
@@ -1521,7 +1559,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   downloaded). The most severe term wins (Ensembl's order, `SEVERITY`; terms joined by "&"), worded in `LABELS`
   ("missense", "intron", "near gene", "between genes"), shown as a badge in the collapsed row; the details give
   the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
-  from the studies. No snapshot: no badge. The expression effect (gene, tissue) is the module's to author.
+  from the studies. No snapshot: no badge.
+  **Gene activity** (`annotation/variant_expression.py`, the row's *Gene activity* detail) is measured, from the enricher's
+  GTEx v8 lane where a machine has it (`pipelines prepare-caches --lane gtex_eqtl`): joined by position and allele, turned
+  to the row's effect allele, the module's gene first; "not tested" is never "no link", and GTEx's notice
+  (`GTEX_NOTICE`, asked by its terms) stands in *How to read this report* whenever a row shows it. GTEx's gene names are
+  from 2016, so the module's gene is matched by Ensembl id (`gene_ids`), and a gene without a link is said as tested, not
+  tested or not known. "No clear link" never says there is none (few carriers). The enricher's
+  `lookup_eqtl` answers one allele in 0.3 s, so a table is read in one join; the tests hold the two equal.
   Tests: `tests/test_variant_biology.py` (a synthetic snapshot; a real-snapshot case skips without one).
 - **`uv run pipelines validate-module MODULE_DIR...`** (`validation/known_answer.py`, RM17 V7, and V6, V5 below): each placed
   authored genotype is written into synthetic callsets (sample k carries the k-th genotype of each site) and run
@@ -1558,6 +1603,88 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   gives found, same direction, same at P < 0.05, Wilson interval and a one-sided sign test. Sleep reproduces the
   handoff (RLS 25/25, insomnia 39/55 in FinnGen). Tests: `tests/test_replication.py` (local bgzip/tabix fixtures;
   the real FinnGen read runs with `JUST_DNA_NETWORK_TESTS=1`).
+- **V8 and V9 compare a result with a person, and run whole files through the app's own path** (Anton, 2026-12-24:
+  "the validation code must be in one of our repo and must be more or less production quality (just have a folder
+  path configurable)"). What each of V5 to V9 shows and does not, and how to run it: [docs/VALIDATION.md](docs/VALIDATION.md).
+  Both annotate in a **private instance** under `--work-dir` (`validation/instance.py`: its own input, output,
+  Dagster, module folder and `modules.yaml` working copy, by `JUST_DNA_PIPELINES_OUTPUT_DIR` / `_INPUT_DIR`,
+  `DAGSTER_HOME`, `JUST_DNA_MODULES_YAML`), one child per file, `python -m just_dna_pipelines.validation.instance_worker`:
+  the folders a process reads are fixed when its modules are imported (`CUSTOM_MODULES_DIR`), so setting the
+  environment in the running process is not enough. The child's `annotate` is `pipelines annotate` without the
+  console (`run_annotation`); a record per file under `runs/` makes a second run skip it. `--prepare` once, then
+  `--shard K/N` in N jobs, then `--no-run --json --md`.
+  **V8** (`validation/phenotype_concordance.py`, `pipelines validate-phenotypes --cohort --data-dir --work-dir`): a
+  cohort with a survey. A cohort is an adapter in `validation/cohorts.py` (`COHORTS`: `pgp_hms`, the Harvard Personal
+  Genome Project, CC0; `giab`, HG002 to HG007 with their Harvard survey rows (`GIAB_PARTICIPANTS`, each code read
+  from the sample's Coriell catalogue page); `pgp_uk`, the UK project's listing;
+  `genom_austria`, the heading line of each person on the project's page and never the project's own reading of the
+  genome under it): survey source in, one row of answers per participant in the source's words, and each person's one
+  call set (never a g.VCF; two for one person are refused until `--samples` names one). **Cohorts are never pooled**:
+  one run, one cohort, its own tables (a lifted hg19 cohort and a GRCh38 one differ in what the app infers).
+  `validation/phenotype_traits.yaml` is the whole definition of what is compared (per cohort the survey question and
+  answer categories under the trait's `survey.<survey_key>`, words compared without case, `read: all` for an answer
+  given in two questions; the module result, the rule, the limits, and `not_testable` with reasons); a cohort a trait
+  does not name was not asked it and its table says so; a test holds it to the modules installed (each mapped genotype is a row the module has, set equality).
+  Result kinds: `genotype` (one position), `allele_count` (copies over several positions; "fewer" needs every
+  position read), `sample_qc` (a number of the quality record against two thresholds). Read from the run's
+  `{module}_weights.parquet` (the row matched to the module under its key) and `{module}_unread_sites.parquet` (the
+  engine's reason, verbatim). A file whose assembly normalization could not name (`assembly_unnamed`: a headerless
+  hg19 file the app read as GRCh38) is never compared. Three-valued per person and trait; read and inferred results counted apart. **Never
+  quote its agreement without "people answered" and "got a result" beside it**: where the common answer is the
+  reference genotype, a variant-only file the app does not restore (every lifted file) gives a result to carriers
+  only. The sensitivity analysis "absent positions read as reference" (`FILE_HAS_NO_RECORD`: never a dropped call,
+  never another genotype) is a table of its own and changes nothing in the app. Tests:
+  `just-dna-pipelines/tests/test_phenotype_concordance.py` (a synthetic cohort through the real worker with planted
+  disagreements, about 80 s).
+  **V9** (`validation/downsample.py`, `validation/file_types.py`, `pipelines validate-file-types`): one person's truth
+  set (GIAB benchmark VCF and confident-regions BED; **not a full callset**) as three files: itself, its calls
+  inside a capture BED (`make_exome`, by POS), and a 23andMe-style export at a real chip's positions (`make_chip`:
+  reference genotypes only inside the confident regions, `--` where an indel or deletion touches the position;
+  GRCh37 positions through `annotation.liftover`'s chain with `pyliftover`, letters complemented on a strand change),
+  handed to the app as an all-sites VCF (`chip_to_vcf`, `0/0` written out), since the app takes no chip file. Per
+  module: positions each run read, and per pair of files the positions both read whose genotype differs, which
+  must be 0 (exit 1). Per score: the match rate and percentile in each file's report (a module's scores from the run
+  manifest, requested ones from `requested_prs.json`) and how far a percentile moves between two files
+  (`percentile_shifts`). The chip's site list comes from a real export (openSNP's dump, CC0), never from a
+  manufacturer manifest without an open licence. Tests: `tests/test_downsample.py`, `tests/test_file_types.py`.
+- **A lifted whole genome keeps its score percentiles, marked approximate** (`module_prs.lifted_from`,
+  `lifted_percentile`, beside `partial_file`, whose verdict is unchanged): just-prs reads a missing variant as the
+  reference in a whole genome, but a row the lift could not carry is absent without being reference, and
+  restoration itself refuses a lifted file. Marked, never withheld (the lead, 2026-12-26): without restoration a
+  variant-only genome matches only the variants it carries, so every GRCh37 file would lose every percentile.
+  Measured on HG002's GRCh37 file lifted against his GRCh38 file, 12 scores: median move 5.6 points, 3 over 10,
+  largest 15.7, part of it the two benchmark sets differing. The row gets `percentile_reliable` false and one
+  sentence, in `just_prs_scorer` and where saved rows are read (`chip_rows`). A g.VCF's scores were not measured
+  and are scored as a whole genome's. Tests: `test_a_lifted_whole_genome_keeps_its_percentile_and_says_it_is_approximate`.
+- **A file two callers wrote is one callset** (`normalization._facet`, `_per_facet`, `_fold_absence`, `_one_callset`): just-vcf reads
+  PGP-HMS's merged freeBayes and VarScan2 genomes as one facet per caller (`caller_split`) and resolves and lifts
+  one facet at a time. Normalization requires one assembly for the file, lifts each facet and puts the rows
+  together; the facet record is the largest facet's, with `caller` naming all, `absence_means` folded (`blocks`
+  if any, else `unknown` where they differ) and each facet under `caller_facets`. It used to end on
+  "can only call `.item()` ... shape=(2, 1)". **The header alone does not make two columns one person**
+  (`_callers_of_one_person`, in `_load`): the same vcf-merge header describes a father's freeBayes file merged with a
+  mother's VarScan2 file. A named `vcf_sample` is that column alone, never a merge (`_only_facets`); records with one
+  genotype column (`_genotype_columns`, read from the first record: 19 Harvard files name two samples and write one
+  column) are one person's by layout; two filled columns are one person's only when they state the same record and
+  genotype at `ONE_PERSON_MIN_CONCORDANCE` (0.85) of at least `ONE_PERSON_MIN_SHARED` (1000) shared positions, else
+  `SeveralPeopleError` with the measured share. Measured 2026-12-25 through this code: one person's two callers
+  0.921 to 0.926 (the five Harvard files with both columns filled, 4.5 million shared positions each); two Genome in
+  a Bottle people merged under the same header, a son and father 0.723 and unrelated spouses 0.626 (chromosome 20). Three or more columns, and a pair named as tumour and normal (which would
+  pass on agreement), are refused. **A position the two callers disagree on is set aside, never decided**
+  (`_one_callset`, `_shared_positions`): another genotype (7% of shared positions in those files) or another
+  spelling. Both callers' records go to the dropped records with FILTER `CallerConflict` and the position to the
+  filtered-out sites, as a DRAGEN `TargetedConflict` does, so it is neither read nor inferred as reference; where
+  they agree the facet with the most calls keeps the record, and the rows are sorted back into position order.
+  The merged rows are written once to a spool folder beside the output and scanned from there (`_write` reads
+  them six times; joined and sorted each time, a file with both columns filled took 30 to 40 minutes, and takes 8
+  with the same output row for row).
+  Counted in the facet record (`caller_overlap`: `positions_two_callers_wrote`, `of_them_set_aside_as_conflicts`,
+  `kept_from`, `one_person`) and on the materialization (`caller_conflict_sites`). **A file none of whose records is
+  read raises `EmptyCallsetError`**: no empty genome is written (a two-caller file without INFO/SF gave one, and a
+  successful run). **`NORMALIZATION_VERSION` 9** is for this and for the dropped records' total order (every column
+  a sort key: on `chrom, start, ref, alt` two dropped records of one site changed places between runs). A file of
+  one facet is otherwise read as before. Tests: `just-dna-pipelines/tests/test_two_caller_files.py` (each shown
+  failing on the code before), `test_a_file_two_callers_wrote_is_lifted_as_the_one_callset_it_is`.
 - **`uv run pipelines check-report REPORT.html ...`** (`annotation/report_check.py`, RM18) checks a rendered report
   against its run manifest: Evidence paper and analysis counts against the expanded studies table, its population
   line, the shared columns, bars only on per-copy rows with both ends labelled and each sign held to its word, each
@@ -1641,11 +1768,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   third party, never automatically. The question is written once per row, URL-encoded, as `data-q` on
   the `.ai-explain-links` container; each link's `href` is only its assistant's base URL, and
   `completeAssistantLink` appends the question on mousedown, touch, focus, right-click or click (four full
-  copies were 69% of a 41 MB report; RM14 item 10). The link dicts still carry the full `url`.
+  copies were 69% of a 41 MB report; RM14 item 10). The link dicts still carry the full `url`. The sentences every question repeats stand once
+  on the page (`shared_question_parts`): `data-q` holds `!0` to `!3` for them, put back by the page's `wholeQuestion`, which
+  the local-model button calls too. A new fixed sentence goes in that list, never inline in a prompt.
   `generate_longevity_report` writes the page through `strip_indentation` (a line break stays wherever
   whitespace was); never add a `<pre>`, `<textarea>` or multi-line JS string to the report without moving it
   outside that strip. Keep icons as one `<symbol>` set with
-  `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`); the privacy note lives in
+  `<use>`. Phenotype results get the same four (`_build_phenotype_ai_links`), whose question says when the result is
+  inferred or partly inferred; the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
 - **The fifth button, "Local model", is added while the backend serves a report, never by the
   generator.** `GET /api/report/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
@@ -1832,11 +1962,34 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   Fields just-vcf drops (INFO/AC, AF, MQ, FORMAT/VAF, PL, the DRAGEN J* fields) are gone until its
   `keep_fields` is taken here (just-vcf 0.2.0 ships it, RM310; not taken yet). Tests: `test_vcf_normalization.py`, each pinned behaviour shown
   failing on a plain swap.
-- **The build is decided in normalization, from just-vcf's facet** (`normalization.build_action`): GRCh38 is
+- **The build is decided in normalization, from just-vcf's facet and the file's own rows**
+  (`normalization.build_action`, `_human_build`): GRCh38 is
   read as written, GRCh37 is lifted (`resolve_ref`, then `just_vcf.liftover` through `annotation.liftover`'s
   `LiftoverInputs`: Ensembl's GRCh37 to GRCh38 chain under `<cache>/liftover/`, pinned by SHA-256, and the
   reference store at just-vcf's `reference_dir()` with one GRCh37 and one GRCh38 collection), any other build
-  raises `UnsupportedBuildError` with its reason, and an unknown label is read as GRCh38. Without the lift's
+  raises `UnsupportedBuildError` with its reason. **Nothing is read as GRCh38 on trust** (GitHub issue 57: a
+  GRCh37 file whose header names no build got about 47 false rows a person, nearly all "(likely) pathogenic",
+  and lost about 99 % of its true results; the position join's `ref` check does not see it).
+  `annotation.build_from_rows` counts a human file's rows against a shipped table of 100,000 common autosomal
+  SNVs with their place and reference letter on both builds (`annotation/build_sites/build_sites.parquet`,
+  819 KB; a row hits by its position, REF and the site's other allele among its ALTs): a build is told from at
+  least `MIN_BUILD_HITS` (25) hits that are at least `MIN_HIT_SHARE` (0.03 %) of the file's single-base rows,
+  with at most `MAX_OTHER_BUILD_SHARE` (0.1) as many on the other (measured: real genomes 59,000 to 69,000 hits
+  and 0.67 % or more, 11 at most on the other build; a genome with its positions moved, as another build's
+  would be, 22 to 30 on each, so the floor of 25 alone is not enough). A file whose
+  header names no build takes the build its rows tell (GRCh38: read as written, `assembly_label` ours with
+  `assembly_label_by: "just-dna-lite"`; GRCh37: lifted as a labelled one, its REF read from the collection the
+  rows named) and is refused with the counts when they do not settle it (a small panel, a mix, T2T, another
+  animal); a header the rows contradict is refused naming both; a header the rows cannot judge stands. The facet
+  record keeps `build_from_rows` (`grch38_hits`, `grch37_hits`, `sites_tested`, `rows_tested`, `verdict`). Not checked this
+  way: a chip export's own table (`just_vcf.resolve_ref` places it), a species with its own assemblies
+  (`species_assemblies`), and a species without a table, kept as written and never analysed. `builds.build_refusal`
+  refuses a prepared copy whose record names no build (written before version 10) until it is prepared again, and
+  `analysed_build` answers `unknown` for it, never GRCh38. The table is rebuilt by **`uv run pipelines build-check
+  build-table`** from the Ensembl variation snapshot (core, `frequency`, `consequence`), the pinned chain read
+  backwards and the reference store, downloading nothing; `pipelines build-check count FILE` prints a file's
+  hits. Measured counts and the sources: `docs/LIFTOVER.md`, "A file that does not name its build". Tests:
+  `just-dna-pipelines/tests/test_build_from_rows.py`. Without the lift's
   inputs a GRCh37 file is refused, never read as GRCh38; **`uv run pipelines prepare-liftover`** puts them in
   place (`liftover_problems` is the one readiness check, shared with normalization, so a second run does
   nothing; `--fasta BUILD=PATH` takes a local FASTA; about 2.2 GB of store). **Not UCSC's `hg19ToHg38`**: it
@@ -1859,7 +2012,10 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   alone cannot see a code change, so a fix to normalization otherwise never reaches parquets already on
   disk. Version 2 is the split multi-allelic genotype; 3 adds the record of filtered-out sites; 4 is
   just-vcf's reading (RM15); 5 lifts a GRCh37 file to GRCh38. 6 keeps the dropped records with the caller's numbers. 7 is just-vcf 0.2.2's lift (`just-vcf>=0.2.2`, issue 58: 0.1.0 gave an indel in a repeat of another length on the two assemblies a wrong genotype).
-  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). Test:
+  8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). 9 sets aside the
+  positions two callers of one file disagree on and writes the dropped records in a total order. 10 tells a human
+  file's build from its rows (issue 57): a file normalized as GRCh38 only because its header named no build is
+  normalized again, and lifted or refused. Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Genotyping-chip files (`input_formats`)
@@ -2315,9 +2471,10 @@ the new model goes into its card, summary or report until the maintainer approve
 
 ## Ancestry models (`just_dna_pipelines.ancestry`)
 
-Five models read a sample's ancestry (RM23; what each answer means and how it was measured:
+Six models read a sample's ancestry (RM23; what each answer means and how it was measured:
 [docs/ANCESTRY.md](docs/ANCESTRY.md)). `ancestry/models.py` is the list, one `AncestryModel` entry each (title,
-description, kind `population` or `mixture`, groups with a reader's name, reference, artefacts with size and
+description, kind `population`, `mixture` or `share` (one number with its interval: `neanderthal_share`,
+`ancestry/neanderthal.py`, docs/ancestry/neanderthal_share.md), groups with a reader's name, reference, artefacts with size and
 SHA-256, caveats); a new model is an entry plus its function in `compute.RUNNERS`. Each group also has a
 `short_name` (at most 30 characters, a list row's words; left out, the name) and `lat` / `lon` (the fine model's
 sampling places from the IGSR population table, `models.FINE_COORDINATES` with its three rules; null for every
@@ -2576,7 +2733,7 @@ to be and an estimate of relatedness, never a paternity test, and every place th
 - Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
   crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
 
-## PRS (`just-prs>=0.12.6`, `prs-ui>=0.5.4`)
+## PRS (`just-prs>=0.12.7`, `prs-ui>=0.5.6`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
@@ -2585,16 +2742,17 @@ fully supported. The **library** scores a GRCh37 sample against the PGS Catalog'
 files for that build. **The web UI does not reach that path**: it analyses human samples on GRCh38
 only, which since RM15 includes a GRCh37 file normalization lifted to GRCh38. The build a sample is
 analysed on is **its parquet's** (`annotation.builds`: `read_parquet_build` reads the facet record's
-`assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) decides only
-before normalization or when just-vcf could not label the file. `builds.build_refusal` is the one verdict:
+`assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) speaks only
+before normalization, which then tells the build from the header and the rows or refuses the file. `builds.build_refusal` is the one verdict:
 the web UI keeps each file's record in `UploadState.parquet_builds` (read in a compute worker on page load
 and after each normalization, never written back as the declared build) and asks it for Start Analysis,
 both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions panel; every
 engine (`annotate_vcf_with_all_modules`, both Ensembl functions) calls `builds.require_analysable` before
 reading the parquet, so the CLI and the MCP worker refuse the same samples, and records the analysed build
 (plus `lifted_from`) as `reference_genome`. A declared GRCh37 file waits for normalization, named as the
-step; one just-vcf could not label stays refused (it was read as GRCh38, not lifted: desk #59's silent
-misread). Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
+step; a prepared copy whose record names no build (written before normalization version 10, when such a file
+was read as GRCh38 on trust: desk #59's silent misread, GitHub issue 57) is refused whatever is declared, until
+it is prepared again. Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
 `tests/test_reference_build_refusal.py`. `initialize_prs_for_file` sets GRCh38: correct, since only a
 GRCh38 parquet passes the gate. `just_prs.liftover` is not a VCF liftover and cannot be reused for
 annotation.
@@ -2622,6 +2780,12 @@ annotation.
   (`tests/test_prs_review.py`). Rows in a format no longer shown are set aside, not overwritten.
   A machine without stored rows (`prs_results.json`) cannot run that review; 0.12.5 / 0.5.4 was instead compared with
   0.12.2 / 0.5.2 library against library, the same ids through `prs_review._recompute` on copies of one cache.
+- **An absolute risk needs a population prevalence** (GitHub issue 56). just-prs up to 0.12.6 measured it against a
+  study's share of cases, which follows recruitment; 0.12.7 withholds it and keeps the odds against the average
+  person. Rows saved earlier are corrected as they are read, never rescored: every reader of `prs_results.json`
+  (`load_prs_results`, `restore_prs_checkpoint`, the cohort view's `_checkpoint_rows`) passes each row through
+  `prs_files.withhold_study_share_risk`, which knows such a row by the prevalence source in its own detail text. A new
+  reader must do the same. The new UI shows no line where there is no figure. Tests: `test_prs_saved_risk.py`.
 - **Since just-prs 0.12.4 the catalog's score list refreshes itself**: at load, and from 0.12.5 in a running catalog
   from a background thread, at most once per `PRS_CATALOG_MAX_AGE_HOURS` (default 24), it asks Hugging Face whether the
   published list is newer than the local one and swaps it in. `0` asks at every load and starts no thread. **`runtime.load_env` sets it to `0` unless the environment or `.env` names an age**: a thread doing Polars work inside the web process is what hung the demo (below), and the 0.12.5 thread was not tested under the server. A list that
@@ -2778,7 +2942,7 @@ annotation.
   so the launcher never loads Polars), and `pipelines install-defaults` runs it by hand. An installed module is never
   replaced; one the user removes in the Catalog is recorded (`decline_if_default`, the ledger
   `.default_modules.json` in the install folder) and never reinstalled; offline, each failure is printed and the app
-  starts with what is installed. `just-dna-seq/annotators` is in `module_config.RETIRED_SOURCES` and dropped at load
+  starts with what is installed. A default the store did not serve because it was away (`module_store.store_is_away`: 502, 503, 504, a dropped connection) is tried again after each of `RETRY_PAUSES_S`; after one module exhausts them the rest are tried once (issue 66). `just-dna-seq/annotators` is in `module_config.RETIRED_SOURCES` and dropped at load
   even from a working copy that lists it. Tests: `tests/test_module_store.py`.
 - Container: no GHCR image yet; `compose.yaml` builds locally. The `Containerfile` needs
   `chmod -R 777 .venv` (rootless Podman) and `UV_FROZEN=1`. Workshops live in `docs/workshops/`. Keep

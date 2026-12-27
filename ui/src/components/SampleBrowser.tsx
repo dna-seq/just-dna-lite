@@ -27,6 +27,7 @@ import { kindOf } from "./jobWords";
 import { readingOf, readingWords, runsOf, useJobs } from "./jobsFeed";
 import { SampleSources } from "./SampleSources";
 import { SampleView } from "./SampleView";
+import { MissingModules } from "./MissingModules";
 import { StartView } from "./StartView";
 
 // The one user directory a public demo serves (the API's PUBLIC_USER).
@@ -515,6 +516,7 @@ export default function SampleBrowser() {
         </div>
       </aside>
       <div class="main-area">
+        <MissingModules />
         <Switch
           fallback={
             <StartView

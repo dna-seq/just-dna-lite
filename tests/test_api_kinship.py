@@ -8,6 +8,7 @@ is `just-dna-pipelines/tests/test_kinship.py`.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -16,12 +17,14 @@ import numpy as np
 import polars as pl
 import pytest
 from fastapi.testclient import TestClient
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
 from just_dna_pipelines.annotation.restoration import FILTERED_OUT_SITES_NAME, VCF_FACET_NAME
 from just_dna_pipelines.family import AGREEMENT_LABELS, FAMILY_ROLE_LABELS, RELATION_WORDS, parse_pedigree
 from just_dna_pipelines import kinship
 from just_dna_pipelines.annotation import restoration
 from just_dna_pipelines.kinship import NORMALIZED_PARQUET_NAME, pair_cache_path
-from just_dna_pipelines.lite_mcp import jobs, kinship_ops, kinship_worker
+from just_dna_pipelines.lite_mcp import jobs, kinship_ops, kinship_worker, server
 
 from just_dna_lite.api.app import create_app
 
@@ -273,6 +276,40 @@ def test_a_file_under_the_wrong_name_is_served_as_a_disagreement(client: TestCli
     assert stale["disagreements"] == 0
     run(client, url)
     assert [p["agreement"] for p in client.get(url).json()["pairs"]] == ["agrees", "agrees", "agrees"]
+
+
+def _mcp(name: str, args: dict) -> dict:
+    async def go() -> dict:
+        async with Client(server.mcp) as mcp_client:
+            return (await mcp_client.call_tool(name, args)).structured_content
+    return asyncio.run(go())
+
+
+def test_the_mcp_tools_start_and_read_what_the_routes_do(client: TestClient, home: Path) -> None:
+    cohort_id, url = trio_cohort(client, home, child_is="stranger")
+    label_trio(client)
+    cohort = {"user": "alice", "cohort_id": cohort_id}
+    before = _mcp("get_relatedness", cohort)
+    assert before == client.get(url).json() and {p["status"] for p in before["pairs"]} == {"not_computed"}
+
+    job = _mcp("start_relatedness", {**cohort, "force": True})
+    record = kinship_worker.run_kinship(jobs.job_dir(job["job_id"]))
+    assert job["kind"] == "kinship" and record.status == "succeeded" and record.kinship.force is True
+    after = _mcp("get_relatedness", cohort)
+    assert after == client.get(url).json() and after["disagreements"] == 2
+    assert after["pairs"][1]["agreement_words"] == "labelled parent and child, DNA says unrelated"
+
+    # A cohort nobody made, and one with a single person: refused in the words the routes use.
+    for name, args, answer in (
+        ("get_relatedness", {**cohort, "cohort_id": "c-00000000"}, client.get(url.replace(cohort_id, "c-00000000"))),
+        ("start_relatedness", {**cohort, "cohort_id": (alone := client.post(
+            "/api/users/alice/cohorts", json={"name": "One", "members": ["alice/dad"]}).json()["cohort_id"])},
+         client.post(url.replace(cohort_id, alone))),
+    ):
+        assert answer.status_code in (400, 404)
+        with pytest.raises(ToolError) as refused:
+            _mcp(name, args)
+        assert answer.json()["detail"] in str(refused.value)
 
 
 def test_a_stored_pair_that_cannot_be_read_is_served_as_not_computed(client: TestClient, home: Path) -> None:

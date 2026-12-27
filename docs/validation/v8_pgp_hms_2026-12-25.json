@@ -1,0 +1,2402 @@
+{
+ "check": "V8 results against self-reported traits",
+ "cohort": {
+  "id": "pgp_hms",
+  "title": "Harvard Personal Genome Project, 43 whole genomes",
+  "survey_key": "pgp_hms",
+  "source": "The project's public participant survey and the whole-genome VCFs participants published (CC0).",
+  "files": "Called on hg19 by the project's pipeline (freeBayes and VarScan2, merged); lifted to GRCh38 by the app.",
+  "terms": "CC0 (the project's open-consent release)"
+ },
+ "people": 43,
+ "people_with_file": 43,
+ "files": [
+  {
+   "build": "GRCh38",
+   "lifted_from": "GRCh37",
+   "absence_means": "unknown",
+   "caller": "freeBayes + VarScan2",
+   "files": 42
+  },
+  {
+   "build": "None",
+   "lifted_from": "not lifted",
+   "absence_means": "weak_reference",
+   "caller": "None",
+   "files": 1
+  }
+ ],
+ "results": [
+  {
+   "check": "V8 results against self-reported traits",
+   "module": "lactase_persistence",
+   "n": 31,
+   "agreeing": 29,
+   "disagreeing": 2,
+   "unknown": 12,
+   "not_assessed": {
+    "position not read: restoration_off": 11,
+    "the file names no assembly (the app read it as GRCh38 unchecked)": 1
+   },
+   "wilson_95": [
+    0.7928,
+    0.9821
+   ],
+   "disagreements": [
+    {
+     "participant": "hu365511",
+     "survey": "1",
+     "genotype": "A/A",
+     "evidence": "read",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance."
+    },
+    {
+     "participant": "huE9E777",
+     "survey": "1",
+     "genotype": "A/A",
+     "evidence": "read",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance."
+    }
+   ],
+   "title": "Lactase persistence (rs4988235) against self-reported lactose intolerance",
+   "rule": "Exact category. One or two copies of the persistence allele (A on the forward strand, -13910*T) is compared with not reporting lactose intolerance; no copy (G/G) with reporting it.",
+   "limits": "The survey lists conditions a participant ticked; 0 means the list was answered and this one was not ticked, which is not a statement of tolerance. Most G/G adults make less lactase and never call it a condition, and intolerance has causes other than this variant (the module's own figures: 58% of G/G and 5 to 7% of carriers tested intolerant), so disagreement is expected in both directions. The variant explains persistence in people of European descent; other persistence alleles are separate positions.",
+   "people_with_file": 43,
+   "answered": 43,
+   "asked": 43,
+   "with_result": 31,
+   "inferred": {
+    "n": 0,
+    "agreeing": 0,
+    "disagreeing": 0,
+    "wilson_95": [
+     null,
+     null
+    ]
+   },
+   "sensitivity": {
+    "name": "absent positions read as reference",
+    "added": 11,
+    "n": 42,
+    "agreeing": 31,
+    "disagreeing": 11,
+    "wilson_95": [
+     0.5893,
+     0.847
+    ]
+   },
+   "people": [
+    {
+     "participant": "hu0878AF",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu094BE5",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu15CCF3",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu1EE386",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu27340D",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu297A5D",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu2FBC1E",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu30888B",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu35389E",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu365511",
+     "survey": "1",
+     "survey_category": "intolerant",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "disagrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu474D66",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu4A9989",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu4DB380",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu5268AD",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu5E164C",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu63165B",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu694A23",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu715C3F",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu76380E",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu77CC58",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu7B4393",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu7ECB9C",
+     "survey": "1",
+     "survey_category": "intolerant",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu816A0B",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu8A71D6",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu9532BC",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu9F7183",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "huA38896",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huA939D6",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huAF3C63",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huAF469C",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB4DBD7",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB74692",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huC101E5",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huC3C30D",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huCDD5EE",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huCE6228",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "outcome": "not_assessed",
+     "reason": "the file names no assembly (the app read it as GRCh38 unchecked)"
+    },
+    {
+     "participant": "huD4E03B",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huD57BBF",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huE18D82",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huE5A9A3",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "huE9E777",
+     "survey": "1",
+     "survey_category": "intolerant",
+     "genotype": "A/A",
+     "report_text": "Lactase: 2 A (7% tested intolerant) | You carry two copies of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough. In 603 people tested in Danish health care, 7 % of those with two copies still tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "disagrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huF5F075",
+     "survey": "0",
+     "survey_category": "not_reported",
+     "genotype": "A/G",
+     "report_text": "Lactase: 1 A (5% tested intolerant) | You carry one copy of the A version (written T on the gene's own strand, \"-13910*T\"), the variant that keeps the lactase enzyme working into adulthood in people of European descent. One copy is enough: in 603 people tested in Danish health care, 5 % of those with one copy tested lactose intolerant. Whether milk upsets you also depends on how much lactose you take, your gut bacteria and other gut conditions; a doctor, not a DNA file, diagnoses lactose intolerance.",
+     "result_category": "not_reported",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huFE0257",
+     "survey": "1",
+     "survey_category": "intolerant",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    }
+   ]
+  },
+  {
+   "check": "V8 results against self-reported traits",
+   "module": "abo_o_blood_group",
+   "n": 18,
+   "agreeing": 17,
+   "disagreeing": 1,
+   "unknown": 25,
+   "not_assessed": {
+    "position not read: quality_filtered": 2,
+    "no survey answer": 8,
+    "position not read: restoration_off": 14,
+    "the file names no assembly (the app read it as GRCh38 unchecked)": 1
+   },
+   "wilson_95": [
+    0.7424,
+    0.9901
+   ],
+   "disagreements": [
+    {
+     "participant": "hu30888B",
+     "survey": "O+",
+     "genotype": "T/TC",
+     "evidence": "read",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis."
+    }
+   ],
+   "title": "ABO blood group O against non-O (rs8176719) against self-reported blood type",
+   "rule": "A stated collapse: A, B and AB are read as non-O, and the rhesus sign is ignored. No copy of the inserted base (T/T, the reference genome's own spelling, which is the common O deletion) is compared with group O; one or two copies with a group other than O.",
+   "limits": "The production modules read this position for clotting risk, not for blood group: no module calls A, B or AB, so only O against non-O can be compared. An O allele of another kind (O03 and rarer ones, which carry the inserted base and lose function elsewhere) reads as non-O here. O/O is the reference genotype, so a variant-only file lists nothing there.",
+   "people_with_file": 43,
+   "answered": 35,
+   "asked": 35,
+   "with_result": 18,
+   "inferred": {
+    "n": 0,
+    "agreeing": 0,
+    "disagreeing": 0,
+    "wilson_95": [
+     null,
+     null
+    ]
+   },
+   "sensitivity": {
+    "name": "absent positions read as reference",
+    "added": 14,
+    "n": 32,
+    "agreeing": 30,
+    "disagreeing": 2,
+    "wilson_95": [
+     0.7985,
+     0.9827
+    ]
+   },
+   "people": [
+    {
+     "participant": "hu0878AF",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu094BE5",
+     "survey": "O-",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: quality_filtered"
+    },
+    {
+     "participant": "hu15CCF3",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu1EE386",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu27340D",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu297A5D",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu2FBC1E",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu30888B",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "disagrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu35389E",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu365511",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu474D66",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu4A9989",
+     "survey": "O-",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu4DB380",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu5268AD",
+     "survey": "A-",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu5E164C",
+     "survey": "B+",
+     "survey_category": "non_O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "disagrees"
+    },
+    {
+     "participant": "hu63165B",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu694A23",
+     "survey": "O-",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu715C3F",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu76380E",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu77CC58",
+     "survey": "O-",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: quality_filtered"
+    },
+    {
+     "participant": "hu7B4393",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu7ECB9C",
+     "survey": "A-",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu816A0B",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu8A71D6",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu9532BC",
+     "survey": "A-",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu9F7183",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huA38896",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huA939D6",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huAF3C63",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huAF469C",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huB4DBD7",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB74692",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huC101E5",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huC3C30D",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huCDD5EE",
+     "survey": "AB+",
+     "survey_category": "non_O",
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huCE6228",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "outcome": "not_assessed",
+     "reason": "the file names no assembly (the app read it as GRCh38 unchecked)"
+    },
+    {
+     "participant": "huD4E03B",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huD57BBF",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huE18D82",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huE5A9A3",
+     "survey": "A+",
+     "survey_category": "non_O",
+     "genotype": "T/TC",
+     "report_text": "Blood clots: 1 TC, 1.31× odds/copy | At this spot in the ABO gene you carry one copy of the TC version and one of the T version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huE9E777",
+     "survey": "O+",
+     "survey_category": "O",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huF5F075",
+     "survey": "B+",
+     "survey_category": "non_O",
+     "genotype": "TC/TC",
+     "report_text": "Blood clots: 2 TC, 1.31× odds/copy | At this spot in the ABO gene you carry two copies of the TC version. In a study of 349,038 UK Biobank participants (14,723 who had had a clot in the veins), each copy of the TC version went with 1.31 times the odds of a clot (odds ratio 1.31 per copy, P = 6.94 × 10−106), and the same direction held in Finland's FinnGen. This spot is the best-known DNA marker of the ABO blood group: the TC version marks the non-O groups (A, B or AB). The TC version was on about 34 % of chromosomes in that study. The effect is modest: age, weight, surgery, long immobility, cancer, pregnancy and hormones matter far more, and this result is not a diagnosis.",
+     "result_category": "non_O",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huFE0257",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    }
+   ]
+  },
+  {
+   "check": "V8 results against self-reported traits",
+   "module": "eye_colour_blue_brown",
+   "n": 7,
+   "agreeing": 7,
+   "disagreeing": 0,
+   "unknown": 36,
+   "not_assessed": {
+    "survey answer outside the compared categories": 21,
+    "position not read: restoration_off": 2,
+    "genotype C/T does not decide the trait": 11,
+    "survey answer names more than one compared category": 1,
+    "the file names no assembly (the app read it as GRCh38 unchecked)": 1
+   },
+   "wilson_95": [
+    0.6457,
+    1.0
+   ],
+   "disagreements": [],
+   "title": "Blue against brown eyes (HERC2 rs1129038) against self-reported eye colour",
+   "rule": "Exact category on the two ends only. Two copies of the T version (which travels with rs12913832 G) are compared with blue or grey eyes, no copy with brown. One copy does not decide the colour and is not assessed, and so is an answer that names green, hazel or amber, or colours of both ends.",
+   "limits": "One position of a trait that prediction models read from six or more; no production module carries an eye-colour model yet, so the module's single HERC2 row is what a report shows. Self-described colour; brown-eyed people of non-European ancestry are C/C almost without exception, which makes agreement easy there.",
+   "people_with_file": 43,
+   "answered": 21,
+   "asked": 21,
+   "with_result": 7,
+   "inferred": {
+    "n": 0,
+    "agreeing": 0,
+    "disagreeing": 0,
+    "wilson_95": [
+     null,
+     null
+    ]
+   },
+   "sensitivity": {
+    "name": "absent positions read as reference",
+    "added": 2,
+    "n": 9,
+    "agreeing": 9,
+    "disagreeing": 0,
+    "wilson_95": [
+     0.7009,
+     1.0
+    ]
+   },
+   "people": [
+    {
+     "participant": "hu0878AF",
+     "survey": "brown+green+hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu094BE5",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu15CCF3",
+     "survey": "blue+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu1EE386",
+     "survey": "blue+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu27340D",
+     "survey": "blue+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu297A5D",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu2FBC1E",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu30888B",
+     "survey": "blue+brown",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer names more than one compared category"
+    },
+    {
+     "participant": "hu35389E",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu365511",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu474D66",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu4A9989",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu4DB380",
+     "survey": "brown+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu5268AD",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu5E164C",
+     "survey": "green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu63165B",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu694A23",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu715C3F",
+     "survey": "brown+green+hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu76380E",
+     "survey": "blue+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu77CC58",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu7B4393",
+     "survey": "blue+brown+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu7ECB9C",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu816A0B",
+     "survey": "green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu8A71D6",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "hu9532BC",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu9F7183",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "huA38896",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huA939D6",
+     "survey": "brown+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huAF3C63",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "huAF469C",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB4DBD7",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB74692",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huC101E5",
+     "survey": "blue+green",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huC3C30D",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huCDD5EE",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huCE6228",
+     "survey": "blue",
+     "survey_category": "blue",
+     "outcome": "not_assessed",
+     "reason": "the file names no assembly (the app read it as GRCh38 unchecked)"
+    },
+    {
+     "participant": "huD4E03B",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    },
+    {
+     "participant": "huD57BBF",
+     "survey": "blue",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huE18D82",
+     "survey": "blue+hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huE5A9A3",
+     "survey": "amber",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huE9E777",
+     "survey": "gray",
+     "survey_category": "blue",
+     "genotype": "T/T",
+     "report_text": "Eyes bluer: 2 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry two copies of the T version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": "blue",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huF5F075",
+     "survey": "hazel",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huFE0257",
+     "survey": "brown",
+     "survey_category": "brown",
+     "genotype": "C/T",
+     "report_text": "Eyes bluer: 1 T (−2.605 points/copy) | At this spot near the HERC2 gene you carry one copy of the T version and one of the C version. In a study of 157,483 people of European ancestry who rated their own eye colour on a scale from 0 (blue) to 6 (dark brown), each copy of the T version went with a score -2.605 points compared with the C version (P below 1e-330, the smallest the study printed); on that scale a plus means browner eyes and a minus bluer eyes. The T version is on about 73 % of chromosomes in that study. A replication in 35,501 other Europeans found the same direction (P below 1e-330). This is the spot with by far the largest effect on eye colour in the study. Your eye colour itself is the best guide to your eye colour.",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "genotype C/T does not decide the trait"
+    }
+   ]
+  },
+  {
+   "check": "V8 results against self-reported traits",
+   "module": "red_hair",
+   "n": 2,
+   "agreeing": 1,
+   "disagreeing": 1,
+   "unknown": 41,
+   "not_assessed": {
+    "position not read: restoration_off (3 of 4 positions)": 9,
+    "position not read: restoration_off (4 of 4 positions)": 25,
+    "survey answer outside the compared categories": 6,
+    "the file names no assembly (the app read it as GRCh38 unchecked)": 1
+   },
+   "wilson_95": [
+    0.0945,
+    0.9055
+   ],
+   "disagreements": [
+    {
+     "participant": "hu0878AF",
+     "survey": "blonde",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 C/T; rs11547464 not read",
+     "evidence": "read",
+     "report_text": "Lighter hair: 1 T | Red hair association: 1 T copy"
+    }
+   ],
+   "title": "Red hair (two strong MC1R variants) against self-reported hair colour",
+   "rule": "Two or more copies in total of the four strong (\"R\") MC1R variants the module carries (D84E, R151C, R160W, R142H), at one position or two, are compared with red hair; fewer, with every one of the four positions read, with blond, brown or black hair. Grey and white hair is no answer about natural colour.",
+   "limits": "The module has no row for D294H (rs1805009), a fifth strong variant, so a red-haired carrier of it reads as not red. Two strong variants give red hair in most carriers, not all. \"Not red\" needs all four positions read, and all four are reference genotypes in most people, which a variant-only file does not list.",
+   "people_with_file": 43,
+   "answered": 37,
+   "asked": 37,
+   "with_result": 2,
+   "inferred": {
+    "n": 0,
+    "agreeing": 0,
+    "disagreeing": 0,
+    "wilson_95": [
+     null,
+     null
+    ]
+   },
+   "sensitivity": {
+    "name": "absent positions read as reference",
+    "added": 34,
+    "n": 36,
+    "agreeing": 35,
+    "disagreeing": 1,
+    "wilson_95": [
+     0.8583,
+     0.9951
+    ]
+   },
+   "people": [
+    {
+     "participant": "hu0878AF",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 C/T; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T | Red hair association: 1 T copy",
+     "result_category": "red",
+     "outcome": "disagrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu094BE5",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 A/C; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "Red hair association: 1 A copy",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu15CCF3",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu1EE386",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 C/T; rs11547464 not read",
+     "report_text": "Red hair association: 1 T copy",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu27340D",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu297A5D",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu2FBC1E",
+     "survey": "gray",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "hu30888B",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 not read; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu35389E",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu365511",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu474D66",
+     "survey": "black",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 C/T; rs11547464 not read",
+     "report_text": "Red hair association: 1 T copy",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu4A9989",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 not read; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu4DB380",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 not read; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu5268AD",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu5E164C",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu63165B",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu694A23",
+     "survey": "black",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu715C3F",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 A/C; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "Red hair association: 1 A copy",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu76380E",
+     "survey": "red",
+     "survey_category": "red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 C/T; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T | Red hair association: 1 T copy",
+     "result_category": "red",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu77CC58",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu7B4393",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu7ECB9C",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 not read; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu816A0B",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu8A71D6",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu9532BC",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "hu9F7183",
+     "survey": "gray",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huA38896",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huA939D6",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huAF3C63",
+     "survey": "black",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huAF469C",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huB4DBD7",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huB74692",
+     "survey": "white",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huC101E5",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huC3C30D",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huCDD5EE",
+     "survey": "white",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huCE6228",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "outcome": "not_assessed",
+     "reason": "the file names no assembly (the app read it as GRCh38 unchecked)"
+    },
+    {
+     "participant": "huD4E03B",
+     "survey": "black",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huD57BBF",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 C/T; rs1805008 not read; rs11547464 not read",
+     "report_text": "Lighter hair: 1 T",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (3 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huE18D82",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huE5A9A3",
+     "survey": "gray",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    },
+    {
+     "participant": "huE9E777",
+     "survey": "blonde",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huF5F075",
+     "survey": "brown",
+     "survey_category": "not_red",
+     "genotype": "rs1805006 not read; rs1805007 not read; rs1805008 not read; rs11547464 not read",
+     "report_text": "",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "position not read: restoration_off (4 of 4 positions)",
+     "if_absent_reference": "agrees"
+    },
+    {
+     "participant": "huFE0257",
+     "survey": "gray",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "survey answer outside the compared categories"
+    }
+   ]
+  },
+  {
+   "check": "V8 results against self-reported traits",
+   "module": "sex",
+   "n": 15,
+   "agreeing": 15,
+   "disagreeing": 0,
+   "unknown": 28,
+   "not_assessed": {
+    "chrx_het_share 0.257 is between the thresholds": 3,
+    "no survey answer": 12,
+    "chrx_het_share 0.336 is between the thresholds": 1,
+    "chrx_het_share 0.295 is between the thresholds": 1,
+    "chrx_het_share 0.278 is between the thresholds": 1,
+    "chrx_het_share 0.368 is between the thresholds": 1,
+    "chrx_het_share 0.285 is between the thresholds": 1,
+    "chrx_het_share 0.274 is between the thresholds": 2,
+    "chrx_het_share 0.262 is between the thresholds": 1,
+    "chrx_het_share 0.258 is between the thresholds": 1,
+    "chrx_het_share 0.266 is between the thresholds": 1,
+    "the file names no assembly (the app read it as GRCh38 unchecked)": 1,
+    "chrx_het_share 0.265 is between the thresholds": 1,
+    "chrx_het_share 0.255 is between the thresholds": 1
+   },
+   "wilson_95": [
+    0.7961,
+    1.0
+   ],
+   "disagreements": [],
+   "title": "Sex from the share of heterozygous chrX calls against self-reported sex",
+   "rule": "Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.",
+   "limits": "The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and the Austrian page state one sex. The thresholds are this check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and duplicated stretches raises the share. The two thresholds were first committed after the first cohort (Harvard's 43) had been run, so they were not fixed blind to it and the band between them is not a prediction. On that cohort 15 of 31 people fall in the band and are not compared: 14 reported men at 0.256 to 0.369 and one reported woman at 0.258. Under any single cut at 0.26 or above that woman would be the one disagreement (and a cut that low would misread men up to 0.369). \"15 of 15\" is the agreement outside the band and nothing more.",
+   "people_with_file": 43,
+   "answered": 31,
+   "asked": 31,
+   "with_result": 15,
+   "inferred": {
+    "n": 0,
+    "agreeing": 0,
+    "disagreeing": 0,
+    "wilson_95": [
+     null,
+     null
+    ]
+   },
+   "sensitivity": {
+    "name": "absent positions read as reference",
+    "added": 0,
+    "n": 15,
+    "agreeing": 15,
+    "disagreeing": 0,
+    "wilson_95": [
+     0.7961,
+     1.0
+    ]
+   },
+   "people": [
+    {
+     "participant": "hu0878AF",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.257",
+     "report_text": "chrx_het_share = 0.257",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.257 is between the thresholds"
+    },
+    {
+     "participant": "hu094BE5",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu15CCF3",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.336",
+     "report_text": "chrx_het_share = 0.336",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.336 is between the thresholds"
+    },
+    {
+     "participant": "hu1EE386",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu27340D",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.295",
+     "report_text": "chrx_het_share = 0.295",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.295 is between the thresholds"
+    },
+    {
+     "participant": "hu297A5D",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.190",
+     "report_text": "chrx_het_share = 0.190",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu2FBC1E",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.278",
+     "report_text": "chrx_het_share = 0.278",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.278 is between the thresholds"
+    },
+    {
+     "participant": "hu30888B",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu35389E",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu365511",
+     "survey": "Female",
+     "survey_category": "female",
+     "genotype": "chrx_het_share 0.667",
+     "report_text": "chrx_het_share = 0.667",
+     "result_category": "female",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu474D66",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.368",
+     "report_text": "chrx_het_share = 0.368",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.368 is between the thresholds"
+    },
+    {
+     "participant": "hu4A9989",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.285",
+     "report_text": "chrx_het_share = 0.285",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.285 is between the thresholds"
+    },
+    {
+     "participant": "hu4DB380",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.274",
+     "report_text": "chrx_het_share = 0.274",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.274 is between the thresholds"
+    },
+    {
+     "participant": "hu5268AD",
+     "survey": "Female",
+     "survey_category": "female",
+     "genotype": "chrx_het_share 0.658",
+     "report_text": "chrx_het_share = 0.658",
+     "result_category": "female",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu5E164C",
+     "survey": "Female",
+     "survey_category": "female",
+     "genotype": "chrx_het_share 0.257",
+     "report_text": "chrx_het_share = 0.257",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.257 is between the thresholds"
+    },
+    {
+     "participant": "hu63165B",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu694A23",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.172",
+     "report_text": "chrx_het_share = 0.172",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu715C3F",
+     "survey": "Female",
+     "survey_category": "female",
+     "genotype": "chrx_het_share 0.623",
+     "report_text": "chrx_het_share = 0.623",
+     "result_category": "female",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu76380E",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.262",
+     "report_text": "chrx_het_share = 0.262",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.262 is between the thresholds"
+    },
+    {
+     "participant": "hu77CC58",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu7B4393",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "hu7ECB9C",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.257",
+     "report_text": "chrx_het_share = 0.257",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.257 is between the thresholds"
+    },
+    {
+     "participant": "hu816A0B",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.246",
+     "report_text": "chrx_het_share = 0.246",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu8A71D6",
+     "survey": "Female",
+     "survey_category": "female",
+     "genotype": "chrx_het_share 0.636",
+     "report_text": "chrx_het_share = 0.636",
+     "result_category": "female",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu9532BC",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.181",
+     "report_text": "chrx_het_share = 0.181",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "hu9F7183",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huA38896",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.258",
+     "report_text": "chrx_het_share = 0.258",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.258 is between the thresholds"
+    },
+    {
+     "participant": "huA939D6",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huAF3C63",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huAF469C",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.207",
+     "report_text": "chrx_het_share = 0.207",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB4DBD7",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.168",
+     "report_text": "chrx_het_share = 0.168",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huB74692",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.160",
+     "report_text": "chrx_het_share = 0.160",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huC101E5",
+     "survey": "Female",
+     "survey_category": "female",
+     "genotype": "chrx_het_share 0.627",
+     "report_text": "chrx_het_share = 0.627",
+     "result_category": "female",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huC3C30D",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.266",
+     "report_text": "chrx_het_share = 0.266",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.266 is between the thresholds"
+    },
+    {
+     "participant": "huCDD5EE",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.206",
+     "report_text": "chrx_het_share = 0.206",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huCE6228",
+     "survey": "Male",
+     "survey_category": "male",
+     "outcome": "not_assessed",
+     "reason": "the file names no assembly (the app read it as GRCh38 unchecked)"
+    },
+    {
+     "participant": "huD4E03B",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.191",
+     "report_text": "chrx_het_share = 0.191",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    },
+    {
+     "participant": "huD57BBF",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huE18D82",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.274",
+     "report_text": "chrx_het_share = 0.274",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.274 is between the thresholds"
+    },
+    {
+     "participant": "huE5A9A3",
+     "survey": "",
+     "survey_category": null,
+     "outcome": "not_assessed",
+     "reason": "no survey answer"
+    },
+    {
+     "participant": "huE9E777",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.265",
+     "report_text": "chrx_het_share = 0.265",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.265 is between the thresholds"
+    },
+    {
+     "participant": "huF5F075",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.255",
+     "report_text": "chrx_het_share = 0.255",
+     "result_category": null,
+     "outcome": "not_assessed",
+     "reason": "chrx_het_share 0.255 is between the thresholds"
+    },
+    {
+     "participant": "huFE0257",
+     "survey": "Male",
+     "survey_category": "male",
+     "genotype": "chrx_het_share 0.161",
+     "report_text": "chrx_het_share = 0.161",
+     "result_category": "male",
+     "outcome": "agrees",
+     "evidence": "read"
+    }
+   ]
+  }
+ ],
+ "not_asked": [],
+ "not_testable": [
+  {
+   "id": "abo_a_b_ab",
+   "why": "No production module calls the ABO group (the phenotype caller's ABO pilot is not a published module), so A, B and AB cannot be told apart; only O against non-O is compared, from the clotting module's rs8176719."
+  },
+  {
+   "id": "rhesus",
+   "why": "No production module reads RHD, whose common negative type is a whole-gene deletion a small-variant file does not show."
+  },
+  {
+   "id": "eye_colour_model",
+   "why": "No production module carries a prediction model (format 0.12 model_terms), so no IrisPlex-style outcome exists to compare; the single HERC2 row is compared instead."
+  },
+  {
+   "id": "earwax_type",
+   "why": "superhuman carries rs17822931 with a body-odour conclusion and no trait label, and the survey has no earwax question."
+  },
+  {
+   "id": "hair_colour_other_than_red",
+   "why": "Blond, brown and black are polygenic in the module (hundreds of small effects, never added up); no single result to compare."
+  },
+  {
+   "id": "handedness",
+   "why": "Polygenic with tiny effects; no module states a handedness result for a person (the UK survey asks it)."
+  },
+  {
+   "id": "height",
+   "why": "No module reports height; a polygenic score is a rank within a reference panel, not a height (the Harvard and UK surveys ask it)."
+  },
+  {
+   "id": "colour_blindness",
+   "why": "Caused mostly by rearrangements of the OPN1LW/OPN1MW gene array on chrX, which a small-variant VCF does not show; no module reads it."
+  },
+  {
+   "id": "diseases",
+   "why": "Left out on purpose: the survey's condition list (clots, cancers, hemochromatosis, Gilbert syndrome and the rest) is about diseases with incomplete penetrance, and a risk result has no one answer to match."
+  }
+ ]
+}

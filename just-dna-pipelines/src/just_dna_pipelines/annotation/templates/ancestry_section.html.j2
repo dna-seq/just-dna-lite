@@ -1,6 +1,12 @@
 {# The ancestry models' stored answers (`annotation/ancestry_report.ancestry_models_view`; Anton, 2026-12-24: "Do you
    also add ancestry to the report html?"), as the new UI's Ancestry tab shows them: per model what it is, its caveats
    visible, then each person's answer, one colour per group for everyone. Nothing here is computed at report time. #}
+{% macro stale_note(pp) %}{% if pp.stale %}<p class="anc-stale">&#9888; {% if pp.stale_reason == "model" %}The model has changed since this was computed: run it again for the model's answer as it is now.{% elif pp.stale_reason == "inputs" %}This was computed from another model's answer that has changed since (the continental group or the mixture): run it again.{% else %}Computed before this file last changed: run it again for an answer about the file as it is.{% endif %}</p>{% endif %}{% endmacro %}
+{% macro no_answer(pp) %}
+{% if pp.status == "not_installed" %}<p class="anc-markers">{{ pp.reason or "This model's files are not on this machine." }}</p>
+{% elif pp.status == "not_assessed" %}<p class="anc-markers">Not assessed: {{ pp.reason or "no reason given" }}</p>
+{% else %}<p class="anc-markers">Not computed for this file yet{% if pp.reason %}: {{ pp.reason }}{% else %} (its Ancestry tab runs it){% endif %}.</p>{% endif %}
+{% endmacro %}
 {% if ancestry_models %}
 <section class="report-section" id="ancestry" data-tab-label="Ancestry">
     <p class="section-kicker">Ancestry</p>
@@ -20,7 +26,7 @@
     <div class="anc-model">
         <h3>{{ m.title }}</h3>
         {% if m.default_people %}<p class="anc-markers anc-default">Shown first: the default reading of populations for {% if m.people | length > 1 %}{{ m.default_people | join(", ") }}{% else %}this genome{% endif %}.</p>{% endif %}
-        {% if m.headline %}<p class="anc-headline">{{ m.headline }}</p>{% endif %}
+        {% if m.headline and not m.share_scale %}<p class="anc-headline">{{ m.headline }}</p>{% endif %}
         <details class="anc-fold"><summary>How this model works and its limits</summary>
         <p class="anc-desc">{{ m.description }}</p>
         {% if m.other_caveats %}<ul class="anc-caveats">{% for c in m.other_caveats %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
@@ -34,16 +40,51 @@
         </dl>
         <p class="anc-ref">Reference: {{ m.reference.name }}{% if m.reference.licence %}, {{ m.reference.licence }}{% endif %}{% if m.reference.source %} · <a href="{{ m.reference.source }}" target="_blank" rel="noopener">source</a>{% endif %}</p>
         </details>
+        {% if m.share_scale %}{% set sc = m.share_scale %}
+        {# One number per person with its range, everyone on one scale and in the page's own order (`share_scale`). #}
+        <div class="anc-share">
+            {% if sc.reading %}<p class="anc-note">{{ sc.reading }}</p>{% endif %}
+            <div class="anc-share-rows">
+            {% for pp in m.people %}
+                <div class="anc-share-row" data-person="{{ pp.label }}">
+                    {% if m.people | length > 1 %}<span class="anc-share-name">{{ pp.label }}</span>{% endif %}
+                    {% if pp.answer %}{% set a = pp.answer %}
+                    <span class="anc-share-value"><strong>{{ a.words }}</strong> <small>({{ a.range }})</small></span>
+                    <span class="anc-share-track" role="img" aria-label="{{ pp.label }}: about {{ a.words }}, range {{ a.range }}">{% for g in sc.groups %}<span class="anc-share-mean" style="left: {{ g.at }}%; border-color: {{ g.colour }}"></span>{% endfor %}<span class="anc-share-range" style="left: {{ a.low_at }}%; width: {{ a.width }}%"></span><span class="anc-share-dot" style="left: {{ a.at }}%"></span></span>
+                    {% if pp.stale or a.note %}<div class="anc-share-under">{{ stale_note(pp) }}{% if a.note %}<p class="anc-note">{{ a.note }}</p>{% endif %}</div>{% endif %}
+                    {% else %}<div class="anc-share-other">{{ no_answer(pp) }}</div>{% endif %}
+                </div>
+            {% endfor %}
+                <div class="anc-share-row anc-share-axis" aria-hidden="true">
+                    {% if m.people | length > 1 %}<span class="anc-share-name"></span>{% endif %}
+                    <span class="anc-share-value"></span>
+                    <span class="anc-share-track">{% for t in sc.ticks %}<span style="left: {{ t.at }}%">{{ t.words }}</span>{% endfor %}</span>
+                </div>
+            </div>
+            {% if sc.overlap %}<p class="anc-note">All these ranges overlap, so the numbers cannot tell who has more.</p>{% endif %}
+            <p class="anc-note">The dot is the estimate and the bar is this method's own error; methods that read other positions can give about 1 percentage point more. The dashed lines are the averages of present-day groups, measured the same way:</p>
+            <ul class="anc-share-groups">
+            {% for g in sc.groups %}
+                <li><span class="anc-share-key" style="border-color: {{ g.colour }}" aria-hidden="true"></span>{{ g.name }}: <strong>{{ g.words }}</strong> <small>({{ "{:,}".format(g.people) }} people)</small></li>
+            {% endfor %}
+            </ul>
+            <details class="anc-fold"><summary>Positions read</summary>
+            {% for pp in m.people if pp.answer %}{% set k = pp.answer.markers %}
+                <p class="anc-markers">{% if m.people | length > 1 %}{{ pp.label }}{% else %}Positions{% endif %}: {{ "{:,}".format(k.used) }} of the table's {{ "{:,}".format(k.in_table) }} used, {{ "{:,}".format(k.called) }} read from the file and {{ "{:,}".format(k.restored) }} taken as the reference where the file is silent; {{ "{:,}".format(k.absent) }} left out. Computed {{ pp.computed_at }}.</p>
+            {% endfor %}
+            </details>
+        </div>
+        {% else %}
         <div class="anc-people">
         {% for pp in m.people %}
             <div class="anc-person" data-person="{{ pp.label }}">
                 {% if m.people | length > 1 %}<h4>{{ pp.label }}</h4>{% endif %}
                 {% if pp.answer %}{% set a = pp.answer %}
-                    {% if pp.stale %}<p class="anc-stale">&#9888; {% if pp.stale_reason == "model" %}The model has changed since this was computed: run it again for the model's answer as it is now.{% elif pp.stale_reason == "inputs" %}This was computed from another model's answer that has changed since (the continental group or the mixture): run it again.{% else %}Computed before this file last changed: run it again for an answer about the file as it is.{% endif %}</p>{% endif %}
+                    {{ stale_note(pp) }}
                     {% if a.kind == "population" %}
                     <div class="anc-answer{% if a.muted %} anc-muted{% endif %}">
                         {% if a.fine %}<p class="anc-lead">Broad group: <strong>{{ a.broad or "not known" }}</strong>.{% if a.lead == "not_close" %} This model cannot say more about this genome.{% endif %}</p>
-                        {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are the most likely ones, not an answer.</p>
+                        {% elif a.lead == "unsure" %}<p class="anc-lead anc-warn"><strong>No confident answer.</strong> The groups below are only the most likely ones.</p>
                         {% elif a.names_group %}<p class="anc-lead">Closest reference group: <strong title="{{ a.closest_full }}">{{ a.lead_name or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}{% if a.confidence_words %}, a {{ a.confidence_words }} placement{% endif %}){% endif %}.</p>
                         {% else %}<p class="anc-lead">Closest in the panel: <strong title="{{ a.closest_full }}">{{ a.closest or "none" }}</strong>{% if a.closest_words %} ({{ a.closest_words }}){% endif %}.</p>{% endif %}
                         {# Who else gets this answer: in sight beside the lead, never in a fold. #}
@@ -97,12 +138,11 @@
                     </div>
                     {% endif %}
                     {% if pp.computed_at %}<p class="anc-markers">Computed {{ pp.computed_at }}.</p>{% endif %}
-                {% elif pp.status == "not_installed" %}<p class="anc-markers">{{ pp.reason or "This model's files are not on this machine." }}</p>
-                {% elif pp.status == "not_assessed" %}<p class="anc-markers">Not assessed: {{ pp.reason or "no reason given" }}</p>
-                {% else %}<p class="anc-markers">Not computed for this file yet{% if pp.reason %}: {{ pp.reason }}{% else %} (its Ancestry tab runs it){% endif %}.</p>{% endif %}
+                {% else %}{{ no_answer(pp) }}{% endif %}
             </div>
         {% endfor %}
         </div>
+        {% endif %}
     </div>
     {% endfor %}
 </section>

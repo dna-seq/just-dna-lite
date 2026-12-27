@@ -15,8 +15,15 @@ directory, each through a temp name replaced at the end:
 
 The build is decided here and nowhere else (`build_action`), from just-vcf's facet: a GRCh38 file is read
 as it is, a GRCh37 file is lifted to GRCh38 (`just_vcf.resolve_ref`, then `just_vcf.liftover` through
-`LiftoverInputs`), and any other build is refused with its reason (`UnsupportedBuildError`). A file whose
-build just-vcf cannot tell is read as GRCh38, as before just-vcf read it. A lifted sample's facet record
+`LiftoverInputs`), and any other build is refused with its reason (`UnsupportedBuildError`). **Nothing is
+read as GRCh38 on trust** (GitHub issue 57): a human file's rows are counted against a shipped table of
+common variants with their place on both builds (`build_from_rows`), and the record keeps the counts
+(`build_from_rows`). A file whose header names no build takes the build its rows tell (GRCh38 read as it
+is, with `assembly_label_by: "just-dna-lite"`; GRCh37 lifted like a labelled one) and is refused when they
+do not settle it; a file whose header and rows name different builds is refused, naming both. A chip
+export's own table and a file of another species do not take this check: the first is placed by
+`just_vcf.resolve_ref`, the second by its species' assemblies or, for a species without a table, kept as
+written and never analysed. A lifted sample's facet record
 says so (`lifted_from`), and restoration stays off for it: a row the chain could not carry leaves a hole
 that restoration would read as a reference call. The lift path does not run `just_vcf.normalize`, which
 splits multi-allelic sites: the frame's `genotype` is the site's called alleles, and a split site reads
@@ -60,14 +67,18 @@ joined with `|` (a gVCF's `<NON_REF>` is `<*>`), `qual` Float64, `filter` joined
 `.`), `GT` as the file wrote it (rebuilt from the call where VCF 4.4+ withholds it), `GQ`, `DP` (FORMAT
 only), `PS`, `AD`, and `genotype`, the called alleles sorted.
 """
+import gzip
 import json
+import tempfile
 from pathlib import Path
 from typing import Callable
 
 import just_vcf
 import polars as pl
+from just_vcf import schema as just_vcf_schema
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.build_from_rows import BuildFromRows, count_hits, read_build_sites, settle_build
 from just_dna_pipelines.annotation.builds import (
     LABELLED_BY_US,
     LIFTABLE_BUILDS,
@@ -149,6 +160,30 @@ class MultiSampleVcfError(ValueError):
     """The file holds several samples and none was named to read (`normalize_vcf`'s `vcf_sample`)."""
 
 
+class SeveralPeopleError(MultiSampleVcfError):
+    """The file's columns are several callers' by its header, and they are not shown to be one person's."""
+
+
+class EmptyCallsetError(ValueError):
+    """Nothing of the file could be read as a call: a failure, never an empty genome."""
+
+
+#: A file of two callers' columns is read as one person's only when the columns agree like one person's.
+#: Measured as the share of positions both columns hold where they state the same record and genotype
+#: (2026-12-25, through this code): the five Harvard Personal Genome Project files with both columns filled
+#: (freeBayes and VarScan2 on one person's reads) 0.921 to 0.926, over 4.45 to 4.62 million shared positions each;
+#: files made of two Genome in a Bottle people under the same header (chromosome 20), a son and his father 0.723
+#: over 66,031 positions, two unrelated spouses 0.626 over 54,440. A parent and child, the closest pair that is not
+#: one person, sits 0.2 under one person; the floor is between them.
+ONE_PERSON_MIN_CONCORDANCE = 0.85
+#: Fewer shared positions than this show nothing either way, and the file is refused.
+ONE_PERSON_MIN_SHARED = 1000
+#: Column names that say a pair is a tumour and its normal: one person, and never one genome.
+_TUMOUR_NORMAL = ("tumor", "tumour", "normal", "somatic", "germline")
+#: FILTER of a record set aside because the file's two callers state another record or genotype at its position.
+CALLER_CONFLICT_FILTER = "CallerConflict"
+
+
 #: Where a person names the sample column of a several-sample file; every one saves it in the sample's details.
 HOW_TO_NAME_A_SAMPLE = (
     "Name the one to read: `pipelines annotate FILE --vcf-sample NAME`, `vcf_samples` (sample to name) in the "
@@ -162,7 +197,7 @@ HOW_TO_NAME_A_SAMPLE = (
 PROGRESS_STEPS = 4
 
 
-def _sample_names(vcf_path: Path) -> list[str]:
+def sample_names(vcf_path: Path) -> list[str]:
     """The sample columns of a several-sample file, or [] where just-vcf cannot list them (a format other
     than VCF): the refusal is then made without the names, never replaced by this lookup's own error."""
     try:
@@ -175,13 +210,13 @@ def _sample_names(vcf_path: Path) -> list[str]:
 UNMAPPED_NAMES_SHOWN = 12
 
 
-def build_action(assembly_label: str | None) -> str:
-    """`"read"` for a file read as it is, `"lift"` for one lifted to `TARGET_BUILD`; raises for the rest.
+def build_action(assembly_label: str) -> str:
+    """`"read"` for a file on `TARGET_BUILD`, `"lift"` for one lifted to it; raises for any other build.
 
-    An unknown label (just-vcf could not tell the build from the header) is read as `TARGET_BUILD`,
-    as every file was before just-vcf read them; the facet record keeps the label null so it shows.
+    The label is a build that is known: just-vcf's from the header, or the one the rows told
+    (`_human_build`). A file whose build is not known has no action here; it is never read as `TARGET_BUILD`.
     """
-    if assembly_label is None or assembly_label == TARGET_BUILD:
+    if assembly_label == TARGET_BUILD:
         return "read"
     if assembly_label in LIFTABLE_BUILDS:
         return "lift"
@@ -227,9 +262,12 @@ class NormalizationResult(BaseModel):
     contigs_renamed: dict[str, str] = Field(default_factory=dict)
     contigs_rewritten: dict[str, str] = Field(default_factory=dict)
     contigs_unmapped: int = 0
+    caller_conflict_sites: int = 0
     rows_lifted: int | None = None
     unlifted_reasons: dict[str, int] = Field(default_factory=dict)
     facet: dict = Field(default_factory=dict)
+    # What the rows said of the build (`build_from_rows.BuildFromRows`); empty where the check does not run.
+    build_from_rows: dict = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -280,6 +318,7 @@ def normalize_vcf(
     stated_build: str | None = None,
     vcf_sample: str | None = None,
     species_liftover: SpeciesLiftInputs | None = None,
+    build_sites: Path | None = None,
 ) -> NormalizationResult:
     """Read `vcf_path`, filter it by `filters`, and write the normalized parquet into `output_dir`.
 
@@ -293,27 +332,28 @@ def normalize_vcf(
     human) and `stated_build` the assembly they state. For a species with an assembly table the build is
     `_species_build`'s, never `build_action`'s; see the module's docstring. `vcf_sample` names the sample
     column to read in a file of several. `species_liftover` are the inputs of the species' own lift to its
-    analysis build (default: where `prepare-liftover --species` puts them).
+    analysis build (default: where `prepare-liftover --species` puts them). `build_sites` is the table a human
+    file's build is told from (default: the shipped one, `build_from_rows.BUILD_SITES_PATH`).
     """
     report_progress(0, PROGRESS_STEPS, "steps", "Reading the file")
     ensure_just_vcf_cache_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
     sample = resolve_species(species)
-    loaded, flagged, left_as_written = _load(vcf_path, vcf_sample)
+    loaded, flagged, left_as_written, one_person = _load(vcf_path, vcf_sample)
     rewritten: dict[str, str] = {}
     conflated = _conflated(sample, loaded)
     if not conflated:
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
-                      compression, liftover, stated_build, species_liftover)
+                      compression, liftover, stated_build, species_liftover, build_sites, one_person)
     # just-vcf merged some of the file's chromosomes into others (bare `23` read as X): read it again from a
     # copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
     copy_path = output_dir / f".contigs.{run_tag}.vcf"
     try:
         _rewrite(vcf_path, copy_path, sorted(conflated))
         rewritten = {name: f"chr{name}" for name in sorted(conflated)}
-        loaded, flagged, left_as_written = _load(copy_path, vcf_sample)
+        loaded, flagged, left_as_written, one_person = _load(copy_path, vcf_sample)
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
-                      compression, liftover, stated_build, species_liftover)
+                      compression, liftover, stated_build, species_liftover, build_sites, one_person)
     finally:
         copy_path.unlink(missing_ok=True)
 
@@ -329,21 +369,26 @@ def _rewrite(vcf_path: Path, copy_path: Path, names: list[str]) -> None:
         ) from binary
 
 
-def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", int, int]:
-    """The file as just-vcf reads it, its split rows rejoined: `(loaded, rows flagged, rows left as written)`."""
+def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", int, int, dict | None]:
+    """The file as just-vcf reads it, its split rows rejoined: `(loaded, rows flagged, rows left as written,
+    what showed several callers' columns to be one person's)`.
+
+    A file just-vcf reads as several callers' facets is one genome only as `_callers_of_one_person` allows.
+    """
     try:
         loaded = just_vcf.load(vcf_path, sample=vcf_sample)
     except just_vcf.UnsupportedFormatError as unknown:
         # Not a genotype file just-vcf reads: the sentence a person is shown, never the library's own error.
         raise UnsupportedInputError(describe_unreadable(vcf_path)) from unknown
     except just_vcf.MultiSampleError as refused:
-        names = _sample_names(vcf_path)
+        names = sample_names(vcf_path)
         held = f"{len(names)} samples ({', '.join(names)})" if names else "several samples"
         raise MultiSampleVcfError(
             f"{vcf_path.name} holds {held}"
             + (f", and {vcf_sample!r} is not one of them" if vcf_sample else "")
             + f". One genome is read at a time, and none is taken by its position in the file. {HOW_TO_NAME_A_SAMPLE}"
         ) from refused
+    loaded, one_person = _callers_of_one_person(loaded, vcf_path, vcf_sample)
     flagged = loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
     left_as_written = 0
     if flagged:
@@ -351,7 +396,207 @@ def _load(vcf_path: Path, vcf_sample: str | None) -> tuple["just_vcf.Loaded", in
         left_as_written = (
             loaded.calls.filter(pl.col("split_signal").is_not_null()).select(pl.len()).collect().item()
         )
-    return loaded, flagged, left_as_written
+    return loaded, flagged, left_as_written, one_person
+
+
+def _assembly_label(loaded: "just_vcf.Loaded") -> str | None:
+    """The assembly just-vcf names for the file. A file of several caller facets must name one."""
+    labels = loaded.facets.select(pl.col("assembly_label").unique()).collect().to_series().to_list()
+    if len(labels) > 1:
+        raise UnsupportedBuildError(
+            f"the file's callers are on different assemblies ({', '.join(sorted(str(x) for x in labels))}); "
+            "one file is read on one assembly"
+        )
+    return labels[0] if labels else None
+
+
+def _fold_absence(statements: list[str | None]) -> str | None:
+    """What an absent position means in a file of several caller facets: their one answer, `blocks` when any
+    facet moved reference blocks out of its calls (restoration then stays off), else `unknown`."""
+    distinct = set(statements)
+    if len(distinct) == 1:
+        return statements[0]
+    return "blocks" if "blocks" in distinct else "unknown"
+
+
+def _facet(loaded: "just_vcf.Loaded") -> dict:
+    """The facet record kept beside the parquet (`_FACET_FIELDS`).
+
+    just-vcf reads one person's file written by two callers and merged (the Personal Genome Project's freeBayes
+    and VarScan2 files) as one facet per caller, each holding the records that caller's genotype was kept for.
+    The parquet is the file's records, all of them, so the record is the facet with the most calls, with every
+    caller named, `absence_means` folded over the facets (`_fold_absence`) and each facet listed under
+    `caller_facets`. Reading the first facet alone crashed on such a file (`.item()` on two rows).
+    """
+    rows = loaded.facets.select("facet_id", *_FACET_FIELDS).collect().rows(named=True)
+    clean = [{k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in row.items()} for row in rows]
+    if len(clean) == 1:
+        clean[0].pop("facet_id")
+        return clean[0]
+    counts = dict(loaded.calls.group_by("facet_id").len().collect().iter_rows())
+    clean.sort(key=lambda row: (-counts.get(row["facet_id"], 0), str(row["caller"])))
+    record = {k: v for k, v in clean[0].items() if k != "facet_id"}
+    record["absence_means"] = _fold_absence([row["absence_means"] for row in clean])
+    record["caller"] = " + ".join(dict.fromkeys(str(row["caller"]) for row in clean))
+    record["caller_facets"] = [
+        {"caller": row["caller"], "caller_version": row["caller_version"], "callset_type": row["callset_type"],
+         "absence_means": row["absence_means"], "calls": counts.get(row["facet_id"], 0)}
+        for row in clean
+    ]
+    return record
+
+
+def _only_facets(loaded: "just_vcf.Loaded", facet_ids: list[str]) -> "just_vcf.Loaded":
+    """`loaded` with the named facets alone, and their rows."""
+    return loaded.model_copy(update={
+        "facets": loaded.facets.filter(pl.col("facet_id").is_in(facet_ids)),
+        "calls": loaded.calls.filter(pl.col("facet_id").is_in(facet_ids)),
+        "blocks": loaded.blocks.filter(pl.col("facet_id").is_in(facet_ids)),
+    })
+
+
+def _genotype_columns(vcf_path: Path) -> int | None:
+    """How many genotype columns the file's first record holds, or None where it cannot be read as text.
+
+    Some Harvard Personal Genome Project files name two samples on the header line and write one genotype
+    column: the records, not the header, say how many genotypes a record carries.
+    """
+    try:
+        with (gzip.open(vcf_path, "rt", encoding="utf-8", errors="replace") if _is_gzip(vcf_path)
+              else vcf_path.open(encoding="utf-8", errors="replace")) as handle:
+            for line in handle:
+                if line.strip() and not line.startswith("#"):
+                    return max(len(line.rstrip("\n").split("\t")) - 9, 0)
+    except (OSError, EOFError):
+        return None
+    return None
+
+
+def _is_gzip(path: Path) -> bool:
+    with path.open("rb") as handle:
+        return handle.read(2) == b"\x1f\x8b"
+
+
+_POSITION = ("chrom", "pos")
+
+
+def _records(calls: pl.LazyFrame) -> pl.LazyFrame:
+    """`calls` with what makes two callers' records of one position the same statement: REF, ALTs, genotype."""
+    return calls.with_columns(
+        pl.col("alts").cast(pl.List(pl.String)).list.join(",").fill_null("").alias("_alts"),
+        pl.col("gt_alleles").cast(pl.List(pl.String)).list.drop_nulls().list.sort().list.join("/").fill_null("").alias("_genotype"),
+    )
+
+
+_STATEMENT = ("chrom", "pos", "ref", "_alts", "_genotype")
+
+
+def _shared_positions(first: pl.LazyFrame, second: pl.LazyFrame) -> tuple[pl.LazyFrame, pl.LazyFrame]:
+    """`(shared, conflicting)` positions of two callers' records (`_records`), each `chrom`, `pos`.
+
+    A shared position is in agreement when each caller's records there are the other's, record for record with
+    the same genotype; any other shared position is a conflict: another genotype, or another spelling of the
+    change (a second row at the position, neither the other's duplicate).
+    """
+    shared = first.select(_POSITION).unique().join(second.select(_POSITION).unique(), on=list(_POSITION), how="inner", nulls_equal=True)
+    unmatched = pl.concat([
+        first.join(second.select(_STATEMENT).unique(), on=list(_STATEMENT), how="anti", nulls_equal=True).select(_POSITION),
+        second.join(first.select(_STATEMENT).unique(), on=list(_STATEMENT), how="anti", nulls_equal=True).select(_POSITION),
+    ]).unique()
+    return shared, unmatched.join(shared, on=list(_POSITION), how="inner", nulls_equal=True)
+
+
+def _callers_of_one_person(
+    loaded: "just_vcf.Loaded", vcf_path: Path, vcf_sample: str | None
+) -> tuple["just_vcf.Loaded", dict | None]:
+    """`loaded` as the one genome to read with what showed it to be one person's (None for one facet, or one
+    column chosen by name), or a refusal.
+
+    just-vcf reads a vcf-merge of a freeBayes and a VarScan2 file as one facet per caller, by the header alone.
+    The Harvard Personal Genome Project publishes one person's two callers that way; the same header describes a
+    father's freeBayes file merged with a mother's VarScan2 file, which put together would be a person who never
+    existed. So:
+
+    * a named sample (`vcf_sample`) is that column alone, never a merge;
+    * records that hold one genotype column are one person's by the file's own layout;
+    * two columns are one person's when they agree like one person's at the positions both hold
+      (`ONE_PERSON_MIN_CONCORDANCE` over at least `ONE_PERSON_MIN_SHARED` positions), and are refused otherwise,
+      as are three or more callers and a column pair named as a tumour and its normal.
+    """
+    facets = loaded.facets.select("facet_id", "sample", "caller").collect().rows(named=True)
+    if len(facets) == 1:
+        return loaded, None
+    names = [str(f["sample"]) for f in facets]
+    listed = sample_names(vcf_path) or list(dict.fromkeys(names))
+    held = f"{vcf_path.name} holds the columns {', '.join(listed)}, which its header gives to {len(facets)} callers"
+    if vcf_sample is not None:
+        chosen = [f["facet_id"] for f in facets if f["sample"] == vcf_sample]
+        if not chosen:
+            raise MultiSampleVcfError(f"{held}, and {vcf_sample!r} is not one of them. {HOW_TO_NAME_A_SAMPLE}")
+        if len(chosen) == 1:
+            return _only_facets(loaded, chosen), None
+    columns = _genotype_columns(vcf_path)
+    if len(facets) > 2 or (columns or 0) > 2:
+        raise SeveralPeopleError(f"{held}. Only two callers' columns of one person are read together. {HOW_TO_NAME_A_SAMPLE}")
+    if len(set(names)) == 1 or columns == 1:
+        return loaded, {"basis": "one genotype column"}
+    if any(word in name.lower() for name in names for word in _TUMOUR_NORMAL):
+        raise SeveralPeopleError(f"{held}, named as a tumour and its normal: never one genome. {HOW_TO_NAME_A_SAMPLE}")
+    records = _records(loaded.calls)
+    first, second = (records.filter(pl.col("facet_id") == f["facet_id"]) for f in facets)
+    shared, conflicting = _shared_positions(first, second)
+    n_shared = shared.select(pl.len()).collect().item()
+    n_agree = n_shared - conflicting.select(pl.len()).collect().item()
+    share = n_agree / n_shared if n_shared else None
+    if n_shared < ONE_PERSON_MIN_SHARED:
+        raise SeveralPeopleError(
+            f"{held}. They hold {n_shared} positions in common, too few to show that the columns are one "
+            f"person's (at least {ONE_PERSON_MIN_SHARED}). {HOW_TO_NAME_A_SAMPLE}")
+    if share < ONE_PERSON_MIN_CONCORDANCE:
+        raise SeveralPeopleError(
+            f"{held}. At the {n_shared} positions both hold they state the same record and genotype in "
+            f"{share:.1%}: two callers on one person agree in {ONE_PERSON_MIN_CONCORDANCE:.0%} or more, so these are "
+            f"read as different people (or different tissues) and are not put together. {HOW_TO_NAME_A_SAMPLE}")
+    return loaded, {"basis": "the columns agree", "shared_positions": n_shared, "same_record_and_genotype": n_agree,
+                    "share": round(share, 4), "floor": ONE_PERSON_MIN_CONCORDANCE}
+
+
+def _one_callset(loaded: "just_vcf.Loaded") -> tuple[pl.LazyFrame, pl.LazyFrame | None, dict | None]:
+    """`(calls, set aside, record)`: the file's calls with each position's statement once, the records set
+    aside because its two callers disagree, and what was counted (the last two None for a file of one facet).
+
+    In the two-column layout each caller's facet holds its own record at a position both found, so the facets
+    put together carried it twice: five of the 43 Harvard genomes came out with 9.6 to 9.8 million rows where
+    4.9 million records were called, and a module position then matched two rows. Where the two state the same
+    record and genotype the facet with the most calls keeps it. Where they do not (another genotype, 7% of the
+    shared positions in those files, or another spelling) neither is the person's established genotype: both are
+    set aside into the dropped records under `CALLER_CONFLICT_FILTER`, as a DRAGEN `TargetedConflict` is, so
+    the position is neither read nor inferred as reference. The rows are put back in position order.
+    """
+    ids = loaded.facets.select("facet_id").collect().to_series().to_list()
+    if len(ids) == 1:
+        return loaded.calls, None, None
+    counts = dict(loaded.calls.group_by("facet_id").len().collect().iter_rows())
+    callers = dict(loaded.facets.select("facet_id", "caller").collect().iter_rows())
+    ordered = sorted(ids, key=lambda facet_id: (-counts.get(facet_id, 0), str(callers.get(facet_id))))
+    records = _records(loaded.calls)
+    first, second = (records.filter(pl.col("facet_id") == facet_id) for facet_id in ordered)
+    shared, conflicting = _shared_positions(first, second)
+    conflicting = conflicting.collect().lazy()
+    n_shared = shared.select(pl.len()).collect().item()
+    n_conflicting = conflicting.select(pl.len()).collect().item()
+    both = pl.concat([first, second.join(shared, on=list(_POSITION), how="anti", nulls_equal=True)])
+    kept = both.join(conflicting, on=list(_POSITION), how="anti", nulls_equal=True)
+    set_aside = records.join(conflicting, on=list(_POSITION), how="inner", nulls_equal=True)
+    # The file's own order of chromosomes, then position: the facets one after another broke it.
+    order = {chrom: rank for rank, chrom in enumerate(
+        loaded.calls.select(pl.col("chrom").unique(maintain_order=True)).collect().to_series().to_list())}
+    rank = pl.col("chrom").replace_strict(order, default=len(order), return_dtype=pl.Int32)
+    total = [rank, "pos", "ref", "_alts", "_genotype", "facet_id"]
+    extra = ["_alts", "_genotype"]
+    record = {"positions_two_callers_wrote": n_shared, "of_them_set_aside_as_conflicts": n_conflicting,
+              "kept_from": callers.get(ordered[0])}
+    return kept.sort(total).drop(extra), set_aside.sort(total).drop(extra), record
 
 
 def _conflated(sample: SpeciesMatch, loaded: "just_vcf.Loaded") -> dict[str, str]:
@@ -381,6 +626,8 @@ def _write(
     liftover: LiftoverInputs | None,
     stated_build: str | None,
     species_liftover: SpeciesLiftInputs | None,
+    build_sites: Path | None,
+    one_person: dict | None = None,
 ) -> NormalizationResult:
     """`normalize_vcf` from the loaded file on: the build, the frame, the filter and the four files."""
     output_path = output_dir / NORMALIZED_PARQUET_NAME
@@ -392,12 +639,14 @@ def _write(
             f"{vcf_path.name} is a genotyping-chip export ({input_format}), and the sample's species is "
             f"{SPECIES_BY_ID[sample.species_id or ''].label}: a chip export is read for a human sample only"
         )
-    source_label = loaded.facets.select("assembly_label").collect().item()
+    source_label = _assembly_label(loaded)
     lift: dict | None = None
     chip: dict = {}
     conflicting = pl.DataFrame()
     header = loaded.facets.select("header_contigs", "contig_map").collect().row(0, named=True)
     own_build: dict | None = None
+    build_rows: BuildFromRows | None = None
+    told_from_rows = False
     renames: dict[str, str] = {}
     unmapped: list[str] = []
     if has_table(sample.species_id):
@@ -415,15 +664,28 @@ def _write(
     if chip_table:
         loaded, lift, chip, conflicting = _chip_calls(loaded, liftover, vcf_path.name)
         source_label = chip["stated_build"]
-    elif own_build is None and build_action(source_label) == "lift":
-        report_progress(1, PROGRESS_STEPS, "steps", f"Converting from {source_label} to GRCh38")
-        loaded, lift = _lift(loaded, source_label, liftover)
-    facet_row = loaded.facets.select(_FACET_FIELDS).collect().row(0, named=True)
-    facet = {k: (v if not isinstance(v, (list, tuple)) else list(v)) for k, v in facet_row.items()}
+    elif own_build is None:
+        header_label = source_label
+        if sample.species_id == HUMAN_ID:
+            source_label, build_rows = _human_build(loaded, header_label, build_sites)
+        # A species without a table of assemblies (and without modules) has no check of its own: a file whose
+        # header names a human build is treated as before, one that names none is kept as written.
+        if source_label is not None and build_action(source_label) == "lift":
+            report_progress(1, PROGRESS_STEPS, "steps", f"Converting from {source_label} to {TARGET_BUILD}")
+            loaded, lift = _lift(loaded, source_label, liftover, labelled=header_label is not None)
+        told_from_rows = header_label is None and source_label is not None
+    facet = _facet(loaded)
     facet[INPUT_FORMAT_KEY] = input_format
     facet[INPUT_KIND_KEY] = input_kind
     if chip:
         facet["chip"] = chip
+    if build_rows is not None:
+        facet["build_from_rows"] = build_rows.model_dump()
+    if told_from_rows and lift is None:
+        # The header names no build and the rows told this one: the label is ours, and says so.
+        facet["assembly_label"] = source_label
+        facet["assembly_label_basis"] = "inferred"
+        facet["assembly_label_by"] = LABELLED_BY_US
     blocks = loaded.blocks.select(pl.len()).collect().item()
     if lift is not None and own_build is None:
         facet["lifted_from"] = source_label
@@ -436,12 +698,34 @@ def _write(
         # no module's coordinates. The count is whole, the names the first few.
         facet["contigs_unmapped"] = {"count": len(unmapped), "names": unmapped[:UNMAPPED_NAMES_SHOWN]}
 
-    lf = _frame(loaded.calls)
+    calls, conflicts, caller_overlap = _one_callset(loaded)
+    if caller_overlap is not None:
+        facet["caller_overlap"] = {**caller_overlap, "one_person": one_person}
+    lf = _frame(calls)
+    conflicts_lf = (_frame(conflicts).with_columns(pl.lit(CALLER_CONFLICT_FILTER).alias("filter"))
+                    if conflicts is not None else lf.head(0))
+    spool: tempfile.TemporaryDirectory | None = None
+    if conflicts is not None:
+        # The two callers' rows are joined and sorted to get here, and what follows reads the frame six times
+        # (the counts, the filter, the three files): written once and scanned, not joined and sorted each time.
+        # A five-million-record file with both columns filled took 30 to 40 minutes without this.
+        spool = tempfile.TemporaryDirectory(prefix=f".callers.{run_tag}.", dir=output_dir)
+        lf.sink_parquet(str(Path(spool.name) / "kept.parquet"))
+        conflicts_lf.sink_parquet(str(Path(spool.name) / "set_aside.parquet"))
+        lf = pl.scan_parquet(str(Path(spool.name) / "kept.parquet"))
+        conflicts_lf = pl.scan_parquet(str(Path(spool.name) / "set_aside.parquet"))
     if renames:
         # One batch at a time, as just-vcf maps its own names (`schema.canonical_chrom_expr`): a plain
         # `replace` with a mapping is one in-memory step of a streaming plan.
-        lf = lf.with_columns(
+        lf, conflicts_lf = (frame.with_columns(
             pl.col("chrom").map_batches(_rename_batch(renames), return_dtype=pl.String, is_elementwise=True)
+        ) for frame in (lf, conflicts_lf))
+    rows_read = lf.select(pl.len()).collect().item()
+    if rows_read + conflicts_lf.select(pl.len()).collect().item() == 0:
+        raise EmptyCallsetError(
+            f"{vcf_path.name}: none of its records could be read as a call"
+            + (f" ({'; '.join(str(w) for w in loaded.warnings)[:600]})" if loaded.warnings else "")
+            + ". An empty genome is not written: every position would then read as not called, or as reference."
         )
     report_progress(2, PROGRESS_STEPS, "steps", "Applying the quality filter")
     rows_before_filter: int | None = None
@@ -456,12 +740,21 @@ def _write(
         # records, so coverage says the position was read and not clearly, never that it was not tested.
         set_aside = _frame(conflicting.lazy()).with_columns(pl.lit(CONFLICTING_PROBES_FILTER).alias("filter"))
         dropped_lf = pl.concat([dropped_lf, set_aside], how="vertical_relaxed")
+    # Records the file's two callers disagree on are dropped records too: never read, never inferred around.
+    dropped_lf = pl.concat([dropped_lf, conflicts_lf], how="vertical_relaxed")
+    caller_conflict_sites = conflicts_lf.select("chrom", "start").unique().select(pl.len()).collect().item()
     filtered_out_lf = dropped_lf.select("chrom", "start").unique().sort(["chrom", "start"])
-    # The dropped records with the caller's numbers, for pages that say what was set aside; a total order, so
-    # two runs write the same file.
-    dropped_calls_lf = dropped_lf.sort(["chrom", "start", "ref", "alt"])
+    # The dropped records with the caller's numbers, for pages that say what was set aside. Every column is a
+    # sort key, the list ones as text: on `chrom, start, ref, alt` alone two dropped records of one site (a
+    # DRAGEN PASS call under the depth floor beside its `TargetedConflict`) came out in another order each run.
+    dropped_calls_lf = (
+        dropped_lf.with_columns(pl.col("AD").cast(pl.List(pl.String)).list.join(",").alias("_ad"),
+                                pl.col("genotype").list.join("/").alias("_genotype"))
+        .sort(["chrom", "start", "ref", "alt", "filter", "qual", "GT", "GQ", "DP", "PS", "_ad", "_genotype", "end", "rsid"])
+        .drop("_ad", "_genotype")
+    )
     if filter_expr is not None:
-        rows_before_filter = lf.select(pl.len()).collect().item()
+        rows_before_filter = rows_read
         lf = lf.filter(filter_expr)
 
     temp_output_path = output_path.with_name(f"{output_path.stem}.{run_tag}.tmp{output_path.suffix}")
@@ -491,6 +784,8 @@ def _write(
     filtered_out_calls_temp.replace(filtered_out_calls_path)
     facet_temp.replace(facet_path)
     temp_output_path.replace(output_path)
+    if spool is not None:
+        spool.cleanup()
 
     return NormalizationResult(
         output_path=output_path,
@@ -512,9 +807,11 @@ def _write(
         contigs_renamed=renames,
         contigs_rewritten=rewritten,
         contigs_unmapped=len(unmapped),
+        caller_conflict_sites=caller_conflict_sites,
         rows_lifted=lift["rows_lifted"] if lift is not None else None,
         unlifted_reasons=lift["unlifted_reasons"] if lift is not None else {},
         facet=facet_record,
+        build_from_rows=build_rows.model_dump() if build_rows is not None else {},
         warnings=list(loaded.warnings),
     )
 
@@ -650,11 +947,27 @@ def _refuse_another_species_file(sample: SpeciesMatch, header: dict) -> None:
     )
 
 
-def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs | None) -> tuple["just_vcf.Loaded", dict]:
+def _human_build(
+    loaded: "just_vcf.Loaded", header_label: str | None, build_sites: Path | None
+) -> tuple[str, BuildFromRows]:
+    """The build a human file is read on, and what its rows said (`build_from_rows`); raises where the file
+    is not read: a header naming a build that is neither read nor lifted (before any count, as ever), rows
+    that do not settle an unnamed build, and a header and rows that name different builds."""
+    if header_label is not None:
+        build_action(header_label)
+    rows = count_hits(loaded.calls, read_build_sites(build_sites))
+    return settle_build(header_label, rows), rows
+
+
+def _lift(
+    loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs | None, labelled: bool = True
+) -> tuple["just_vcf.Loaded", dict]:
     """`loaded` lifted to `TARGET_BUILD`, and what the lift did, for the facet record.
 
     REF is read from the source assembly first (`resolve_ref`), as the lift requires; a row whose REF
-    disagrees with it is left behind (`source_ref_mismatch`), never lifted on the file's word.
+    disagrees with it is left behind (`source_ref_mismatch`), never lifted on the file's word. A file whose
+    header names no build (`labelled` false: the rows told `source_label`) is given it as its stated label
+    first, and its REF is read from that collection: just-vcf chooses a collection by the header alone.
     """
     problems = ["no liftover inputs were given"] if inputs is None else liftover_problems(inputs)
     if problems:
@@ -663,7 +976,38 @@ def _lift(loaded: "just_vcf.Loaded", source_label: str, inputs: LiftoverInputs |
             f"run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
-    return _lift_resolved(loaded, just_vcf.resolve_ref(loaded, store), source_label, inputs, store)
+
+    def resolved(part: "just_vcf.Loaded") -> "just_vcf.Loaded":
+        if labelled:
+            return just_vcf.resolve_ref(part, store)
+        named = part.model_copy(update={"facets": part.facets.with_columns(
+            pl.lit(source_label).alias("assembly_label"),
+            pl.lit("stated").cast(just_vcf_schema.FACETS["assembly_label_basis"]).alias("assembly_label_basis"),
+        )})
+        return just_vcf.resolve_ref(named, store, collection=store.collection_for(source_label))
+
+    facets = _per_facet(loaded)
+    if len(facets) == 1:
+        return _lift_resolved(loaded, resolved(loaded), source_label, inputs, store)
+    # just-vcf resolves and lifts one facet at a time; a file of several caller facets is lifted facet by facet
+    # and its rows put together again.
+    lifted = [_lift_resolved(part, resolved(part), source_label, inputs, store) for part in facets]
+    parts = [part for part, _ in lifted]
+    whole = just_vcf.Loaded(
+        facets=pl.concat([p.facets for p in parts]),
+        calls=pl.concat([p.calls for p in parts]),
+        blocks=pl.concat([p.blocks for p in parts]),
+        links=pl.concat([p.links for p in parts]),
+        warnings=tuple(w for p in parts for w in p.warnings),
+        schema_version=parts[0].schema_version,
+    )
+    reasons: dict[str, int] = {}
+    for _, record in lifted:
+        for reason, count in record["unlifted_reasons"].items():
+            reasons[reason] = reasons.get(reason, 0) + count
+    first = lifted[0][1]
+    return whole, {**first, "rows_in": sum(r["rows_in"] for _, r in lifted),
+                   "rows_lifted": sum(r["rows_lifted"] for _, r in lifted), "unlifted_reasons": reasons}
 
 
 def _lift_resolved(
@@ -905,3 +1249,18 @@ def _chip_calls(
     }
     cleaned = final.model_copy(update={"calls": kept.lazy()})
     return cleaned, lift, record, conflicting
+
+
+def _per_facet(loaded: "just_vcf.Loaded") -> list["just_vcf.Loaded"]:
+    """`loaded` as one `Loaded` per facet, each with its own rows; `loaded` itself when it holds one."""
+    ids = loaded.facets.select("facet_id").collect().to_series().to_list()
+    if len(ids) == 1:
+        return [loaded]
+    return [
+        loaded.model_copy(update={
+            "facets": loaded.facets.filter(pl.col("facet_id") == facet_id),
+            "calls": loaded.calls.filter(pl.col("facet_id") == facet_id),
+            "blocks": loaded.blocks.filter(pl.col("facet_id") == facet_id),
+        })
+        for facet_id in sorted(ids)
+    ]

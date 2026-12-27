@@ -1,0 +1,181 @@
+# V8: the traits a report's result is compared with what a person says about themselves (RM17).
+#
+# One entry per trait with one clear genetic answer. Each names the survey column(s) and how an answer becomes a
+# category, the module result it is compared with and how that becomes a category, and the concordance rule in words.
+# A survey value not listed under `answers` is no answer (never a "no"). A genotype mapped to null is a result that
+# does not decide the trait: not assessed, never counted either way.
+#
+# `survey` is per cohort (`validation/cohorts.py`, a cohort's `survey_key`), in that cohort's own questions and words:
+#   pgp_hms        the Harvard Personal Genome Project's trait table (also read for the Genome in a Bottle people,
+#                  who are its participants)
+#   pgp_uk         the Personal Genome Project UK's listing; its answers are free text, so only an answer that is
+#                  exactly one of the listed words is read (case ignored), never a sentence interpreted
+#   genom_austria  the German heading line of each person on Genom Austria's page, in word stems
+# A cohort a trait does not name was not asked it. `read: all` reads every listed question and needs one category
+# between them. `tests/test_phenotype_concordance.py` checks every entry against the modules installed at test time.
+
+traits:
+  - id: lactase_persistence
+    title: Lactase persistence (rs4988235) against self-reported lactose intolerance
+    survey:
+      pgp_hms:
+        columns: [dx_lactose_intolerance]
+        answers: {"1": intolerant, "0": not_reported}
+    result:
+      kind: genotype
+      module: just-dna-seq/lactose_tolerance
+      rsid: rs4988235
+      categories: {"A/A": not_reported, "A/G": not_reported, "G/G": intolerant}
+    rule: >-
+      Exact category. One or two copies of the persistence allele (A on the forward strand, -13910*T) is compared
+      with not reporting lactose intolerance; no copy (G/G) with reporting it.
+    limits: >-
+      The survey lists conditions a participant ticked; 0 means the list was answered and this one was not ticked,
+      which is not a statement of tolerance. Most G/G adults make less lactase and never call it a condition, and
+      intolerance has causes other than this variant (the module's own figures: 58% of G/G and 5 to 7% of carriers
+      tested intolerant), so disagreement is expected in both directions. The variant explains persistence in
+      people of European descent; other persistence alleles are separate positions.
+
+  - id: abo_o_blood_group
+    title: ABO blood group O against non-O (rs8176719) against self-reported blood type
+    survey:
+      pgp_hms:
+        columns: [blood_type, hr_blood_type]
+        answers: {"O+": O, "O-": O, "A+": non_O, "A-": non_O, "B+": non_O, "B-": non_O, "AB+": non_O, "AB-": non_O}
+      pgp_uk:
+        columns: [Blood Type]
+        answers: {"O+": O, "O-": O, "A+": non_O, "A-": non_O, "B+": non_O, "B-": non_O, "AB+": non_O, "AB-": non_O}
+    result:
+      kind: genotype
+      module: just-dna-seq/thrombophilia
+      rsid: rs8176719
+      categories: {"T/T": O, "T/TC": non_O, "TC/TC": non_O}
+    rule: >-
+      A stated collapse: A, B and AB are read as non-O, and the rhesus sign is ignored. No copy of the inserted
+      base (T/T, the reference genome's own spelling, which is the common O deletion) is compared with group O; one
+      or two copies with a group other than O.
+    limits: >-
+      The production modules read this position for clotting risk, not for blood group: no module calls A, B or AB,
+      so only O against non-O can be compared. An O allele of another kind (O03 and rarer ones, which carry the
+      inserted base and lose function elsewhere) reads as non-O here. O/O is the reference genotype, so a
+      variant-only file lists nothing there.
+
+  - id: eye_colour_blue_brown
+    title: Blue against brown eyes (HERC2 rs1129038) against self-reported eye colour
+    survey:
+      pgp_hms:
+        columns: [eye_color_coded]
+        separator: "+"
+        answers: {blue: blue, gray: blue, brown: brown}
+      pgp_uk:
+        columns: [Right Eye Colour, Left Eye Colour]
+        read: all
+        answers: {blue: blue, grey: blue, gray: blue, brown: brown}
+      genom_austria:
+        columns: [Augen]
+        answers: {blau: blue, grau: blue, braun: brown}
+    result:
+      kind: genotype
+      module: just-dna-seq/skin_looks
+      rsid: rs1129038
+      categories: {"T/T": blue, "C/T": null, "C/C": brown}
+    rule: >-
+      Exact category on the two ends only. Two copies of the T version (which travels with rs12913832 G) are
+      compared with blue or grey eyes, no copy with brown. One copy does not decide the colour and is not assessed,
+      and so is an answer that names green, hazel or amber, or colours of both ends.
+    limits: >-
+      One position of a trait that prediction models read from six or more; no production module carries an
+      eye-colour model yet, so the module's single HERC2 row is what a report shows. Self-described colour;
+      brown-eyed people of non-European ancestry are C/C almost without exception, which makes agreement easy there.
+
+  - id: red_hair
+    title: Red hair (two strong MC1R variants) against self-reported hair colour
+    survey:
+      pgp_hms:
+        columns: [hair_color]
+        answers: {red: red, blonde: not_red, brown: not_red, black: not_red}
+      pgp_uk:
+        columns: [Hair Colour]
+        answers: {red: red, ginger: red, blonde: not_red, blond: not_red, brown: not_red, black: not_red}
+      genom_austria:
+        columns: [Haare]
+        answers: {rot: red, blond: not_red, braun: not_red, schwarz: not_red}
+    result:
+      kind: allele_count
+      module: just-dna-seq/skin_looks
+      sites:
+        - {rsid: rs1805006, allele: A}
+        - {rsid: rs1805007, allele: T}
+        - {rsid: rs1805008, allele: T}
+        - {rsid: rs11547464, allele: A}
+      at_least: 2
+      met: red
+      unmet: not_red
+    rule: >-
+      Two or more copies in total of the four strong ("R") MC1R variants the module carries (D84E, R151C, R160W,
+      R142H), at one position or two, are compared with red hair; fewer, with every one of the four positions read,
+      with blond, brown or black hair. Grey and white hair is no answer about natural colour.
+    limits: >-
+      The module has no row for D294H (rs1805009), a fifth strong variant, so a red-haired carrier of it reads as
+      not red. Two strong variants give red hair in most carriers, not all. "Not red" needs all four positions read,
+      and all four are reference genotypes in most people, which a variant-only file does not list.
+
+  - id: sex
+    title: Sex from the share of heterozygous chrX calls against self-reported sex
+    survey:
+      pgp_hms:
+        columns: [sex_at_birth]
+        answers: {Male: male, Female: female}
+      pgp_uk:
+        columns: [Sex]
+        answers: {Male: male, Female: female}
+      genom_austria:
+        columns: [Geschlecht]
+        answers: {Männlich: male, Weiblich: female}
+    result:
+      kind: sample_qc
+      field: chrx_het_share
+      below: {value: 0.25, category: male}
+      above: {value: 0.40, category: female}
+    rule: >-
+      Exact category. The app shows the heterozygous share of a file's chrX calls as a sex check and names no sex
+      itself; here a share under 0.25 is read as male, over 0.40 as female, and between them as undecided.
+    limits: >-
+      The Harvard survey's sex at birth as answered (its separate gender question is not used); the UK listing and
+      the Austrian page state one sex. The thresholds are this
+      check's, not the app's. A caller that writes a man's single chrX as heterozygous in the pseudoautosomal and
+      duplicated stretches raises the share. The two thresholds were first committed after the first cohort
+      (Harvard's 43) had been run, so they were not fixed blind to it and the band between them is not a
+      prediction. On that cohort 15 of 31 people fall in the band and are not compared: 14 reported men at 0.255
+      to 0.368 and one reported woman at 0.257. Under any single cut at 0.26 or above that woman would be the one
+      disagreement (and a cut that low would misread men up to 0.369). "15 of 15" is the agreement outside
+      the band and nothing more.
+
+# What a reader may expect here and the production modules cannot answer, with the reason.
+not_testable:
+  - id: abo_a_b_ab
+    why: >-
+      No production module calls the ABO group (the phenotype caller's ABO pilot is not a published module), so A, B
+      and AB cannot be told apart; only O against non-O is compared, from the clotting module's rs8176719.
+  - id: rhesus
+    why: No production module reads RHD, whose common negative type is a whole-gene deletion a small-variant file does not show.
+  - id: eye_colour_model
+    why: >-
+      No production module carries a prediction model (format 0.12 model_terms), so no IrisPlex-style outcome exists
+      to compare; the single HERC2 row is compared instead.
+  - id: earwax_type
+    why: >-
+      superhuman carries rs17822931 with a body-odour conclusion and no trait label, and the survey has no earwax
+      question.
+  - id: hair_colour_other_than_red
+    why: Blond, brown and black are polygenic in the module (hundreds of small effects, never added up); no single result to compare.
+  - id: handedness
+    why: Polygenic with tiny effects; no module states a handedness result for a person (the UK survey asks it).
+  - id: height
+    why: No module reports height; a polygenic score is a rank within a reference panel, not a height (the Harvard and UK surveys ask it).
+  - id: colour_blindness
+    why: Caused mostly by rearrangements of the OPN1LW/OPN1MW gene array on chrX, which a small-variant VCF does not show; no module reads it.
+  - id: diseases
+    why: >-
+      Left out on purpose: the survey's condition list (clots, cancers, hemochromatosis, Gilbert syndrome and the
+      rest) is about diseases with incomplete penetrance, and a risk result has no one answer to match.

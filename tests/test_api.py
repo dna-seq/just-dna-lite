@@ -111,6 +111,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/summary"),
     ("GET", "/api/samples/{user}/{sample}/prs/summary"),
     ("GET", "/api/store/stores"),
+    ("GET", "/api/store/missing-defaults"),
     ("GET", "/api/store/modules"),
     ("POST", "/api/store/modules/{namespace}/{name}/install"),
     ("DELETE", "/api/store/modules/{namespace}/{name}"),
@@ -1510,6 +1511,14 @@ def test_the_sample_listing_names_each_file_s_analysed_and_declared_build_its_li
             lifted["old"]["reference_genome"]) == ("GRCh38", "GRCh37", "GRCh37", "GRCh38")
     assert (lifted["plain"]["lifted_from"], lifted["plain"]["species"]) == (None, None)   # one sample's record is its own
 
+    # A prepared copy whose record names no build (written before the rows were asked, GitHub issue 57) is
+    # never shown as GRCh38: nothing says it is.
+    plain = home / "output" / "alice" / "plain"
+    plain.mkdir(parents=True, exist_ok=True)
+    (plain / restoration.VCF_FACET_NAME).write_text(json.dumps({"assembly_label": None}))
+    unnamed = listed()["plain"]
+    assert (unnamed["analysed_build"], unnamed["declared_build"], unnamed["reference_genome"]) == (None, None, "unknown")
+
 
 def _prs_catalog_or_skip() -> tuple:
     """just-prs's catalog as the routes read it; a machine with no just-prs cache (GitHub's runner) has none to compare."""
@@ -2331,12 +2340,16 @@ class FakeRegistry:
         return None
 
     filters: list[tuple] = []
+    species_asked: list[int | None] = []
 
     def list_modules(self, *, q: str | None = None, group: str | None = None, namespace: str | None = None,
-                     sort: str = "name", page: int = 1, per_page: int = 20) -> dict:
+                     sort: str = "name", page: int = 1, per_page: int = 20, species: int | None = None) -> dict:
+        """*species* as the store answers it: only cards whose `species` object holds that taxon."""
+        FakeRegistry.species_asked.append(species)
         FakeRegistry.asked.append(("list", self.url, q, page, per_page))
         FakeRegistry.filters.append((group, namespace, sort))
-        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])]
+        items = [c for c in STORE_CARDS if (q is None or q in c["name"]) and namespace in (None, c["namespace"])
+                 and (species is None or not isinstance(c.get("species"), dict) or c["species"]["species"] == species)]
         return {"items": items, "total": len(items), "page": page, "per_page": per_page}
 
     def get_module(self, namespace: str, name: str) -> dict:
@@ -2373,6 +2386,25 @@ def store_home(home: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(store_api, "install_registry_module", fake_install)
     monkeypatch.setattr(store_api, "unregister_custom_module", fake_unregister)
     return modules
+
+
+def test_the_app_names_its_default_modules_that_are_not_installed(client: TestClient, store_home: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """Issue 66: a start during a store outage installed 12 of 19, and nothing in the interface said so."""
+    defaults = [module_store.parse_default(e) for e in MODULES_CONFIG.default_modules]
+
+    def missing() -> list[tuple[str, str]]:
+        return [(m["namespace"], m["name"]) for m in client.get("/api/store/missing-defaults").json()]
+    assert missing() == [(ns, name) for ns, name, _ in defaults]
+    (ns, name, _), (other_ns, other, _) = defaults[:2]
+    monkeypatch.setitem(sys.modules[__name__].__dict__, "STORE_CARDS",
+                        [{"namespace": ns, "name": name, "latest_version": "9.9.9"}])
+    assert client.post(f"/api/store/modules/{ns}/{name}/install", json={}).status_code == 201
+    module_store.decline_default(other_ns, other, store_home)     # removed by the user: not missed
+    assert missing() == [(n, m) for n, m, _ in defaults[2:]]
+    assert all(m["title"] for m in client.get("/api/store/missing-defaults").json())
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")
+    assert client.get("/api/store/missing-defaults").json() == []
 
 
 def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_defaults(
@@ -3623,6 +3655,43 @@ def test_the_store_states_each_module_s_species_and_filters_by_it(client: TestCl
     assert stated["whiskers"] == ("felis_catus", species_vocab.SPECIES_BY_ID["felis_catus"].assemblies[0], "config")
     dogs = client.get("/api/store/modules", params={"species": "dog"}).json()
     assert ([i["name"] for i in dogs["items"]], dogs["filtered_out"]) == (["coat"], 3)
+
+
+def test_the_store_s_card_states_its_species_as_an_object(client: TestClient, store_home: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """Registry 0.44 writes `{"species": 9615, ...}`; read as nothing, a dog module was listed as human (issue 65)."""
+    def card(name: str, taxon: int | None, build: str) -> dict:
+        return {"namespace": "vets", "name": name, "latest_version": "1.0.0", "genome_build": build,
+                "species": {"species": taxon, "name": None, "source": "stated" if taxon else "unknown"}}
+    cards = [card("person", 9606, "GRCh38"), card("coat", 9615, "ROS_Cfam_1.0"), card("old_coat", 9615, "CanFam3.1"),
+             card("riddle", None, "XYZ1")]
+    monkeypatch.setattr(sys.modules[__name__], "STORE_CARDS", cards)
+    monkeypatch.setattr(FakeRegistry, "species_asked", [])
+
+    def names(**asked: str) -> list[str]:
+        page = client.get("/api/store/modules", params=asked).json()
+        assert page["total"] - page["filtered_out"] == len(page["items"])
+        return [i["name"] for i in page["items"]]
+    listed = {i["name"]: (i["species"], i["assembly"]) for i in client.get("/api/store/modules").json()["items"]}
+    assert listed == {"person": (HUMAN, "GRCh38"), "coat": (DOG, "ROS_Cfam_1.0"), "old_coat": (DOG, "CanFam3.1"),
+                      "riddle": (species_vocab.UNKNOWN_SPECIES, "XYZ1")}
+    assert names(species=HUMAN) == ["person"]
+    assert names(species=DOG) == ["coat", "old_coat"]
+    assert names(species=DOG, assembly="CanFam3.1") == ["old_coat"]
+    assert names(species=HUMAN, assembly="CanFam3.1") == []
+    # The store is asked for the species itself, so its total and pages hold; never for every species' page.
+    assert FakeRegistry.species_asked == [None, 9606, 9615, 9615, 9606]
+    # A taxon that is no number is unknown; a module from before 0.14, human by default, yields to `modules.yaml`.
+    read = species_vocab.module_requirement
+    assert read({"species": {"species": True, "source": "odd"}, "genome_build": "GRCh38"}).species == species_vocab.UNKNOWN_SPECIES
+    old = {"species": {"species": 9606, "source": "pre_0_14_default"}, "genome_build": "GRCh38"}
+    assert (read(old).species, read(old).assembly) == (HUMAN, "GRCh38")
+    configured = read(old, ModuleMetadata(species="cat", assembly="Felis_catus_9.0"))
+    assert (configured.species, configured.assembly, configured.source) == ("felis_catus", "Felis_catus_9.0", "config")
+    # A species `modules.yaml` states is one the store cannot know: then nothing is asked of it.
+    monkeypatch.setitem(module_config.MODULES_CONFIG.module_metadata, module_store.local_key("vets", "riddle"),
+                        ModuleMetadata(species="cat"))
+    assert names(species=DOG) == ["coat", "old_coat"] and FakeRegistry.species_asked[-1] is None
 
 
 

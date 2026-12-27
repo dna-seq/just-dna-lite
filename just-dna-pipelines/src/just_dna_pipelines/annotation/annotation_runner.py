@@ -386,3 +386,9 @@ def run_annotation(
         left_out = {name for name in (*manifest.skipped_modules, *manifest.failed_modules) if " (" not in name} - read
         outcome.modules_read, outcome.modules_asked = len(read), len(read) + len(left_out)
     return outcome
+
+
+if __name__ == "__main__":
+    # `process.create_dagster_storage_first`: the launchers create Dagster's storage here, in a child, before they
+    # start anything that opens it.
+    ensure_dagster_home()

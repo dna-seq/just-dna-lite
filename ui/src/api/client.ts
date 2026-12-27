@@ -141,6 +141,9 @@ export interface ModuleSummary {
   version: string | null;
   /** Added on this machine from an upload (or the MCP), so it may be removed here; a store module is not. */
   trial_install?: boolean;
+  /** The species the module is for (an id of `GET /api/species`, empty when unknown) and the reference genome of its positions. */
+  species?: string;
+  assembly?: string;
 }
 
 /** One public genome of an example cohort, as it stands for the user (`examples.ExampleMember`). */
@@ -320,6 +323,8 @@ export interface StoreModule {
   last_updated?: string | null;
   license?: string | null;
   owner?: string | null;
+  species?: string;
+  assembly?: string;
 }
 
 export interface StorePage {
@@ -329,7 +334,7 @@ export interface StorePage {
   page: number;
   per_page: number;
   items: StoreModule[];
-  /** Modules of this page left out by the species filter. */
+  /** Modules of this page left out by the species or the reference genome chosen. */
   filtered_out?: number;
 }
 
@@ -339,11 +344,11 @@ export const listStores = (): Promise<ModuleStore[]> => get("/api/store/stores")
 export const STORE_GROUPS = [["", "All modules"], ["featured", "Featured"], ["curated", "Curated"], ["popular", "Popular"], ["new", "New"], ["test", "Test and sandbox"]] as const;
 export const STORE_SORTS = [["name", "Name"], ["downloads", "Most downloaded"], ["recent", "Recently updated"], ["popular", "Most popular"]] as const;
 
-export interface StoreChoice { group?: string; namespace?: string; sort?: string }
+export interface StoreChoice { assembly?: string; group?: string; namespace?: string; sort?: string }
 
 export const listStoreModules = (store: string | null, query: string, page: number, perPage = 50, species: string | null = null, choice: StoreChoice = {}): Promise<StorePage> =>
   get(`/api/store/modules?${new URLSearchParams({
-    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.group ? { group: choice.group } : {}),
+    ...(store ? { store } : {}), ...(species ? { species } : {}), ...(choice.assembly ? { assembly: choice.assembly } : {}), ...(choice.group ? { group: choice.group } : {}),
     ...(choice.namespace ? { namespace: choice.namespace } : {}), ...(choice.sort ? { sort: choice.sort } : {}),
     q: query, page: String(page), per_page: String(perPage),
   })}`);
@@ -397,7 +402,11 @@ const storeModulePath = (m: { namespace: string; name: string }): string =>
   `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
 
 /** Install a store module here (its latest version unless one is named). */
-export const installStoreModule = (m: StoreModule, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
+/** A default module this installation should have and does not: its start could not reach the store. */
+export interface MissingDefault { namespace: string; name: string; title: string; version: string | null }
+export const listMissingDefaults = (): Promise<MissingDefault[]> => get("/api/store/missing-defaults");
+
+export const installStoreModule = (m: { namespace: string; name: string }, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
   request(`${storeModulePath(m)}/install`, { method: "POST", body: { ...(version ? { version } : {}), ...(store ? { store } : {}) } });
 
 /** Remove a store module from this machine; a default one is recorded so it is not installed again. */
@@ -1000,7 +1009,7 @@ export interface AncestryModel {
   id: string;
   title: string;
   description: string;
-  kind: "population" | "mixture";
+  kind: "population" | "mixture" | "share";
   version: number;
   /** `region`: the broad group a population belongs to (a continental group is its own); null where the model names none. */
   /** `short_name`: the name a list shows, the whole `name` on hover; `lat`/`lon`: where a panel population was
@@ -1048,6 +1057,19 @@ export interface MixtureResult {
   reading?: string;
 }
 
+/** One number with its range (the Neanderthal share), fractions of the genome; `comparison` holds the mean share of
+ * present-day groups measured the same way, `reading` the sentence that must be shown with the number. */
+export interface ShareResult {
+  share: number;
+  low: number;
+  high: number;
+  error: number;
+  comparison: { name: string; people: number; share: number }[];
+  markers: { in_table: number; used: number; called: number; restored: number; absent: number; unreadable: number };
+  note?: string;
+  reading?: string;
+}
+
 export interface AncestryAnswer {
   id: string;
   status: "computed" | "not_computed" | "not_installed" | "not_assessed";
@@ -1056,7 +1078,7 @@ export interface AncestryAnswer {
   stale: boolean;
   /** Why it is stale: the sample's file changed, or the model did. */
   stale_reason?: "" | "file" | "model";
-  result: PopulationResult | MixtureResult | null;
+  result: PopulationResult | MixtureResult | ShareResult | null;
 }
 
 /** One sample's answers; `species_refusal` non-empty (and every model `not_assessed`) for a sample that is not human. */

@@ -1,12 +1,12 @@
 # Ancestry models
 
-Five models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
+Six models read a sample's ancestry (roadmap RM23). Each reads the sample's normalized parquet, never the raw
 VCF, and each answers either with a result or with the reason it has none. They run from the command line
 (`pipelines ancestry`), through the HTTP API (a job of kind `ancestry`) and from Python
 (`just_dna_pipelines.ancestry.run_models`). The report shows the answers already computed for a sample in a tab of
 its own (`annotation/ancestry_report.py`), with the people side by side in a report for several; it computes none.
 
-All five are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
+All six are for human samples on GRCh38. A sample of another species, or on a build the app does not analyse,
 gets no result and is told why.
 
 | Model | What it gives | Reference | Needs on this machine |
@@ -16,6 +16,7 @@ gets no result and is told why.
 | `fine_population` | Probabilities over 68 reference populations | HGDP + 1000 Genomes, 3,330 people | `fine_population.npz` (0.4 MB), and the `hgdp_1kg` panel just-prs fetches (18 MB) |
 | `gnomad_mixture` | Shares of eight of gnomAD's groups | gnomAD v4.1 allele frequencies | `gnomad_aims.parquet` (9.1 MB) |
 | `ancient_mixture` | Shares of three ancient source populations of Europe, or a refusal | AADR v62.0, 366 ancient people | `ancient_panel.parquet` (1.4 MB) |
+| `neanderthal_share` | One number with its error: how much of the genome comes from Neanderthals | AADR v62.0: two Neanderthals, the chimpanzee and 125 Yoruba people | `neanderthal_panel.parquet` (1.1 MB) |
 
 ## What each answer means, and what it does not
 
@@ -361,6 +362,19 @@ to the listed markers; here only the biased estimator could run on those and the
 the model is `not_assessed` with that reason. Under 50,000 sites read no mixture is given either (a floor that was
 chosen, not measured: the fewest the model was measured on is about 92,000).
 
+### `neanderthal_share`: one number and its error
+
+How much of the genome comes from Neanderthals, by an f4 ratio over 185,779 sites with two Neanderthal genomes, the chimpanzee and
+125 Yoruba people: [docs/ancestry/neanderthal_share.md](ancestry/neanderthal_share.md). Its `kind` is `share`. Europeans average
+1.8 %, East Asians 1.9 %, West Africans 0.1 %. One person's error (0.33 points) is larger than the real differences within a
+group, which the `reading` says and a page shows beside the number, never folded. Not assessed for an exome, a chip, a
+gVCF or a file lifted from GRCh37. It needs no European gate.
+
+**How it is shown** (the new UI's `ShareScale`, the report's `ancestry_report.share_scale`): a row per person on one scale, the
+number with its range, the group means as dashed lines through every row, the `reading` above the rows. People stand in the
+cohort's own order, never by share. Where every range overlaps the page says that the numbers cannot tell who has more.
+The scale ends at 4 %, or at the next whole percent above the highest range.
+
 ## Measured accuracy
 
 **`fine_population`**, on the panel's own 3,329 scorable people, held out by person in five folds, relatives to
@@ -690,9 +704,9 @@ The continental groups, gnomAD's groups and the ancient sources have no coordina
 
 ## Files a run needs
 
-A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Two of the four files are
+A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Three of the six files are
 published** as a public dataset, https://huggingface.co/datasets/just-dna-seq/ancestry-models (since 2026-12-24),
-as `<model id>/<filename>`: `fine_population.npz` and `gnomad_aims.parquet`. **A run downloads a published file
+as `<model id>/<filename>`: `fine_population.npz`, `gnomad_aims.parquet` and `neanderthal_panel.parquet` (since 2026-12-27). **A run downloads a published file
 that is missing**, so a fresh install's first run works: the command line's `run` and the worker of an `ancestry`
 job fetch it before the model runs; the HTTP API's own process never downloads. `pipelines ancestry fetch` does the
 same ahead of time. The ancient panel and the European model's file are not published yet and are installed
@@ -846,6 +860,10 @@ answer it read said). It has no `coarse_shares`. Two `not_assessed` records carr
 `shares` key, so a page has no number to show by mistake: a genome the gate refused (`{gate}`), and a genome
 `outside` the model (`{fit: "outside", distance, distance_limit, heterozygosity_excess, markers, gate}`).
 
+The Neanderthal share's `result` has no `shares`: `share`, `low`, `high` and `error` (fractions, never below 0),
+`comparison` (`[{name, people, share}]`, the mean measured in five present-day groups), `markers`, `absent_read_as`, `intervals`
+(always `true`), `note` and `reading`.
+
 ## HTTP API
 
 | Route | Answer |
@@ -930,7 +948,7 @@ For the UI seat (the independent review read `ui/src/components/AncestryTab.tsx:
    model second. Show `default_population_reason` where it is not empty (the European model would lead and
    cannot be run here).
 6. **Fold each model's `details`** (listing: `method`, `training`, `validation`, `accuracy`, `fails_on`) under
-   "How this model works and its limits", for all five models.
+   "How this model works and its limits", for all six models.
 7. **Word `stale_reason: "inputs"`**: "Computed from another model's answer that has changed since: run it
    again." (`file` and `model` as before.)
 8. **A `not_assessed` European record is a sentence for the reader** (`reason`), shown as it is: the continental

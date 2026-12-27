@@ -200,11 +200,9 @@
             module's build ... diplotype_phase_ambiguous" ended every result (the module seat, 2026-12-23). -#}
         <details class="trait-authors"><summary>Notes for the module's authors</summary>
         <p class="trait-meta">
+            {#- The compiler's codes are the whole module's, stay in its manifest and say nothing of this result:
+                statin 0.3.7 printed eleven of them fourteen times (the module seat, 2026-12-26). -#}
             Caller status <code>{{ gene.status }}</code>.
-            {% if gene.compiler_warnings %}
-            Notes from the module's build:
-            {% for w in gene.compiler_warnings %}<code>{{ w }}</code>{% if not loop.last %} {% endif %}{% endfor %}
-            {% endif %}
         </p>
         </details>
     </div>
@@ -277,7 +275,7 @@
         {% endfor %}
     {% elif gene.status == "ambiguous" %}
         <p class="trait-text">
-            {{ who.DNA }} fits more than one result here, so we list each of them instead of picking one.
+            {{ who.DNA }} fits more than one result here, so we list them all.
             {% if gene.phase_would_decide %}
             {{ who.File }} does not record which of these DNA letters {{ who.you }} inherited together from the same
             parent, and that is exactly what would decide it.
@@ -304,7 +302,7 @@
             The module says a version of this gene may carry more than one letter at a position, and that line could not
             be matched to the positions the result reads: {{ gene.definition_unread|join("; ") }}. Read without it, a
             person who carries that version could be told they do not, so no result, gene-version pair or drug advice is
-            given. This is about the module, not about {{ who.file }}.
+            given. The fault is in the module.
             {% elif gene.undecided_sites %}
             {{ who.File }} has no clear reading at {{ gene.undecided_sites|unique|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
@@ -343,7 +341,7 @@
         possibility whose text says the guideline gives no advice. A column no row fills is not printed ("not stated"
         ten times over; the module seat, 2026-12-23). -#}
     {% if gene.drug_rows and gene.status == "called" %}
-    {% set has_response = gene.drug_rows | selectattr("response") | list | length > 0 %}
+    {% set has_response = gene.drug_rows | selectattr("answer") | list | length > 0 %}
     {% set has_level = gene.drug_rows | selectattr("evidence_level") | list | length > 0 %}
     {% set has_strength = gene.drug_rows | selectattr("recommendation_strength") | list | length > 0 %}
     <div class="table-scroll">
@@ -351,7 +349,7 @@
         <thead><tr><th>Drug</th>{% if has_response %}<th>Expected response</th>{% endif %}{% if has_level %}<th>Evidence</th>{% endif %}{% if has_strength %}<th title="How strongly the guideline makes its recommendation for this result, in the guideline's own word.">Strength of the guideline's recommendation</th>{% endif %}<th>When it applies</th></tr></thead>
         <tbody>
         {% for d in gene.drug_rows %}
-            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.response or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap"{% if d.clinical_context and d.context_words != d.clinical_context %} title="CPIC's code for this setting: {{ d.clinical_context }}"{% endif %}>{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
+            <tr><td>{{ d.drug }}</td>{% if has_response %}<td>{{ d.answer or "not stated" }}</td>{% endif %}{% if has_level %}<td>{{ d.evidence_level or "not stated" }}</td>{% endif %}{% if has_strength %}<td>{{ (d.recommendation_strength or "not stated") | replace("_", " ") }}</td>{% endif %}<td class="cell-wrap"{% if d.clinical_context and d.context_words != d.clinical_context %} title="CPIC's code for this setting: {{ d.clinical_context }}"{% endif %}>{{ d.context_words or d.clinical_context or "not stated" }}</td></tr>
         {% endfor %}
         </tbody>
     </table>
@@ -361,7 +359,7 @@
     {% if gene.ai_explain_links %}
     <div class="trait-ai">
         <span class="trait-ai-label">Ask an assistant</span>
-        <span class="ai-explain-links" data-q="{{ gene.ai_explain_links[0].q }}">
+        <span class="ai-explain-links" data-q="{{ gene.ai_explain_links[0].q | with_shared_parts }}">
             {% for link in gene.ai_explain_links %}
             <a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer"
                aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>
@@ -412,11 +410,21 @@
     modules"). Only on a tabbed page: on one long page the blocks stay here. The blocks move, never copied, so every
     id stays one. -#}
 {% set home_tabs = {} %}
+{% set stated_for = [] %}
+{% set introduced = [] %}
 {% if multi_section %}
     {% if longevity %}{% set _ = home_tabs.update({"longevitymap": module_display_names.get("longevitymap", "Longevity Variants")}) %}{% endif %}
     {% for m in other_modules or [] %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
     {% for m in pgx_compare | default([]) %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
 {% endif %}
+
+{% macro pair_section_intro(module_name, s) %}
+        <div class="pair-section-intro" id="about-{{ module_name }}-{{ s.slug }}">
+            <h4>{{ s.title }}</h4>
+            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
+            {{ commonness_label(s.commonness) }}{{ heritability_label(s.heritability) }}
+        </div>
+{% endmacro %}
 
 {% macro trait_module(mod, who) %}
     <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
@@ -424,6 +432,8 @@
         <h3>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
         {% endif %}
+        {#- Once per module: its own tab's heading says it, and in a comparison the first person's block. -#}
+        {% if not home_tabs.get(mod.module_name) and mod.module_name not in stated_for %}{% set _ = stated_for.append(mod.module_name) %}{{ module_for(mod) }}{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
 
         {% if mod.genes|length > 1 %}
@@ -436,6 +446,12 @@
         {% endif %}
 
         {% for gene in mod.genes %}
+        {#- What the section this gene's pair belongs to is about, right above the gene's result; in a comparison it
+            stands above the table of everyone's results, and each person's block links there. -#}
+        {% for s in mod.sections or [] if gene.gene in s.genes %}
+        {% if combined_compare %}<p class="pair-section-link"><a href="#about-{{ mod.module_name }}-{{ s.slug }}">What this section is about: {{ s.title }}</a></p>
+        {% elif (mod.module_name, s.title) not in introduced %}{% set _ = introduced.append((mod.module_name, s.title)) %}{{ pair_section_intro(mod.module_name, s) }}{% endif %}
+        {% endfor %}
         {{ trait_result(gene, who) }}
         {% endfor %}
 
@@ -476,6 +492,7 @@
     {% if combined_compare %}
     {% for tbl in combined_compare %}{% if tbl.rows %}
     <h3 class="module-group">{{ tbl.title }}</h3>
+    {% for s in tbl.sections or [] %}{{ pair_section_intro(tbl.module_name, s) }}{% endfor %}
     <div class="table-shell"><div class="table-scroll">
     <table class="ui compare-scores gene-pairs">
         <thead><tr><th>Gene</th><th>Medicine and setting</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>

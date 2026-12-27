@@ -7,7 +7,8 @@ paternity test**, and every place that shows it says so.
 
 Code: `just_dna_pipelines/kinship.py` (the estimate and its cache), `just_dna_pipelines/family.py` (labels, the
 relation they imply, agreement, pedigree files), `lite_mcp/kinship_ops.py` and `lite_mcp/kinship_worker.py` (a
-cohort's pairs and the job), `just_dna_lite/api/kinship.py` (the routes), `kinship_cli.py` (`pipelines kinship`),
+cohort's pairs and the job), `just_dna_lite/api/kinship.py` (the routes), `lite_mcp/server.py`
+(`start_relatedness`, `get_relatedness`: the same for an AI assistant), `kinship_cli.py` (`pipelines kinship`),
 `annotation/compare_report.py` (`relatedness`, the comparison report's table).
 
 ## The estimate

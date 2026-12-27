@@ -40,11 +40,12 @@ from just_dna_pipelines.annotation.resources import get_user_output_dir, get_wor
 from just_dna_pipelines.annotation.run_progress import StepStats
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
-from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, prs_catalog, turn
+from just_dna_pipelines.lite_mcp import catalog, cohort_ops, jobs, kinship_ops, prs_catalog, turn
 from just_dna_pipelines.lite_mcp.cohort_ops import ComparisonFile
 from just_dna_pipelines.lite_mcp.cohort_prs import CohortPrs
 from just_dna_pipelines.lite_mcp.cohorts import Cohort, CohortState
 from just_dna_pipelines.lite_mcp.examples import ExampleCohortView
+from just_dna_pipelines.lite_mcp.kinship_ops import CohortKinship, KinshipStart
 from just_dna_pipelines.lite_mcp.sample_qc import SampleQc
 from just_dna_pipelines.lite_mcp.samples import SampleDetails, SampleDetailsChange
 from just_dna_pipelines.lite_mcp.catalog import InstallError, InstallResult, ModuleSummary, SampleListing
@@ -74,7 +75,8 @@ Typical loop for trying a module you just compiled:
 
 Cohorts (named groups of genomes, saved per user, the same ones the web UI shows):
   list_cohorts -> create_cohort / change_cohort -> score_cohort(pgs_ids) -> wait_for_job -> get_cohort_scores
-  -> get_score_chart; start_comparison writes one report for several genomes. get_sample_quality says how good
+  -> get_score_chart; start_comparison writes one report for several genomes. start_relatedness -> wait_for_job
+  -> get_relatedness estimates from DNA how a cohort's people are related. get_sample_quality says how good
   a genome's file is (depth, Ti/Tv, het/hom, callset scope) before you trust a result from it.
 
 A job runs in its own process and survives this session. Runs write into each sample's normal
@@ -1034,6 +1036,31 @@ def list_comparisons(user: USER) -> list[ComparisonFile]:
     """The user's written comparisons, newest first, with who and which modules each compares."""
     with _ops():
         return cohort_ops.list_comparisons(user)
+
+
+@mcp.tool(annotations={"openWorldHint": False})
+def start_relatedness(
+    user: USER,
+    cohort_id: COHORT_ID,
+    force: Annotated[bool, Field(description="Estimate again the pairs already stored for these files")] = False,
+) -> JobView:
+    """Estimate from DNA how each pair of a cohort's people is related, in a worker process; returns the job at once
+    (kind `kinship`), then read get_relatedness. A file nothing has read yet is read first; a member whose file is not
+    on this machine is skipped with the reason. Needs two members on this machine."""
+    _refuse_on_demo('Estimating relatedness')
+    with _ops():
+        return _view(kinship_ops.start_cohort_kinship(user, cohort_id, KinshipStart(force=force)))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_relatedness(user: USER, cohort_id: COHORT_ID) -> CohortKinship:
+    """Every pair of a cohort's people: the relation their DNA suggests (`estimated_relation_words`), the one their saved
+    family labels imply (`expected_relation_words`), and whether the two agree. Computes nothing: a pair nobody has
+    estimated is `not_computed` (start_relatedness), one that cannot be is `not_assessed` with its reason. This is an
+    estimate of relatedness that also finds files under the wrong name, never a paternity test: say so when you quote
+    it, together with the pair's `notes` and `lower_bound`."""
+    with _ops():
+        return kinship_ops.cohort_kinship(user, cohort_id)
 
 
 @mcp.tool(annotations=READ_ONLY)

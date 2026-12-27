@@ -4,7 +4,7 @@ Anton, 2026-12-14, reading Longevity Map: the report "gives zero information wha
 is it missense, is it coding, do we have any prediction". Agreed with longevity-loci and just-dna-curation:
 the consequence and the protein-change predictors come from the local Ensembl snapshot, by the module's own
 position, at report time; a short label shows in the collapsed row, the rest in the details, all labelled a
-prediction and kept apart from the studies. The expression effect (gene, tissue) is the module's to author.
+prediction and kept apart from the studies. The expression effect is `variant_expression`'s, measured, not predicted.
 
 Read only: nothing is downloaded here. Without the snapshot, or a group not pulled at the core's release
 (`logic.ensembl_group_dirs`), rows carry no label and the reason is logged.
@@ -209,16 +209,21 @@ def _where(record: dict) -> Optional[str]:
     return None
 
 
+def allele_asked(v: dict) -> Optional[str]:
+    """The allele of a row a reference is asked about: the effect allele where it is an ALT of the row, else the row's
+    single ALT; None for a row with several ALTs and no effect allele among them, rather than a guess."""
+    alts = [a for a in str(v.get("alt") or "").split("/") if a]
+    return v["effect_allele"] if v.get("effect_allele") in alts else (alts[0] if len(alts) == 1 else None)
+
+
 def apply_variant_biology(variants: list[dict], ensembl_cache: Optional[Path] = None) -> int:
     """Stamp `biology` on each row whose position and allele the snapshot knows; returns how many got one.
 
-    The allele asked is the effect allele where it is an ALT of the row, else the row's single ALT; a row with
-    several ALTs and no effect allele among them gets none rather than a guess.
+    The allele asked is `allele_asked`'s; a row where it names none gets none.
     """
     keys: dict[int, tuple[str, int, str]] = {}
     for i, v in enumerate(variants):
-        alts = [a for a in str(v.get("alt") or "").split("/") if a]
-        allele = v.get("effect_allele") if v.get("effect_allele") in alts else (alts[0] if len(alts) == 1 else None)
+        allele = allele_asked(v)
         if v.get("chrom") and v.get("start") and allele:
             keys[i] = (normalize_chrom(str(v["chrom"])), int(v["start"]), allele)
     found = consequences_at(sorted(set(keys.values())), ensembl_cache)

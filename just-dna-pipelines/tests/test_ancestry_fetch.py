@@ -262,13 +262,13 @@ def test_a_file_published_nowhere_is_not_fetched_and_the_model_is_not_offered(
     assert not artefacts.is_downloadable(models.SUPERPOPULATION) and artefacts.fetch(models.SUPERPOPULATION) == []
 
 
-def test_the_registry_names_where_the_two_published_files_are() -> None:
-    """The two files published on 2026-12-24, each at `<model id>/<filename>` of one dataset at one commit;
+def test_the_registry_names_where_the_published_files_are() -> None:
+    """The files published on 2026-12-24 and 2026-12-27, each at `<model id>/<filename>` of one dataset at one commit;
     the ancient panel is not published."""
-    for model in (models.FINE_POPULATION, models.GNOMAD_MIXTURE):
+    for model in (models.FINE_POPULATION, models.GNOMAD_MIXTURE, models.NEANDERTHAL_SHARE):
         for artefact in model.artefacts:
             assert artefact.published == Published(
-                repo_id="just-dna-seq/ancestry-models", revision="3bdd2c5ce22255bad8ef43a1f127db00a6cc1c7c",
+                repo_id="just-dna-seq/ancestry-models", revision="f67d4c475551267d0eb225587ff0e951b1282b90",
                 path=f"{model.id}/{artefact.filename}")
     assert [a.published for a in models.ANCIENT_MIXTURE.artefacts] == [None]
     assert models.SUPERPOPULATION.artefacts == ()
@@ -390,6 +390,7 @@ def test_the_fetch_command_fetches_every_published_model_or_the_named_ones(
     fine = publish(monkeypatch, hub, models.FINE_POPULATION, ("fine.npz", CONTENT, True))
     gnomad = publish(monkeypatch, hub, models.GNOMAD_MIXTURE, ("markers.parquet", TAMPERED, True))
     ancient = publish(monkeypatch, hub, models.ANCIENT_MIXTURE, ("panel.parquet", CONTENT, False))
+    neanderthal = publish(monkeypatch, hub, models.NEANDERTHAL_SHARE, ("sites.parquet", CONTENT, True))
     monkeypatch.setattr(cli, "console", Console(width=400))  # one line a message, whatever the terminal
     runner = CliRunner()
 
@@ -400,7 +401,9 @@ def test_the_fetch_command_fetches_every_published_model_or_the_named_ones(
 
     every = runner.invoke(app, ["fetch"])  # every model whose files are published; the unpublished one is passed over
     assert every.exit_code == 0, every.output
-    assert hub.asked == [remote("fine_population", "fine.npz"), remote("gnomad_mixture", "markers.parquet")]
+    assert hub.asked == [remote("fine_population", "fine.npz"), remote("gnomad_mixture", "markers.parquet"),
+                         remote("neanderthal_share", "sites.parquet")]
+    assert artefacts.is_installed(neanderthal)
     assert "fine_population: nothing to fetch" in every.output
     assert artefacts.is_installed(gnomad) and not artefacts.is_installed(ancient)
 

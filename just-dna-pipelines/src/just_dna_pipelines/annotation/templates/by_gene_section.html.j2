@@ -1,0 +1,35 @@
+{#- Every module's results for one gene in one place (`compare_report.genes_across_modules`), only on a comparison of two
+    or more modules that share a gene. One row per gene, its lines in the row's details, so `deferred_rows` packs them
+    and the page's own table search and preview work as in every other table. The table is not `variants`: its lines
+    repeat rows check-report already holds to the manifest in their own tables. -#}
+<section class="report-section" id="by-gene" data-tab-label="By gene">
+    <p class="section-kicker">Across modules</p>
+    <h2>{{ module_icon_svg(section_icons.by_gene) }}By gene</h2>
+    <p class="section-intro">The {{ by_gene | length }} gene{{ "s" if by_gene | length != 1 }} that two or more modules read, each with what every module says about it. Open a gene to see each module's result for each person; the position's name leads to the full row in its module's tab.</p>
+    <p class="section-intro">Nothing here is added up. The modules were made separately, and lines of one gene can rest on the same DNA change or on neighbouring ones that are inherited together. The gene is the one each module names, often the nearest to the position, which does not show that the change acts through it.</p>
+    <div class="table-shell"><div class="table-scroll">
+    <table class="ui celled compact table by-gene-table">
+        <thead><tr><th class="detail-column">Details</th><th>Gene</th><th>Modules</th><th>Positions</th></tr></thead>
+        <tbody id="byGeneTBody">
+        {% for g in by_gene %}{% set over = " preview-overflow" if loop.index0 >= preview_row_limit else "" %}{% set did = "by-gene-" ~ loop.index %}
+        <tr class="variant-summary{{ over }}" id="gene-{{ g.gene | anchor_slug }}-{{ loop.index }}" data-preview-row tabindex="-1">
+            <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ did }}" aria-expanded="false" title="Open variant details" onclick="toggleVariantDetails(event, this)">+</button></td>
+            <td data-label="Gene">{% if g.gene | hgnc_url %}<a href="{{ g.gene | hgnc_url }}" target="_blank" rel="noopener" title="HGNC: {{ g.gene }}">{{ g.gene }}</a>{% else %}{{ g.gene }}{% endif %}</td>
+            <td data-label="Modules"><strong>{{ g.modules | length }}</strong>: {{ g.module_titles | join(" · ") }}</td>
+            <td data-label="Positions">{{ g.positions }}</td>
+        </tr>
+        <tr class="variant-detail" id="{{ did }}" hidden><td colspan="4">
+            <table class="ui celled compact table gene-lines"><thead><tr><th>Module</th><th>Position</th>{% for label in comparison_labels %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+            {% for x in g.lines %}<tr>
+                <td>{{ x.module }}{% if x.trait %}<br><small>{{ x.trait }}</small>{% endif %}</td>
+                <td>{% if x.kind == "pair" %}several positions read together{% else %}{% if x.row %}<a href="#{{ x.row }}" onclick="revealRow(event, '{{ x.row }}')" title="Open this row in its module's tab">{{ x.rsid or (x.site[0] ~ ":" ~ x.site[1]) }}</a>{% else %}{{ x.rsid }}{% endif %}{% if x.tier %}<br><small>evidence tier {{ x.tier }}</small>{% endif %}{% if x.shared > 1 %}<br><small>the same position in {{ x.shared }} modules</small>{% endif %}{% endif %}</td>
+                {% for c in x.cells %}<td{% if c and c.higher_risk %} class="line-risk"{% elif c and c.lower_risk %} class="line-prot"{% endif %}>{% if c %}{% if c.genotype %}<strong>{{ c.genotype }}</strong>{% endif %}{% if c.restored %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}{% if c.higher_risk %} <span class="risk-badge">Higher risk</span>{% elif c.lower_risk %} <span class="protective-badge">Protective</span>{% endif %}{% if c.no_entry %}<br><small class="muted-note">the module has no entry for this genotype</small>{% elif c.finding %}{% if c.genotype %}<br>{% endif %}{% if c.restored %}<span class="restored-note">If assumed: </span>{% endif %}{% if c.anchor %}<a href="#{{ c.anchor }}">{{ c.finding }}</a>{% else %}{{ c.finding }}{% endif %}{% endif %}{% else %}<small class="muted-note">no result</small>{% endif %}</td>{% endfor %}
+            </tr>{% endfor %}
+            </tbody></table>
+        </td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {{ table_controls("byGeneTBody", by_gene | length, true) }}
+    </div>
+</section>

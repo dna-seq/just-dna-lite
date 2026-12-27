@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from just_dna_pipelines.ancestry import ancient_panel, european, european_build, fine, mixture
+from just_dna_pipelines.ancestry import ancient_panel, european, european_build, fine, mixture, neanderthal
 from just_dna_pipelines.ancestry.artefacts import (
     ArtefactMismatch,
     FetchFailed,
@@ -26,6 +26,7 @@ from just_dna_pipelines.ancestry.models import (
     EUROPEAN_POPULATION,
     FINE_POPULATION,
     MODELS,
+    NEANDERTHAL_SHARE,
     UnknownModel,
     get_model,
 )
@@ -81,6 +82,10 @@ def _print_record(record: ModelRecord) -> None:
             table.add_row(row["group"], row["name"], f"{row['share']:.3f}", interval)
         console.print(table)
         console.print(f"  markers: {result['markers']}; absent read as {result['absent_read_as']}")
+        console.print(f"  {result['reading']}")
+    if model.kind == "share":
+        console.print(f"  share: {result['share']:.2%} (95% interval {result['low']:.2%} to {result['high']:.2%})")
+        console.print(f"  markers: {result['markers']}")
         console.print(f"  {result['reading']}")
     if "fit" in result:
         console.print(f"  fit: {result['fit']} (distance from the model {result['distance']}, shares are given up "
@@ -314,6 +319,37 @@ def build_european_model(
     else:
         console.print(f"[yellow]Not the registry's file[/yellow] ({artefact.size_bytes} bytes, sha256 {artefact.sha256}).")
         raise typer.Exit(code=1)
+
+
+@app.command("build-neanderthal-panel")
+def build_neanderthal_panel(
+    aadr_dir: Annotated[Path, typer.Argument(
+        help="The folder holding AADR v62.0's unpacked Poseidon packages, one folder each.")],
+    out: Annotated[Optional[Path], typer.Option(help="Where to write the panel; default its place in the cache.")] = None,
+    chain: Annotated[Optional[Path], typer.Option(
+        help="GRCh37 to GRCh38 chain file; default the one `pipelines prepare-liftover` fetched.")] = None,
+    fasta: Annotated[Optional[Path], typer.Option(
+        help="GRCh38 FASTA with contigs named 1 to 22; default the one `pipelines predict fetch-reference` fetched.")] = None,
+) -> None:
+    """Build the Neanderthal share's panel from the Allen Ancient DNA Resource, and say whether it is the registry's."""
+    load_env()
+    artefact = NEANDERTHAL_SHARE.artefacts[0]
+    target = out if out is not None else artefact_path(NEANDERTHAL_SHARE, artefact)
+    missing = [name for name in neanderthal.GENOMES if not (aadr_dir / name).is_dir()]
+    if missing:
+        console.print(f"[red]No folder {', '.join(missing)} in {aadr_dir}[/red]")
+        raise typer.Exit(code=2)
+    panel = neanderthal.build_panel(
+        aadr_dir, chain if chain is not None else default_liftover_inputs().chain,
+        fasta if fasta is not None else resolve_reference_fasta(),
+    )
+    ancient_panel.write_panel(panel, target)
+    size, digest = target.stat().st_size, sha256_of(target)
+    console.print(f"{target}: {panel.height:,} sites, {size} bytes, sha256 {digest}")
+    if (size, digest) != (artefact.size_bytes, artefact.sha256):
+        console.print(f"[yellow]Not the registry's file[/yellow] ({artefact.size_bytes} bytes, sha256 {artefact.sha256}).")
+        raise typer.Exit(code=1)
+    console.print("[green]This is the registry's file.[/green]")
 
 
 @app.command("simulate-mixture")

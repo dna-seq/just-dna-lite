@@ -22,6 +22,7 @@ from PIL import Image
 from just_dna_pipelines.module_config import DEFAULT_ICON, _default_config_path, get_module_meta
 
 ICON_PATHS = Path(__file__).parent / "icons" / "fomantic_solid.json.gz"
+SPECIES_ICONS = Path(__file__).parent / "icons" / "species.json"
 # Names modules and modules.yaml use that Fomantic spells otherwise (the web UI's `fomantic_icon` maps them too).
 _OTHER_SPELLINGS: dict[str, str] = {"droplets": "tint", "heart-pulse": "heartbeat", "activity": "heartbeat", "zap": "bolt",
                                     "pill": "pills", "scale": "balance scale", "paw-print": "paw",
@@ -120,8 +121,22 @@ def module_logo(module_dir: Optional[Path]) -> Optional[str]:
 # The tabs that are no module's.
 SECTION_ICONS: dict[str, tuple[str, str]] = {
     "overview": ("clipboard list", "#0a6e69"), "gene_types": ("puzzle piece", "#0a6e69"),
+    "by_gene": ("layer group", "#0a6e69"),
     "ancestry": ("globe", "#0a6e69"), "scores": ("chart bar", "#0a6e69"),
 }
+
+
+@lru_cache(maxsize=1)
+def _species_drawings() -> dict:
+    """One icon per species id, the same file the web UI draws from (`ui/src/components/SpeciesIcon.tsx`)."""
+    return json.loads(SPECIES_ICONS.read_text(encoding="utf-8"))
+
+
+def made_for(species: str, assembly: str) -> dict:
+    """The species a module is for, as its icon and name, and the reference genome its positions are on (Anton,
+    2026-12-26: "modules should have an icon of the species"). A species the app does not know has no drawing."""
+    drawing = _species_drawings().get(species) or {"name": species or "Species not known"}
+    return {**drawing, "assembly": assembly}
 
 
 def section_icons() -> dict[str, dict]:
