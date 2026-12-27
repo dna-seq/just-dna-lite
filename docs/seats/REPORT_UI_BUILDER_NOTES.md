@@ -4,7 +4,26 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 beside this file. Everything before 26 December, with each day's landings: this file at commit 48774c5b.
 
 
-## Now (2026-12-26, midnight; Anton away since about 22:20)
+## Now (2026-12-27, 07:10 CET; Anton away since 22:20)
+
+- **On main tonight,** each with a picture in report steps: the X chromosome effect is no longer doubled (befa8ee0); every
+  medicine a gene result decides about has its row and is named in its one line (ae36beb2); a comparison's tables become
+  grids when the window widens (b9600ae3) and phone cards again when it narrows, the reader's row, open rows and search
+  kept (64602f93).
+- **Cohort pages handed over:** Clots 3.0.12, Gut 0.3.14, Big Five 3.2.20, Eyes and ears 0.3.11, Coronary 2.4.15 and 2.4.17,
+  Bones 0.1.9, Sleep 1.0.18, Drug response 0.2.1. Coronary 2.4.17 passed its review and is drawn again with 64602f93 for
+  release (`-main-64602f93`), the only page still to hand over at this time.
+- **Drug response for Mom:** no medicine has an answer, because the call at rs4244285 was dropped for low quality.
+- **Tests:** `final8/t14/part-v.sbatch` and `files-v.sbatch` with `TREE=<worktree>` run on the `.venv` of the worktree
+  `medicine-rows` (just-prs 0.12.7, prs-ui 0.5.6), kept for that; `main-click`'s is older and serves the page jobs. Four files
+  fail only on compute nodes: `env4.sh TREE` runs them on the login node (the click-through takes six minutes).
+- **A fresh `.venv` on the shared disk** is not whole for other machines at once: tests started a minute after `uv sync`
+  missed files that were there two minutes later. Wait, then rerun only what failed.
+- **Checks to reuse** in `runs/title-pages/look`: `rotate.py PAGE PNG TABLE` (wide, phone, wide, phone; the table needs seven
+  rows shown), `rowlink.py PAGE` (links after widening), `medtable.py PAGE OUTDIR`, `redraw.sh MODULE USERDIR TREE OUT`.
+- **Kit:** v0.8.22 is out and held for the daily batch, due 20:11 CET today: run `move-to-tag.py --take` on the newest then.
+
+## Earlier (2026-12-26, midnight)
 
 - **Waiting on the module seat:** Gut, liver and teeth 0.3.14 (six hernia texts on X say nothing of a man's one copy; 0.3.13
   is dropped), and a new Cholesterol and blood fats build once the curation export can write `actionability` (3.0.15 has
