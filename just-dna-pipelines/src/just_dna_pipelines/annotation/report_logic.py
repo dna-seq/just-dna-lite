@@ -2997,7 +2997,9 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "category": (row.get("category") or "").strip() if isinstance(row.get("category"), str) else "",
         # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
         # more napping"): the report voice's first layer, shown in the table's Result column (RM14).
-        "phenotype": (row.get("phenotype") or "").strip() if isinstance(row.get("phenotype"), str) else "",
+        "phenotype": condition_words(row.get("phenotype")) if isinstance(row.get("phenotype"), str) else "",
+        # A ClinVar row's condition names one by one, as its panel wrote them (`_conditions`).
+        "conditions": _conditions({"phenotype": row.get("phenotype") if isinstance(row.get("phenotype"), str) else ""}),
         "clinvar": row.get("clinvar", False),
         "clin_sig": clin_sig,
         "clin_sig_label": _clin_sig_label(clin_sig),
@@ -5404,9 +5406,22 @@ def _first_sentence(text: str) -> str:
 
 
 def _conditions(variant: dict) -> list[str]:
-    """A ClinVar row's condition names, which its panel writes as the row's `phenotype`, `|`-separated."""
+    """A ClinVar row's condition names, which its panel writes as the row's `phenotype`, `|`-separated. A row built
+    for the page already carries them (`conditions`), its `phenotype` being put in words (`condition_words`)."""
+    if variant.get("conditions") is not None:
+        return list(variant["conditions"])
     names = [part.strip() for part in (variant.get("phenotype") or "").split("|")]
     return [name for name in names if name and name.lower() not in ("not provided", "not specified")]
+
+
+def condition_words(phenotype: str) -> str:
+    """A result as a reader sees it: the condition names a ClinVar panel joins with `|` listed with semicolons, "not
+    provided" left out where another is named ("Hereditary cancer-predisposing syndrome|not provided|Colon cancer"
+    stood in a cell; the seven-person comparison, 2026-12-28). Any other result is unchanged."""
+    text = phenotype.strip()
+    if "|" not in text:
+        return text
+    return "; ".join(_conditions({"phenotype": text})) or "Condition not provided"
 
 
 _INHERITANCE_HINTS = {
