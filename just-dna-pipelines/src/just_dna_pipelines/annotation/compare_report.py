@@ -25,6 +25,7 @@ from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.action_steps import group_steps, step_records
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
+from just_dna_pipelines.annotation.glance_findings import glance_findings, glance_table
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
@@ -1003,6 +1004,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "combined_compare": combined,
                "by_gene": by_gene,
                "opening_summaries": summaries,
+               "glance_table": glance_table(glance_findings(summaries)),
+               "glance_findings": glance_findings(summaries),
                "confirm_first": confirm_first,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                # Each person's stored ancestry answers side by side, one colour per group for everyone (Anton, 2026-12-24).

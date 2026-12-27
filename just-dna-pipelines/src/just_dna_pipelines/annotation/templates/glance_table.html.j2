@@ -1,0 +1,44 @@
+{# A comparison's At a glance as one data table (`glance_table`): a row per finding, a column of normal width per person.
+   It scrolls sideways; the finding stays at the left and the people's names stay on top (Anton, 2026-12-27). #}
+{% set kinds = {
+    "variants": ("Variants listed as disease-causing", "Most come from ClinVar, where laboratories report which DNA changes they have seen cause a condition. Carrying one is not a diagnosis, and one listed for several conditions does not mean having them all. Red marks the people whose number of copies can be enough for a condition."),
+    "strong": ("Results in a module's top evidence tier", "Links to a trait that the module's authors grade as their best supported. Well supported does not mean a large effect."),
+    "genes": (gene_results_title, "Several positions of one gene read together, such as a blood group. Where a result is not decided, the file cannot say whether a prescribing guideline applies."),
+    "medicines": ("Medicines with a prescribing guideline", "A published guideline (ClinPGx level 1A or 1B) exists for the medicine and the gene. Any change to a medicine is the prescriber's decision.")} %}
+{% macro condition_words(c, mixed) %}{{ c.name }}{% if mixed and c.kind != "unknown" %} ({{ c.meaning }}){% endif %}{% endmacro %}
+{% macro mods(modules) %}<span class="gt-where">In {% for m in modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endmacro %}
+<div class="gt-tools"><input type="search" placeholder="Search gene, condition, medicine..." aria-label="Search this table" oninput="searchGlance(this)"><span class="gt-count" role="status" aria-live="polite"></span></div>
+<p class="grid-wide" hidden></p>
+<div class="gt-frame">
+<div class="gt-head" hidden></div>
+<div class="gt-scroll" tabindex="0" role="region" aria-label="At a glance, a column per person">
+<table class="glance-frame" style="--people: {{ gf.labels | length }}">
+    <colgroup><col class="gt-c-name"><col class="gt-c-what"><col class="gt-c-source">{% for label in gf.labels %}<col class="gt-c-person">{% endfor %}</colgroup>
+    <thead><tr><th class="gt-name"><button type="button" onclick="sortGlance(this, 0)">Finding</button></th><th class="gt-what">What it is</th><th class="gt-source">Source</th>{% for label in gf.labels %}<th class="gt-person"><button type="button" onclick="sortGlance(this, {{ loop.index + 2 }})" title="{{ label }}'s findings first">{{ label }}</button></th>{% endfor %}</tr></thead>
+    {% for group in gt %}
+    <tbody data-kind="{{ group.kind }}">
+        <tr class="gt-group"><th colspan="{{ gf.labels | length + 3 }}"><div class="gt-group-words"><strong>{{ kinds[group.kind][0] }}</strong> <span class="gt-n">{{ group.rows | length }}</span><span class="gt-help">{{ kinds[group.kind][1] }}</span></div></th></tr>
+        {% for r in group.rows %}{% set f = r.f %}
+        <tr>
+            <th scope="row" class="gt-name">{% if group.kind == "medicines" %}<a href="#{{ f.link.target }}"{% if f.link.is_row %} onclick="revealRow(event, '{{ f.link.target }}')"{% endif %}>{{ f.drug }}</a>{% elif group.kind == "genes" %}{{ f.gene }}{% else %}{{ glance_names(f) }}<span class="gt-id">{{ glance_rsid(f) }}</span>{% endif %}</th>
+            {% if group.kind == "variants" %}
+            <td class="gt-what">{% if r.condition %}{{ r.condition.name }}{% endif %}
+                {% if r.more %}<details><summary>{{ r.more | length }} more condition{{ "s" if r.more | length != 1 }}</summary>{% for c in r.more %}{{ condition_words(c, f.mixed) }}{% if not loop.last %}; {% endif %}{% endfor %}</details>{% endif %}
+                {% for n in r.notes %}<span class="gt-where"{% if n.hint %} title="{{ n.hint }}"{% endif %}>{{ n.text }}</span>{% endfor %}</td>
+            <td class="gt-source">{% if f.in_clinvar %}ClinVar{% else %}Its module{% endif %}: {{ f.clin_sig_label | lower }}{% if f.review %} <span class="gt-where">{{ clinvar_stars(f.review) }}</span>{% endif %}{{ mods(f.modules) }}</td>
+            {% elif group.kind == "strong" %}
+            <td class="gt-what">{% for o in f.outcomes %}<div>{{ o.text }}</div>{% endfor %}</td><td class="gt-source">{{ mods(f.modules) }}</td>
+            {% elif group.kind == "genes" %}
+            <td class="gt-what">{% for m in r.meanings %}<div>{% if r.meanings | length > 1 and m.label != "not decided" %}<strong>{{ m.label }}:</strong> {% endif %}{{ m.text }}</div>{% endfor %}</td><td class="gt-source"><span class="gt-where">In {{ f.display_name }}</span></td>
+            {% else %}
+            <td class="gt-what">{% for g in f.gene_links %}{% if g.url %}<a href="{{ g.url }}" target="_blank" rel="noopener" title="HGNC: {{ g.gene }} (opens in a new tab)">{{ g.gene }}</a>{% else %}{{ g.gene }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td><td class="gt-source"><span class="gt-where">ClinPGx guideline</span></td>
+            {% endif %}
+            {% for c in r.cells %}<td class="gt-person{% if c and c.tone %} gt-{{ c.tone }}{% endif %}{% if c and c.inferred %} gt-inferred{% endif %}">{% if c %}<a href="#{{ c.target }}"{% if c.is_row %} onclick="revealRow(event, '{{ c.target }}')"{% endif %} title="Open {{ gf.labels[loop.index0] }}'s result">{{ c.main or "inferred" }}</a>{% if c.sub %}<span class="gt-sub">{{ c.sub }}</span>{% endif %}{% if c.inferred and c.main %}<span class="gt-sub">inferred</span>{% endif %}{% else %}<span class="gt-none" title="Not found for {{ gf.labels[loop.index0] }}">&ndash;</span>{% endif %}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+    {% endfor %}
+</table>
+</div>
+<div class="grid-xscroll" hidden aria-hidden="true"><div></div></div>
+</div>

@@ -386,8 +386,8 @@ h2 > .module-logo { height: 1.9em; width: auto; vertical-align: middle; }
 }
 main.tabs-on > [hidden] { display: none !important; }
 /* Each tab's topics in a list on the right (Livia, 2026-12-24: "for each tab in the report do a sidebar on the right where
-   we have main topics so we can click and not scroll all day through them"). Fixed beside the page on a wide window, a
-   fold at the top of the tab on a narrower one. Built by setupTabTopics from the tab's own headings. */
+   we have main topics so we can click and not scroll all day through them"). A button on a wide window, a fold at the top of
+   the tab on a narrower one. Built by setupTabTopics from the tab's own headings. */
 .tab-topics { margin: 0 0 1rem; font-size: 0.84rem; }
 .tab-topics[hidden] { display: none !important; }
 .tab-topics > details { border: 1px solid #d9e2ec; border-radius: 6px; background: #fff; padding: 0.45rem 0.7rem; }
@@ -398,11 +398,14 @@ main.tabs-on > [hidden] { display: none !important; }
 .tab-topics a { display: block; padding: 0.2rem 0.35rem; border-radius: 4px; color: #1f4f7a; text-decoration: none; line-height: 1.3; overflow-wrap: anywhere; }
 .tab-topics a:hover, .tab-topics a:focus { background: #e8f1fa; }
 .tab-topics a[aria-current="true"] { background: #1667a8; color: #fff; }
+/* On a wide window it is a button at the tab bar's right end that opens over the page: as a list always open it took
+   262 px from every table for the whole length of the page (Anton, 2026-12-27: "a lot of space on the right, should we
+   not use it?"). */
 @media screen and (min-width: 1280px) {
-    main.topics-on { padding-right: 262px; }
-    .tab-topics { position: fixed; right: max(16px, calc((100vw - 2000px) / 2)); width: 240px; top: var(--topics-top, 12px); max-height: calc(100vh - var(--topics-top, 12px) - 16px); overflow-y: auto; z-index: 4; margin: 0; }
-    .tab-topics summary { list-style: none; pointer-events: none; }
-    .tab-topics summary::-webkit-details-marker { display: none; }
+    main.topics-on > .report-tabs { padding-right: 11.5rem; }
+    .tab-topics { position: fixed; right: max(16px, calc((100vw - 2000px) / 2)); top: var(--topics-top, 12px); z-index: 30; margin: 0; }
+    .tab-topics > details { border-color: #b8c7d6; box-shadow: 0 1px 3px rgba(16, 42, 67, 0.12); }
+    .tab-topics > details[open] { width: 19rem; max-height: calc(100vh - var(--topics-top, 12px) - 16px); overflow-y: auto; box-shadow: 0 8px 28px rgba(16, 42, 67, 0.25); }
 }
 .report-tab[aria-selected="true"] { background: #1667a8; border-color: #1667a8; color: #fff; }
 .report-tab:focus-visible { outline: 3px solid #6435c9; outline-offset: 2px; }
@@ -509,8 +512,6 @@ table.compare-table tr.protective-row td.person-0, table.compare-table tr.protec
 .person-col .nested-table-shell { overflow-x: auto; }
 .person-col .summary-card { flex-wrap: wrap; }
 .person-col .stat-box { flex: 1 1 8rem; }
-/* Each person's At a glance in a column of its own, side by side. */
-/* A comparison's At a glance: one table, a kind of result per row and a person per column, columns of equal width. */
 /* The results that would call for a step (`confirm_first_section.html.j2`): the warning is the largest thing on the page. */
 .confirm-warning { background: #b3261e; color: #fff; border-radius: 12px; padding: 1.25rem 1.6rem; margin: 0.6rem 0 1.3rem; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .confirm-warning h3 { margin: 0 0 0.5rem; color: #fff; font-size: 1.65rem; line-height: 1.25; }
@@ -523,14 +524,80 @@ table.ui.confirm-table td { vertical-align: top; overflow-wrap: anywhere; }
 .confirm-where { display: block; color: var(--muted, #52606d); }
 .confirm-people { margin: 0; padding-left: 1.1rem; }
 .confirm-people li { margin-bottom: 0.25rem; }
-table.ui.glance-table { table-layout: fixed; width: 100%; }
-table.ui.glance-table th:first-child { width: 15rem; }
-table.ui.glance-table thead th { font-size: 0.95rem; overflow-wrap: anywhere; letter-spacing: 0; }
-table.ui.glance-table tbody th { background: #f4f7fa; color: #243b53; font-weight: 700; text-align: left; vertical-align: top; }
-table.ui.glance-table td { vertical-align: top; overflow-wrap: anywhere; }
-table.ui.glance-table .summary-list { margin: 0; padding-left: 1.1rem; }
-table.ui.glance-table .summary-drugs { margin: 0; }
-table.ui.glance-table .muted { color: var(--muted); }
+/* One row per finding: its name, what it says, who has it (`glance_findings.html.j2`). */
+.who-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 1.2rem; }
+.who-filter > span { color: var(--muted); font-size: 0.9rem; margin-right: 0.2rem; }
+.who-filter button { border: 1px solid #bcccdc; border-radius: 999px; padding: 0.35rem 0.9rem; font: inherit; font-size: 0.9rem; background: #fff; color: #243b53; cursor: pointer; }
+.who-filter button[aria-pressed=true] { background: #1a69a4; border-color: #1a69a4; color: #fff; font-weight: 700; }
+.finding-kind { margin: 0 0 2.4rem; }
+.finding-kind > h3 { margin: 0 0 0.25rem; font-size: 1.25rem; }
+.finding-count { display: inline-block; min-width: 1.7rem; padding: 0 0.45rem; border-radius: 999px; background: #e3e9ef; color: #243b53; font-size: 0.85rem; line-height: 1.6; text-align: center; vertical-align: 0.1em; }
+.finding-help { margin: 0 0 0.8rem; max-width: 60rem; color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
+.finding { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 21rem); gap: 0.4rem 1.5rem; padding: 0.9rem 0; border-top: 1px solid var(--line); }
+.finding[hidden], .outcome[hidden] { display: none; }
+.finding-kind > .finding:last-child { border-bottom: 1px solid var(--line); }
+.finding-name { font-size: 1.08rem; overflow-wrap: anywhere; }
+.finding-id { display: block; font-size: 0.85rem; }
+.finding-where { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.87rem; line-height: 1.45; }
+.finding-name .finding-where { display: block; margin-top: 0.15rem; }
+.finding-body { line-height: 1.5; }
+.finding-body .inherit-badge { margin: 0 0 0.35rem; }
+.finding-conditions { margin: 0; padding-left: 1.1rem; }
+.finding-conditions li { margin: 0 0 0.15rem; }
+.finding-more { margin: 0.25rem 0 0; }
+.finding-more > summary { cursor: pointer; color: #1a69a4; font-weight: 600; font-size: 0.93rem; padding: 0.15rem 0; }
+.finding-who { display: flex; flex-wrap: wrap; gap: 0.4rem; align-content: flex-start; align-items: flex-start; }
+.who-chip { display: inline-block; padding: 0.2rem 0.65rem; border: 1px solid #9fb3c8; border-radius: 999px; background: #eef6fd; color: #243b53; font-size: 0.9rem; line-height: 1.45; text-decoration: none; }
+a.who-chip:hover, a.who-chip:focus-visible { border-color: #1a69a4; background: #d9ecfa; }
+.who-chip.who-inferred { border-style: dashed; background: #fff; }
+.who-detail { color: #52606d; font-size: 0.9em; }
+.finding-outcomes { grid-template-columns: 9.5rem minmax(0, 1fr); }
+.outcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 0.4rem 1.5rem; }
+.outcome + .outcome { margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px dotted var(--line-strong); }
+.outcome-undecided .finding-body { color: var(--muted); }
+.direction-word { font-weight: 700; }
+.direction-risk { color: var(--red); }
+.direction-protective { color: var(--green); }
+.finding-medicine { padding: 0.5rem 0; }
+.finding-medicine .finding-name { font-size: 1rem; }
+.finding-rest { margin-top: 0.7rem; }
+.finding-rest > summary { padding: 0.4rem 0; }
+@media (max-width: 760px) {
+    .finding, .outcome { grid-template-columns: minmax(0, 1fr); }
+    .finding-name .finding-id { display: inline; margin-left: 0.5rem; }
+}
+/* At a glance as a data table: the finding stays at the left, the people on top (`glance_table.html.j2`). */
+.gt-tools { display: flex; gap: 0.8rem; align-items: center; margin: 0.4rem 0 0.5rem; }
+.gt-tools input { border: 1px solid #bcccdc; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; width: 19rem; max-width: 100%; }
+.gt-count { color: var(--muted); font-size: 0.88rem; }
+/* No box a window high (Anton, 2026-12-22): the page scrolls, a copy of the header keeps to the window's top and the
+   sideways bar to its bottom (`setupGlanceTable`). */
+.gt-frame { border: 1px solid #bcccdc; border-radius: 8px; background: #fff; }
+.gt-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.gt-scroll::-webkit-scrollbar { display: none; }
+.gt-head { position: sticky; top: var(--tabbar-h, 0px); z-index: 20; overflow: hidden; border-radius: 8px 8px 0 0; }
+.gt-head + .gt-scroll:focus-visible { outline: 2px solid #1a69a4; }
+table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: calc(37rem + var(--people) * 7.25rem); min-width: 100%; font-size: 0.92rem; line-height: 1.4; }
+.glance-frame th, .glance-frame td { padding: 0.45rem 0.6rem; border-right: 1px solid #e3e9ef; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; background: #fff; overflow-wrap: break-word; }
+.gt-c-name { width: 9rem; } .gt-c-what { width: 17rem; } .gt-c-source { width: 11rem; } .gt-c-person { width: 7.25rem; }
+.glance-frame .gt-name { position: sticky; left: 0; z-index: 2; border-right: 2px solid #9fb3c8; font-weight: 700; }
+.glance-frame th button { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.glance-frame th button::after { content: " \2195"; color: #9fb3c8; font-weight: 400; }
+.glance-frame th[aria-sort] button::after { content: " \2193"; color: #1a69a4; }
+.glance-frame thead th { background: #eef2f6; color: #102a43; border-bottom: 2px solid #9fb3c8; }
+.glance-frame thead .gt-name { z-index: 4; }
+.glance-frame .gt-group th { background: #e3ebf3; padding: 0.55rem 0.7rem; font-weight: 400; }
+.gt-group-words { position: sticky; left: 0.7rem; width: min(62rem, calc(100vw - 6rem)); }
+.gt-n { padding: 0 0.45rem; border-radius: 999px; background: #fff; border: 1px solid #bcccdc; font-size: 0.82rem; font-weight: 600; }
+.gt-help { display: block; color: #52606d; font-size: 0.86rem; }
+.gt-id, .gt-where, .gt-sub { display: block; font-weight: 400; font-size: 0.85rem; color: #52606d; }
+.glance-frame details > summary { cursor: pointer; color: #1a69a4; font-weight: 600; }
+.glance-frame td.gt-person > a { font-weight: 600; }
+.glance-frame td.gt-risk { background: #fdf0f0; } .glance-frame td.gt-risk > a { color: #9b1c1c; }
+.glance-frame td.gt-protective { background: #eef8f1; } .glance-frame td.gt-protective > a { color: #1f5a3c; }
+.glance-frame td.gt-undecided > a, .glance-frame td.gt-inferred > a { color: #52606d; font-weight: 400; font-style: italic; }
+.gt-none { color: #9fb3c8; }
+@media (max-width: 760px) { .gt-c-name { width: 6.6rem; } .gt-c-what { width: 10.5rem; } .gt-c-person { width: 6.6rem; } .gt-c-source, .glance-frame .gt-source { display: none; } table.glance-frame { width: calc(17.1rem + var(--people) * 6.6rem); font-size: 0.86rem; } }
 #comparison-overview h2 + .table-shell + h2, #comparison-overview .table-shell + h2 { margin-top: 2.2rem; }
 table.compare-overview td.muted-cell { color: var(--muted, #52606d); font-style: italic; }
 table.compare-overview .small-link { font-size: 0.8rem; }
@@ -594,6 +661,20 @@ table.compare-overview th.person-group { text-align: center; }
 .grid-detail { position: sticky; left: 0; width: var(--grid-view, 100%); box-sizing: border-box; padding: 0.7rem 0.9rem 0.9rem; background: #f7fafc; border-top: 1px solid #bcccdc; cursor: default; white-space: normal; }
 .grid-xscroll { position: sticky; bottom: 0; z-index: 4; overflow-x: auto; overflow-y: hidden; height: 16px; background: #f5f7fa; border: 1px solid #bcccdc; border-top: 0; border-radius: 0 0 8px 8px; }
 .grid-xscroll > div { height: 1px; }
+/* The bar's thumb is drawn at all times: many systems hide a scroll bar until it moves, and the table then looked cut off,
+   with nothing to pull (Anton, 2026-12-27: "it does not look scrollable"). */
+.grid-xscroll::-webkit-scrollbar { height: 14px; width: 12px; }
+.grid-xscroll::-webkit-scrollbar-track { background: #e8edf3; }
+.grid-xscroll::-webkit-scrollbar-thumb { background: #7b93ab; border: 3px solid #e8edf3; border-radius: 8px; }
+.grid-xscroll::-webkit-scrollbar-thumb:hover { background: #52708d; }
+/* A shaded edge where people are cut off, and buttons that bring them in, for a system that draws no bar at all. */
+.cut-frame { position: relative; }
+.cut-frame.cut-right::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 34px; z-index: 21; pointer-events: none; border-radius: 0 8px 8px 0; background: linear-gradient(to right, rgba(16, 42, 67, 0), rgba(16, 42, 67, 0.24)); }
+.grid-wide { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.grid-wide[hidden] { display: none; }
+.side-step { border: 1px solid #1a69a4; border-radius: 6px; padding: 0.25rem 0.7rem; font: inherit; font-weight: 600; background: #fff; color: #1a4f7a; cursor: pointer; }
+.side-step:disabled { border-color: #d9e2ec; color: #9fb3c8; cursor: default; }
+.compare-grid.tabulator .tabulator-row.all-inferred .tabulator-cell { color: #7b8794; background: #f6f7f9; }
 .grid-more { margin: 0.5rem 0 1rem; }
 .detail-groups { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: flex-start; margin-bottom: 0.8rem; }
 .detail-group { flex: 1 1 26rem; min-width: 0; max-width: 62rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line, #d9e2ec); border-left: 4px solid #9fb3c8; border-radius: 6px; background: var(--paper, #fff); }
@@ -1075,10 +1156,6 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     table.phone-cards > tbody > tr > [data-label]:not(:first-child)::before { content: attr(data-label); float: left;
         width: 8.6rem; margin-left: -9.15rem; color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
         text-transform: uppercase; overflow-wrap: anywhere; }
-    /* At a glance on a phone: the person's name above their text, not beside it (a paragraph in a 9.6rem-indented
-       column was a ribbon of words). */
-    table.glance-table.phone-cards > tbody > tr > td { padding-left: 0.45rem; }
-    table.glance-table.phone-cards > tbody > tr > td[data-label]::before { float: none; display: block; width: auto; margin: 0.4rem 0 0.15rem; color: #243b53; font-size: 0.9rem; text-transform: none; letter-spacing: 0; }
     /* A score's row is a cell per person and no row heading: every cell, the first too, opens on the person's name (the
        first had none on a phone, 2026-12-24). */
     table.compare-scores.phone-cards > tbody > tr > td { padding-left: 0.45rem; font-weight: inherit; }
@@ -1301,7 +1378,7 @@ function gridRowData(tr, n, people) {
     const tier = text(".tier-cell");
     const papers = /(\d+) paper/.exec(text(".evidence-cell"));
     const data = {
-        id: n, anchor: tr.id || "", risk: tr.classList.contains("risk-row"), kind: tr.getAttribute("data-kind") || "",
+        id: n, anchor: tr.id || "", allInferred: tr.classList.contains("all-inferred"), risk: tr.classList.contains("risk-row"), kind: tr.getAttribute("data-kind") || "",
         gene: html(".gene-cell"), geneSort: text(".gene-cell").toLowerCase(), tier: html(".tier-cell"),
         tierSort: GRID_TIERS.indexOf(tier) === -1 ? 9 : GRID_TIERS.indexOf(tier), phenotype: text(".phenotype-cell"), phenotypeHtml: html(".phenotype-cell"),
         evidence: html(".evidence-cell"), evidenceSort: papers ? Number(papers[1]) : 0, measure: html(".measure-cell"), measureSort: text(".measure-cell").toLowerCase(),
@@ -1324,6 +1401,78 @@ function gridRowData(tr, n, people) {
     data.prot = data.people.some(function(p) { return p.side === "prot"; });
     return data;
 }
+
+/* What says a table goes on sideways: a line with two buttons, and a shaded edge while someone is cut off at the right.
+   Returns the function that brings both up to date for the element that scrolls. */
+function sidewaysCue(line, frame, count) {
+    let scroller = null;
+    line.innerHTML = '<span>The table is wider than the page: ' + count + ' people, side by side.</span>'
+        + '<button type="button" class="side-step">&larr; Back</button><button type="button" class="side-step">More people &rarr;</button>';
+    frame.classList.add("cut-frame");
+    const steps = line.querySelectorAll("button");
+    [-1, 1].forEach(function(way, n) {
+        steps[n].addEventListener("click", function() {
+            // At once, never smoothly: the bar under the table follows each step and would stop a smooth scroll on its first.
+            if (scroller) scroller.scrollLeft += way * Math.max(220, scroller.clientWidth * 0.5);
+        });
+    });
+    return function(el) {
+        scroller = el;
+        const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+        steps[0].disabled = el.scrollLeft <= 1;
+        steps[1].disabled = atEnd;
+        frame.classList.toggle("cut-right", !atEnd);
+    };
+}
+
+function setupGlanceTable() {
+    const scroller = document.querySelector("#glance .gt-scroll");
+    if (!scroller) return;
+    const line = document.querySelector("#glance .grid-wide"), frame = scroller.parentElement;
+    const bar = frame.querySelector(".grid-xscroll"), head = frame.querySelector(".gt-head"), table = scroller.querySelector("table");
+    // The header that stays in view is a copy in a strip of its own: inside the part that scrolls sideways it could not
+    // stick to the window.
+    const copy = table.cloneNode(false);
+    copy.append(table.querySelector("colgroup").cloneNode(true), table.tHead);
+    head.appendChild(copy);
+    head.hidden = false;
+    const cue = sidewaysCue(line, frame, head.querySelectorAll(".gt-person").length);
+    const measure = function() {
+        bar.firstChild.style.width = scroller.scrollWidth + "px";
+        line.hidden = bar.hidden = scroller.scrollWidth <= scroller.clientWidth + 1;
+        cue(scroller);
+    };
+    scroller.addEventListener("scroll", function() {
+        head.scrollLeft = scroller.scrollLeft;
+        if (bar.scrollLeft !== scroller.scrollLeft) bar.scrollLeft = scroller.scrollLeft;
+        cue(scroller);
+    }, {passive: true});
+    bar.addEventListener("scroll", function() { if (scroller.scrollLeft !== bar.scrollLeft) scroller.scrollLeft = bar.scrollLeft; });
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(scroller);
+    measure();
+}
+
+/* A click on a person puts their findings first under each heading, those read before those inferred; on Finding, the
+   names in order; a second click brings the page's own order back. */
+function sortGlance(button, column) {
+    const th = button.parentElement, on = !th.hasAttribute("aria-sort");
+    th.parentElement.querySelectorAll("th").forEach(function(h) { h.removeAttribute("aria-sort"); });
+    if (on) th.setAttribute("aria-sort", column ? "other" : "ascending");
+    document.querySelectorAll("#glance .gt-scroll tbody").forEach(function(body) {
+        const rows = Array.from(body.rows).slice(1);
+        rows.forEach(function(row, n) { if (row.glanceOrder === undefined) row.glanceOrder = n; });
+        const rank = function(row) {
+            const cell = row.cells[column];
+            return cell.querySelector(".gt-none") ? 3 : cell.classList.contains("gt-risk") ? 0 : cell.classList.contains("gt-inferred") ? 2 : 1;
+        };
+        rows.sort(function(a, b) {
+            const first = !on ? 0 : column ? rank(a) - rank(b) : a.cells[0].textContent.trim().localeCompare(b.cells[0].textContent.trim());
+            return first || a.glanceOrder - b.glanceOrder;
+        });
+        rows.forEach(function(row) { body.appendChild(row); });
+    });
+}
+document.addEventListener("DOMContentLoaded", setupGlanceTable);
 
 function showCompareGrid(tbody, part) {
     const existing = compareGrids[tbody.id];
@@ -1427,7 +1576,7 @@ function showCompareGrid(tbody, part) {
     grid.wide = document.createElement("p");
     grid.wide.className = "grid-wide";
     grid.wide.hidden = true;
-    grid.wide.textContent = "The table is wider than the page: scroll it sideways to see all " + people.length + " people.";
+    const cue = sidewaysCue(grid.wide, mount, people.length);
     tools.insertAdjacentElement("afterend", grid.wide);
     grid.more = more;
     grid.table = new Tabulator(mount, {
@@ -1445,6 +1594,7 @@ function showCompareGrid(tbody, part) {
             el.classList.toggle("risk-row", data.risk);
             el.classList.toggle("protective-row", data.prot && !data.risk);
             el.classList.toggle("row-open", data.open);
+            el.classList.toggle("all-inferred", data.allInferred);
             if (data.anchor) { el.id = data.anchor; el.tabIndex = -1; }
             const old = el.querySelector(":scope > .grid-detail");
             if (old) old.remove();
@@ -1481,6 +1631,7 @@ function showCompareGrid(tbody, part) {
         bar.firstChild.style.width = h.scrollWidth + "px";
         bar.hidden = h.scrollWidth <= h.clientWidth + 1;
         if (grid.wide) grid.wide.hidden = bar.hidden;
+        cue(h);
         const tabs = document.querySelector(".report-tabs");
         const stuck = tabs && getComputedStyle(tabs).position === "sticky";
         mount.style.setProperty("--grid-top", (stuck ? Math.round(tabs.getBoundingClientRect().height) : 0) + "px");
@@ -1521,7 +1672,7 @@ function showCompareGrid(tbody, part) {
     grid.ready = new Promise(function(resolve) {
         grid.table.on("tableBuilt", function() {
             const h = holder();
-            h.addEventListener("scroll", function() { if (bar.scrollLeft !== h.scrollLeft) bar.scrollLeft = h.scrollLeft; });
+            h.addEventListener("scroll", function() { if (bar.scrollLeft !== h.scrollLeft) bar.scrollLeft = h.scrollLeft; cue(h); });
             if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(mount);
             gridFilter(grid);
             resolve(grid);
@@ -1947,12 +2098,10 @@ function placeTabTopics() {
     const main = document.querySelector("main.report-main.tabs-on");
     const nav = main ? main.querySelector(".tab-topics") : null;
     if (!nav || nav.hidden) return;
-    const wide = window.matchMedia("(min-width: 1280px)").matches;
-    const fold = nav.querySelector("details");
-    if (wide && !fold.open) fold.open = true;
-    const bar = main.querySelector(".report-tabs");
-    const top = Math.max(12, bar ? bar.getBoundingClientRect().bottom + 8 : 12);
-    main.style.setProperty("--topics-top", Math.round(top) + "px");
+    const bar = main.querySelector(".report-tabs"), box = bar ? bar.getBoundingClientRect() : null;
+    const top = Math.max(12, box ? box.bottom + 8 : 12);
+    // The button stands in the tab bar while the bar is in view, else at the window's top corner.
+    main.style.setProperty("--topics-top", Math.round(box && box.bottom > 40 ? Math.max(8, box.top + 8) : 12) + "px");
     // The topic under the top of the window is marked, so the list says where the reader is.
     let current = null;
     topicLinks.forEach(function(t) {
@@ -1968,9 +2117,12 @@ function setupTabTopics(main, bar) {
     nav.setAttribute("aria-label", "Topics in this tab");
     nav.hidden = true;
     nav.innerHTML = "<details><summary>In this tab</summary><ol></ol></details>";
-    // A topic chosen on a narrow window folds the list again, so the page shows what was chosen.
-    nav.addEventListener("click", function(event) {
-        if (event.target.closest("a") && !window.matchMedia("(min-width: 1280px)").matches) nav.querySelector("details").open = false;
+    // A topic chosen, a click elsewhere or Escape folds the list again, so the page shows what was chosen.
+    const fold = nav.querySelector("details");
+    nav.addEventListener("click", function(event) { if (event.target.closest("a")) fold.open = false; });
+    document.addEventListener("click", function(event) { if (!nav.contains(event.target)) fold.open = false; });
+    nav.addEventListener("keydown", function(event) {
+        if (event.key === "Escape" && fold.open) { fold.open = false; nav.querySelector("summary").focus(); }
     });
     main.insertBefore(nav, bar.nextSibling);
     let queued = false;
@@ -2076,6 +2228,41 @@ function setupReportTabs() {
 }
 
 document.addEventListener("DOMContentLoaded", setupReportTabs);
+
+/* The At a glance table's search: a row stays when any of its words match, folded ones too. */
+function searchGlance(input) {
+    const query = input.value.trim().toLowerCase(), glance = document.getElementById("glance");
+    let shown = 0, all = 0;
+    glance.querySelectorAll(".glance-frame tbody").forEach(function(body) {
+        let here = 0;
+        body.querySelectorAll("tr:not(.gt-group)").forEach(function(row) {
+            row.hidden = !!query && row.textContent.toLowerCase().indexOf(query) < 0;
+            all++;
+            if (!row.hidden) here++;
+        });
+        body.hidden = !here;
+        shown += here;
+    });
+    glance.querySelector(".gt-count").textContent = query ? shown + " of " + all + " findings" : "";
+}
+
+/* At a glance of a comparison: one person's findings alone, or everyone's. */
+function showFindingsOf(button, slot) {
+    const glance = document.getElementById("glance");
+    button.parentNode.querySelectorAll("button").forEach(function(b) { b.setAttribute("aria-pressed", String(b === button)); });
+    const has = function(el) { return !slot || (el.getAttribute("data-people") || "").trim().split(/\s+/).indexOf(slot) >= 0; };
+    glance.querySelectorAll("[data-people]").forEach(function(el) { el.hidden = !has(el); });
+    let total = 0;
+    glance.querySelectorAll(".finding-kind").forEach(function(kind) {
+        const shown = Array.from(kind.querySelectorAll(".finding")).filter(function(f) { return !f.hidden; });
+        kind.hidden = !shown.length;
+        kind.querySelector(".finding-count").textContent = shown.length;
+        const rest = kind.querySelector(".finding-rest");
+        if (rest) rest.hidden = !shown.some(function(f) { return rest.contains(f); });
+        total += shown.length;
+    });
+    glance.querySelector(".who-none").hidden = total > 0;
+}
 
 /* On a phone every table that is not a variant table reads as cards (CSS `phone-cards`): each body cell takes its
    column's header text as data-label, counting colspans; a cell spanning the whole row keeps none. */
@@ -2846,7 +3033,7 @@ window.addEventListener("scroll", function() {
     {% for pos in positions %}
     {% set v = pos.lead %}
     {% set detail_id = tbody_id ~ "Detail" ~ loop.index %}
-    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% elif pos.lower_risk %} protective-row{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.row_target %} id="{{ pos.row_target }}" tabindex="-1"{% endif %} data-kind="{{ pos.kind }}" data-preview-row>
+    <tr class="variant-summary compare-row{% if pos.higher_risk %} risk-row{% elif pos.lower_risk %} protective-row{% endif %}{% if pos.all_inferred %} all-inferred{% endif %}{% if loop.index > preview_row_limit %} preview-overflow{% endif %}"{% if pos.row_target %} id="{{ pos.row_target }}" tabindex="-1"{% endif %} data-kind="{{ pos.kind }}" data-preview-row>
         <td class="detail-column"><button type="button" class="detail-toggle" aria-controls="{{ detail_id }}" aria-expanded="false" title="Open each person's details" onclick="toggleVariantDetails(event, this)">+</button></td>
         <td class="gene-cell">{% if v.gene %}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = ens or v.gene|hgnc_url %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a>{% else %}{{ v.rsid }}{% endif %}</small><br><span class="compare-badge compare-{{ pos.kind }}">{{ pos.label.split(". ")[0] }}</span>{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier in this module's own letters; How to read this section says what they mean, or that the module does not explain them.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
@@ -2901,6 +3088,12 @@ window.addEventListener("scroll", function() {
 {% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
 {% set read = positions | rejectattr("all_inferred") | list %}
 {% set inferred = positions | selectattr("all_inferred") | list %}
+{# A short table holds its inferred positions too, greyed, after the read ones: folded under one row they were missed
+   (Anton, 2026-12-27: "I see only one row"). A long table keeps them folded (RM14 item 2). #}
+{% if inferred and positions | length <= preview_row_limit %}
+<p class="few-inferred">{{ inferred | length }} of the {{ positions | length }} positions {{ "is" if inferred | length == 1 else "are" }} greyed: no file lists anything there, so the usual genotype is assumed for everyone.</p>
+{% set read = read + inferred %}{% set inferred = [] %}
+{% endif %}
 {% if read %}{{ compare_table_shell(read, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head) }}
 {% else %}<p class="empty-message">Nothing here was read from {{ "either" if people | length == 2 else "anyone's" }} file: every result below is inferred.</p>{% endif %}
 {% if inferred %}
@@ -3418,58 +3611,22 @@ window.addEventListener("scroll", function() {
         </div>
         {% endif %}
     </section>
-    {# One At a glance table, a column per person (Anton, 2026-12-22: "maybe we can make just at a glance table with
-       Anton and Livia columns?"): each kind of result is a row, so the same kind reads across people. #}
+    {# At a glance, one row per finding with the people who have it (`glance_findings.html.j2`). #}
     {% if opening_summaries %}
     <section class="report-section" id="glance" data-tab="overview">
         <p class="section-kicker">Summary</p>
         <h2>At a glance</h2>
         <p class="section-intro">
-            The results the modules rate best supported, a column per person. Each links to its section, where its
-            evidence and its limits are given. Results read directly from a file come first. A gene result that was read
-            only in part stands among them, marked <span class="restored-badge">partly inferred</span>; one that rests only
-            on positions a file does not list is in the last row, marked <span class="restored-badge">inferred</span>.
-            Both deserve less weight.
+            The results the modules rate best supported: a row for each finding, a column for each person. Click a
+            person's result to open it in its table, or their name to put their findings first. A result marked
+            <em>inferred</em> rests on positions the file does not list, where the usual letters are assumed: it deserves
+            less weight than one that was read.
         </p>
         {% for os_ in opening_summaries if os_.s.build_unknown %}
         <div class="build-unknown-warning">{{ build_unknown_warning(os_.label ~ "'s", os_.label) }}</div>
         {% endfor %}
-        <div class="table-shell"><div class="table-scroll">
-        <table class="ui glance-table">
-            <thead><tr><th>Kind of result</th>{% for os_ in opening_summaries %}<th id="summary{{ os_.label }}">{{ os_.label }}</th>{% endfor %}</tr></thead>
-            <tbody>
-                {% for key, heading, kind_help in [
-                    ("clinvar", "Variants listed as disease-causing", "Variants a module marks as disease-causing, most of them from ClinVar, a public archive where laboratories report which DNA changes they have seen cause a condition. These were read in the file. Carrying one is not a diagnosis: for many conditions one copy only makes a carrier."),
-                    ("strong", "Results in a module's top evidence tier", "Single DNA letters whose link to a trait the module's authors grade as their best supported, each with the direction the studies found. Well supported does not mean a large effect."),
-                    ("phenotype_calls", gene_results_title, "A result that needs several positions of one gene read together, such as a blood group or which version of a gene each of the two copies is."),
-                    ("phenotype_undecided", "Not decided from the file", "Genes where the file does not show enough to tell which combined result applies. Nothing is assumed for them."),
-                    ("phenotype_unapplied", "Not decided: the module's own definition could not be applied", "Genes whose description in the module could not be used as written. No result is given for them, whatever the file shows."),
-                    ("drugs", "Drugs with a prescribing guideline for a genotype read in the file", "Medicines for which a published prescribing guideline exists for a gene read here. Whether the dose should change is the prescriber's decision."),
-                    ("inferred", "Inferred from positions the file does not list", "The file lists only where DNA differs from the reference. Where it lists nothing, the usual letters are assumed. Likely right on a whole-genome file, but weaker than a result that was read.")] %}
-                {% set every_s = opening_summaries | map(attribute="s") | list %}
-                {% set shown = (every_s | selectattr(key) | list) if key != "inferred" else ((every_s | selectattr("inferred_strong") | list) + (every_s | selectattr("inferred_calls") | list) + (every_s | selectattr("inferred_drugs") | list)) %}
-                {% if shown %}
-                <tr>
-                    <th scope="row">{{ heading }}<small class="kind-help">{{ kind_help }}</small></th>
-                    {% for os_ in opening_summaries %}{% set s = os_.s %}{% set whose = os_.label ~ "'s" %}{% set whom = os_.label %}{% set whom_is = os_.label ~ " is" %}
-                    <td data-person="{{ os_.label }}" data-kind="{{ key }}">
-                        {% if key == "inferred" %}{% if s.inferred_strong or s.inferred_calls or s.inferred_drugs %}{{ glance_inferred(s, os_, whose, whom, whom_is) }}{% else %}<span class="muted">None.</span>{% endif %}
-                        {% elif not s[key] and key in ("phenotype_undecided", "phenotype_unapplied") %}<span class="muted">None.</span>
-                        {% elif not s[key] %}<span class="muted">None read from {{ whose }} file.</span>
-                        {% elif key == "clinvar" %}{{ glance_clinvar(s, os_, whose, whom, whom_is) }}
-                        {% elif key == "strong" %}{{ glance_strong(s, os_, whose, whom, whom_is) }}
-                        {% elif key == "phenotype_calls" %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is) }}
-                        {% elif key == "phenotype_undecided" %}{{ glance_phenotype_undecided(s, os_, whose, whom, whom_is) }}
-                        {% elif key == "phenotype_unapplied" %}{{ glance_phenotype_unapplied(s, os_, whose, whom, whom_is) }}
-                        {% else %}{{ glance_drugs(s, os_, whose, whom, whom_is) }}{% endif %}
-                    </td>
-                    {% endfor %}
-                </tr>
-                {% endif %}
-                {% endfor %}
-            </tbody>
-        </table>
-        </div></div>
+        {% set gf = glance_findings %}{% set gt = glance_table %}
+        {% include "glance_table.html.j2" %}
     </section>
     {% endif %}
     {% endif %}
