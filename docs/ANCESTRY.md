@@ -414,8 +414,8 @@ in detail). This is what each group's sentence says:
 | Russian, Pinega (4) | Finnish 4 of 4 |
 | Komi (16) | Russian 13, Finnish 2, Eastern European 1 |
 
-**Who else is placed in the Eastern European group** (people in no reference group; array-genotyped people read
-at the 75,898 positions their arrays share with the model):
+**Who else is placed in the Eastern European group** (452 people in no reference group: 451 array-genotyped
+people read at the 75,898 positions their arrays share with the model, and one whole genome, the Pole):
 
 | People tested | Placed in the Eastern European group | Of those, with a probability over 0.5 |
 |---|---|---|
@@ -443,7 +443,8 @@ the Carpathians is. That is why its label is the wider one.
 `scripts/ancestry/european_array_people.py`; the maintainer's ruling D15 allows openly downloadable reference data,
 with citation). The Estonian Biocentre's public genotype files (https://evolbio.ut.ee/, downloaded 2026-12-25): the
 set of Yunusbayev et al. 2015 (*PLoS Genetics* 11:e1005068; 318,292 markers) and the set of Kushniarevich et al.
-2015 (*PLoS ONE* 10:e0135820; 670,446 markers), both on GRCh37, carried to GRCh38 through the app's chain. None of
+2015 (*PLoS One* 10:e0135820; 670,446 markers), both on GRCh37, carried to GRCh38 through the app's chain; 170
+people of 20 groups were scored, at 29,000 to 46,000 positions. None of
 these people is in the model's reference and nothing was trained on them. **They are array data: 29,482 and
 46,285 of the model's 185,292 positions (16 and 25 %), far under the 75 % the app requires of a user's file**, so
 every probability is flattened (none exceeds one half) and only the group a person is placed in can be read. The

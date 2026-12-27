@@ -104,7 +104,11 @@ def mixture_says(folder: Path, absent_read_as: str = "restore", **shares: float)
     results.write_record(folder, results.ModelRecord(
         model="gnomad_mixture", model_version=models.MODELS["gnomad_mixture"].version, status="computed",
         computed_at="2026-12-25T10:00:00+00:00", normalized_file=key,
-        result={"shares": [{"group": g, "share": s} for g, s in listed.items()], "absent_read_as": absent_read_as}))
+        result={"shares": [{"group": g, "name": models.group_name(models.GNOMAD_MIXTURE, g),
+                            "short_name": models.group_short_name(models.GNOMAD_MIXTURE, g), "share": s,
+                            "low": None, "high": None} for g, s in listed.items()],
+                "markers": {"in_table": 100, "used": 95, "called": 60, "restored": 35, "absent": 5, "unreadable": 0},
+                "converged": True, "reading": models.MIXTURE_READING, "absent_read_as": absent_read_as}))
     return folder
 
 
@@ -309,7 +313,7 @@ def test_every_leading_group_has_its_sentence_and_a_weak_lead_says_so() -> None:
 
 def test_the_registry_entry_names_the_groups_plainly_and_is_not_published_yet() -> None:
     model = models.EUROPEAN_POPULATION
-    assert model.kind == "population" and model.requires == ("superpopulation",) and model.show_populations
+    assert model.kind == "population" and model.requires == ("superpopulation", "gnomad_mixture") and model.show_populations
     names = {g.id: g.short_name for g in model.groups}
     assert names == {"CEU_GBR": "North-western European", "FIN": "Finnish", "IBS": "Spanish", "TSI": "Tuscan",
                      "French": "French", "Russian": "Russian", "Basque": "Basque", "Sardinian": "Sardinian",
@@ -645,7 +649,7 @@ def test_the_listing_serves_the_details_and_says_what_each_population_model_is_t
     assert listed["european_population"].show_populations and not listed["fine_population"].show_populations
     assert "European" in listed["european_population"].default_for and listed["fine_population"].default_for
     assert [v.id for v in listed.values() if v.default_for] == ["european_population", "fine_population"]
-    assert listed["european_population"].requires == ["superpopulation"]
+    assert listed["european_population"].requires == ["superpopulation", "gnomad_mixture"]
 
 
 # --------------------------------------------------------------------------- the default model, and the report
