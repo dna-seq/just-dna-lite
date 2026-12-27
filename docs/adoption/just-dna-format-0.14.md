@@ -32,6 +32,7 @@ A row is closed when it names its commit and test, or why not. **Needed on the d
 | 21 | Expression and impact checks: `sides`, `declared_use`, `ExpressionError.result` (RM658, RM665, RM668, RM672); the eQTL lookup; `draft-gwas`; `gwas-summary-stats` pass; model drafting (RM620, RM626); animal rsID placement (RM683) | not applicable | authoring tools; authoring lives in just-module-creator. `pipelines enrich` passes the commands through as they are |
 | 22 | Modules from before 0.14 read as human; closed ones keep their closure | **done**, by row 3 | `species.module_requirement` already answers human where nothing is stated |
 | 23 | 0.14.2 (2026-12-25): the enricher's placement key, the ClinPGx genotype match and MITOMAP wording corrected; re-derive `resolution.csv`, recompile nothing (RM643, RM712, RM720) | open, only for a rebuild | main locks 0.14.1. Take 0.14.2 before `v1_port` or the ClinVar builder next runs. Nothing a reader of modules sees changes |
+| 24 | 0.14.4 (2026-12-27): a deletion authored as `<DEL:n>` with its rsID compiles strictly (RM730); an empty `ancestry` in `score_references` means not stated (RM732) | open, with the next relock | nothing to change here: our report already words an empty group as "the reference group" (`correspondence-winternewt`, 655399330). We lock 0.14.2 |
 
 Preview probes, all `correspondence-winternewt`'s (details in `docs/seats/CORRESPONDENCE_WINTERNEWT_NOTES.md`):
 
