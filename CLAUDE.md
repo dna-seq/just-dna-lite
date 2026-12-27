@@ -1353,7 +1353,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   person whose gene is not called has no response, the module's short line
   (`DrugRow.concise`) stands where it states no response, and a setting no one has either for is left out; medicines are listed by name, and a result for
   several names them all in its one line (`report_logic.medicines_line`; drug_response 0.2.0, 2026-12-27). A table read as a phone's cards
-  becomes a grid when the window widens past 600 px (`takeCards`; a grid stays one on a narrowed window). Each
+  becomes a grid when the window widens past 600 px (`takeCards`), and cards again when it
+  narrows (`cardsAgain`); open rows, the search and the reader's row (`noteReadingRow`) are kept. Each
   person's own blocks follow under *Each person's result in full*, linked from their cell. **ClinPGx's evidence level is never a bare code** (`report_logic.pgx_evidence_label`,
   `PGX_EVIDENCE_WORDS`, the `pgx_evidence` filter; his "wtf is 1A?"): "Guideline-backed (ClinPGx level 1A)", its
   meaning on hover and in the details, in single reports too. **Above a module's score table stand the PRS tab's

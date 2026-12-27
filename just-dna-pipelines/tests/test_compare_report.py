@@ -870,6 +870,38 @@ def test_a_table_read_as_phone_cards_becomes_a_grid_of_the_same_rows_when_the_wi
     assert said["drawn"] == [{"tail": rows, "details": {"d": "x"}, "left": ""}] * 2      # asked twice, never emptied
 
 
+_NARROWED_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const cut = name => { const at = input.script.indexOf(name); return input.script.slice(at, input.script.indexOf("\n}\n", at) + 3); };
+const TABLE_PREVIEW_ROWS = 10, PHONE_CARD_TABLES = "", log = [];
+const row = n => ({n: n, hidden: true, classList: {contains: c => c === "variant-summary", remove: c => { if (c === "preview-overflow") log.push("shown " + n); }}, querySelector: () => ({n: n})});
+const search = {value: ""}, shell = {querySelector: () => search};
+const table = {matches: () => false, closest: () => shell};
+const tbody = {id: "t", children: [], closest: () => table, set innerHTML(html) { log.push("rows " + html); this.children = [row(0), row(1)]; }};
+const document = {getElementById: () => tbody};
+const setVariantDetails = (button, open) => log.push((open ? "open " : "closed ") + button.n);
+const labelPhoneTable = () => {}, countShownRows = () => log.push("counted");
+const filterLoadedTableRows = (input, id) => log.push("search " + input.value);
+const deferredTails = {t: "<a><b>"}, GRID_PHONE = {matches: false}, compareGrids = {};
+const grid = compareGrids.t = {id: "t", ready: Promise.resolve(), query: "rs1", rows: [{id: 0, open: false}, {id: 1, open: true}], leave: () => log.push("grid gone")};
+eval(cut("function cardsAgain") + `
+cardsAgain(grid).then(() => { const wide = log.length; GRID_PHONE.matches = true;
+    return cardsAgain(grid).then(() => cardsAgain(grid)).then(() => console.log(JSON.stringify({wide: wide, log: log, grids: Object.keys(compareGrids), tails: Object.keys(deferredTails)}))); });`);
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_a_grid_becomes_phone_cards_again_when_the_window_narrows() -> None:
+    """A phone turned back upright left the reader dragging a grid sideways (the model reviewer, 2026-12-27)."""
+    template = (Path(compare_report.__file__).parent / "templates" / "longevity_report.html.j2").read_text(encoding="utf-8")
+    run = subprocess.run(["node", "-e", _NARROWED_JS], input=json.dumps({"script": template}), capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr[-2000:]
+    assert json.loads(run.stdout) == {
+        "wide": 0,                                  # a wide window keeps its grid
+        "log": ["grid gone", "rows <a><b>", "closed 0", "open 1", "shown 1", "search rs1"],      # once, however often asked
+        "grids": [], "tails": []}                   # so the next wide window draws a grid from these rows again
+
+
 _IMPORTANT_ROWS_JS = r"""
 const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const cut = function(name) { const at = input.script.indexOf(name); return input.script.slice(at, input.script.indexOf("\n}\n", at) + 3); };

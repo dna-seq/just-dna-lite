@@ -1499,7 +1499,39 @@ function showCompareGrid(tbody, part) {
             resolve(grid);
         });
     });
+    grid.leave = function() {
+        grid.table.destroy();
+        [tools, grid.wide, mount, bar, more].forEach(function(part) { part.remove(); });
+        (old || table).style.display = "";
+        if (toolbar) toolbar.style.display = "";
+    };
+    // Its table was asked for while the window was wide, and the window is a phone's by now.
+    grid.ready.then(function() { if (GRID_PHONE.matches) cardsAgain(grid); });
     return grid.ready;
+}
+
+/* The way back: a phone turned upright reads cards again, never a grid dragged sideways (the model reviewer,
+   2026-12-27). The rows return to the table as `takeCards` or the compressed block gave them; the open rows, the
+   search stay (`setupCompareGrids` returns the reader to their row). */
+function cardsAgain(grid) {
+    return grid.ready.then(function() {
+        if (compareGrids[grid.id] !== grid || !GRID_PHONE.matches) return;
+        const tbody = document.getElementById(grid.id);
+        grid.leave();
+        delete compareGrids[grid.id];
+        if (deferredTails[grid.id]) { tbody.innerHTML = deferredTails[grid.id]; delete deferredTails[grid.id]; }
+        const table = tbody.closest("table");
+        if (table.matches(PHONE_CARD_TABLES)) labelPhoneTable(table);
+        const rows = Array.from(tbody.children).filter(function(tr) { return tr.classList.contains("variant-summary"); });
+        grid.rows.forEach(function(data) {
+            const button = rows[data.id].querySelector(".detail-toggle");
+            if (button) setVariantDetails(button, data.open);
+            if (data.open) rows[data.id].classList.remove("preview-overflow");
+        });
+        const search = (table.closest(".compare-shell") || table.parentElement).querySelector(".table-search");
+        if (search && search.value !== grid.query) { search.value = grid.query; filterLoadedTableRows(search, grid.id); }
+        if (!grid.query) countShownRows(tbody);
+    });
 }
 
 function gridMatches(grid, data) {
@@ -1611,6 +1643,41 @@ function gridShowEverything(grid) {
     });
 }
 
+/* The row under the reader's eyes, noted as they scroll: by the time a turned phone says it is wide or narrow, the
+   text above has wrapped anew and another row stands there. */
+let readingRow = null;
+function noteReadingRow() {
+    const at = document.elementFromPoint ? document.elementFromPoint(window.innerWidth / 2, window.innerHeight * 0.35) : null;
+    const row = at && at.closest(".compare-grid .tabulator-row:not(.tabulator-group), table.compare-table > tbody > tr");
+    readingRow = null;
+    if (!row) return;
+    if (row.matches("tr")) {
+        const tr = row.classList.contains("variant-detail") ? row.previousElementSibling : row;
+        const n = Array.from(tr.parentElement.children).filter(function(e) { return e.classList.contains("variant-summary"); }).indexOf(tr);
+        if (n !== -1) readingRow = {id: tr.parentElement.id, n: n};
+        return;
+    }
+    const grid = Object.values(compareGrids).find(function(g) { return g.table.element.contains(row); });
+    if (grid) readingRow = {id: grid.id, n: grid.table.getRow(row).getData().id};
+}
+
+function backToRow(place) {
+    if (!place) return;
+    const grid = compareGrids[place.id];
+    const go = function(el) { if (el) { el.scrollIntoView({block: "center", behavior: "instant"}); holdAnchor(el, function() { return window.innerHeight * 0.25; }); } };
+    if (!grid) {
+        const tr = Array.from(document.getElementById(place.id).children).filter(function(e) { return e.classList.contains("variant-summary"); })[place.n];
+        if (!tr || tr.classList.contains("search-miss")) return;
+        tr.classList.remove("preview-overflow");
+        countShownRows(tr.parentElement);
+        go(tr);
+        return;
+    }
+    const drawn = function() { const row = grid.table.getRow(place.n), el = row ? row.getElement() : null; return el && el.isConnected ? el : null; };
+    if (drawn() || grid.narrowed) { go(drawn()); return; }
+    gridShowEverything(grid).then(function() { go(drawn()); });
+}
+
 /* A grid is drawn when its table comes near the window: a hidden tab or a closed fold draws nothing until opened. */
 function setupCompareGrids() {
     const bodies = Array.from(document.querySelectorAll("table.compare-table")).map(function(t) { return t.tBodies[0]; }).filter(Boolean);
@@ -1627,8 +1694,13 @@ function setupCompareGrids() {
     const boxOf = function(tbody) { return tbody.closest(".compare-shell") || tbody.closest("table").parentElement; };
     bodies.forEach(function(tbody) { watch.observe(boxOf(tbody)); });
     // A phone turned on its side, or a narrow window widened: the tables read as cards so far become grids.
+    let noting = null;
+    window.addEventListener("scroll", function() { clearTimeout(noting); noting = setTimeout(noteReadingRow, 150); }, {passive: true});
     if (typeof GRID_PHONE.addEventListener === "function") GRID_PHONE.addEventListener("change", function() {
-        if (GRID_PHONE.matches) return;
+        clearTimeout(noting);
+        const place = readingRow;
+        if (GRID_PHONE.matches) { Promise.all(Object.values(compareGrids).map(cardsAgain)).then(function() { backToRow(place); }); return; }
+        if (place) withTableLoaded(place.id, function() { backToRow(place); });
         bodies.filter(function(tbody) { return !compareGrids[tbody.id]; }).forEach(function(tbody) { watch.unobserve(boxOf(tbody)); watch.observe(boxOf(tbody)); });
     });
 }
