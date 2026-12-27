@@ -102,12 +102,12 @@ regional one until the comparison is done.
 
 ## RM29 — Relatedness between samples, and family labels on them
 
-**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). Left: an MCP tool for it and a test on real files of mixed callers, by 29 December.
+**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). The MCP tools (`start_relatedness`, `get_relatedness`) since 27 December. Left: a test on real files of mixed callers, by 29 December.
 
 **State:** the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
 comparison report's table, `pipelines kinship`); the new UI's Relatedness tab and the family fields of the sample
 form were built against its contract; left: the capture kit of an exome is not known to the app (two exomes of two
-kits look less related than they are, said in the pair's notes), no MCP tool, the X chromosome is not read ·
+kits look less related than they are, said in the pair's notes), the X chromosome is not read ·
 **Owner:** lead
 
 Anton, 2026-12-24: "I DID ASK FOR RELATEDNESS FEATURE AND LABELS for it in samples". It was asked before that day
