@@ -437,7 +437,8 @@ def test_a_computed_result_is_reused_until_the_file_or_the_model_changes(
     state = results.sample_state(folder, None)
     assert {m.id: (m.status, m.stale) for m in state.models} == {
         "superpopulation": ("computed", False), "fine_population": ("not_installed", False),
-        "gnomad_mixture": ("computed", False), "ancient_mixture": ("not_installed", False)}
+        "gnomad_mixture": ("computed", False), "ancient_mixture": ("not_installed", False),
+        "neanderthal_share": ("not_installed", False)}
 
     # The normalized file changes: what is stored is stale, and the next run computes again.
     pl.DataFrame({"chrom": ["1", "2"], "start": [100, 200]}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(

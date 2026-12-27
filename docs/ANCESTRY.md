@@ -233,6 +233,14 @@ to the listed markers; here only the biased estimator could run on those and the
 the model is `not_assessed` with that reason. Under 50,000 sites read no mixture is given either (a floor that was
 chosen, not measured: the fewest the model was measured on is about 92,000).
 
+### `neanderthal_share`: one number and its error
+
+How much of the genome comes from Neanderthals, by an f4 ratio over 185,779 sites with two Neanderthal genomes, the chimpanzee and
+125 Yoruba people: [docs/ancestry/neanderthal_share.md](ancestry/neanderthal_share.md). Its `kind` is `share`. Europeans average
+1.8 %, East Asians 1.9 %, West Africans 0.1 %. One person's error (0.33 points) is larger than the real differences within a
+group, which the `reading` says and a page shows beside the number, never folded. Not assessed for an exome, a chip, a
+gVCF or a file lifted from GRCh37. It needs no European gate.
+
 ## Measured accuracy
 
 **`fine_population`**, on the panel's own 3,329 scorable people, held out by person in five folds, relatives to
@@ -471,6 +479,10 @@ outside_europe_share, limit, groups, near_europe_share, near_europe_limit, near_
 answer it read said). It has no `coarse_shares`. Two `not_assessed` records carry a `result`, neither with a
 `shares` key, so a page has no number to show by mistake: a genome the gate refused (`{gate}`), and a genome
 `outside` the model (`{fit: "outside", distance, distance_limit, heterozygosity_excess, markers, gate}`).
+
+The Neanderthal share's `result` has no `shares`: `share`, `low`, `high` and `error` (fractions, never below 0),
+`comparison` (`[{name, people, share}]`, the mean measured in five present-day groups), `markers`, `absent_read_as`, `intervals`
+(always `true`), `note` and `reading`.
 
 ## HTTP API
 
