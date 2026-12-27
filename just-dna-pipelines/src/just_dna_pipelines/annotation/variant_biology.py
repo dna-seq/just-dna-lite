@@ -108,6 +108,11 @@ def _most_severe(terms: list[str]) -> Optional[str]:
     return min(known, key=lambda t: _RANK.get(t, len(SEVERITY))) if known else None
 
 
+#: Answers already read, per (consequence file, its size and time, locus); None where the snapshot lists no such allele.
+#: A comparison asks nearly the same places once per person, and each asking read the whole genome's tables.
+_ANSWERED: dict[tuple[tuple[str, int, int], tuple[str, int, str]], Optional[dict]] = {}
+
+
 def consequences_at(
     loci: list[tuple[str, int, str]],
     ensembl_cache: Optional[Path] = None,
@@ -137,24 +142,41 @@ def consequences_at(
         conseq_file = groups["consequence"] / f"homo_sapiens-chr{chrom}.parquet"
         if not core_file.exists() or not conseq_file.exists():
             continue
-        here = wanted.filter(pl.col("chrom") == chrom)
-        core = (pl.scan_parquet(core_file).filter(pl.col("start").is_in(here["start"].to_list()))
+        stat = conseq_file.stat()
+        read_from = (str(conseq_file), stat.st_size, stat.st_mtime_ns)
+        asked = wanted.filter(pl.col("chrom") == chrom)
+        known = {key: _ANSWERED[(read_from, key)] for key in asked.iter_rows() if (read_from, key) in _ANSWERED}
+        result.update({key: dict(answer) for key, answer in known.items() if answer is not None})
+        new = [key for key in asked.iter_rows() if key not in known]
+        if not new:
+            continue
+        here = pl.DataFrame(new, orient="row", schema=wanted.schema)
+        starts = here["start"].unique().sort()
+        core = (pl.scan_parquet(core_file)
+                .filter(pl.col("start").is_between(starts[0], starts[-1]) & pl.col("start").is_in(starts.to_list()))
                 .join(here.lazy(), on=["chrom", "start", "alt"], how="inner")
-                .select("chrom", "start", "alt", "row_idx"))
-        rows = core.join(pl.scan_parquet(conseq_file), on=["chrom", "row_idx"], how="inner")
+                .select("chrom", "start", "alt", "row_idx").collect())
+        if core.is_empty():
+            _ANSWERED.update({(read_from, key): None for key in new})
+            continue
+        # The group tables are asked for these rows alone: a join against the whole file read gigabytes a person.
+        wanted_rows = pl.col("row_idx").is_in(core["row_idx"].unique().sort().to_list())
+        rows = core.lazy().join(pl.scan_parquet(conseq_file).filter(wanted_rows), on=["chrom", "row_idx"], how="inner")
         pred_file = groups.get("predictors", Path("/nonexistent")) / f"homo_sapiens-chr{chrom}.parquet"
         if pred_file.exists():
-            rows = rows.join(pl.scan_parquet(pred_file).select("chrom", "row_idx", "alphamissense_score",
-                                                               "alphamissense_class", "revel"),
+            rows = rows.join(pl.scan_parquet(pred_file).filter(wanted_rows)
+                             .select("chrom", "row_idx", "alphamissense_score", "alphamissense_class", "revel"),
                              on=["chrom", "row_idx"], how="left")
-        for key, group in rows.collect().group_by(["chrom", "start", "alt"], maintain_order=True):
+        read = rows.collect()
+        _ANSWERED.update({(read_from, key): None for key in new})
+        for key, group in read.group_by(["chrom", "start", "alt"], maintain_order=True):
             records = group.to_dicts()
             terms = [t for r in records for t in _terms(r.get("consequence"))]
             worst = _most_severe(terms)
             if worst is None:
                 continue
             best = next((r for r in records if worst in _terms(r.get("consequence"))), records[0])
-            result[(key[0], int(key[1]), key[2])] = {
+            answer = {
                 "consequence": worst,
                 "label": LABELS.get(worst, worst.replace("_variant", "").replace("_", " ")),
                 "protein_changing": worst in PROTEIN_CHANGING,
@@ -173,6 +195,9 @@ def consequences_at(
                 "alphamissense_score": best.get("alphamissense_score"),
                 "source": "prediction (Ensembl)",
             }
+            locus = (key[0], int(key[1]), key[2])
+            _ANSWERED[(read_from, locus)] = answer
+            result[locus] = dict(answer)
     return result
 
 
@@ -216,16 +241,26 @@ def allele_asked(v: dict) -> Optional[str]:
     return v["effect_allele"] if v.get("effect_allele") in alts else (alts[0] if len(alts) == 1 else None)
 
 
-def apply_variant_biology(variants: list[dict], ensembl_cache: Optional[Path] = None) -> int:
-    """Stamp `biology` on each row whose position and allele the snapshot knows; returns how many got one.
-
-    The allele asked is `allele_asked`'s; a row where it names none gets none.
-    """
+def _loci_asked(variants: list[dict]) -> dict[int, tuple[str, int, str]]:
     keys: dict[int, tuple[str, int, str]] = {}
     for i, v in enumerate(variants):
         allele = allele_asked(v)
         if v.get("chrom") and v.get("start") and allele:
             keys[i] = (normalize_chrom(str(v["chrom"])), int(v["start"]), allele)
+    return keys
+
+
+def read_ahead(variants: list[dict], ensembl_cache: Optional[Path] = None) -> None:
+    """Read the answers for every section's rows in one pass, so `apply_variant_biology` finds each of them read."""
+    consequences_at(sorted(set(_loci_asked(variants).values())), ensembl_cache)
+
+
+def apply_variant_biology(variants: list[dict], ensembl_cache: Optional[Path] = None) -> int:
+    """Stamp `biology` on each row whose position and allele the snapshot knows; returns how many got one.
+
+    The allele asked is `allele_asked`'s; a row where it names none gets none.
+    """
+    keys = _loci_asked(variants)
     found = consequences_at(sorted(set(keys.values())), ensembl_cache)
     for i, v in enumerate(variants):
         v["biology"] = found.get(keys[i]) if i in keys else None

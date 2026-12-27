@@ -68,7 +68,7 @@ from just_dna_pipelines.annotation.restoration import (
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.annotation.score_chart import score_charts
-from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology
+from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology, read_ahead
 from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_variant_expression
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
@@ -6104,9 +6104,13 @@ def build_report_context(
         ancestry_record = None if "ancestry" in off else sample_ancestry(modules_dir.parent)
         superpopulation = usable_superpopulation(ancestry_record)
         expression_rows = 0
-        for section in ([longevity_data] if longevity_data else []) + other_modules_data:
-            rows = section["variants"] if "variants" in section else [
-                v for c in section["categories"].values() for v in c["variants"]]
+        sections = ([longevity_data] if longevity_data else []) + other_modules_data
+        rows_of = [section["variants"] if "variants" in section else [
+            v for c in section["categories"].values() for v in c["variants"]] for section in sections]
+        if "ensembl" not in off:
+            # One pass over the snapshot for the whole report: read a section at a time, 24 sections read it 24 times.
+            read_ahead([v for rows in rows_of for v in rows])
+        for section, rows in zip(sections, rows_of):
             counts = apply_ancestry_match(rows, superpopulation)
             # No counts where ancestry was not asked: "could not be inferred" would be said of a step not run.
             section["summary"]["ancestry_counts"] = None if "ancestry" in off else counts

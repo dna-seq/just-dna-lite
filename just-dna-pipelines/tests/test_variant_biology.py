@@ -49,6 +49,21 @@ def test_the_most_severe_consequence_wins_and_the_allele_is_matched_exactly(tmp_
     assert found[("1", 200, "A")]["label"] == "intron" and found[("1", 200, "C")]["label"] == "near gene"
 
 
+def test_a_place_already_asked_is_not_read_again_and_a_new_one_still_is(tmp_path: Path, monkeypatch) -> None:
+    cache = _snapshot(tmp_path, monkeypatch)
+    loci = [("1", 100, "T"), ("1", 200, "A"), ("1", 300, "G")]
+    first = consequences_at(loci, cache)
+    first[("1", 100, "T")]["label"] = "changed by a caller"
+    scanned: list[str] = []
+    scan = pl.scan_parquet
+    monkeypatch.setattr(variant_biology.pl, "scan_parquet", lambda path, **kw: scanned.append(str(path)) or scan(path, **kw))
+    again = consequences_at(loci, cache)
+    assert scanned == [] and set(again) == {("1", 100, "T"), ("1", 200, "A")}
+    assert again[("1", 100, "T")]["label"] == "missense"
+    more = consequences_at([*loci, ("1", 200, "C")], cache)
+    assert scanned and set(more) == {*again, ("1", 200, "C")} and more[("1", 200, "C")]["label"] == "near gene"
+
+
 def test_no_snapshot_means_no_label_never_an_error(tmp_path: Path) -> None:
     assert consequences_at([("1", 100, "T")], tmp_path / "absent") == {}
 
