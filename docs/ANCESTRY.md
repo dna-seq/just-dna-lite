@@ -909,7 +909,7 @@ The Neanderthal share's `result` has no `shares`: `share`, `low`, `high` and `er
   `result`: `ranked[]` (`label`, `name`, `short_name`, `probability`), `reading` (always shown beside the result,
   never folded), `confidence_words`, `note`, `sites` (`used` of `panel`, `required`) and `gate`. **No group of
   this model is drawn as a dot on a map** (the groups still carry the reference people's sampling places, for a
-  list). `stale_reason` may now be `inputs`. The exact list for the tab is in "What the new UI's tab must change". The HTML
+  list). `stale_reason` may now be `inputs`. How the tab reads it is in "What the new UI's tab does with the European model". The HTML
   report already does this: a person's default model's block comes first where it has an answer for them ("Shown
   first: the default reading of populations for this genome"; `fine_population`'s block for a genome that is not
   European or has no continental call stored), and the European model's leads with "Closest reference group: …"
