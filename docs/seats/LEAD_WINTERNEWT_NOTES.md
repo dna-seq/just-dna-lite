@@ -107,11 +107,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   [desk #1382](https://github.com/fogbank-isles/desk/issues/1382); an answer winternewt gives in this chat is relayed
   there first. Body with the two lines ready: scratchpad `body_new.md` (rebuild from `gh release view` if gone).
   Issues #67 and #59 closed as shipped (2026-12-27).
-- **0.3.28 cut tonight, 27 Dec** (pm 655570447): branch release/0.3.28 at a1799bcf (worktree .worktrees/release-0.3.28,
-  locked), main fast-forwarded to it; on format 0.14. Installer trial: workflow_dispatch on the branch at 22:35 CET
-  (background task in this session; if the session died, start it by hand: `gh workflow run release.yml -r
-  release/0.3.28 -f version=0.3.28`); must show 19 of 19 on all three. No tag without an owner's yes (pm asked on
-  the desk). Floors to 0.15 in 0.3.29.
+- **0.3.28 is published** (2026-12-27 21:48 CET, Anton's yes, tagged by the other side's lead at 372919cc after their
+  trial 52166513688 passed 19/19 on all three; mine was canceled). #66 closed. 0.3.29: the 0.15 floors (the other
+  side's, on main), just-prs 0.12.8 (needs the prs review pair, `webui.prs_review`). Open, unattended: click the
+  Catalog's "needs a newer app" label on drug_response (0.2.1 taken, 0.2.2 passed over) on a 0.14 build.
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).
