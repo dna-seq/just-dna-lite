@@ -20,7 +20,7 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
   Rows 3 and 4 of the 0.15 ledger are built (a332b417, `bump/format-0.15`); row 3 fails on 0.14, so it waits with the floors.
 - **october's `/data` loses writes silently** (655365681, 2026-12-27): write nothing there. This seat's trial files on it (`/data/just-dna-cache/pm-trials`)
   were checked that night: the 689 module files match their hashes; the two other trials have no run of zeros and their gzip files are whole.
-- For 0.3.28: just-prs 0.12.7 and prs-ui 0.5.6 (#56; the pair needs its review), #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
+- For 0.3.28: #66 (retry and notice on main; left: the installer trial reports the module count), #65 (on main, 7abfc031), the interface and
   report work since (By gene tab, results to confirm with a doctor first).
 - **The 0.13 fallback is dead:** the stores refuse a 0.13 client.
 - The release notes are read again at the cut: chip files, relatedness, every sample prepared again once, the ancestry download and
@@ -84,7 +84,7 @@ correspondence-winternewt when 0.14 is on main. It found [#63](https://github.co
 inferred from a file that cannot show deletions; latent, no published module has one). Every module of both stores is on disk in
 `/data/just-dna-cache/pm-trials/format-015` (this seat's): re-run the scan there after the 0.14 sweep.
 
-just-prs 0.12.7 (2026-12-26) withholds absolute risk where it came from case shares (its #19), which settles most of our #56; the by-trait card here still has to drop its line.
+#56 (absolute risk) is closed: just-prs 0.12.7 and prs-ui 0.5.6 are on main (6426a297, 2026-12-27), for 0.3.28.
 
 ## A question as the way in (R6): tried 2026-12-26
 

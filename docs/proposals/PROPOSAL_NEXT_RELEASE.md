@@ -67,7 +67,8 @@ its candidate is chosen and tried before that day.
 2. A branch cut from a commit whose tests all pass, several days before, and only faults fixed on it. For 0.3.27 that ended the search for a green main.
 3. The installers tried on that branch, each first start installing 19 of 19 modules; the trial prints that number since ff84f70a.
 4. The first start on that format against the moved stores, in an empty folder.
-5. just-prs 0.12.7 with prs-ui 0.5.6 only if their score review is done by the cut ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)); otherwise they wait.
+5. **Done:** just-prs 0.12.7 with prs-ui 0.5.6 (6426a297). By the lead's review every percentile on two public genomes is unchanged, and the absolute risk
+   taken from a study's share of cases is gone, saved results included ([#56](https://github.com/dna-seq/just-dna-lite/issues/56), closed).
 6. The release notes say that every sample is prepared again once (the way files are read changed twice since 0.3.27), and what an unlabelled file now gets.
 7. The suites run on a clean checkout, with no settings from another folder. On 0d7f3beb the lead's run had 8 failures, the same 8 without the
    build check; two were settings of that setup, **six are not traced** and are counted at the cut. GitHub's own run on main is the other reading.
