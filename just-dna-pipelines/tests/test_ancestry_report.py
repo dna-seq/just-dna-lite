@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from markupsafe import escape
 
+from just_dna_pipelines.ancestry import results
 from just_dna_pipelines.annotation import ancestry_report
 from just_dna_pipelines.ancestry.models import (
     FINE_POPULATION,
@@ -388,13 +389,19 @@ def test_ranges_apart_are_not_said_to_overlap_and_a_high_one_stretches_everyone_
     assert model["people"][1]["answer"]["at"] == pytest.approx(0.0602 / 0.08 * 100, abs=0.01)
 
 
-def test_one_person_has_no_word_on_overlap_and_one_without_an_answer_keeps_the_reason(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("installed", "reason"), [(True, "Not computed for this file yet"), (False, "not installed on this machine")])
+def test_one_person_has_no_word_on_overlap_and_one_without_an_answer_keeps_the_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed: bool, reason: str
+) -> None:
+    # The test's own word on whether the model's file is here, never this machine's cache.
+    monkeypatch.setattr(results, "is_installed", lambda model: installed)
+    monkeypatch.setattr(results, "not_installed_reason", lambda model: f"{model.title} is not installed on this machine")
     anton, livia = _sample(tmp_path, "anton"), _sample(tmp_path, "livia")
     _store(anton, NEANDERTHAL_SHARE.id, _share(0.0177, 0.0109, 0.0245))
     assert "All these ranges overlap" not in _share_section([("Anton", anton, None)])[1]
     _, html = _share_section([("Anton", anton, None), ("Livia", livia, None)])
     row = html[html.index('data-person="Livia"'):html.index("anc-share-axis")]
-    assert "anc-share-other" in row and "Not computed for this file yet" in row and "anc-share-dot" not in row
+    assert "anc-share-other" in row and reason in row and "anc-share-dot" not in row
 
 
 @pytest.mark.parametrize(("x", "words"), [(0.0177, "1.8"), (0.0125, "1.3"), (0.0009, "0.1"), (0.0, "0.0"), (0.0739, "7.4")])
