@@ -535,9 +535,11 @@ table.ui.confirm-table td { vertical-align: top; overflow-wrap: anywhere; }
 .gt-scroll::-webkit-scrollbar { display: none; }
 .gt-head { position: sticky; top: var(--tabbar-h, 0px); z-index: 20; overflow: hidden; border-radius: 8px 8px 0 0; }
 .gt-head + .gt-scroll:focus-visible { outline: 2px solid #1a69a4; }
-table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: calc(37rem + var(--people) * 7.25rem); min-width: 100%; font-size: 0.92rem; line-height: 1.4; }
+table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: calc(56rem + var(--people) * 14.5rem); min-width: 100%; font-size: 0.92rem; line-height: 1.4; }
 .glance-frame th, .glance-frame td { padding: 0.45rem 0.6rem; border-right: 1px solid #e3e9ef; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; background: #fff; overflow-wrap: break-word; }
-.gt-c-name { width: 9rem; } .gt-c-what { width: 17rem; } .gt-c-source { width: 11rem; } .gt-c-person { width: 7.25rem; }
+/* Never narrower to fit everyone on one screen: the table scrolls instead (Anton, 2026-12-27: "wider columns and user
+   will just scroll horizontally"). */
+.gt-c-name { width: 10rem; } .gt-c-what { width: 27rem; } .gt-c-source { width: 19rem; } .gt-c-person { width: 14.5rem; }
 .glance-frame .gt-name { position: sticky; left: 0; z-index: 2; border-right: 2px solid #9fb3c8; font-weight: 700; }
 .glance-frame th button { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .glance-frame th button::after { content: " \2195"; color: #9fb3c8; font-weight: 400; }
@@ -548,6 +550,7 @@ table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout:
 .gt-group-words { position: sticky; left: 0.7rem; width: min(62rem, calc(100vw - 6rem)); }
 .gt-n { padding: 0 0.45rem; border-radius: 999px; background: #fff; border: 1px solid #bcccdc; font-size: 0.82rem; font-weight: 600; }
 .gt-help { display: block; color: #52606d; font-size: 0.86rem; }
+.gt-id { white-space: nowrap; }
 .gt-id, .gt-where, .gt-sub { display: block; font-weight: 400; font-size: 0.85rem; color: #52606d; }
 .glance-frame details > summary { cursor: pointer; color: #1a69a4; font-weight: 600; }
 .glance-frame td.gt-person > a { font-weight: 600; }
@@ -555,7 +558,7 @@ table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout:
 .glance-frame td.gt-protective { background: #eef8f1; } .glance-frame td.gt-protective > a { color: #1f5a3c; }
 .glance-frame td.gt-undecided > a, .glance-frame td.gt-inferred > a { color: #52606d; font-weight: 400; font-style: italic; }
 .gt-none { color: #9fb3c8; }
-@media (max-width: 760px) { .gt-c-name { width: 6.6rem; } .gt-c-what { width: 10.5rem; } .gt-c-person { width: 6.6rem; } .gt-c-source, .glance-frame .gt-source { display: none; } table.glance-frame { width: calc(17.1rem + var(--people) * 6.6rem); font-size: 0.86rem; } }
+@media (max-width: 760px) { .gt-c-name { width: 7.4rem; } .gt-c-what { width: 14rem; } .gt-c-person { width: 10rem; } .gt-c-source, .glance-frame .gt-source { display: none; } table.glance-frame { width: calc(21.4rem + var(--people) * 10rem); font-size: 0.86rem; } }
 #comparison-overview h2 + .table-shell + h2, #comparison-overview .table-shell + h2 { margin-top: 2.2rem; }
 table.compare-overview td.muted-cell { color: var(--muted, #52606d); font-style: italic; }
 table.compare-overview .small-link { font-size: 0.8rem; }
