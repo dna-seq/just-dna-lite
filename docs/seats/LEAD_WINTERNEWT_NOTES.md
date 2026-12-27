@@ -107,7 +107,12 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   [desk #1382](https://github.com/fogbank-isles/desk/issues/1382); an answer winternewt gives in this chat is relayed
   there first. Body with the two lines ready: scratchpad `body_new.md` (rebuild from `gh release view` if gone).
   Issues #67 and #59 closed as shipped (2026-12-27).
-- **0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
+- **0.3.28 cut tonight, 27 Dec** (pm 655570447): branch release/0.3.28 at a1799bcf (worktree .worktrees/release-0.3.28,
+  locked), main fast-forwarded to it; on format 0.14. Installer trial: workflow_dispatch on the branch at 22:35 CET
+  (background task in this session; if the session died, start it by hand: `gh workflow run release.yml -r
+  release/0.3.28 -f version=0.3.28`); must show 19 of 19 on all three. No tag without an owner's yes (pm asked on
+  the desk). Floors to 0.15 in 0.3.29.
+- **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).
   **Item 9, [#68](https://github.com/dna-seq/just-dna-lite/issues/68) is on main** (744c4be2, 2026-12-27): install takes
