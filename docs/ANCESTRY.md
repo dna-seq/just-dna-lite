@@ -559,6 +559,19 @@ people read at the 75,898 positions their arrays share with the model, and one w
 So none of 745 western, southern and Finnish Europeans is placed in it, and nearly every eastern European north of
 the Carpathians is. That is why its label is the wider one.
 
+**Where these 451 people come from.** They are present-day people of the Allen Ancient DNA Resource (AADR), version
+62.0 (Mallick et al. 2024, *Scientific Data* 11:182; Harvard Dataverse, doi:10.7910/DVN/FFIDCW), in the Poseidon
+community archive's package `AADR_v62_HO_Modern_not_in_1240K`: people genotyped on the Human Origins array, about
+600,000 positions, of which the model holds 75,898. The same package gave the Spanish, French, northern Italian,
+Greek, Albanian and Norwegian people of the table "Who else is placed where". A person who is also in the model's
+own reference panel was left out, and so was everyone the AADR itself sets aside. The AADR lists these people under
+seven publications: Patterson et al. 2012 (*Genetics*, doi:10.1534/genetics.112.145037), Lazaridis et al. 2014
+(*Nature*, doi:10.1038/nature13673) and 2016 (*Nature*, doi:10.1038/nature19310), Biagini et al. 2019 (*European
+Journal of Human Genetics*, doi:10.1038/s41431-019-0361-1), Jeong et al. 2019 (*Nature Ecology & Evolution*,
+doi:10.1038/s41559-019-0878-2), Reitsema et al. 2022 (*PNAS*, doi:10.1073/pnas.2205272119) and Olalde et al. 2023
+(*Cell*, doi:10.1016/j.cell.2023.10.018). Which of the 451 comes from which publication was not tabulated. The one
+whole genome, the Pole, is from the same release's whole-genome package.
+
 **Russians by region, Slovaks and other neighbours** (measured 2026-12-25 with
 `scripts/ancestry/european_array_people.py`; the maintainer's ruling D15 allows openly downloadable reference data,
 with citation). The Estonian Biocentre's public genotype files (https://evolbio.ut.ee/, downloaded 2026-12-25): the
