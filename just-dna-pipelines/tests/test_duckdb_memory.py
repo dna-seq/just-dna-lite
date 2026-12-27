@@ -8,10 +8,11 @@ This test validates that the DuckDB implementation:
 4. Properly configures memory limits
 """
 
+import os
 from pathlib import Path
 import tempfile
 import duckdb
-import psutil
+
 
 import pytest
 
@@ -33,7 +34,8 @@ def test_auto_detect_threads():
     assert 2 <= threads <= 16
     
     # Should be roughly 75% of CPU cores
-    cpu_count = psutil.cpu_count(logical=True) or 4
+    # The cores this process may use: a cluster job on a 64-core machine may hold four.
+    cpu_count = os.process_cpu_count() or 4
     expected_threads = int(cpu_count * 0.75)
     
     # Allow for min/max clamping
