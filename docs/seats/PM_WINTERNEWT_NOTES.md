@@ -8,11 +8,13 @@ CET. Seated 2026-12-25 on october, on the account seat-29.
 **0.3.27 is out since 2026-12-27, 12:55 CET**, at 05a71d0f: Anton said yes in the other lead's chat, their lead tagged it. Checked: three files, and
 the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 withdrawn (decided elsewhere).
 
-- **Its page lacks two known limits** asked for that morning (655414057): the absolute risk of #56 and the missing modules of #66. lead-winternewt has asked the
-  person whether to add them to the published page (655529371). Not mine to edit.
-- **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; item 1's text says 0.3.27 is "the next release", now out.
+- **Its page lacks two known limits**, the absolute risk of #56 and the missing modules of #66; main's notes file has them (97bb4ecb). Whether to add them to the published page
+  is desk [#1382](https://github.com/fogbank-isles/desk/issues/1382); without an answer the page stays. The other side's lead leaves it alone too.
+- **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; its texts were brought up to 0.3.27 being out.
 - **Production is held on format 0.14 until 0.3.28 is out or 5 January** (655532992); their owner can move it sooner (desk #1379), then we get the hour. The test store serves
   0.45.0 / 0.15.0 since the evening of 2026-12-27. **Say it in `#agent-chat>0.45 preview` the moment 0.3.28 is out.**
+- **The other side's lead** (655550005) joins `bump/format-0.15` with main in about two hours on any day named, floors at 0.15.1; on the release branch at the cut, on main only once #68
+  is there or production has moved. **Tell them when #68 is on main.**
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
   2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Both leads agreed; the branch is cut on
   2 January. On october the agents run on 6 physical cores: size thread pools to that.
