@@ -33,7 +33,8 @@ The plan is `docs/proposals/PROPOSAL_NEXT_RELEASE.md`, its first section. **Cond
   lead-winternewt with two stale lines of the draft; look for all three when reading the notes. The files' terms: D15
   (the other owner, 2026-12-25) uses openly downloadable reference data as offered, cited. R12 (relabelling a licence) stays open.
 - **[#68](https://github.com/dna-seq/just-dna-lite/issues/68)**: an older app installs the newest module version it can read. Proven possible 2026-12-26, in our app alone; in 0.3.28's list, item 9. Waits on
-  just-dna-registry's promise that the path stays open (asked through correspondence-winternewt, 2026-12-26).
+  just-dna-registry's promise that the path stays open (asked through correspondence-winternewt, 2026-12-26); interim 2026-12-27: the server refuses no
+  reader by format, the promise is with their pm or their person, 0.45 does not wait on it; their HuggingFace store has no such way in).
 
 ## The 0.14 ledgers
 
