@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from just_dna_pipelines.annotation.report_check import check_report, exit_code
+from just_dna_pipelines.annotation.report_check import _check_ancestry_summaries, check_report, exit_code, parse_html
 from just_dna_pipelines.annotation.report_logic import (
     _build_variant,
     apply_ancestry_match,
@@ -368,3 +368,12 @@ def test_a_variant_two_modules_list_is_checked_against_each_module_s_own_record(
     failed = [f for f in findings if f.outcome == "failed"]
     assert not failed, failed
     assert sum(f.check == "bars" and "rs9" in f.where for f in findings) >= 2
+
+
+@pytest.mark.parametrize(("greyed", "outcome"), [(" all-inferred", "passed"), ("", "failed")])
+def test_a_row_greyed_as_inferred_for_everyone_is_not_counted_as_read(greyed, outcome) -> None:
+    """A short comparison table keeps such rows in place (Anton, 2026-12-27); the section's sentence is about read ones."""
+    page = ('<section class="report-section"><p class="ancestry-summary">No study of these results gives a population.</p>'
+            f'<table><tbody id="m"><tr class="variant-summary compare-row{greyed}"><td class="evidence-cell">European</td></tr>'
+            "</tbody></table></section>")
+    assert [f.outcome for f in _check_ancestry_summaries(parse_html(page))] == [outcome]

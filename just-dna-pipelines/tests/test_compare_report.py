@@ -74,6 +74,12 @@ def test_how_two_peoples_rows_at_one_position_compare(rows, kind) -> None:
         assert "inferred" in words
 
 
+def test_a_genotype_inferred_for_everyone_says_so() -> None:
+    same = {"genotype_str": "T/T", "restored": True}
+    assert compare_report.compare_kind([same, same], ["Anton", "Livia"])[1] == "Same genotype (inferred for everyone)"
+    assert compare_report.compare_kind([{"genotype_str": "T/T"}, same], ["Anton", "Livia"])[1] == "Same genotype (inferred for at least one)"
+
+
 @pytest.mark.parametrize(("rows", "words"), [
     ([None, {"genotype_str": "A/A", "restored": True}, None], "Inferred for Livia only, read for no one"),
     ([{"genotype_str": "A/G"}, {"genotype_str": "A/A", "restored": True}, None], "Read for Anton only; inferred for Livia"),
@@ -588,7 +594,7 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
         # one row for the gene in At a glance, naming both people, each linked to their own result (Anton, 2026-12-27)
         glance = flat.split('data-kind="genes"')[1].split("</section>")[0]
         assert glance.count("Function unknown: the file lists none of the 1 position this result reads") == 1
-        assert f'href="#module-pgx-{slot}" class="who-chip"><strong>{name}</strong>' in glance and f'id="module-pgx-{slot}"' in flat
+        assert f'<a href="#module-pgx-{slot}" title="Open {name}\'s result">not decided</a>' in glance and f'id="module-pgx-{slot}"' in flat
         assert f"(4.2× the odds for carriers of one copy, like {name}, {name} carries {copies}" in flat
         pairs = flat.split(f'id="module-pgx-{slot}"')[1].split("</article>")[0]
         assert f"{name}'s file lists none of the 1 position" in pairs and f"so {name}'s CYP2C19 result" in pairs
@@ -597,7 +603,7 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
     assert "like you" not in flat and "sets the DNA files of 2 people side by side" in flat
     assert "your DNA" not in flat and "your file" not in flat.split('id="about"')[1].split("</section>")[0].lower()
     assert 'href="#module-pgx"' not in flat and 'id="phenotype-CYP2C19"' not in flat
-    assert flat.count("<h2>At a glance</h2>") == 1 and "it cannot say whether a prescribing guideline applies" in flat
+    assert flat.count("<h2>At a glance</h2>") == 1 and "the file cannot say whether a prescribing guideline applies" in flat
     people_part = flat.split("<h2>At a glance</h2>")[1].split('id="about"')[0]
     assert "containing Livia's DNA letters" in people_part  # the AI links' tooltips, on the row and the gene pair
     ids = re.findall(r'id="([^"]+)"', html)
@@ -1088,8 +1094,8 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
         ("Anton", "anton.vcf"), ("Livia", "livia.vcf")]
     # the folded table of numbers under the heat map is gone (Livia, 2026-12-24); the counts it gave stay in the data
     assert "compare-overview" not in overview and "numbers, section by section" not in html
-    glance = html.split('class="who-filter"')[1].split("</div>")[0]
-    assert re.findall(r"<button[^>]*>([^<]+)</button>", glance) == ["Everyone", "Anton", "Livia"]
+    glance = html.split('<table class="glance-frame"')[1].split("</thead>")[0]
+    assert re.findall(r"<button[^>]*>([^<]+)</button>", glance) == ["Finding", "Anton", "Livia"]
     assert "What each section read" not in html
     # no page-wide list of higher-risk chips in a comparison (Anton, 2026-12-22: 581 chips tied to no person)
     assert 'id="higher-risk"' not in html and "Higher-risk results" not in html

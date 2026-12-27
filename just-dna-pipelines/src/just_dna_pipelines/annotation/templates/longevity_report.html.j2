@@ -524,48 +524,6 @@ table.ui.confirm-table td { vertical-align: top; overflow-wrap: anywhere; }
 .confirm-where { display: block; color: var(--muted, #52606d); }
 .confirm-people { margin: 0; padding-left: 1.1rem; }
 .confirm-people li { margin-bottom: 0.25rem; }
-/* One row per finding: its name, what it says, who has it (`glance_findings.html.j2`). */
-.who-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 1.2rem; }
-.who-filter > span { color: var(--muted); font-size: 0.9rem; margin-right: 0.2rem; }
-.who-filter button { border: 1px solid #bcccdc; border-radius: 999px; padding: 0.35rem 0.9rem; font: inherit; font-size: 0.9rem; background: #fff; color: #243b53; cursor: pointer; }
-.who-filter button[aria-pressed=true] { background: #1a69a4; border-color: #1a69a4; color: #fff; font-weight: 700; }
-.finding-kind { margin: 0 0 2.4rem; }
-.finding-kind > h3 { margin: 0 0 0.25rem; font-size: 1.25rem; }
-.finding-count { display: inline-block; min-width: 1.7rem; padding: 0 0.45rem; border-radius: 999px; background: #e3e9ef; color: #243b53; font-size: 0.85rem; line-height: 1.6; text-align: center; vertical-align: 0.1em; }
-.finding-help { margin: 0 0 0.8rem; max-width: 60rem; color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
-.finding { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 21rem); gap: 0.4rem 1.5rem; padding: 0.9rem 0; border-top: 1px solid var(--line); }
-.finding[hidden], .outcome[hidden] { display: none; }
-.finding-kind > .finding:last-child { border-bottom: 1px solid var(--line); }
-.finding-name { font-size: 1.08rem; overflow-wrap: anywhere; }
-.finding-id { display: block; font-size: 0.85rem; }
-.finding-where { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.87rem; line-height: 1.45; }
-.finding-name .finding-where { display: block; margin-top: 0.15rem; }
-.finding-body { line-height: 1.5; }
-.finding-body .inherit-badge { margin: 0 0 0.35rem; }
-.finding-conditions { margin: 0; padding-left: 1.1rem; }
-.finding-conditions li { margin: 0 0 0.15rem; }
-.finding-more { margin: 0.25rem 0 0; }
-.finding-more > summary { cursor: pointer; color: #1a69a4; font-weight: 600; font-size: 0.93rem; padding: 0.15rem 0; }
-.finding-who { display: flex; flex-wrap: wrap; gap: 0.4rem; align-content: flex-start; align-items: flex-start; }
-.who-chip { display: inline-block; padding: 0.2rem 0.65rem; border: 1px solid #9fb3c8; border-radius: 999px; background: #eef6fd; color: #243b53; font-size: 0.9rem; line-height: 1.45; text-decoration: none; }
-a.who-chip:hover, a.who-chip:focus-visible { border-color: #1a69a4; background: #d9ecfa; }
-.who-chip.who-inferred { border-style: dashed; background: #fff; }
-.who-detail { color: #52606d; font-size: 0.9em; }
-.finding-outcomes { grid-template-columns: 9.5rem minmax(0, 1fr); }
-.outcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 0.4rem 1.5rem; }
-.outcome + .outcome { margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px dotted var(--line-strong); }
-.outcome-undecided .finding-body { color: var(--muted); }
-.direction-word { font-weight: 700; }
-.direction-risk { color: var(--red); }
-.direction-protective { color: var(--green); }
-.finding-medicine { padding: 0.5rem 0; }
-.finding-medicine .finding-name { font-size: 1rem; }
-.finding-rest { margin-top: 0.7rem; }
-.finding-rest > summary { padding: 0.4rem 0; }
-@media (max-width: 760px) {
-    .finding, .outcome { grid-template-columns: minmax(0, 1fr); }
-    .finding-name .finding-id { display: inline; margin-left: 0.5rem; }
-}
 /* At a glance as a data table: the finding stays at the left, the people on top (`glance_table.html.j2`). */
 .gt-tools { display: flex; gap: 0.8rem; align-items: center; margin: 0.4rem 0 0.5rem; }
 .gt-tools input { border: 1px solid #bcccdc; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; width: 19rem; max-width: 100%; }
@@ -2246,24 +2204,6 @@ function searchGlance(input) {
     glance.querySelector(".gt-count").textContent = query ? shown + " of " + all + " findings" : "";
 }
 
-/* At a glance of a comparison: one person's findings alone, or everyone's. */
-function showFindingsOf(button, slot) {
-    const glance = document.getElementById("glance");
-    button.parentNode.querySelectorAll("button").forEach(function(b) { b.setAttribute("aria-pressed", String(b === button)); });
-    const has = function(el) { return !slot || (el.getAttribute("data-people") || "").trim().split(/\s+/).indexOf(slot) >= 0; };
-    glance.querySelectorAll("[data-people]").forEach(function(el) { el.hidden = !has(el); });
-    let total = 0;
-    glance.querySelectorAll(".finding-kind").forEach(function(kind) {
-        const shown = Array.from(kind.querySelectorAll(".finding")).filter(function(f) { return !f.hidden; });
-        kind.hidden = !shown.length;
-        kind.querySelector(".finding-count").textContent = shown.length;
-        const rest = kind.querySelector(".finding-rest");
-        if (rest) rest.hidden = !shown.some(function(f) { return rest.contains(f); });
-        total += shown.length;
-    });
-    glance.querySelector(".who-none").hidden = total > 0;
-}
-
 /* On a phone every table that is not a variant table reads as cards (CSS `phone-cards`): each body cell takes its
    column's header text as data-label, counting colspans; a cell spanning the whole row keeps none. */
 const PHONE_CARD_TABLES = "table.ui:not(.variants):not(.detail-table), table.trait-table";
@@ -3611,7 +3551,7 @@ window.addEventListener("scroll", function() {
         </div>
         {% endif %}
     </section>
-    {# At a glance, one row per finding with the people who have it (`glance_findings.html.j2`). #}
+    {# At a glance, one row per finding and a column per person (`glance_table.html.j2`). #}
     {% if opening_summaries %}
     <section class="report-section" id="glance" data-tab="overview">
         <p class="section-kicker">Summary</p>
@@ -3620,7 +3560,7 @@ window.addEventListener("scroll", function() {
             The results the modules rate best supported: a row for each finding, a column for each person. Click a
             person's result to open it in its table, or their name to put their findings first. A result marked
             <em>inferred</em> rests on positions the file does not list, where the usual letters are assumed: it deserves
-            less weight than one that was read.
+            less weight than one that was read. A dash means the person's file gave no such result.
         </p>
         {% for os_ in opening_summaries if os_.s.build_unknown %}
         <div class="build-unknown-warning">{{ build_unknown_warning(os_.label ~ "'s", os_.label) }}</div>

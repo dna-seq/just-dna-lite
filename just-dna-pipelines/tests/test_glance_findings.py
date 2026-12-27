@@ -119,29 +119,31 @@ def test_every_entry_of_every_person_is_in_the_page_once() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-def test_choosing_a_person_hides_what_is_not_theirs_and_everyone_brings_it_back() -> None:
+def test_a_click_on_a_person_puts_their_findings_first_and_a_second_click_restores_the_order() -> None:
     template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text()
-    source = template[template.index("function showFindingsOf"):]
+    source = template[template.index("function sortGlance"):]
     source = source[:source.index("\n}\n") + 3]
     script = source + """
-const el = (people) => ({ people: people, hidden: false, getAttribute() { return this.people; } });
-const rows = [el("0 1"), el("1"), el("10")], count = { textContent: "" }, none = { hidden: true };
-const kind = { hidden: false, querySelectorAll: () => rows, querySelector: (q) => q === ".finding-count" ? count : null };
-const buttons = [0, 1].map(() => ({ a: {}, setAttribute(k, v) { this.a[k] = v; } }));
-buttons.forEach((b) => b.parentNode = { querySelectorAll: () => buttons });
-globalThis.document = { getElementById: () => ({ querySelectorAll: (q) => q === "[data-people]" ? rows : [kind], querySelector: () => none }) };
+const cell = (kind) => ({ textContent: kind, querySelector: () => kind === "none" ? {} : null, classList: { contains: (c) => c === "gt-" + kind } });
+const row = (name, kind) => ({ cells: [{ textContent: name }, {}, {}, cell(kind)] });
+const heading = { cells: [] };
+const body = { rows: [heading, row("TTN", "none"), row("APOE", "inferred"), row("F5", "read"), row("LPA", "risk"), row("ABO", "read")],
+               appendChild(r) { this.rows = this.rows.filter((x) => x !== r).concat([r]); } };
+const heads = [0, 1].map(() => ({ a: {}, hasAttribute(k) { return k in this.a; }, setAttribute(k, v) { this.a[k] = v; }, removeAttribute(k) { delete this.a[k]; } }));
+heads.forEach((h) => h.parentElement = { querySelectorAll: () => heads });
+globalThis.document = { querySelectorAll: () => [body] };
 const out = [];
-for (const [b, slot] of [[1, "1"], [1, "5"], [0, ""]]) {
-    showFindingsOf(buttons[b], slot);
-    out.push([rows.map((r) => r.hidden), count.textContent, kind.hidden, none.hidden, buttons.map((x) => x.a["aria-pressed"])]);
+for (const [head, column] of [[1, 3], [1, 3], [0, 0]]) {
+    sortGlance({ parentElement: heads[head] }, column);
+    out.push([body.rows[0] === heading, body.rows.slice(1).map((r) => r.cells[0].textContent), heads.map((h) => "aria-sort" in h.a)]);
 }
 console.log(JSON.stringify(out));
 """
     done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
     assert json.loads(done.stdout) == [
-        [[False, False, True], 2, False, True, ["false", "true"]],      # slot 10 is not slot 1
-        [[True, True, True], 0, True, False, ["false", "true"]],
-        [[False, False, False], 3, False, True, ["true", "false"]]]
+        [True, ["LPA", "F5", "ABO", "APOE", "TTN"], [False, True]],     # higher risk, read, inferred, none
+        [True, ["TTN", "APOE", "F5", "LPA", "ABO"], [False, False]],
+        [True, ["ABO", "APOE", "F5", "LPA", "TTN"], [True, False]]]
 
 
 def test_the_table_has_one_row_per_variant_and_a_cell_for_each_person_who_has_it() -> None:

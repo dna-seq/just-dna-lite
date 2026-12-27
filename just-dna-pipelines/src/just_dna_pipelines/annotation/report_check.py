@@ -461,9 +461,9 @@ def _check_ancestry_summaries(root: Node) -> list[Finding]:
             section = section.parent
         if section is None:
             continue
-        # Read rows only: the inferred fold's rows are never counted in the sentence.
+        # Read rows only: rows inferred for everyone, folded or greyed in a short table, are never counted in the sentence.
         read_rows = [tr for tr in section.find_all("tr", "variant-summary")
-                     if not any("Inferred" in (a.parent.attrs.get("id") or "") for a in [tr] if a.parent)]
+                     if "all-inferred" not in tr.classes() and not any("Inferred" in (a.parent.attrs.get("id") or "") for a in [tr] if a.parent)]
         cell_nodes = [c for tr in read_rows for c in tr.find_all("td", "evidence-cell")]
         cells = [_squash(c.text()) for c in cell_nodes]
         text = _squash(summary.text())
