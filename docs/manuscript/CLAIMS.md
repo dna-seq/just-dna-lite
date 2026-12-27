@@ -220,6 +220,12 @@ Read at origin/main 162a1603, from `CLAUDE.md` ("Report", "HTTP API") and `docs/
 | A comparison's By gene tab lists, for each gene two or more modules read, every module's own row with each person's genotype and result; nothing is added up | 2.3 | `tests/test_compare_report.py` (354335a0) | described | none |
 | The Module Catalog opens on human and filters by species and reference genome; the sample table shows the sex the file supports from its chromosome X copies, marked, never saved or used | 2.3 | `tests/test_sample_sex.py`; a338271c, befa8ee0 | described | none |
 
+### A file two callers wrote (entered 2026-12-27; in the v0.8 master, segment J6)
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| A file with one person's calls from two callers is read as one callset; disagreeing positions (7% of shared positions in five Harvard files) are set aside, neither read nor inferred; two columns count as one person at 85% agreement over at least 1,000 shared positions (measured: one person 0.921 to 0.926; son and father 0.723; unrelated spouses 0.626, chromosome 20); other files of several people are refused unless a column is named | 2.1 step 1 | `CLAUDE.md`, "A file two callers wrote is one callset" (d58302f7); `just-dna-pipelines/tests/test_liftover.py` | measured 2026-12-25 through the code; five files and two merged pairs | none |
+
 ### Checks against public people (planned 2026-12-24; first results in the v0.8 master since 2026-12-27, Section 4.6)
 
 From 2026-12-25 to 2026-12-27 Section 5.5 named this check as planned. Since 2026-12-27 Section 4.6 (segment PP1) reports the rows marked done below, each from `docs/VALIDATION.md` and `docs/validation/` at origin/main f4edeadd and 9afe94e1, and the planned sentence of 5.5 is gone.
