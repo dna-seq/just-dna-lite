@@ -14,7 +14,7 @@ from typing import Any, Callable, Optional, Sequence
 import numpy as np
 from eliot import start_action
 
-from just_dna_pipelines.ancestry import ancient, fine, mixture
+from just_dna_pipelines.ancestry import ancient, fine, mixture, neanderthal
 from just_dna_pipelines.ancestry.artefacts import (
     ArtefactMismatch,
     FetchFailed,
@@ -37,6 +37,9 @@ from just_dna_pipelines.ancestry.models import (
     GNOMAD_MIXTURE,
     MIXTURE_READING,
     MODELS,
+    NEANDERTHAL_COMPARISON,
+    NEANDERTHAL_READING,
+    NEANDERTHAL_SHARE,
     NOT_CLOSE_READING,
     SUPERPOPULATION,
     AncestryModel,
@@ -71,6 +74,9 @@ MAX_NEAR_EUROPE_SHARE: float = 0.30
 #: Below this many sites read, no ancient mixture is given. Chosen, not measured: the fewest sites the model
 #: was measured on is about 92,000 (array-genotyped people), and its distance check is not known on fewer.
 MIN_ANCIENT_SITES = 50_000
+#: Below this many sites read, no Neanderthal share is given. Chosen, not measured: at half the panel the error of
+#: one genome is already about 0.5 percentage points, a quarter of the number itself.
+MIN_NEANDERTHAL_SITES = 90_000
 
 
 @dataclass(frozen=True)
@@ -374,11 +380,46 @@ def run_ancient_mixture(sample_dir: Path, intervals: bool) -> Outcome:
     return Outcome("computed", result={**ancient_result(found), "gate": gate.result})
 
 
+def neanderthal_result(found: neanderthal.SampleShare) -> dict[str, Any]:
+    """A Neanderthal share as a reader is served it: never below 0, which the ratio itself can be."""
+    fit, sample = found.fit, found.sample
+    share, low, high = (min(max(v, 0.0), 1.0) for v in (fit.share, fit.share - 1.96 * fit.error, fit.share + 1.96 * fit.error))
+    return {
+        "share": round(share, 4), "low": round(low, 4), "high": round(high, 4), "error": round(fit.error, 4),
+        "comparison": [{"name": name, "people": people, "share": mean} for name, people, mean in NEANDERTHAL_COMPARISON],
+        "markers": {
+            "in_table": found.sites_in_panel, "used": fit.sites, "called": sample.counts.get("called", 0),
+            "restored": sample.counts.get("restored", 0), "absent": sample.counts.get("absent", 0),
+            "unreadable": sample.counts.get("unreadable", 0), "hard_region_mask": sample.hard_region_mask,
+            "left_out_in_hard_regions": sample.called_in_hard_regions,
+        },
+        "absent_read_as": "restore", "intervals": True, "reading": NEANDERTHAL_READING,
+        "note": "" if sample.hard_region_mask else mixture.no_mask_note(sample.hard_regions_reason),
+    }
+
+
+def run_neanderthal_share(sample_dir: Path, intervals: bool) -> Outcome:
+    """The Neanderthal share. Its interval is cheap and always computed. No answer where the file's absent
+    positions cannot be read as reference: the listed ones alone lean towards alleles the reference lacks."""
+    panel = verified_path(NEANDERTHAL_SHARE, NEANDERTHAL_SHARE.artefacts[0])
+    found = neanderthal.estimate_sample(panel, sample_dir / NORMALIZED_PARQUET_NAME, min_sites=MIN_NEANDERTHAL_SITES)
+    if not found.sample.restoration_enabled:
+        return Outcome("not_assessed", (
+            "This model needs to know at every site whether the genome matches the reference, and a position "
+            f"this file does not list cannot be read that way ({found.sample.restoration_reason})."))
+    if found.fit is None:
+        return Outcome("not_assessed", (
+            f"Only {found.sites_read:,} of the panel's {found.sites_in_panel:,} sites could be read from this "
+            f"file; no share is given under {MIN_NEANDERTHAL_SITES:,}."))
+    return Outcome("computed", result=neanderthal_result(found))
+
+
 RUNNERS: dict[str, Runner] = {
     SUPERPOPULATION.id: run_superpopulation,
     FINE_POPULATION.id: run_fine_population,
     GNOMAD_MIXTURE.id: run_gnomad_mixture,
     ANCIENT_MIXTURE.id: run_ancient_mixture,
+    NEANDERTHAL_SHARE.id: run_neanderthal_share,
 }
 
 

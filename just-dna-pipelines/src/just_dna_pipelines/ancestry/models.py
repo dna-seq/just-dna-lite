@@ -11,7 +11,8 @@ from typing import Literal, Optional, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-ModelKind = Literal["population", "mixture"]
+#: `share` is one number with its interval (the Neanderthal share), not a set of shares that sum to one.
+ModelKind = Literal["population", "mixture", "share"]
 
 #: A headline is one sentence that stays visible while the rest of a model's text is folded.
 MAX_HEADLINE_CHARS = 160
@@ -363,6 +364,26 @@ ANCIENT_EDGE_NOTE = (
 )
 
 
+#: What the Neanderthal share is about and how far to trust it. Shown with every such result, always in sight.
+NEANDERTHAL_READING = (
+    "Most people with ancestry from outside Africa have about 2 %. The error for one genome is larger than the "
+    "real differences between most people, so a higher or lower number than someone else's usually means nothing."
+)
+NEANDERTHAL_HEADLINE = (
+    "Nearly everyone with ancestry from outside Africa has about 2 %; small differences between people mean nothing."
+)
+
+#: The mean share measured with this panel on present-day people read from whole genomes, for a reader to
+#: compare with (docs/ancestry/neanderthal_share.md): the groups, how many people, and their mean.
+NEANDERTHAL_COMPARISON: tuple[tuple[str, int, float], ...] = (
+    ("Europeans (Utah, Britain, Finland, Spain and Tuscany)", 497, 0.0177),
+    ("East Asians (China, Japan and Vietnam)", 498, 0.0191),
+    ("South Asians (Pakistan, India, Bangladesh and Sri Lanka)", 483, 0.0162),
+    ("West Africans (Nigeria, Gambia and Sierra Leone)", 298, 0.0009),
+    ("African Americans (south-west of the United States)", 55, 0.0040),
+)
+
+
 # --- where the files are published ---------------------------------------------------------------
 
 #: The public dataset holding the models' files, as ``<model id>/<filename>`` (the cache's own layout), and the
@@ -542,8 +563,53 @@ ANCIENT_MIXTURE = AncestryModel(
     headline=ANCIENT_HEADLINE,
 )
 
+NEANDERTHAL_SHARE = AncestryModel(
+    id="neanderthal_share",
+    title="Neanderthal share",
+    description=(
+        "Estimates how much of the genome comes from Neanderthals. It counts, at 185,779 sites where a Neanderthal "
+        "from the Altai differs from the chimpanzee, how much closer the genome is to that Neanderthal than African "
+        "reference people are, and sets that against a second Neanderthal, from Vindija cave in Croatia. "
+        + NEANDERTHAL_READING
+    ),
+    kind="share",
+    version=1,
+    groups=(Group(id="neanderthal", name="Neanderthals"),),
+    reference=Reference(
+        name="Allen Ancient DNA Resource (AADR) v62.0: Mallick et al. 2024, Scientific Data 11:182, "
+             "doi:10.1038/s41597-024-03031-7; the Altai and Vindija 33.19 Neanderthals (Prüfer et al. 2014 and 2017), "
+             "the chimpanzee and 125 Yoruba people, in the Poseidon community archive's packaging",
+        licence="CC0 1.0 by the DataCite record of the Dataverse release (doi:10.7910/DVN/FFIDCW). The AADR asks "
+                "that the publications that produced the data be cited as well",
+        source="https://doi.org/10.7910/DVN/FFIDCW",
+    ),
+    artefacts=(
+        Artefact(
+            filename="neanderthal_panel.parquet",
+            size_bytes=1_053_046,
+            sha256="e82418c728ff91aad9d13e9b4ce1d8992a91e487cd4346430d1cb5d45c655684",
+            description="185,779 autosomal sites (GRCh38) with the alleles of two Neanderthals and the chimpanzee, and "
+                        "the allele counts of 125 Yoruba people.",
+            # Not published yet (published=None): installed with `pipelines ancestry install-artefact`.
+        ),
+    ),
+    caveats=(
+        NEANDERTHAL_READING,
+        "The share is measured against African reference people, who are set to 0 %. They carry a little Neanderthal "
+        "DNA themselves, so the true share is slightly higher for everyone.",
+        "It says nothing about which genes came from Neanderthals, about health or about a recent ancestor.",
+        "People of Papuan and Aboriginal Australian ancestry also descend from Denisovans, relatives of the "
+        "Neanderthals. The method counts part of that, so their number is too high.",
+        "People of southern African Khoe-San ancestry differ strongly from the African reference people, which "
+        "raises their number: nine Ju/'hoan people measured 1.3 %, probably too high.",
+        "Other choices of sites give about 1 percentage point more, so the number should be compared only with "
+        "numbers from this same method.",
+    ),
+    headline=NEANDERTHAL_HEADLINE,
+)
+
 MODELS: dict[str, AncestryModel] = {
-    m.id: m for m in (SUPERPOPULATION, FINE_POPULATION, GNOMAD_MIXTURE, ANCIENT_MIXTURE)
+    m.id: m for m in (SUPERPOPULATION, FINE_POPULATION, GNOMAD_MIXTURE, ANCIENT_MIXTURE, NEANDERTHAL_SHARE)
 }
 
 
