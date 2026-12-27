@@ -40,32 +40,45 @@ def _snapshot(root: Path, monkeypatch) -> Path:
 
 def test_the_most_severe_consequence_wins_and_the_allele_is_matched_exactly(tmp_path: Path, monkeypatch) -> None:
     cache = _snapshot(tmp_path, monkeypatch)
-    found = consequences_at([("chr1", 100, "T"), ("1", 200, "A"), ("1", 200, "C"), ("1", 300, "G")], cache)
-    assert set(found) == {("1", 100, "T"), ("1", 200, "A"), ("1", 200, "C")}
-    missense = found[("1", 100, "T")]
+    found = consequences_at([("chr1", 100, "C", "T"), ("1", 200, "G", "A"), ("1", 200, "G", "C"), ("1", 300, "A", "G")], cache)
+    assert set(found) == {("1", 100, "C", "T"), ("1", 200, "G", "A"), ("1", 200, "G", "C")}
+    missense = found[("1", 100, "C", "T")]
     assert (missense["label"], missense["protein_changing"], missense["hgvsp"]) == ("missense", True, "ENSP1.1:p.Arg46Trp")
     assert missense["alphamissense"] == "likely_pathogenic" and missense["source"] == "prediction (Ensembl)"
     # One site, two alleles, two consequences: never merged.
-    assert found[("1", 200, "A")]["label"] == "intron" and found[("1", 200, "C")]["label"] == "near gene"
+    assert found[("1", 200, "G", "A")]["label"] == "intron" and found[("1", 200, "G", "C")]["label"] == "near gene"
 
 
 def test_a_place_already_asked_is_not_read_again_and_a_new_one_still_is(tmp_path: Path, monkeypatch) -> None:
     cache = _snapshot(tmp_path, monkeypatch)
-    loci = [("1", 100, "T"), ("1", 200, "A"), ("1", 300, "G")]
+    loci = [("1", 100, "C", "T"), ("1", 200, "G", "A"), ("1", 300, "A", "G")]
     first = consequences_at(loci, cache)
-    first[("1", 100, "T")]["label"] = "changed by a caller"
+    first[("1", 100, "C", "T")]["label"] = "changed by a caller"
     scanned: list[str] = []
     scan = pl.scan_parquet
     monkeypatch.setattr(variant_biology.pl, "scan_parquet", lambda path, **kw: scanned.append(str(path)) or scan(path, **kw))
     again = consequences_at(loci, cache)
-    assert scanned == [] and set(again) == {("1", 100, "T"), ("1", 200, "A")}
-    assert again[("1", 100, "T")]["label"] == "missense"
-    more = consequences_at([*loci, ("1", 200, "C")], cache)
-    assert scanned and set(more) == {*again, ("1", 200, "C")} and more[("1", 200, "C")]["label"] == "near gene"
+    assert scanned == [] and set(again) == {("1", 100, "C", "T"), ("1", 200, "G", "A")}
+    assert again[("1", 100, "C", "T")]["label"] == "missense"
+    more = consequences_at([*loci, ("1", 200, "G", "C")], cache)
+    assert scanned and set(more) == {*again, ("1", 200, "G", "C")} and more[("1", 200, "G", "C")]["label"] == "near gene"
+
+
+def test_a_deletion_gets_its_own_prediction_not_another_that_leaves_the_same_letter(tmp_path: Path, monkeypatch) -> None:
+    """TGTATG>T and TG>T both start at 500 and leave T (as at 21:33553078); each loses its own amino acids."""
+    cache = _snapshot(tmp_path, monkeypatch)
+    pl.DataFrame({"chrom": ["1", "1"], "start": [500, 500], "ref": ["TGTATG", "TG"], "alt": ["T", "T"], "id": ["rs8", "rs9"],
+                  "row_idx": [7, 8]}, schema_overrides={"start": pl.UInt32, "row_idx": pl.UInt32}).write_parquet(
+        cache / "data" / "homo_sapiens-chr1.parquet")
+    pl.DataFrame({"chrom": ["1", "1"], "row_idx": [8, 7], "consequence": ["frameshift_variant"] * 2,
+                  "amino_acids": ["C/X", "CM/X"]}, schema_overrides={"row_idx": pl.UInt32}).write_parquet(
+        cache / "groups" / "consequence" / "homo_sapiens-chr1.parquet")
+    found = consequences_at([("1", 500, "TGTATG", "T"), ("1", 500, "TG", "T"), ("1", 500, "TGT", "T"), ("1", 500, "", "T")], cache)
+    assert {locus[2]: answer["amino_acids"] for locus, answer in found.items()} == {"TGTATG": "CM/X", "TG": "C/X", "": "CM/X"}
 
 
 def test_no_snapshot_means_no_label_never_an_error(tmp_path: Path) -> None:
-    assert consequences_at([("1", 100, "T")], tmp_path / "absent") == {}
+    assert consequences_at([("1", 100, "C", "T")], tmp_path / "absent") == {}
 
 
 def test_a_row_shows_its_label_collapsed_and_the_prediction_in_its_details(tmp_path: Path, monkeypatch) -> None:
@@ -98,10 +111,10 @@ _REAL = variant_biology.default_ensembl_cache_dir(load_dotenv_file=False)  # .en
 def test_known_variants_read_as_longevity_loci_surveyed_them() -> None:
     """Two missense variants from longevity-loci's survey (PCSK9 rs11591147, IL6R rs2228145) and a
     9p21 intron one, read from the real snapshot."""
-    found = consequences_at([("1", 55039974, "T"), ("1", 154454494, "C"), ("9", 22098575, "G")])
-    assert found[("1", 55039974, "T")]["label"] == "missense" and found[("1", 55039974, "T")]["gene"] == "PCSK9"
-    assert found[("1", 154454494, "C")]["label"] == "missense" and found[("1", 154454494, "C")]["gene"] == "IL6R"
-    assert found[("9", 22098575, "G")]["label"] == "intron"
+    found = consequences_at([("1", 55039974, "G", "T"), ("1", 154454494, "A", "C"), ("9", 22098575, "A", "G")])
+    assert found[("1", 55039974, "G", "T")]["label"] == "missense" and found[("1", 55039974, "G", "T")]["gene"] == "PCSK9"
+    assert found[("1", 154454494, "A", "C")]["label"] == "missense" and found[("1", 154454494, "A", "C")]["gene"] == "IL6R"
+    assert found[("9", 22098575, "A", "G")]["label"] == "intron"
 
 
 

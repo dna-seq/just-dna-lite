@@ -1560,7 +1560,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   downloaded). The most severe term wins (Ensembl's order, `SEVERITY`; terms joined by "&"), worded in `LABELS`
   ("missense", "intron", "near gene", "between genes"), shown as a badge in the collapsed row; the details give
   the consequence, gene, protein change, SIFT, PolyPhen and AlphaMissense, labelled a prediction and kept apart
-  from the studies. No snapshot: no badge.
+  from the studies. No snapshot: no badge. The allele is matched with its `ref`: two deletions of
+  different length share a start and the letter left, and one took the other's protein change. A report reads the
+  snapshot once for all its sections (`read_ahead`) and a comparison once for everyone (`_ANSWERED`); read a section and
+  a person at a time, seven people on 24 modules were not done with the first after 25 minutes.
   **Gene activity** (`annotation/variant_expression.py`, the row's *Gene activity* detail) is measured, from the enricher's
   GTEx v8 lane where a machine has it (`pipelines prepare-caches --lane gtex_eqtl`): joined by position and allele, turned
   to the row's effect allele, the module's gene first; "not tested" is never "no link", and GTEx's notice

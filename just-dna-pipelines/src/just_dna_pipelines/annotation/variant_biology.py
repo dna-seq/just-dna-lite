@@ -108,19 +108,24 @@ def _most_severe(terms: list[str]) -> Optional[str]:
     return min(known, key=lambda t: _RANK.get(t, len(SEVERITY))) if known else None
 
 
+#: (chrom, start, ref, alt); an empty ref where the row states none.
+Locus = tuple[str, int, str, str]
+
 #: Answers already read, per (consequence file, its size and time, locus); None where the snapshot lists no such allele.
 #: A comparison asks nearly the same places once per person, and each asking read the whole genome's tables.
-_ANSWERED: dict[tuple[tuple[str, int, int], tuple[str, int, str]], Optional[dict]] = {}
+_ANSWERED: dict[tuple[tuple[str, int, int], Locus], Optional[dict]] = {}
 
 
 def consequences_at(
-    loci: list[tuple[str, int, str]],
+    loci: list[Locus],
     ensembl_cache: Optional[Path] = None,
-) -> dict[tuple[str, int, str], dict]:
-    """Ensembl's prediction for each (chrom, start, alt) asked, keyed the same way; absent when not found.
+) -> dict[Locus, dict]:
+    """Ensembl's prediction for each (chrom, start, ref, alt) asked, keyed the same way; absent when not found.
 
     ``start`` is the 1-based position, as the module's lead table and the snapshot's core hold it. One allele
-    per key: a multi-allelic site's alleles can differ in consequence, so ``alt`` is matched exactly.
+    per key: a multi-allelic site's alleles can differ in consequence, so ``alt`` is matched exactly, and ``ref`` too:
+    TGTATG>T and TG>T start at one place and leave one letter, yet are two deletions. A locus with no ``ref`` takes the
+    most severe of what is listed there, the first in the snapshot's order among equals.
     """
     cache = ensembl_cache or default_ensembl_cache_dir(load_dotenv_file=False)
     core_dir = cache / "data"
@@ -132,11 +137,11 @@ def consequences_at(
         log_message(message_type="variant_biology_skipped", reason=missing.get("consequence", "not pulled"))
         return {}
     wanted = pl.DataFrame(
-        {"chrom": [normalize_chrom(c) for c, _, _ in loci], "start": [int(s) for _, s, _ in loci],
-         "alt": [a for _, _, a in loci]},
-        schema={"chrom": pl.String, "start": pl.UInt32, "alt": pl.String},
+        {"chrom": [normalize_chrom(c) for c, _, _, _ in loci], "start": [int(s) for _, s, _, _ in loci],
+         "ref": [r or "" for _, _, r, _ in loci], "alt": [a for _, _, _, a in loci]},
+        schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String},
     ).unique()
-    result: dict[tuple[str, int, str], dict] = {}
+    result: dict[Locus, dict] = {}
     for chrom in wanted["chrom"].unique().to_list():
         core_file = core_dir / f"homo_sapiens-chr{chrom}.parquet"
         conseq_file = groups["consequence"] / f"homo_sapiens-chr{chrom}.parquet"
@@ -154,8 +159,9 @@ def consequences_at(
         starts = here["start"].unique().sort()
         core = (pl.scan_parquet(core_file)
                 .filter(pl.col("start").is_between(starts[0], starts[-1]) & pl.col("start").is_in(starts.to_list()))
-                .join(here.lazy(), on=["chrom", "start", "alt"], how="inner")
-                .select("chrom", "start", "alt", "row_idx").collect())
+                .rename({"ref": "listed_ref"}).join(here.lazy(), on=["chrom", "start", "alt"], how="inner")
+                .filter((pl.col("ref") == "") | (pl.col("ref") == pl.col("listed_ref")))
+                .select("chrom", "start", "ref", "alt", "row_idx").collect())
         if core.is_empty():
             _ANSWERED.update({(read_from, key): None for key in new})
             continue
@@ -167,9 +173,9 @@ def consequences_at(
             rows = rows.join(pl.scan_parquet(pred_file).filter(wanted_rows)
                              .select("chrom", "row_idx", "alphamissense_score", "alphamissense_class", "revel"),
                              on=["chrom", "row_idx"], how="left")
-        read = rows.collect()
+        read = rows.collect().sort("row_idx", maintain_order=True)
         _ANSWERED.update({(read_from, key): None for key in new})
-        for key, group in read.group_by(["chrom", "start", "alt"], maintain_order=True):
+        for key, group in read.group_by(["chrom", "start", "ref", "alt"], maintain_order=True):
             records = group.to_dicts()
             terms = [t for r in records for t in _terms(r.get("consequence"))]
             worst = _most_severe(terms)
@@ -195,7 +201,7 @@ def consequences_at(
                 "alphamissense_score": best.get("alphamissense_score"),
                 "source": "prediction (Ensembl)",
             }
-            locus = (key[0], int(key[1]), key[2])
+            locus = (key[0], int(key[1]), key[2], key[3])
             _ANSWERED[(read_from, locus)] = answer
             result[locus] = dict(answer)
     return result
@@ -241,12 +247,12 @@ def allele_asked(v: dict) -> Optional[str]:
     return v["effect_allele"] if v.get("effect_allele") in alts else (alts[0] if len(alts) == 1 else None)
 
 
-def _loci_asked(variants: list[dict]) -> dict[int, tuple[str, int, str]]:
-    keys: dict[int, tuple[str, int, str]] = {}
+def _loci_asked(variants: list[dict]) -> dict[int, Locus]:
+    keys: dict[int, Locus] = {}
     for i, v in enumerate(variants):
         allele = allele_asked(v)
         if v.get("chrom") and v.get("start") and allele:
-            keys[i] = (normalize_chrom(str(v["chrom"])), int(v["start"]), allele)
+            keys[i] = (normalize_chrom(str(v["chrom"])), int(v["start"]), str(v.get("ref") or ""), allele)
     return keys
 
 
