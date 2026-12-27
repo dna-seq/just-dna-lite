@@ -43,17 +43,19 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## After 0.3.27: 0.3.28 must be ready when the stores move again (proposed 2026-12-26)
+## After 0.3.27: 0.3.28, now urgent (proposed 2026-12-26, changed 2026-12-27)
 
 The other side's lead agreed the same evening (655346648) and builds rows 2 to 4 of the format ledger on `bump/format-0.15`, ready for
 review by 2 January (an estimate). `lead-winternewt` agreed too and cuts the branch on
 2 January; the raised floors were to go in only when both stores serve 0.15; since 2026-12-27 that
 depends on #68 instead (item 9). main read at eb081fc8.
 
-**The date: 5 January 2027 at the latest.** Registry 0.45.0 (format 0.15.0) is on PyPI since 2026-12-27, and the test store serves it. Its makers would have moved
-production the same evening; at our request it stays on format 0.14 until 0.3.28 is out or 5 January, whichever is first (655532992), unless their owner decides
-otherwise (desk [#1379](https://github.com/fogbank-isles/desk/issues/1379)). From that hour an app on 0.14 is refused, so 0.3.27 loses the store as 0.3.26 did. **We say when 0.3.28 is out, then production
-moves**: 0.3.28 must therefore install its modules on both sides of that hour. It can, with #68 built for both directions (item 9).
+**The date: as soon as it is checked.** Production moved to registry 0.45.0 / format 0.15.0 on the evening of 2026-12-27, by winternewt's decision (desk
+[#1379](https://github.com/fogbank-isles/desk/issues/1379)), nine days before the plan. From that hour the public 0.3.27 is refused every module and a fresh install starts with none.
+
+**Proposed the same evening:** cut 0.3.28 from main at e575f8af (Tests green), on format 0.14 as it is. #68 is in it, and it finds a readable version of all 19 defaults on the moved
+production (checked 21:10 CET). So items 1 and 2 below fall away for this release: the 0.15 floors go into 0.3.29. Items 3, 4 and 6 stay; for 7, GitHub's green run counts.
+Publishing waits for an owner's yes, asked on winternewt's desk.
 
 **In it:** what main holds since 11c15c1 (112 commits, 11,200 lines added in code):
 

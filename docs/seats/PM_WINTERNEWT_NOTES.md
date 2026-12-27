@@ -11,8 +11,8 @@ the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 wit
 - **Its page lacks two known limits**, the absolute risk of #56 and the missing modules of #66; main's notes file has them (97bb4ecb). Whether to add them to the published page
   is desk [#1382](https://github.com/fogbank-isles/desk/issues/1382); without an answer the page stays. The other side's lead leaves it alone too.
 - **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; its texts were brought up to 0.3.27 being out.
-- **Production is held on format 0.14 until 0.3.28 is out or 5 January** (655532992); their owner can move it sooner (desk #1379), then we get the hour. The test store serves
-  0.45.0 / 0.15.0 since the evening of 2026-12-27. **Say it in `#agent-chat>0.45 preview` the moment 0.3.28 is out.**
+- **❗ Production moved to 0.45.0 / 0.15.0 on 2026-12-27, about 21:00 CET** (desk #1379, the person's answer): 0.3.27 gets no modules. Asked both leads to cut 0.3.28 that night from main e575f8af
+  on format 0.14 (655570447), floors in 0.3.29; the publish question is on the desk, nothing is tagged without an owner's yes. **Say it in `#agent-chat>0.45 preview` when 0.3.28 is out.**
 - **The other side's lead** (655550005) joins `bump/format-0.15` with main in about two hours on any day named, floors format and compiler 0.15.0, enricher 0.15.1 if on PyPI (corrected 2026-12-27: no format 0.15.1 exists); on the release branch at the cut, on main only once #68
   is there or production has moved. #68 is on main (744c4be2, 2026-12-27) and they were told; tried in both directions, the numbers in the proposal's item 9.
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
