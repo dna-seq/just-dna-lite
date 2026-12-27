@@ -242,3 +242,13 @@ touches this side's work or ledgers.
   item 3 asked for.
 - **Touches this side:** `release/0.3.27` only took the pm's two notes lines (05a71d0f). For 0.3.28: version 10 joins
   version 9 in the "every sample is read again" line.
+
+## 2026-12-27, 36b36e71..d97e4b0d (Anton's: 5)
+
+- **just-prs 0.12.7, prs-ui 0.5.6** (lead 6426a297, lock 2a501c84): no absolute risk from a study's share of cases,
+  saved results included. That was 0.3.28 item 5 ([#56](https://github.com/dna-seq/just-dna-lite/issues/56)); it is
+  on main now.
+- **Report** (0283138a, befa8ee0): a check the author's computer could not run says so in words, ready for format
+  0.15's two new reasons; no effect doubled where two equal letters on X may be one copy.
+- **Tests** (d97e4b0d): two no longer depend on the machine's cores or console width.
+- **Touches this side:** nothing on `release/0.3.27` (05a71d0f, waiting on the desk). The 2 January cut takes these.

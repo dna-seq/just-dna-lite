@@ -113,7 +113,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   each. Then the pm asked for the version bump and the notes out of draft: e140aec3 on the branch (main 622680ea);
   Tests 51895968600 and release.yml 51895971330 green on it, 19/19 each; told the pm. 2026-12-27: the pm's two notes lines
   (statin fixed in the store; the next store format ends this version's installs) as 05a71d0f (main 9f419192), text
-  only, no new trial. **05a71d0f is the commit to tag**, on the person's yes. Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
+  only, no new trial. **05a71d0f is the commit to tag**, on the person's yes.
+  **0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
+  0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
+  and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297). Nothing more owed on 0.3.27 from this seat. Publishing is the person's (desk, via pm).
   Worktree .worktrees/release-0.3.27 locked while the candidate stands. Scratch under data/interim/fresh-start-0126 (gitignored;
   remove after the cut).
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
