@@ -20,6 +20,8 @@ from typing import Optional
 
 import httpx
 from eliot import log_message, start_action
+from just_dna_format.identity import parse_version
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from just_dna_pipelines.module_config import MODULES_CONFIG, default_registry_store
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, register_downloaded_module
@@ -46,31 +48,152 @@ def local_key(namespace: str, name: str) -> str:
     return f"{safe_ns}__{name}"
 
 
-def install_registry_module(namespace: str, name: str, version: str, url: str, token: Optional[str] = None,
-                            modules_dir: Optional[Path] = None) -> Path:
+class Installed(BaseModel):
+    """What an install put on this computer: the version taken and, when the store holds a newer one this app's
+    format cannot read, that version (`passed_over`), which the person is told about (#68)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    path: Path
+    version: str
+    passed_over: Optional[str] = None
+
+    def note(self, title: str) -> Optional[str]:
+        """The sentence the person sees when a newer version was passed over, else None."""
+        if self.passed_over is None:
+            return None
+        return (f"This app is older than the module store: {title} {self.version} installed, "
+                f"{self.passed_over} needs a newer version of just-dna-lite.")
+
+
+class UnreadableVersion(LookupError):
+    """The store holds no version this app's format can read that the install may take: the version asked for by
+    name is not readable here, or none is. Its text names what the store has and what this app can take."""
+
+
+def _readable(client: RegistryClient, namespace: str, name: str, version: str) -> bool:
+    """Whether this app's format validates the version's manifest. Only a validation failure says no: any answer
+    of the store's own (a refusal such as `409 client_format_too_old`, a 404, an outage) is raised as it is."""
+    try:
+        client.manifest(namespace, name, version)
+    except ValidationError:
+        return False
+    return True
+
+
+def _version_order(version: str) -> tuple:
+    """Newest first by SemVer; a version string the format cannot parse goes after every one it can."""
+    try:
+        return (1, parse_version(version))
+    except ValueError:
+        return (0, ())
+
+
+def published_versions(client: RegistryClient, namespace: str, name: str) -> list[str]:
+    """Every version of the module not withdrawn, newest first, over every page of the store's listing."""
+    found: list[str] = []
+    page = 1
+    while True:
+        listing = client.versions(namespace, name, page=page, per_page=100)
+        items = listing.get("items", [])
+        found += [item["version"] for item in items if not item.get("yanked")]
+        if not items or page * int(listing.get("per_page", 100)) >= int(listing.get("total", 0)):
+            break
+        page += 1
+    return sorted(found, key=_version_order, reverse=True)
+
+
+def newest_readable(client: RegistryClient, namespace: str, name: str) -> tuple[str, Optional[str]]:
+    """The newest version, not withdrawn, whose manifest this app's format reads, and the newest version passed
+    over on the way (None when the newest of all is readable). Raises `UnreadableVersion` when none is."""
+    versions = published_versions(client, namespace, name)
+    for version in versions:
+        if _readable(client, namespace, name, version):
+            return version, (versions[0] if version != versions[0] else None)
+    if not versions:
+        raise UnreadableVersion(f"{namespace}/{name} has no published version")
+    raise UnreadableVersion(f"{namespace}/{name}: none of its {len(versions)} versions (newest {versions[0]}) can be "
+                            "read by this version of just-dna-lite; install a newer one")
+
+
+def install_registry_module(namespace: str, name: str, version: Optional[str], url: str, token: Optional[str] = None,
+                            modules_dir: Optional[Path] = None) -> Installed:
     """Download one published module version and wire it into discovery, without recompiling.
 
-    A format or compiler mismatch refuses before the download (an unusable artifact otherwise); a flaky
+    *version* None takes the newest. When the store is on another format minor than this app (a `0.x` minor is a
+    contract step, `contract_compatible`), in either direction, the store is opened again without the version check,
+    which just-dna-registry promises for reading (its INTEGRATION_0_45 section 2), and the install takes the newest
+    version, not withdrawn, whose manifest this app's format reads (#68): an installed app keeps getting modules
+    after the store moves, and a new app gets them before the store has. A version named (a pinned default, a pick
+    of an older version) is installed only if this app reads it, else `UnreadableVersion`, never another version in
+    its place. Another API version still refuses (`VersionMismatchError`), as does a store's own refusal. A flaky
     `/version` does not block, and any real transport error surfaces from the download itself.
     """
     dest = (modules_dir or CUSTOM_MODULES_DIR) / local_key(namespace, name)
+    passed_over: Optional[str] = None
     with tempfile.TemporaryDirectory() as td:
         tarball = Path(td) / f"{dest.name}.tar.gz"
         with RegistryClient(url, token) as client:
             try:
                 client.assert_compatible()
-            except VersionMismatchError:
-                raise
+                other_format = False
+            except VersionMismatchError as e:
+                if e.server.api != e.client.api:
+                    raise
+                other_format = True
             except RegistryError:
-                pass
-            client.get_tarball(namespace, name, version, tarball)
+                other_format = False
+            if not other_format:
+                version = version or _latest_version(client, namespace, name)
+                client.get_tarball(namespace, name, version, tarball)
+        if other_format:
+            with RegistryClient(url, token, check_version=False) as client:
+                if version is None:
+                    version, passed_over = newest_readable(client, namespace, name)
+                elif not _readable(client, namespace, name, version):
+                    raise UnreadableVersion(
+                        f"{namespace}/{name} {version} cannot be read by this version of just-dna-lite "
+                        "(the module store is on another format); choose another version, or install a newer app")
+                log_message(message_type="store_install_across_formats", module=f"{namespace}/{name}",
+                            version=version, passed_over=passed_over)
+                client.get_tarball(namespace, name, version, tarball)
         if dest.exists():
             shutil.rmtree(dest)
         dest.mkdir(parents=True, exist_ok=True)
         with tarfile.open(tarball, "r:gz") as tf:
             tf.extractall(dest, filter="data")
     register_downloaded_module(dest)
-    return dest
+    _record_passed_over(dest.parent, dest.name, version, passed_over)
+    return Installed(path=dest, version=version, passed_over=passed_over)
+
+
+def _behind_path(modules_dir: Path) -> Path:
+    return modules_dir / ".newer_needs_newer_app.json"
+
+
+def _record_passed_over(modules_dir: Path, key: str, version: str, passed_over: Optional[str]) -> None:
+    """Keep, per installed module, the newest version an install passed over, so the store's listing can say that
+    its newest needs a newer app instead of offering an update that would install the same version again. A
+    file beside the modules, never inside one: the module's files are checked against its manifest."""
+    path = _behind_path(modules_dir)
+    known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if passed_over is None:
+        if known.pop(key, None) is None:
+            return
+    else:
+        known[key] = {"installed": version, "passed_over": passed_over}
+    path.write_text(json.dumps(known, indent=1), encoding="utf-8")
+
+
+def newer_needs_newer_app(namespace: str, name: str, store_latest: Optional[str],
+                          modules_dir: Optional[Path] = None) -> Optional[str]:
+    """The store's newest version when an install here passed it over as unreadable, else None: what a listing
+    says in place of an update. A newer version published since is offered again (it may be readable)."""
+    path = _behind_path(modules_dir or CUSTOM_MODULES_DIR)
+    if not store_latest or not path.exists():
+        return None
+    entry = json.loads(path.read_text(encoding="utf-8")).get(local_key(namespace, name))
+    return store_latest if entry and entry.get("passed_over") == store_latest else None
 
 
 def parse_default(entry: str) -> tuple[str, str, Optional[str]]:
@@ -140,7 +263,8 @@ def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[
     """Install each default module not yet present and not declined; report what happened to each.
 
     Returns ``installed``, ``present``, ``declined`` and ``failed`` (with the reason), so the caller can say why a
-    fresh install has fewer modules than listed (offline, a refused version, an unpublished name).
+    fresh install has fewer modules than listed (offline, a refused version, an unpublished name), and ``behind``:
+    each installed module whose newest version this app cannot read, with the version taken (#68).
 
     A module the store did not serve because it was away for a moment (`store_is_away`) is tried again after each
     of `RETRY_PAUSES_S`: the store restarts for every release now, at any hour, and a first start that met one
@@ -150,7 +274,7 @@ def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[
     entries = MODULES_CONFIG.default_modules if defaults is None else defaults
     store_url = url or default_registry_store().url
     declined = set(_read_ledger(target)["declined"])
-    report: dict[str, list[str]] = {"installed": [], "present": [], "declined": [], "failed": []}
+    report: dict[str, list[str]] = {"installed": [], "present": [], "declined": [], "failed": [], "behind": []}
     store_answers = True
     with start_action(action_type="install_default_modules", count=len(entries), store=store_url):
         for entry in entries:
@@ -165,12 +289,10 @@ def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[
             pauses = list(RETRY_PAUSES_S) if store_answers else []
             while True:
                 try:
-                    version = pinned
-                    if version is None:
-                        with RegistryClient(store_url, token) as client:
-                            version = _latest_version(client, namespace, name)
-                    install_registry_module(namespace, name, version, store_url, token, modules_dir=target)
-                    report["installed"].append(f"{ident}@{version}")
+                    installed = install_registry_module(namespace, name, pinned, store_url, token, modules_dir=target)
+                    report["installed"].append(f"{ident}@{installed.version}")
+                    if installed.passed_over is not None:
+                        report["behind"].append(f"{ident}@{installed.version} ({installed.passed_over} needs a newer app)")
                     break
                 except Exception as e:  # noqa: BLE001 — one module's failure must not stop the others; each is reported
                     if store_is_away(e) and pauses:
@@ -216,6 +338,9 @@ def _main() -> int:
     if report["failed"]:
         print("Could not install some default modules (the app starts with what is installed): "
               + "; ".join(report["failed"]), flush=True)
+    if report["behind"]:
+        print("This app is older than the module store; these modules were installed at the newest version it "
+              "can read: " + "; ".join(report["behind"]), flush=True)
     print(count_line(report), flush=True)
     return 0
 

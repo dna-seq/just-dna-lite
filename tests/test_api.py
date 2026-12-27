@@ -2370,11 +2370,13 @@ def store_home(home: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(store_api, "RegistryClient", FakeRegistry)
     FakeRegistry.asked = []
 
-    def fake_install(namespace: str, name: str, version: str, url: str, token: str | None) -> Path:
+    def fake_install(namespace: str, name: str, version: str | None, url: str, token: str | None) -> module_store.Installed:
+        """The store's newest (the card's `latest_version`) when none is named, as the real install takes it."""
+        version = version or next(c["latest_version"] for c in STORE_CARDS if (c["namespace"], c["name"]) == (namespace, name))
         dest = modules / module_store.local_key(namespace, name)
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "manifest.json").write_text(json.dumps({"identity": {"version": version}}), encoding="utf-8")
-        return dest
+        return module_store.Installed(path=dest, version=version)
 
     def fake_unregister(key: str) -> bool:
         dest = modules / key
@@ -2431,12 +2433,37 @@ def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_d
     installed = client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={})
     assert installed.status_code == 201
     assert installed.json() == {"namespace": "just-dna-seq", "name": "lactose_tolerance", "version": "2.0.2",
-                                "local_key": "just_dna_seq__lactose_tolerance", "store": default["key"]}
+                                "local_key": "just_dna_seq__lactose_tolerance", "store": default["key"],
+                                "passed_over": None, "note": None}
     pinned = client.post("/api/store/modules/someone/élan_ünïcode/install", json={"version": "0.0.9"})
     assert pinned.json()["version"] == "0.0.9"
     after = client.get("/api/store/modules", params={"page": 2, "per_page": 7}).json()
     assert [i["installed_version"] for i in after["items"]] == ["2.0.2", "0.0.9"]
     assert FakeRegistry.asked[-1] == ("list", default["url"], None, 2, 7)
+
+
+def test_an_install_across_a_format_step_says_what_it_passed_over_and_the_card_offers_no_update_to_it(
+        client: TestClient, store_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#68: on a store one format minor ahead, the install takes the newest version this app reads and the answer
+    names the one passed over; the card then says that version needs a newer app instead of offering an update to
+    the same version. A version named that this app cannot read is a 409 saying so."""
+    def behind_install(namespace: str, name: str, version: str | None, url: str, token: str | None) -> module_store.Installed:
+        if version == "2.0.2":
+            raise module_store.UnreadableVersion(f"{namespace}/{name} 2.0.2 cannot be read by this version of just-dna-lite")
+        dest = store_home / module_store.local_key(namespace, name)
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "manifest.json").write_text(json.dumps({"identity": {"version": "2.0.1"}}), encoding="utf-8")
+        module_store._record_passed_over(store_home, dest.name, "2.0.1", "2.0.2")
+        return module_store.Installed(path=dest, version="2.0.1", passed_over="2.0.2")
+    monkeypatch.setattr(store_api, "install_registry_module", behind_install)
+    answer = client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={})
+    assert answer.status_code == 201
+    assert (answer.json()["version"], answer.json()["passed_over"]) == ("2.0.1", "2.0.2")
+    assert "2.0.1 installed, 2.0.2 needs a newer version" in answer.json()["note"]
+    card = client.get("/api/store/modules").json()["items"][0]
+    assert (card["installed_version"], card["latest_version"], card["newer_needs_newer_app"]) == ("2.0.1", "2.0.2", "2.0.2")
+    refused = client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={"version": "2.0.2"})
+    assert refused.status_code == 409 and "cannot be read" in refused.json()["detail"]
 
 
 def test_store_install_and_removal_refuse_what_they_cannot_do(

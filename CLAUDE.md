@@ -87,7 +87,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   wherever it is installed (`polars/_plr.py`; `POLARS_PREFER_PKG=32` overrides). **polars-bio has no such build yet**, and
   `import just_vcf` and `import just_prs` both load it, so the app does not start on such a CPU from the lock alone.
   just-vcf asked upstream for a baseline wheel (biodatageeks/polars-bio#533; its RM315, our S8, 2026-12-15); build no workaround here.
-- Format libs: `just-dna-format/compiler/enricher>=0.13.0` (taken 2026-12-23, the evening both registries switched to format 0.13.0 with registry 0.42.0: no client reads both a 0.12 and a 0.13 server, so the bump lands the hour the servers move, never before; upstream's guide for 0.13 asked nothing of us beyond the floors; before it `>=0.12.1`, taken 2026-12-21, once both registries served
+- Format libs: `just-dna-format/compiler/enricher>=0.13.0` (taken 2026-12-23, the evening both registries switched to format 0.13.0 with registry 0.42.0: no client publishes to or checks against both a 0.12 and a 0.13 server, so the bump lands the hour the servers move, never before (installing reads across the step, #68, "Registry stores"); upstream's guide for 0.13 asked nothing of us beyond the floors; before it `>=0.12.1`, taken 2026-12-21, once both registries served
   format 0.12.1; the floors rise together, as for 0.10 and 0.11; 0.12 adds the `model_terms` lead family (prediction
   models), which `LEAD_TABLES` lists and `annotation/model_caller.py` evaluates (RM24, "Prediction models from a
   module" below); the 0.8 line's adoption guide is upstream `docs/INTEGRATION_0_8.md`). After an upgrade, read upstream's "After upgrading" steps
@@ -1907,6 +1907,20 @@ The Catalog talks to one server at a time, chosen in the store selector.
 - **Contract refusals say which side is behind**: `describe_contract_mismatch(url, e.server, e.client)`
   judges by API version then format version, never the registry package version.
   `RegistryState.contract_mismatch` holds the banner text.
+- **Installing reads across a format step, in both directions** (#68; the pm, 2026-12-27): a store on another format
+  minor than the app (`VersionMismatchError` with the same API) is opened again with `check_version=False`, which
+  just-dna-registry promises for reads (card, versions, manifest, files, download; its INTEGRATION_0_45 section 2), and
+  `module_store.install_registry_module` takes the newest version, not withdrawn, whose manifest this app's format
+  validates (`newest_readable`: every page of `versions`, SemVer order). An installed app keeps getting modules after
+  the store moves, and 0.3.28 on format 0.15 gets them from a store still on 0.14. Only a manifest validation failure
+  moves the walk on; any answer of the store's own (`409 client_format_too_old`, a 404, an outage) is raised as it is.
+  `version=None` means the newest; a version named (a pinned default, an older pick) is installed only if readable,
+  else `UnreadableVersion` (a 409 in the API), never another version in its place. The result (`Installed`) names the
+  newest version passed over: `note()` ("this app is older than the module store ...") in the API's answer, the Reflex
+  message, the new Catalog's card (`newer_needs_newer_app`, read from `.newer_needs_newer_app.json` beside the modules,
+  so no update to the same version is offered) and the defaults report's `behind`; `count_line` is unchanged. Another
+  API version, publishing and checking keep the refusal. Tests: `just-dna-pipelines/tests/test_store_across_formats.py`
+  (the real client over `httpx.MockTransport`, stores one minor ahead and behind `VersionInfo.local()`).
 - **Card counts are `manifest.stats` as the compiler wrote it**, projected unchanged by the registry:
   `variant_count` counts `variants.csv` alone (0 for a `pharm_variants` or phenotype module) and the
   ClinVar counters count genotype rows. Word them only through `state._catalog_counts` (gene count

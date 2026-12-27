@@ -30,7 +30,8 @@ from just_dna_pipelines.module_config import (
     get_registry_stores,
 )
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
-from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key, missing_defaults, parse_default
+from just_dna_pipelines.module_store import (Installed, UnreadableVersion, decline_if_default, install_registry_module, local_key,
+                                             missing_defaults, newer_needs_newer_app, parse_default)
 from just_dna_pipelines.runtime import environ_guard
 from just_dna_pipelines.species import RequirementSource, module_requirement, our_assembly, resolve_species
 from webui.registry_errors import describe_contract_mismatch
@@ -72,6 +73,7 @@ class StoreModule(BaseModel):
     species: str = Field(description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
     assembly: str = Field(description="The reference assembly the module's positions are on. An installed module runs only on a sample analysed on it")
     species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml under the module's `local_key` (config), or the default, human on GRCh38")
+    newer_needs_newer_app: Optional[str] = Field(None, description="The store's newest version when an install here passed it over because this app's format cannot read it (#68): no update is offered for it, a newer app is needed")
 
 
 class StorePage(BaseModel):
@@ -92,9 +94,11 @@ class StoreInstall(BaseModel):
 class StoreInstalled(BaseModel):
     namespace: str
     name: str
-    version: str
+    version: str = Field(description="The version installed: the newest this app's format reads, unless one was named")
     local_key: str
     store: str
+    passed_over: Optional[str] = Field(None, description="The store's newest version, when this app's format cannot read it and an older one was installed (#68)")
+    note: Optional[str] = Field(None, description="The sentence to show the person when a version was passed over")
 
 
 class StoreRemoval(BaseModel):
@@ -214,6 +218,7 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
             first_released=card.get("created_at"), last_updated=card.get("updated_at"),
             license=card.get("license"), owner=card.get("owner"),
             installed_version=installed_version(ns, name, modules_dir),
+            newer_needs_newer_app=newer_needs_newer_app(ns, name, card.get("latest_version"), modules_dir),
             is_default=f"{ns}/{name}" in defaults, local_key=local_key(ns, name),
             species=requirement.species, assembly=requirement.assembly, species_source=requirement.source,
         ))
@@ -223,26 +228,31 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
 
 
 def install(namespace: str, name: str, body: StoreInstall, client: Optional[ClientFactory] = None,
-            installer: Optional[Callable[..., Path]] = None) -> StoreInstalled:
+            installer: Optional[Callable[..., Installed]] = None) -> StoreInstalled:
+    """Install the version named, else the newest this app's format reads (#68): on a store one format minor ahead
+    or behind, the newest the store has may not be the one installed, and the answer says which was passed over. A
+    version named that this app cannot read is a 409 saying so, never another version in its place."""
     store = resolve_store(body.store)
     client = client or RegistryClient
     installer = installer or install_registry_module
     token = _token(store)
     try:
-        version = body.version
-        if version is None:
+        if body.version is None:
             with client(store.base_url, token) as c:
-                version = c.get_module(namespace, name).get("latest_version")
-            if not version:
+                latest = c.get_module(namespace, name).get("latest_version")
+            if not latest:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                                     detail=f"{namespace}/{name} has no published version on {store.base_url}")
-        installer(namespace, name, version, store.base_url, token)
+        installed = installer(namespace, name, body.version, store.base_url, token)
+    except UnreadableVersion as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     catalog.refresh()
-    log_message(message_type="api:store_install", module=f"{namespace}/{name}", version=version, store=store.key)
-    return StoreInstalled(namespace=namespace, name=name, version=version, local_key=local_key(namespace, name),
-                          store=store.key)
+    log_message(message_type="api:store_install", module=f"{namespace}/{name}", version=installed.version,
+                passed_over=installed.passed_over, store=store.key)
+    return StoreInstalled(namespace=namespace, name=name, version=installed.version, local_key=local_key(namespace, name),
+                          store=store.key, passed_over=installed.passed_over, note=installed.note(name))
 
 
 def remove(namespace: str, name: str) -> StoreRemoval:

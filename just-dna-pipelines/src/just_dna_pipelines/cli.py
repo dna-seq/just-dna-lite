@@ -279,7 +279,7 @@ def install_defaults_command(
     An installed module is never replaced, and a default the user removed is never brought back.
     """
     report = install_default_modules(url=url)
-    for kind in ("installed", "present", "declined", "failed"):
+    for kind in ("installed", "present", "declined", "failed", "behind"):
         if report[kind]:
             console.print(f"[bold]{kind}[/bold] ({len(report[kind])}): " + ", ".join(report[kind]))
     raise typer.Exit(1 if report["failed"] and not (report["installed"] or report["present"]) else 0)

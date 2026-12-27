@@ -146,7 +146,7 @@ export default function ModuleCatalog() {
         setNote({ kind: "positive", text: `Removed ${label(m)}.` });
       } else {
         const done = await installStoreModule(m, store());
-        setNote({ kind: "positive", text: `${what === "update" ? "Updated" : "Installed"} ${label(m)} ${done.version}.` });
+        setNote({ kind: "positive", text: done.note ? `${done.note}` : `${what === "update" ? "Updated" : "Installed"} ${label(m)} ${done.version}.` });
       }
       await Promise.all([refetch(), refetchInstalled()]);
     } catch (problem) {
@@ -287,7 +287,8 @@ export default function ModuleCatalog() {
                 <div class="store-cards">
                   <For each={l().items}>
                     {(m) => {
-                      const outdated = () => m.installed_version !== null && m.latest_version !== null && m.installed_version !== m.latest_version;
+                      const outdated = () => m.installed_version !== null && m.latest_version !== null && m.installed_version !== m.latest_version
+                        && m.newer_needs_newer_app !== m.latest_version;
                       return (
                         <div class="store-card" classList={{ installed: m.installed_version !== null }}>
                           <div class="store-card-top">
@@ -314,6 +315,11 @@ export default function ModuleCatalog() {
                             <span class="ui mini basic label">latest {m.latest_version ?? "not stated"}</span>
                             <Show when={m.installed_version}>
                               <span class={`ui mini ${outdated() ? "orange" : "green"} label`}>installed {m.installed_version}</span>
+                            </Show>
+                            <Show when={m.installed_version !== null && m.newer_needs_newer_app}>
+                              <span class="ui mini basic label" title="This app is older than the module store and cannot read that version; a newer just-dna-lite can.">
+                                {m.newer_needs_newer_app} needs a newer app
+                              </span>
                             </Show>
                             <Show when={m.is_default}><span class="ui mini basic teal label">default</span></Show>
                             <span class="spacer" />

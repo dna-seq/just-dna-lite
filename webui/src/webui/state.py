@@ -67,7 +67,7 @@ from just_dna_pipelines.module_config import (
     default_registry_store,
     get_registry_store,
 )
-from just_dna_pipelines.module_store import decline_if_default, install_registry_module, local_key as registry_key
+from just_dna_pipelines.module_store import UnreadableVersion, decline_if_default, install_registry_module, local_key as registry_key
 from just_dna_pipelines.module_registry import (
     CUSTOM_MODULES_DIR,
     register_custom_module,
@@ -7387,9 +7387,12 @@ class RegistryState(rx.State):
 
     # ------------------------------------------------------------------ install
 
-    async def _do_install(self, namespace: str, name: str, version: str) -> None:
+    async def _do_install(self, namespace: str, name: str, version: str, newest: bool = False) -> None:
         # `name` is the catalog module name; the local install lives under a namespaced key so it
-        # never collides with a same-named HF module or another namespace's module.
+        # never collides with a same-named HF module or another namespace's module. `newest`: the
+        # version is the store's newest, so on a store of another format the newest version this
+        # app reads is taken in its place and said (#68); an older version picked is installed or
+        # refused as it is.
         key = registry_key(namespace, name)
         async with self:
             if self.action_busy:
@@ -7399,10 +7402,14 @@ class RegistryState(rx.State):
         loop = asyncio.get_event_loop()
 
         def _install():
-            install_registry_module(namespace, name, version, url, token)
+            return install_registry_module(namespace, name, None if newest else version, url, token)
 
         try:
-            await loop.run_in_executor(None, _install)
+            installed = await loop.run_in_executor(None, _install)
+        except UnreadableVersion as e:
+            async with self:
+                self._end_action(str(e))
+            return
         except VersionMismatchError as e:
             async with self:
                 self.contract_mismatch = describe_contract_mismatch(url, e.server, e.client)
@@ -7416,7 +7423,7 @@ class RegistryState(rx.State):
         await self._refresh_local()
         await self._refresh_upload_ui()
         async with self:
-            self._end_action(f"Installed {name} {version}.")
+            self._end_action(installed.note(name) or f"Installed {name} {installed.version}.")
 
     @rx.event(background=True)
     async def request_download(self):
@@ -7428,15 +7435,16 @@ class RegistryState(rx.State):
             li = next((m for m in self.local_modules if m.get("name") == key), {})
             installed_v = li.get("version", "")
             unmirrored = bool(li) and not li.get("in_catalog", False)
+            newest = bool(self._remote_versions) and version == self._remote_versions[0]
         if li and installed_v and installed_v != version and unmirrored:
             async with self:
                 self.pending_action = {
-                    "kind": "download", "name": catalog_name, "namespace": ns, "version": version,
+                    "kind": "download", "name": catalog_name, "namespace": ns, "version": version, "newest": newest,
                     "warn": (f"Installing {catalog_name} {version} will replace your local copy of "
                              f"{installed_v}, which has no matching catalog copy to restore."),
                 }
             return
-        await self._do_install(ns, catalog_name, version)
+        await self._do_install(ns, catalog_name, version, newest=newest)
 
     @rx.event(background=True)
     async def quick_install(self, namespace: str, name: str, version: str):
@@ -7444,7 +7452,7 @@ class RegistryState(rx.State):
             already = registry_key(namespace, name) in {m.get("name") for m in self.local_modules}
         if already:
             return
-        await self._do_install(namespace, name, version)
+        await self._do_install(namespace, name, version, newest=True)
         # Land the freshly-installed module in the left details pane (under its namespaced key).
         await self._load_detail(namespace, name, registry_name=registry_key(namespace, name))
 
@@ -7562,7 +7570,7 @@ class RegistryState(rx.State):
         if kind == "uninstall":
             await self._do_uninstall(pa["name"])
         elif kind == "download":
-            await self._do_install(pa["namespace"], pa["name"], pa["version"])
+            await self._do_install(pa["namespace"], pa["name"], pa["version"], newest=bool(pa.get("newest")))
         elif kind == "upload":
             await self._do_register_temp(pa["spec_dir"])
 

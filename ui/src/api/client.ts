@@ -325,6 +325,8 @@ export interface StoreModule {
   owner?: string | null;
   species?: string;
   assembly?: string;
+  /** The store's newest version when an install here passed it over because this app cannot read it (#68). */
+  newer_needs_newer_app?: string | null;
 }
 
 export interface StorePage {
@@ -406,7 +408,7 @@ const storeModulePath = (m: { namespace: string; name: string }): string =>
 export interface MissingDefault { namespace: string; name: string; title: string; version: string | null }
 export const listMissingDefaults = (): Promise<MissingDefault[]> => get("/api/store/missing-defaults");
 
-export const installStoreModule = (m: { namespace: string; name: string }, store: string | null, version?: string): Promise<{ version: string; local_key: string }> =>
+export const installStoreModule = (m: { namespace: string; name: string }, store: string | null, version?: string): Promise<{ version: string; local_key: string; passed_over?: string | null; note?: string | null }> =>
   request(`${storeModulePath(m)}/install`, { method: "POST", body: { ...(version ? { version } : {}), ...(store ? { store } : {}) } });
 
 /** Remove a store module from this machine; a default one is recorded so it is not installed again. */

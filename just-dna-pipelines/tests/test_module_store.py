@@ -94,7 +94,7 @@ def test_an_installed_default_is_never_replaced_and_a_declined_one_never_returns
     report = module_store.install_default_modules(["just-dna-seq/coronary", "just-dna-seq/lipidmetabolism"],
                                                   url="https://store", modules_dir=modules_dir)
     assert report == {"installed": [], "present": ["just-dna-seq/coronary"],
-                      "declined": ["just-dna-seq/lipidmetabolism"], "failed": []}
+                      "declined": ["just-dna-seq/lipidmetabolism"], "failed": [], "behind": []}
     assert _FakeClient.calls == []                      # nothing fetched: no network when every default is settled
 
 
