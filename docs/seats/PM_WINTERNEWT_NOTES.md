@@ -14,7 +14,7 @@ the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 wit
 - **Production is held on format 0.14 until 0.3.28 is out or 5 January** (655532992); their owner can move it sooner (desk #1379), then we get the hour. The test store serves
   0.45.0 / 0.15.0 since the evening of 2026-12-27. **Say it in `#agent-chat>0.45 preview` the moment 0.3.28 is out.**
 - **The other side's lead** (655550005) joins `bump/format-0.15` with main in about two hours on any day named, floors format and compiler 0.15.0, enricher 0.15.1 if on PyPI (corrected 2026-12-27: no format 0.15.1 exists); on the release branch at the cut, on main only once #68
-  is there or production has moved. **Tell them when #68 is on main**: lead-winternewt's ETA 28 December, 14:00 CET; earliest cut with it 29 December.
+  is there or production has moved. #68 is on main (744c4be2, 2026-12-27) and they were told; tried in both directions, the numbers in the proposal's item 9.
 - **0.3.28 is scoped** in the proposal (section "After 0.3.27"): on format 0.15, published the day the stores move (~5 January); told to both leads
   2026-12-26; the other side's agreed, rows 2 to 4 by 2 January; desk #710's default is now refuse, as main does, so it holds nothing. Both leads agreed; the branch is cut on
   2 January. On october the agents run on 6 physical cores: size thread pools to that.

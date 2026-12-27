@@ -83,7 +83,9 @@ moves**: 0.3.28 must therefore install its modules on both sides of that hour. I
    **Can be built:** just-dna-registry promised on 2026-12-27, with a test, that reading published modules stays open to every format
    ([6d9bf1a](https://github.com/dna-seq/just-dna-registry/commit/6d9bf1a), part of 0.45). lead-winternewt builds it. **It must work in both directions:** 0.3.28 on format 0.15 comes out while
    production still serves 0.14. Measured 2026-12-27: a 0.15 client reads the newest version of all 19 defaults from today's production once the check is off.
-   With it the floors can be raised on the branch, before production moves. If #68 is not ready, 0.3.28 goes out on 0.14 instead, or production's move and our release share one hour.
+   With it the floors can be raised on the branch, before production moves. **On main since 2026-12-27 (744c4be2), both directions.** Tried the same evening with the app's own
+   install code: on format 0.15.0 / registry 0.45.0 it installs all 19 defaults from production (format 0.14.2), their 130 parquet files the same as today's app gets; today's
+   app (0.14.4) finds a readable version of all 68 modules on the test store (format 0.15.0), an older one for two. Left: a click through the new Catalog's label.
 
 **If the stores slip past 15 January,** 0.3.28 goes out on 0.14 rather than wait: the work above is worth having without them.
 
