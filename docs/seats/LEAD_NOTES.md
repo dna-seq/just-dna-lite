@@ -20,6 +20,19 @@ this file, and the kit's role. Rewritten to the present on 2026-12-25, about 05:
   loaded. Our group's core share is nearly always full, so jobs wait.
 - **Reply length:** a report to the person stays about eight lines; the watchdog counts it.
 
+## Cohort reports under way, as of 27 December about 23:40 CET
+
+For the report and UI builder to pick up when the lead does not respond (decision D17). Folders are in the runs
+folder on the data disk.
+
+- **Cats: read, not annotated.** Folder `cat-cohort`: six public cats, one per breed (Siamese, Birman, Maine Coon,
+  Cornish Rex, Sphynx, Scottish Fold), from the published survey https://doi.org/10.1371/journal.pgen.1009804, 31
+  places each. `six_cats.json` lists them and `read.py` read them into `output/cats/`. **Next step:** wait for
+  just-dna-curation's cat module (first build expected on the evening of 29 December), annotate the six with it, then compare them the way `dog-cohort` does. The person
+  asked for this report; curation has told them the date.
+- **Dogs: done.** Folder `dog-cohort`: `rerender.py` renders the six-dog comparison again and `press_buttons.py`
+  clicks every button. Curation widens the dog module from 10 places to 36 after the cat module; run it again then.
+
 ## Agents and branches, as of 25 December about 23:15 CET
 
 Each agent works in its own agent worktree on a local branch. An agent dies with the session and
