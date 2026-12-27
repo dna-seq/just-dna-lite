@@ -271,3 +271,15 @@ not respond) the role to make cohort reports will be on you". The lead runs on t
 that model's quota runs out. Until then the lead and the builder share the work as before. The steps are in
 `docs/seats/REPORT_UI_BUILDER_NOTES.md`, "Making a cohort report". Rejected: leaving cohort reports waiting until the
 lead is back.
+
+## D18 — A source that states no licence is treated as open source (2026-12-27), widens D15
+
+The maintainer, in `#just-dna-lite > other species`, on curation's line that OMIA's records are not copied because OMIA
+states no licence: "REMEMBER MY DECISION: if something states no license treat it as opensource". The rule covers any
+source, databases included: its records may be carried in our modules and reports, with the source named and cited, and
+no letter asking for permission is needed. A source that does state terms is held to them as before. A module's
+licence record still says what the source says, "none stated", and never names a licence the source did not give.
+This answers the desk question on OMIA with its option to carry the records now, citing them
+(https://github.com/longevity-genie/desk/issues/244). The risk that question named stays: a source could object later,
+and its records would then have to come out of a published module. Rejected: writing to OMIA first, and curating from
+the primary papers alone.
