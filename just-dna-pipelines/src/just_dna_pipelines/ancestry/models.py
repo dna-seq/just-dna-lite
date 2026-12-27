@@ -390,7 +390,7 @@ NEANDERTHAL_COMPARISON: tuple[tuple[str, int, float], ...] = (
 #: commit they are read at. A file's bytes are the registry's only at a revision that holds that file: after
 #: publishing a new or changed file, move this to the new commit.
 PUBLISHED_REPO_ID = "just-dna-seq/ancestry-models"
-PUBLISHED_REVISION = "3bdd2c5ce22255bad8ef43a1f127db00a6cc1c7c"
+PUBLISHED_REVISION = "f67d4c475551267d0eb225587ff0e951b1282b90"
 
 
 def published_as(model_id: str, filename: str) -> Published:
@@ -590,7 +590,7 @@ NEANDERTHAL_SHARE = AncestryModel(
             sha256="e82418c728ff91aad9d13e9b4ce1d8992a91e487cd4346430d1cb5d45c655684",
             description="185,779 autosomal sites (GRCh38) with the alleles of two Neanderthals and the chimpanzee, and "
                         "the allele counts of 125 Yoruba people.",
-            # Not published yet (published=None): installed with `pipelines ancestry install-artefact`.
+            published=published_as("neanderthal_share", "neanderthal_panel.parquet"),
         ),
     ),
     caveats=(

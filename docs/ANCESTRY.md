@@ -362,9 +362,9 @@ The continental groups, gnomAD's groups and the ancient sources have no coordina
 
 ## Files a run needs
 
-A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Two of the three files are
+A model's files live under `<JUST_DNA_PIPELINES_CACHE_DIR>/ancestry/<model id>/`. **Three of the four files are
 published** as a public dataset, https://huggingface.co/datasets/just-dna-seq/ancestry-models (since 2026-12-24),
-as `<model id>/<filename>`: `fine_population.npz` and `gnomad_aims.parquet`. **A run downloads a published file
+as `<model id>/<filename>`: `fine_population.npz`, `gnomad_aims.parquet` and `neanderthal_panel.parquet` (since 2026-12-27). **A run downloads a published file
 that is missing**, so a fresh install's first run works: the command line's `run` and the worker of an `ancestry`
 job fetch it before the model runs; the HTTP API's own process never downloads. `pipelines ancestry fetch` does the
 same ahead of time. The ancient panel is not published yet and is installed from a copy.
