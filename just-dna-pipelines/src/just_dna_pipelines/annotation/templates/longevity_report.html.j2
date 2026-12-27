@@ -1158,6 +1158,31 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .anc-gauge-dot { position: absolute; top: 50%; width: 0.8rem; height: 0.8rem; margin: -0.4rem 0 0 -0.4rem; border-radius: 50%; background: #2e9e44; border: 2px solid #fff; box-shadow: 0 0 0 1px #5d6b7a; }
 .anc-gauge-dot.beyond { background: #d4761c; }
 .anc-gauge-words { color: #5d6b7a; }
+.anc-share { max-width: 62rem; }
+.anc-share-rows { margin: 0.7rem 0; }
+.anc-share-row { display: grid; grid-template-columns: minmax(7rem, 11rem) 10.5rem minmax(0, 1fr); column-gap: 0.8rem; align-items: center; }
+.anc-share-row > .anc-share-value:first-child { grid-column: 1 / 3; }
+.anc-share-name { font-weight: 700; overflow-wrap: anywhere; }
+.anc-share-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.anc-share-track { position: relative; align-self: stretch; min-height: 2.2rem; border-left: 1px solid #aab4be; }
+.anc-share-mean { position: absolute; top: 0; bottom: 0; border-left: 2px dashed; opacity: 0.75; }
+.anc-share-range { position: absolute; top: 50%; height: 0.8rem; margin-top: -0.4rem; border-radius: 0.4rem; background: rgba(26, 127, 142, 0.35); }
+.anc-share-dot { position: absolute; top: 50%; width: 0.9rem; height: 0.9rem; margin: -0.45rem 0 0 -0.45rem; border-radius: 50%; background: #14606b; border: 2px solid #fff; box-shadow: 0 0 0 1px #14606b; }
+.anc-share-other { grid-column: 2 / -1; padding: 0.4rem 0; }
+.anc-share-under { grid-column: 1 / -1; font-size: 0.92rem; }
+.anc-share-axis .anc-share-track { min-height: 1.6rem; border-left: 0; border-top: 1px solid #aab4be; margin-right: 0; }
+.anc-share-axis .anc-share-track span { position: absolute; top: 0.2rem; transform: translateX(-50%); font-size: 0.85rem; color: #5d6b7a; white-space: nowrap; }
+.anc-share-axis .anc-share-track span:first-child { transform: none; }
+.anc-share-axis .anc-share-track span:last-child { transform: translateX(-100%); }
+.anc-share-groups { list-style: none; padding: 0; margin: 0.2rem 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; }
+.anc-share-key { display: inline-block; height: 1.1rem; border-left: 4px solid; margin-right: 0.45rem; vertical-align: -0.2rem; }
+@media (max-width: 700px) {
+  .anc-share-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .anc-share-row > .anc-share-value:first-child, .anc-share-other, .anc-share-track { grid-column: 1 / -1; }
+  .anc-share-row + .anc-share-row { margin-top: 0.5rem; }
+  .anc-share-axis.anc-share-row { margin-top: 0; }
+  .anc-share-groups { display: block; }
+}
 @media (max-width: 600px) { .anc-rows li { grid-template-columns: 1fr 5rem; } .anc-bar { grid-column: 1 / -1; grid-row: 2; } .anc-value { grid-column: 2; grid-row: 1; } .anc-people { grid-template-columns: 1fr; } }
 </style>
 {% if comparison_labels %}<style id="gridLibraryStyle"></style>

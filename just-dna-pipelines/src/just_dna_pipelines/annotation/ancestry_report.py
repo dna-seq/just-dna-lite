@@ -4,8 +4,8 @@ report html?").
 Read from each sample's ``ancestry.json`` through `ancestry.results.sample_state`, the reader the HTTP API serves:
 nothing is computed here. A report shows the same as the new UI's Ancestry tab (`ui/src/components/AncestryTab.tsx`):
 per model its description, caveats and reference, then each person's answer, a population model's nearest
-populations under their region and a mixture's shares as a ring with its list, each group in one colour and one place
-for every person of the model. A model not computed for someone says so.
+populations under their region, a mixture's shares as a ring with its list, each group in one colour and one place
+for every person of the model, and a single share (the Neanderthal one) with its range, everyone on one scale. A model not computed for someone says so.
 """
 from __future__ import annotations
 
@@ -247,6 +247,52 @@ def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[
     }
 
 
+def tenths_words(x: float) -> str:
+    """A small share to one decimal, as the tab's `tenths` rounds it: "1.8"."""
+    return f"{math.floor(x * 1000 + 0.5) / 10:.1f}"
+
+
+def share_scale(people: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """The one scale a share model's answers are drawn on, or None where nobody has one; each answer gets its place on it.
+
+    People stay in the page's own order, never ranked: one genome's error is larger than the differences between people
+    (the lead's 655436319), so their ranges are drawn above one another, where they are seen to overlap. The scale ends at
+    4 %, or at the next whole percent above the highest range.
+    """
+    answers = [p["answer"] for p in people if p.get("answer")]
+    if not answers:
+        return None
+    groups = sorted(answers[0]["comparison"], key=lambda g: -g["share"])
+    end = max(4, *(math.ceil(x * 100 - 1e-9) for x in [a["high"] for a in answers] + [g["share"] for g in groups]))
+
+    def at(x: float) -> float:
+        return round(min(100.0, x * 100 / end * 100), 2)
+
+    for a in answers:
+        a.update(at=at(a["share"]), low_at=at(a["low"]), width=round(at(a["high"]) - at(a["low"]), 2))
+    return {
+        "reading": answers[0]["reading"],
+        "ticks": [{"at": at(t / 100), "words": f"{t} %"} for t in range(0, end + 1, math.ceil(end / 6))],
+        "groups": [{**g, "at": at(g["share"]), "words": f"{tenths_words(g['share'])} %", "colour": PALETTE[i % len(PALETTE)]}
+                   for i, g in enumerate(groups)],
+        "overlap": len(answers) > 1 and max(a["low"] for a in answers) <= min(a["high"] for a in answers),
+    }
+
+
+def _share_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
+    """One number with its range; `share_scale` places it beside everyone else's."""
+    return {
+        "kind": "share", "share": result["share"], "low": result["low"], "high": result["high"],
+        "words": f"{tenths_words(result['share'])} %",
+        "range": f"{tenths_words(result['low'])} to {tenths_words(result['high'])} %",
+        "comparison": result["comparison"], "markers": result["markers"],
+        "reading": result.get("reading") or "", "note": result.get("note") or "",
+    }
+
+
+ANSWERS = {"population": _population_answer, "mixture": _mixture_answer, "share": _share_answer}
+
+
 def _person_answer(state: Optional[ModelState], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
     """One person's cell: an answer, or why there is none."""
     if state is None:
@@ -255,8 +301,7 @@ def _person_answer(state: Optional[ModelState], model: AncestryModel, colours: d
                              "stale_reason": state.stale_reason,
                              "computed_at": (state.computed_at or "")[:10]}
     if state.status == "computed" and state.result:
-        entry["answer"] = (_population_answer if model.kind == "population" else _mixture_answer)(
-            state.result, model, colours)
+        entry["answer"] = ANSWERS[model.kind](state.result, model, colours)
     return entry
 
 
@@ -281,6 +326,7 @@ def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[
             "people": [{"label": label, **_person_answer(state, model, colours)}
                        for (label, _, _), state in zip(people, per_person)],
         })
+        view[-1]["share_scale"] = share_scale(view[-1]["people"]) if model.kind == "share" else None
         # A mixture's reading stands in sight beside each person's shares; the fold does not say it again.
         shown = {(p.get("answer") or {}).get("reading") for p in view[-1]["people"]} | {headline(model)}
         view[-1]["other_caveats"] = [c for c in model.caveats if c not in shown]
