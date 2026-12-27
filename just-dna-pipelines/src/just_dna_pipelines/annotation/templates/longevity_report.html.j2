@@ -3323,8 +3323,8 @@ window.addEventListener("scroll", function() {
             and its <strong>Show all</strong> and <strong>Show the … that matter most</strong> switch between the two. The
             <strong>+</strong> beside a variant opens its evidence.
         </p>
-        {# A genome of another species gets no inferred genotype and no assistant buttons (`species_report_notes`):
-           the two paragraphs that explain them said what this report does not do. #}
+        {# A genome of another species gets no inferred genotype (`species_report_notes`), and its assistant
+           buttons ask about the animal. #}
         {% if other_species %}
         <p id="inferred">
             This file lists only the places where the DNA differs from the reference genome. For a
@@ -3363,7 +3363,10 @@ window.addEventListener("scroll", function() {
         {% endif %}
         {% if other_species %}
         <p>
-            Opening this report sends none of the DNA or results anywhere.{% if umami_script_tag %} On open the
+            The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a question about
+            that one result already written. The question names the species and its reference genome and contains the
+            {{ other_species.common_name }}'s DNA letters at that position, so it leaves this file and goes to the
+            assistant you pick. Nothing is sent until you click, and opening this report sends none of the DNA or results anywhere.{% if umami_script_tag %} On open the
             page does request one small visit-counting script from the project's site; it counts visits to that
             site only and carries nothing from this report.{% endif %}
         </p>
@@ -4039,11 +4042,7 @@ window.addEventListener("scroll", function() {
     <section class="report-section" id="other-species" data-tab="overview">
         <p class="section-kicker">About this genome</p>
         <h2>This is a {{ other_species.label }} genome</h2>
-        <p class="section-intro">The results above come from modules written for this species. The steps below were built for human genomes and were left out, not run with human data.</p>
-        <ul>
-            {% for step, why in other_species.notes.items() %}<li>{{ why }}</li>
-            {% endfor %}
-        </ul>
+        <p class="section-intro">The results come from modules written for this species.{% if other_species.not_yet %} Not available for it yet: {{ other_species.not_yet | join(", ") }}.{% endif %}</p>
     </section>
     {% endif %}
 

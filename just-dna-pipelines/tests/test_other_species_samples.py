@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import urllib.parse
 from pathlib import Path
 from typing import NamedTuple
 
@@ -595,7 +597,7 @@ def test_a_dog_module_matches_its_rows_on_every_chromosome_and_the_run_names_its
     assert (metadata["assembly_known_from"].value, manifest.assembly_known_from) == ("contig_lengths", "contig_lengths")
     assert (manifest.species_id, manifest.reference_genome) == (DOG, DOG_BUILD)
     # Each human-only step is named with its reason, in the manifest and in the run's metadata.
-    assert set(manifest.steps_off) == {"restoration", "ancestry", "prs", "ensembl", "predictions", "liftover"}
+    assert set(manifest.steps_off) == {"restoration", "ancestry", "prs", "ensembl", "predictions"}
     assert all("dog (Canis lupus familiaris)" in why for why in manifest.steps_off.values())
     assert metadata["steps_off"].value == manifest.steps_off
 
@@ -693,11 +695,12 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     assert "rs850000000" in html and "MC1R" in html
     for human_record in ("ncbi.nlm.nih.gov/snp", "genenames.org", "ensembl.org/Homo_sapiens"):
         assert human_record not in html, human_record
-    assert 'data-q="' not in html                                          # no row carries an AI question
     assert "Look it up" not in html                                        # nor an empty row of links
-    assert "This is a dog (Canis lupus familiaris) genome" in html
-    # How to read: nothing about inferred genotypes or assistant buttons, neither of which this report has.
-    assert "the report assumes so" not in html and "assistant buttons" not in html
+    about = html.split("This is a dog (Canis lupus familiaris) genome", 1)[1].split("</section>", 1)[0]
+    assert "polygenic scores" in about and "human" not in about and "dbSNP" not in about
+    # How to read: nothing about inferred genotypes, which this report has none of; the buttons' letters are the dog's.
+    assert "the report assumes so" not in html and "your DNA letters" not in html
+    assert "contains the\ndog's DNA letters" in html or "contains the dog's DNA letters" in html
     assert "does not fill in the places the file leaves out" in html
     assert "ancestry could not be inferred" not in html
     # No row carries an ancestry mark, not even "unknown": the question is not asked of a dog.
@@ -706,8 +709,60 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     assert marks == {None} and len(built["sections"][0]["variants"]) == len(authored)
     record = json.loads((tmp_path / "report.manifest.json").read_text(encoding="utf-8"))
     assert (record["species"], record["reference_genome"]) == (DOG, DOG_BUILD)
-    assert {"restoration", "ancestry", "prs", "ensembl", "identifier_links", "ai_prompts"} <= set(record["steps_off"])
+    assert {"restoration", "ancestry", "prs", "ensembl", "identifier_links"} <= set(record["steps_off"])
+    # What the page once gave as reasons and was not so (Anton, 2026-12-27): the prediction model knows other species,
+    # and an older dog file is lifted here.
+    assert not {"liftover", "ai_prompts"} & set(record["steps_off"])
+    assert "trained on the human genome" not in html and "GRCh37" not in html
     assert len(record["rows"]) == len(authored)
+
+
+def _questions(html: str) -> list[str]:
+    """Each row's question as the page sends it: the marks in `data-q` put back by the page's own list."""
+    parts = json.loads(re.search(r"const SHARED_QUESTION_PARTS = (\[.*?\]);", html).group(1))
+    return [urllib.parse.unquote(re.sub(r"!(\d)", lambda m: parts[int(m.group(1))], q))
+            for q in re.findall(r'data-q="([^"]+)"', html)]
+
+
+@pytest.mark.parametrize("with_rsid", [True, False])
+def test_a_dogs_rows_ask_an_assistant_about_a_dog(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dog_has_modules: None, dog: Sample, with_rsid: bool
+) -> None:
+    """Anton, 2026-12-27: the buttons were left out because the question was a person's. It names the species, the
+    dog's reference genome and the place, and no human database; a dog module's rows often carry no rsID."""
+    _, _, out_dir, authored, _ = _annotate(tmp_path, monkeypatch, dog)
+    if not with_rsid:
+        built_variant = report_logic._build_variant
+        monkeypatch.setattr(report_logic, "_build_variant", lambda *a, **k: built_variant(*a, **k) | {"rsid": ""})
+    html = report_logic.generate_longevity_report(
+        out_dir, tmp_path / "report.html", module_names=[MODULE]).read_text(encoding="utf-8")
+    questions = _questions(html)
+    assert len(questions) == len(authored)
+    for call in authored:
+        place = f"- Position: chromosome {call.chrom}, position {call.pos}\n"
+        assert sum(place in q for q in questions) == 1, place
+    for q in questions:
+        assert "- Species: dog (Canis lupus familiaris)\n" in q and f"- Reference genome: {DOG_BUILD}\n" in q
+        assert "The dog's genotype: " in q and "omia.org" in q
+        for of_a_person in ("My genotype", "dbSNP", "ncbi.nlm.nih.gov/snp", "GRCh38", "I carry"):
+            assert of_a_person not in q, of_a_person
+    assert "containing this dog&#39;s DNA letters" in html
+
+
+def test_a_dogs_gene_result_asks_about_the_dog_on_its_own_reference() -> None:
+    animal = report_logic.AnimalGenome(label="dog (Canis lupus familiaris)", common_name="dog",
+                                       reference_genome=DOG_BUILD)
+    gene = {"gene": "MC1R", "status": "called", "phenotype": "Red coat", "readings": [],
+            "sites": [{"rsid": "", "chrom": "5", "start": 100, "ref": "C", "observed": ["T", "T"], "evidence": "called"}],
+            "ai_explain_links": [{"q": "a person's question"}]}
+    unknown = gene | {"ai_explain_links": []}
+    context = {"phenotype_modules": [{"display_name": "Dog coat", "genes": [gene, unknown]}]}
+    report_logic._ask_about_animal(context, animal)
+    question = urllib.parse.unquote(gene["ai_explain_links"][0]["q"])
+    assert f"(chr5:100, {DOG_BUILD}, reference C)" in question and "Module: Dog coat" in question
+    assert "Species: dog" in question and "the dog's DNA file" in question
+    assert "GRCh38" not in question and "my DNA" not in question
+    assert unknown["ai_explain_links"] == []                               # a result nobody read is not asked about
 
 
 def _lookup_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gene: str) -> str:

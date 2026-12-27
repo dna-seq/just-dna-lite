@@ -579,10 +579,11 @@ steps are off in their own code path**, each with its reason in `species.steps_o
 (`RestorationContext.species_refused`; the human mask is never loaded, and the "mask unavailable" rule is not used,
 since it is the human rule and no other species' callset was measured against it), ancestry, polygenic scores (the
 report's three sources, and the Reflex PRS set-up), the Ensembl annotation and the variant-biology badges (the new
-`ensembl` capability; both Ensembl functions raise), liftover, predictions. A report about another species builds no
-link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`), carries no AI prompt links, and its *How
-to read* says the file's unlisted places are not filled in instead of explaining inferred genotypes and assistant
-buttons. A module whose manifest this format cannot validate (a newer compiler's warning code) still renders:
+`ensembl` capability; both Ensembl functions raise), predictions (the packaged ONNX graph fixes the species context to
+human DNA; KronGenome's weights know other species, so never call the model human-only). A report about another species builds no
+link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`), asks assistants about the animal (`_ask_about_animal`:
+species, reference genome, position, OMIA; rows without an rsID too), and its *How to read* says the file's unlisted
+places are not filled in instead of explaining inferred genotypes. A module whose manifest this format cannot validate (a newer compiler's warning code) still renders:
 `report_logic._own_display` reads its three display texts as written. **No species
 but human has `annotation_modules`**: the tests turn the dog's on for themselves, so turning it on is one line once a
 module exists. Tests: `just-dna-pipelines/tests/test_species_assemblies.py`, `test_other_species_samples.py` (synthetic

@@ -180,7 +180,7 @@ included; the run records the assembly, how it was known, the species, and `step
 
 Each is off in the code path itself, not only hidden by the capability table. The reasons are
 `species.steps_off`'s, carried in the annotation manifest, the run's Dagster metadata, the report's run
-manifest and a section of the report ("This is a dog genome").
+manifest. The report ("This is a dog genome") only names the steps not available yet, without the reasons.
 
 | Step | State | Why | Checked how |
 |---|---|---|---|
@@ -189,10 +189,9 @@ manifest and a section of the report ("This is a dog genome").
 | Polygenic scores | Off | The PGS Catalog is human. The report's PRS section, a module's own scores and requested scores are skipped; the Reflex PRS set-up is not started | Report: measured. Reflex set-up: assumed (code read, not run in a browser) |
 | Ensembl variation annotation | Off | The snapshot is the human one. Both Ensembl functions refuse with the reason; the Reflex Start Analysis leaves Ensembl out for such a sample | Function: measured. Reflex: assumed |
 | Variant-biology badges | Off | Same snapshot | Measured |
-| Liftover | Off | The only chain is human GRCh37 to GRCh38. Normalization never lifts a file of another species | Measured |
-| Prediction models | Off | Trained on the human genome (`builds.prediction_refusal`, already in place) | Existing tests |
+| Prediction models | Off | KronGenome's weights cover other species (its `channels.json` lists dog and cat genomes), but the packaged ONNX graph fixes the species context to human nuclear DNA, so it cannot be told the species yet. An ONNX graph that takes the context would lift this (`builds.prediction_refusal`) | Existing tests |
 | Links to dbSNP, HGNC, Ensembl | None built | They name human records; an rsID of the same spelling there is another variant | Measured |
-| AI prompt links | Left out | The prompt is worded for a person's genome and cites dbSNP | Measured |
+| AI prompt links | Kept, worded for the animal | The question names the species, its reference genome and the position, asks about the animal and breeding from it, points to OMIA and cites no human database (`report_logic.AnimalGenome`); a row without an rsID gets one too (2026-12-27) | Tests, and the six-dog comparison |
 
 A new capability, `ensembl`, stands for the Ensembl snapshot (the Ensembl annotation and the badges); only
 human has it.

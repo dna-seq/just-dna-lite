@@ -12,6 +12,7 @@ Map's pathway tables are joined the same way, one group per pathway (`longevity_
 from __future__ import annotations
 
 import json
+import re
 from itertools import combinations
 from datetime import datetime, timezone
 from pathlib import Path
@@ -151,10 +152,14 @@ def sites_without_rows(mods_by_module: list[list[dict]], people: int) -> list[di
     return wanted
 
 
+_WHOSE_LETTERS = re.compile(r"containing (?:your|this [^']+'s) DNA letters")
+
+
 def _name_in_ai_links(links: list[dict] | None, label: str) -> None:
-    """A comparison row's AI links send that person's letters: their tooltips say whose, never "your DNA letters"."""
+    """A comparison row's AI links send that person's letters: their tooltips say whose, never "your DNA letters"
+    or, of an animal, "this dog's"."""
     for link in links or []:
-        link["label"] = link["label"].replace("containing your DNA letters", f"containing {label}'s DNA letters")
+        link["label"] = _WHOSE_LETTERS.sub(lambda _: f"containing {label}'s DNA letters", link["label"])
 
 
 def _person_renames(ctx: dict, slot: int, shared: frozenset[str] = frozenset()) -> dict[str, str]:

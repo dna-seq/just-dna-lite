@@ -11,13 +11,14 @@ import json
 import math
 import re
 import urllib.parse
+from functools import partial
 from pathlib import Path
 from typing import Optional
 
 import jinja2
 import polars as pl
 from eliot import log_message, start_action
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from just_dna_format.alleles import split_genotype
 from just_dna_format.derive import clin_sig_from_booleans, direction_from_state
 from just_dna_format.manifest import read_manifest
@@ -91,6 +92,7 @@ GENERIC_REPORT_TITLE = "Genomic Analysis Report"
 # a 28 px icon and wrecks the layout, and the notice belongs to the action, so hover and screen
 # readers (aria-label) carry it. The bottom "How to read this report" section explains it in full.
 _AI_PRIVACY_NOTE = "Opens {provider} with a prompt containing your DNA letters at these positions; nothing is sent until you click."
+_AI_PRIVACY_NOTE_ANIMAL = "Opens {provider} with a prompt containing this {animal}'s DNA letters at these positions; nothing is sent until you click."
 
 AI_EXPLAIN_ASSISTANTS: tuple[tuple[str, str], ...] = (
     ("ChatGPT", "https://chatgpt.com/?q="),
@@ -1430,27 +1432,78 @@ _ASK_GENE_RESULT = (
 )
 
 
-def shared_question_parts() -> list[str]:
-    """The repeated sentences, URL-encoded as in a question; a part's place in the list is the number in its mark."""
-    return [urllib.parse.quote(part, safe="") for part in (_ASK_VARIANT, _ASK_ONE_COPY, _ASK_SOURCES, _ASK_GENE_RESULT)]
+# The same four for an animal's genome: about the animal, its breeding and a vet, and against reading its variants in a
+# human database (Anton, 2026-12-27: "change the prompt generation in UI so it will actually generate dogs questions").
+_ASK_ANIMAL_VARIANT = (
+    "Explain this result from an animal's DNA in plain, cautious language for its owner. The species and the "
+    "reference genome are named below. Explain what the genotype may mean for this animal, but do not diagnose or "
+    "recommend treatment. Distinguish association from causation, discuss uncertainty and say in which breeds or "
+    "populations it was studied"
+)
+_ASK_ANIMAL_ONE_COPY = (
+    "The animal carries one copy of this variant. Say whether the condition is usually inherited recessively, where "
+    "one copy usually means carrier status, or dominantly, where one copy can be enough, and what that means for the "
+    "animal and for breeding from it."
+)
+_ASK_ANIMAL_SOURCES = (
+    "Check current reliable sources about this species, such as OMIA (Online Mendelian Inheritance in Animals, "
+    "https://omia.org) and published studies of its breeds, cite direct links, and say clearly when evidence is "
+    "limited or conflicting. Do not look the position or identifier up in a human database: there it is another variant."
+)
+_ASK_ANIMAL_GENE_RESULT = (
+    "Explain this result from an animal's DNA in plain language for its owner, then add a short section for a "
+    "veterinarian or breeder. The species and the reference genome are named below. Explain how the versions of this "
+    "gene combine into the result, what the result means for the animal, any clear practical implications and "
+    "interesting facts, and what a DNA file can and cannot tell compared with a lab test. Do not diagnose or "
+    "recommend treatment."
+)
 
 
-def with_shared_parts(question: str) -> str:
+class AnimalGenome(BaseModel):
+    """Whose genome a question to an assistant is about, when it is not a person's."""
+
+    label: str = Field(description='The species in words: "dog (Canis lupus familiaris)"')
+    common_name: str = Field(description='The everyday name: "dog"')
+    reference_genome: str = Field("", description="The assembly the positions are on, empty when the run states none")
+
+    def facts(self) -> list[str]:
+        """The lines that say which genome a position belongs to."""
+        return [f"- Species: {self.label}",
+                *([f"- Reference genome: {self.reference_genome}"] if self.reference_genome else [])]
+
+
+def shared_question_parts(animal: bool = False) -> list[str]:
+    """The repeated sentences, URL-encoded as in a question; a part's place in the list is the number in its mark.
+    A report is a person's or an animal's, never both, so each page holds one set."""
+    parts = ((_ASK_ANIMAL_VARIANT, _ASK_ANIMAL_ONE_COPY, _ASK_ANIMAL_SOURCES, _ASK_ANIMAL_GENE_RESULT) if animal
+             else (_ASK_VARIANT, _ASK_ONE_COPY, _ASK_SOURCES, _ASK_GENE_RESULT))
+    return [urllib.parse.quote(part, safe="") for part in parts]
+
+
+def with_shared_parts(question: str, animal: bool = False) -> str:
     """An encoded question with each repeated sentence replaced by its mark, `!` and a digit. Encoded text never
     holds a `!` (it is `%21`), so the page's `wholeQuestion` puts every sentence back exactly."""
-    for i, part in enumerate(shared_question_parts()):
+    for i, part in enumerate(shared_question_parts(animal)):
         question = question.replace(part, f"!{i}")
     return question
 
 
-def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
-    """Build the cautious, evidence-oriented prompt shared by external assistants."""
+def _place_words(variant: dict[str, object]) -> str:
+    """A row's position in words, empty when it has none."""
+    chrom, start = variant.get("chrom"), variant.get("start")
+    return f"chromosome {chrom}, position {start}" if chrom and start else ""
+
+
+def _build_variant_ai_prompt(variant: dict[str, object], animal: Optional[AnimalGenome] = None) -> str:
+    """Build the cautious, evidence-oriented prompt shared by external assistants. For an animal it names the species,
+    its reference genome and the position on it, and cites no human database."""
     fields = (
+        *((("Position", _place_words(variant)),) if animal else ()),
         ("RSID", variant.get("rsid")),
         ("Gene", variant.get("gene")),
         # An inferred genotype is an assumption, and the prompt says so: a bare "My genotype: A/A"
         # reached the assistant as an observation (just-dna-curation's review, RM14 item 2).
-        ("My genotype", (
+        (f"The {animal.common_name}'s genotype" if animal else "My genotype", (
             f"{variant.get('genotype_str')} (inferred: no variant was called at this position, so the "
             "reference genotype is assumed; it was not read)"
             if variant.get("restored") and variant.get("genotype_str") else variant.get("genotype_str")
@@ -1495,35 +1548,47 @@ def _build_variant_ai_prompt(variant: dict[str, object]) -> str:
     return "\n".join(
         (
             (
-                _ASK_VARIANT
+                (_ASK_ANIMAL_VARIANT if animal else _ASK_VARIANT)
                 + (
                     ", and explain that a module weight is not an absolute clinical risk."
                     if variant.get("weight_shown", True) else "."
                 )
             ),
             *(
-                ("", _ASK_ONE_COPY)
+                ("", _ASK_ANIMAL_ONE_COPY if animal else _ASK_ONE_COPY)
                 if variant.get("one_copy_pathogenic") else ()
             ),
             "",
             "Annotation:",
+            *(animal.facts() if animal else ()),
             *facts,
-            f"- dbSNP: https://www.ncbi.nlm.nih.gov/snp/{rsid}",
+            *(() if animal else (f"- dbSNP: https://www.ncbi.nlm.nih.gov/snp/{rsid}",)),
             "",
-            _ASK_SOURCES,
+            _ASK_ANIMAL_SOURCES if animal else _ASK_SOURCES,
         )
     )
 
 
-def _build_variant_ai_links(variant: dict[str, object]) -> list[dict[str, str]]:
-    """Return prompt-prefill links matching the four assistants used by PRS analysis."""
-    if not variant.get("rsid"):
+def _ai_privacy_note(provider: str, animal: Optional[AnimalGenome]) -> str:
+    return (_AI_PRIVACY_NOTE_ANIMAL.format(provider=provider, animal=animal.common_name) if animal
+            else _AI_PRIVACY_NOTE.format(provider=provider))
+
+
+def _build_variant_ai_links(variant: dict[str, object], animal: Optional[AnimalGenome] = None) -> list[dict[str, str]]:
+    """Return prompt-prefill links matching the four assistants used by PRS analysis.
+
+    An animal's variant often has no rsID, so its question goes by position and its button by the gene."""
+    subject = variant.get("rsid")
+    if animal and _place_words(variant):
+        gene = variant.get("gene")
+        subject = subject or (f"this {gene} variant" if gene else f"the variant at {_place_words(variant)}")
+    if not subject:
         return []
-    encoded_prompt = urllib.parse.quote(_build_variant_ai_prompt(variant), safe="")
+    encoded_prompt = urllib.parse.quote(_build_variant_ai_prompt(variant, animal), safe="")
     return [
         {
             "provider": provider.lower(),
-            "label": f"Ask {provider} to explain {variant['rsid']}. {_AI_PRIVACY_NOTE.format(provider=provider)}",
+            "label": f"Ask {provider} to explain {subject}. {_ai_privacy_note(provider, animal)}",
             "url": f"{base_url}{encoded_prompt}",
             # The page writes the question once per row (`data-q`) and each link only its base URL;
             # a script joins them when the link is used (RM14: four copies were 69% of a 41 MB report).
@@ -1541,33 +1606,35 @@ _EVIDENCE_WORDS = {
 }
 
 
-def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
+def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[AnimalGenome] = None) -> str:
     """The prompt an assistant gets for one phenotype result: the result, the rule's inputs, the ask.
 
     A combined result is explained differently from a single variant: the reader needs how the
     versions of the gene combine into the result, so the prompt carries every defining position as
     read (and how it was read) plus the possibilities when the file could not decide. It asks for the
     same plain, layered explanation our own text aims at (docs/REPORT_VOICE.md), and for the limits of
-    reading this from a DNA file.
+    reading this from a DNA file. An animal's names its species and reference genome instead of "my DNA" on GRCh38.
     """
+    whose, build = (f"the {animal.common_name}'s", animal.reference_genome) if animal else ("my", "GRCh38")
+    on_build = f"{build}, " if build else ""
     possible = "; ".join(r["phenotype"] for r in gene.get("readings", []))
     possible = f"; possible results: {possible}" if possible else ""
     status_words = {
         "called": f"Result: {gene.get('phenotype')}",
         "ambiguous": f"Result: not fully determined{possible}",
-        "not_assessable": f"Result: could not be read from my DNA file{possible}",
+        "not_assessable": f"Result: could not be read from {whose} DNA file{possible}",
     }
     if gene.get("definition_unread"):
         # The fault is the module's, not the file's: its own description of the gene could not be applied.
         status_words["not_assessable"] = (
-            "Result: not decided. This is not about my DNA file: the module's own definition of this gene could not "
+            f"Result: not decided. This is not about {whose} DNA file: the module's own definition of this gene could not "
             "be applied (" + "; ".join(gene["definition_unread"]) + "), so the app gives no result for it"
         )
     status_words |= {
-        "no_match": "Result: my DNA shows a combination this module does not list",
+        "no_match": f"Result: {whose} DNA shows a combination this module does not list",
     }
     sites = [
-        f"- {s.get('rsid') or ''} (chr{s.get('chrom')}:{s.get('start')}, GRCh38, reference {s.get('ref')}): "
+        f"- {s.get('rsid') or ''} (chr{s.get('chrom')}:{s.get('start')}, {on_build}reference {s.get('ref')}): "
         + (f"{'/'.join(s['observed'])}, " if s.get("observed") else "")
         + ("read too weakly to use" if s.get("evidence") == "no_call" and s.get("dropped")
            else _EVIDENCE_WORDS.get(s.get("evidence"), str(s.get("evidence"))))
@@ -1580,7 +1647,7 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
     if counts["assumed"] and gene.get("status") in ("called", "ambiguous"):
         whole = counts["assumed"] == counts["positions"]
         basis = (f"How sure the reading is: {'inferred' if whole else 'partly inferred'}. {counts['assumed']} of "
-                 f"{counts['positions']} positions are not listed in my file and were taken as the usual (reference) "
+                 f"{counts['positions']} positions are not listed in {'the' if animal else 'my'} file and were taken as the usual (reference) "
                  "letters, not read. Say this in the explanation.")
     explanation = ""
     if gene.get("status") == "called":
@@ -1589,8 +1656,9 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
                                     for c in r["conclusions"]])
         explanation = " ".join(parts["lead"] + parts["own"] + parts["tail"])
     lines = [
-        _ASK_GENE_RESULT,
+        _ASK_ANIMAL_GENE_RESULT if animal else _ASK_GENE_RESULT,
         "",
+        *((*animal.facts(), "") if animal else ()),
         f"Module: {module_title}",
         f"Gene: {gene.get('gene')}",
         status_words.get(gene.get("status"), f"Result status: {gene.get('status')}"),
@@ -1599,19 +1667,20 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict) -> str:
         lines.append(basis)
     if explanation:
         lines.append(f"The module's explanation: {explanation}")
-    lines += ["", "Positions read from my DNA file:", *sites, "",
+    lines += ["", f"Positions read from {whose} DNA file:", *sites, "",
+              _ASK_ANIMAL_SOURCES if animal else
               "Check current reliable sources, cite direct links, and say clearly where evidence is limited."]
     return "\n".join(lines)
 
 
-def _build_phenotype_ai_links(module_title: str, gene: dict) -> list[dict[str, str]]:
+def _build_phenotype_ai_links(module_title: str, gene: dict, animal: Optional[AnimalGenome] = None) -> list[dict[str, str]]:
     """Prompt-prefill links for one phenotype card, the same four assistants as a variant row."""
-    encoded_prompt = urllib.parse.quote(_build_phenotype_ai_prompt(module_title, gene), safe="")
+    encoded_prompt = urllib.parse.quote(_build_phenotype_ai_prompt(module_title, gene, animal), safe="")
     topic = gene.get("phenotype") if gene.get("status") == "called" else gene.get("topic") or gene.get("gene")
     return [
         {
             "provider": provider.lower(),
-            "label": f"Ask {provider} to explain: {topic}. {_AI_PRIVACY_NOTE.format(provider=provider)}",
+            "label": f"Ask {provider} to explain: {topic}. {_ai_privacy_note(provider, animal)}",
             "url": f"{base_url}{encoded_prompt}",
             # The page writes the question once per row (`data-q`) and each link only its base URL;
             # a script joins them when the link is used (RM14: four copies were 69% of a 41 MB report).
@@ -4309,14 +4378,26 @@ def _no_link(_identifier: object) -> None:
     return None
 
 
+#: Each step of `species.steps_off` as a reader's list names it. The page says only that these are not available for
+#: the species yet; the reasons, which speak of human data, are the run manifest's (Anton, 2026-12-27, of a dog's page:
+#: "why do we mention human").
+_STEP_WORDS = {
+    "restoration": "filling in the places the file leaves out",
+    "ancestry": "ancestry",
+    "prs": "polygenic scores",
+    "ensembl": "the kind of each DNA change",
+    "predictions": "effects predicted by a DNA model",
+}
+
+
 def species_report_notes(species_text: Optional[str]) -> dict:
     """What a report leaves out because its sample is not human: `{}` for a human sample (or a run from
-    before the species was recorded), else `label`, the species in words, and `notes`, one sentence per step.
+    before the species was recorded), else `label`, the species in words, `notes`, one sentence per step (the run
+    manifest's), and `not_yet`, the same steps in a reader's words (the page's).
 
     The steps are `species.steps_off`'s (restoration, ancestry, polygenic scores, Ensembl's variant data,
-    prediction models, liftover), then two that are the report's own: links to dbSNP, HGNC and Ensembl's
-    human pages, which name human records only, and the AI prompt links, whose prompt is worded for a
-    person's genome and cites dbSNP.
+    prediction models), then one that is the report's own: links to dbSNP, HGNC and Ensembl's human pages,
+    which name human records only.
     """
     match = resolve_species(species_text)
     if match.species_id == HUMAN_ID or not species_text:
@@ -4326,23 +4407,29 @@ def species_report_notes(species_text: Optional[str]) -> dict:
         "Gene and variant names are not linked: dbSNP, HGNC and the Ensembl pages the report links to "
         "describe human records, and an identifier of the same spelling there is another variant or gene."
     )
-    notes["ai_prompts"] = (
-        "The links that send a result to an AI assistant are left out: their question is worded for a "
-        "person's genome and cites dbSNP."
-    )
-    return {"label": match.label, "species_id": match.species_id, "notes": notes}
+    return {"label": match.label, "species_id": match.species_id, "notes": notes,
+            "not_yet": [_STEP_WORDS[step] for step in notes if step in _STEP_WORDS],
+            "common_name": match.species.common_name if match.species else "animal"}
 
 
-def _without_ai_links(value: object) -> None:
-    """Empty every `ai_explain_links` list inside a report's view models, in place."""
+def _ask_about_animal(value: object, animal: AnimalGenome, module_title: str = "") -> None:
+    """Rebuild every `ai_explain_links` inside a report's view models, in place, as questions about the animal.
+
+    Done once at the end, on the finished rows: the builders run in several places while a row is still being
+    worded. A gene result (it has `readings`) names its module, the nearest `display_name` above it; an unknown one
+    keeps no links."""
     if isinstance(value, dict):
+        module_title = str(value.get("display_name") or module_title)
         if "ai_explain_links" in value:
-            value["ai_explain_links"] = []
+            if "readings" not in value:
+                value["ai_explain_links"] = _build_variant_ai_links(value, animal)
+            elif value["ai_explain_links"]:
+                value["ai_explain_links"] = _build_phenotype_ai_links(module_title, value, animal)
         for inner in value.values():
-            _without_ai_links(inner)
+            _ask_about_animal(inner, animal, module_title)
     elif isinstance(value, list):
         for inner in value:
-            _without_ai_links(inner)
+            _ask_about_animal(inner, animal, module_title)
 
 
 def report_environment(human_links: bool = True) -> jinja2.Environment:
@@ -4353,7 +4440,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
 
     `human_links=False` is the environment of a report about another species (`species_report_notes`): the
     four identifier filters build no link, so every template shows the identifier as plain text, as it does
-    for a malformed one.
+    for a malformed one, and the assistants' shared sentences are the animal's.
     """
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(str(Path(__file__).parent / "templates")),
@@ -4361,8 +4448,8 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     )
     env.globals["section_icons"] = section_icons()
     env.globals["gtex_notice"] = GTEX_NOTICE
-    env.globals["shared_question_parts"] = shared_question_parts()
-    env.filters["with_shared_parts"] = with_shared_parts
+    env.globals["shared_question_parts"] = shared_question_parts(animal=not human_links)
+    env.filters["with_shared_parts"] = partial(with_shared_parts, animal=not human_links)
     env.globals["gene_results_title"] = GENE_RESULTS_TITLE
     env.globals["weak_share"] = round(WEAK_HET_SHARE * 100)
     env.globals["weak_depth"] = WEAK_DEPTH
@@ -6109,7 +6196,9 @@ def build_report_context(
                 [(sample_name or "This sample", modules_dir.parent, manifest.species if manifest else None)]),
         )
         if other_species:
-            _without_ai_links(context)
+            _ask_about_animal(context, AnimalGenome(
+                label=other_species["label"], common_name=other_species["common_name"],
+                reference_genome=(manifest.reference_genome if manifest else None) or ""))
 
         return {
             "context": context,

@@ -325,9 +325,9 @@ def test_a_model_card_says_its_heads_and_an_unpublished_model_is_neither_listed_
 @pytest.mark.usefixtures("no_spawn")
 @pytest.mark.parametrize(("species", "said"), [
     ("Canis lupus familiaris", "Prediction models are not available for dog (Canis lupus familiaris) genomes yet: "
-                               "the models here were trained on the human genome."),
+                               "the packaged models are set to human DNA and cannot be told the species yet."),
     ("Danio rerio", "Prediction models are not available for zebrafish (Danio rerio) genomes yet: "
-                    "the models here were trained on the human genome."),
+                    "the packaged models are set to human DNA and cannot be told the species yet."),
     ("Other", "No analysis exists for other species yet"),
 ])
 def test_a_prediction_for_another_species_is_refused_in_words_about_prediction_models(

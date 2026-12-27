@@ -138,7 +138,7 @@ def test_a_prediction_for_another_species_is_refused_in_words_about_prediction_m
             assert "No analysis exists for other species yet" in reason
         else:
             assert reason == (f"Prediction models are not available for {resolve_species(species).label} genomes "
-                              f"yet: the models here were trained on the human genome.")
+                              f"yet: the packaged models are set to human DNA and cannot be told the species yet.")
 
 
 @pytest.mark.parametrize("declared", [None, TARGET_BUILD, *OTHER_HUMAN_BUILDS])
