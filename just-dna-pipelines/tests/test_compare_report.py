@@ -836,6 +836,40 @@ def test_the_page_fills_an_opened_row_and_reveals_a_deferred_one_from_its_own_bl
                                       "tables_labelled": True, "revealed": True}
 
 
+_WIDENED_JS = r"""
+const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const from = input.script.indexOf("function withTableLoaded"), to = input.script.indexOf("/* A comparison's table as a grid");
+const block = {remove() {}};
+const tbody = {id: "t", innerHTML: "", insertAdjacentHTML(_, html) { this.innerHTML += html; },
+               closest: () => ({matches: () => false})};
+const document = {getElementById: id => id === "t" ? tbody : id === "tDeferred" ? block : null};
+const deferredLoads = {}, deferredDetails = {}, deferredTails = {}, compareGrids = {}, PHONE_CARD_TABLES = "";
+let wide = false; const drawn = [];
+const drawsAsGrid = () => wide, labelPhoneTable = () => {};
+const decodeDeferred = () => Promise.resolve({tail: "<tr>a</tr><tr>b</tr>", details: {d: "x"}});
+const showCompareGrid = (body, part) => { drawn.push({tail: part.tail, details: part.details, left: body.innerHTML}); return Promise.resolve(); };
+eval(input.script.slice(from, to) + `
+withTableLoaded("t", () => {
+    const cards = tbody.innerHTML;
+    wide = true;
+    withTableLoaded("t", () => withTableLoaded("t", () => console.log(JSON.stringify({cards: cards, drawn: drawn}))));
+});`);
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run the report's script")
+def test_a_table_read_as_phone_cards_becomes_a_grid_of_the_same_rows_when_the_window_widens() -> None:
+    """Bones at 390 px, then 1366 px without a reload (the model reviewer, 2026-12-27): the grid drawn after the cards
+    had no rows, and the cards' table stayed, 4,042 px wide."""
+    template = (Path(compare_report.__file__).parent / "templates" / "longevity_report.html.j2").read_text(encoding="utf-8")
+    run = subprocess.run(["node", "-e", _WIDENED_JS], input=json.dumps({"script": template}), capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr[-2000:]
+    rows = "<tr>a</tr><tr>b</tr>"
+    said = json.loads(run.stdout)
+    assert said["cards"] == rows
+    assert said["drawn"] == [{"tail": rows, "details": {"d": "x"}, "left": ""}] * 2      # asked twice, never emptied
+
+
 _IMPORTANT_ROWS_JS = r"""
 const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const cut = function(name) { const at = input.script.indexOf(name); return input.script.slice(at, input.script.indexOf("\n}\n", at) + 3); };

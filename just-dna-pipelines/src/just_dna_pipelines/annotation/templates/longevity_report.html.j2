@@ -1206,9 +1206,18 @@ function withTableLoaded(tbodyId, then) {
         });
     }
     deferredLoads[tbodyId].then(function() {
+        if (asGrid && deferredTails[tbodyId] === undefined) deferredTails[tbodyId] = takeCards(tbody);
         if (asGrid) { showCompareGrid(tbody, {tail: deferredTails[tbodyId] || "", details: deferredDetails[tbodyId] || {}}).then(then); return; }
         then();
     });
+}
+
+/* The rows a phone read as cards, taken out of the table for the grid the wider window draws. They stayed there, so the
+   table was 4,042 px wide in a 1,332 px page, and a grid drawn after them had no rows (the model reviewer, 2026-12-27). */
+function takeCards(tbody) {
+    const rows = tbody.innerHTML;
+    tbody.innerHTML = "";
+    return rows;
 }
 
 /* A comparison's table as a grid (Tabulator, inlined by `grid_library.inline_grid_library`; Anton, 2026-12-22). The
@@ -1269,7 +1278,7 @@ function gridRowData(tr, n, people) {
         tierSort: GRID_TIERS.indexOf(tier) === -1 ? 9 : GRID_TIERS.indexOf(tier), phenotype: text(".phenotype-cell"), phenotypeHtml: html(".phenotype-cell"),
         evidence: html(".evidence-cell"), evidenceSort: papers ? Number(papers[1]) : 0, measure: html(".measure-cell"), measureSort: text(".measure-cell").toLowerCase(),
         detailId: detail ? detail.id : "", detailRow: detail && !detail.hasAttribute("data-deferred") ? detail : null,
-        text: tr.textContent.toLowerCase(), open: false, people: []
+        text: tr.textContent.toLowerCase(), open: !!tr.querySelector('.detail-toggle[aria-expanded="true"]'), people: []
     };
     people.forEach(function(_, slot) {
         const cells = Array.from(tr.querySelectorAll("td.person-" + slot));
@@ -1306,7 +1315,8 @@ function showCompareGrid(tbody, part) {
     const grid = compareGrids[tbody.id] = {id: tbody.id, rows: rows, people: people, details: part ? part.details : null,
         showAll: rows.length <= TABLE_PREVIEW_ROWS, only: {differ: false, risk: false, prot: false}, query: ""};
     grid.important = markImportantRows(rows);
-    if (!grid.important) grid.showAll = true;
+    // A row the reader opened as a phone's card is still there, open, after the window widened.
+    if (!grid.important || rows.some(function(r) { return r.open && !r.important; })) grid.showAll = true;
     const has = function(selector) { return !!table.tHead.querySelector(selector); };
     const columns = [
         {field: "strength", visible: false},
@@ -1378,6 +1388,8 @@ function showCompareGrid(tbody, part) {
     (old || table).style.display = "none";
     const toolbar = shell.querySelector(".table-toolbar");
     if (toolbar) toolbar.style.display = "none";
+    const typed = shell.querySelector(".table-search");
+    if (typed && typed.value) { tools.querySelector(".grid-search").value = typed.value; grid.query = typed.value.trim().toLowerCase(); }
     shell.appendChild(tools);
     shell.appendChild(mount);
     shell.appendChild(bar);
@@ -1612,7 +1624,13 @@ function setupCompareGrids() {
             draw(entry.target.querySelector("table.compare-table").tBodies[0]);
         });
     }, {rootMargin: "800px 0px"});
-    bodies.forEach(function(tbody) { watch.observe(tbody.closest(".compare-shell") || tbody.closest("table").parentElement); });
+    const boxOf = function(tbody) { return tbody.closest(".compare-shell") || tbody.closest("table").parentElement; };
+    bodies.forEach(function(tbody) { watch.observe(boxOf(tbody)); });
+    // A phone turned on its side, or a narrow window widened: the tables read as cards so far become grids.
+    if (typeof GRID_PHONE.addEventListener === "function") GRID_PHONE.addEventListener("change", function() {
+        if (GRID_PHONE.matches) return;
+        bodies.filter(function(tbody) { return !compareGrids[tbody.id]; }).forEach(function(tbody) { watch.unobserve(boxOf(tbody)); watch.observe(boxOf(tbody)); });
+    });
 }
 document.addEventListener("DOMContentLoaded", setupCompareGrids);
 
@@ -2120,6 +2138,13 @@ function revealRow(event, id, loaded) {
         // Loaded and still not in the page: a grid's row its filter or its first-rows limit leaves out.
         const grid = compareGrids[tbodyId];
         if (grid) gridShowEverything(grid).then(function() { revealRow(again, id, "shown"); });
+        return;
+    }
+    // Its table was read as cards and the window is wide now: the grid comes first, then its row.
+    const cards = !loaded && row.closest ? row.closest("tbody") : null;
+    if (cards && deferredLoads[cards.id] && !compareGrids[cards.id] && drawsAsGrid(cards)) {
+        event.preventDefault();
+        withTableLoaded(cards.id, function() { revealRow({preventDefault: function() {}, person: person}, id, true); });
         return;
     }
     event.preventDefault();
