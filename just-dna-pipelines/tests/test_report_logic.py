@@ -4666,6 +4666,15 @@ def test_a_module_s_skipped_checks_are_named_with_why(tmp_path) -> None:
     assert "1 other had nothing to check" in cells[2] and "None recorded" not in cells[2] and "<strong>" not in cells[2]
 
 
+@pytest.mark.parametrize("reason", ["no_credential", "no_client"])
+def test_a_check_the_author_s_computer_could_not_run_says_so_and_never_blames_the_module(tmp_path, reason: str) -> None:
+    """Format 0.15's two new reasons (upstream RM689, RM711) printed as their bare names before."""
+    manifest = {"verification": {"checks": [{"check": "variant_impact_agreement", "skipped": reason}]}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    words = report_logic.skipped_checks(tmp_path)[0]["words"]
+    assert words.startswith("not run: the author's computer") and reason.replace("_", " ") not in words
+
+
 def test_a_row_the_study_cannot_be_matched_to_is_neither_marked_nor_counted_higher_risk() -> None:
     """The module seat's review of Bones, joints and pain, 2026-12-23: a red Higher risk badge over "The study's
     version cannot be matched to yours ... No effect is shown for you", and the row counted and listed."""
@@ -5001,6 +5010,22 @@ def test_the_dose_of_an_insertion_or_deletion_names_its_length_not_a_letter(ref:
     assert report_logic.measure_note(_build_variant(row, {}))["how"] == f"Odds, per copy of {word}"
 
 
+@pytest.mark.parametrize(("unit", "drawn"), [("odds ratio, carriers against non-carriers", True),
+                                             ("odds ratio, homozygotes against non-carriers", False),
+                                             ("odds ratio, heterozygotes against non-carriers", False)])
+def test_an_estimate_for_a_number_of_copies_is_not_the_reader_s_where_the_number_is_unknown(unit: str, drawn: bool) -> None:
+    """Two equal letters on X: "11x for carriers of two copies, like you" would be false for a man."""
+    row = {"rsid": "rs1", "gene": "F9", "chrom": "X", "start": 139_530_000, "genotype": ["G", "G"], "module": "m",
+           "weight": 0.1, "state": "risk", "effect_allele": "G", "effect_size": 1.3, "effect_measure": "OR", "effect_unit": unit}
+    v = _build_variant(row, {})
+    apply_effect_bars([v])
+    assert bool(v["effect_bar"]) is drawn
+    assert drawn or "one copy and two the same way" in v["effect_missing"]
+    autosome = _build_variant(row | {"chrom": "1"}, {})
+    apply_effect_bars([autosome])
+    assert bool(autosome["effect_bar"]) is ("hetero" not in unit)
+
+
 @pytest.mark.parametrize(("chrom", "start", "genotype", "one_possible"), [
     ("X", 139_530_000, ["G", "G"], True),
     ("chrX", 139_530_000, ["G", "G"], True),
@@ -5021,9 +5046,17 @@ def test_two_equal_letters_on_x_are_not_called_two_copies_for_everyone(chrom, st
     apply_effect_bars([study, drawn])
     copies = genotype.count("G")
     assert study["x_pair"] is one_possible and study["effect_copies"] == copies
-    assert drawn["effect_bar"] and ("a single X chromosome has one copy" in drawn["effect_bar"]["text"]) is one_possible
+    # Nothing is doubled where the two letters may be one copy, in the words or in the bar's length (the model reviewer,
+    # Big Five 3.2.19, 2026-12-27).
+    bar = drawn["effect_bar"]
+    assert ("per copy; the file does not show whether it is one copy or two" in bar["text"]) is one_possible and ("2 copies" in bar["text"]) is (
+        copies == 2 and not one_possible)
+    assert bar["effect"] == pytest.approx(math.log(1.3) * (1 if one_possible else copies))
+    assert abs(bar["offset"]) == pytest.approx(0.5 if one_possible else copies / 2, abs=1e-3)
     assert ("one in a person with a single X" in report_logic._build_variant_ai_prompt(study)) is one_possible
     html = " ".join(_render(other_modules=[_module_data([study])]).split())
+    keyed = " ".join(_render(other_modules=[_module_data([drawn])]).split())
+    assert ("there the number and the bar show the effect per copy" in keyed) is one_possible
     assert f"{copies} of 2" in html
     assert ("1 of 1 for a person with a single X chromosome" in html) is one_possible
 
