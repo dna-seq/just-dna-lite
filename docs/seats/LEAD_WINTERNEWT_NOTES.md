@@ -109,7 +109,8 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   Issues #67 and #59 closed as shipped (2026-12-27).
 - **0.3.28 is published** (2026-12-27 21:48 CET, Anton's yes, tagged by the other side's lead at 372919cc after their
   trial 52166513688 passed 19/19 on all three; mine was canceled). #66 closed. 0.3.29: the 0.15 floors (the other
-  side's, on main), just-prs 0.12.8 (needs the prs review pair, `webui.prs_review`). Open, unattended: click the
+  side's to merge; checked 2026-12-28: main still floors and locks 0.14; tell just-prs/lead-winternewt when they land,
+  655589446, it raises its own floor then), just-prs 0.12.8 (needs the prs review pair, `webui.prs_review`). Open, unattended: click the
   Catalog's "needs a newer app" label on drug_response (0.2.1 taken, 0.2.2 passed over) on a 0.14 build.
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
