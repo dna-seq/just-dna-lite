@@ -222,7 +222,7 @@ def reading_panel(d: Drawing) -> None:
          "PGS Catalog, 1000 Genomes", schematic_scores),
         (ANCESTRY, "Ancestry models", ["Find the nearest reference", "populations, with just-prs", "and just-vcf"],
          "HGDP, 1000 Genomes, gnomAD", schematic_ancestry),
-        (MODEL, "KronGenome F", ["Predicts how a single-letter", "change found above alters", "splicing and open chromatin"],
+        (MODEL, "KronGenome 64bp 10x6h", ["Predicts how a single-letter", "change found above alters", "splicing and open chromatin"],
          "model file, GRCh38 sequence", schematic_model),
     ]
     x, w, h, gap = 126.0, 225.0, 55.5, 5.0
