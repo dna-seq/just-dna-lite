@@ -930,8 +930,30 @@ The Neanderthal share's `result` has no `shares`: `share`, `low`, `high` and `er
 
 ## What the new UI's tab must change
 
-For the UI seat (the independent review read `ui/src/components/AncestryTab.tsx:119` and `:483`, and
-`AncestryMap.tsx:85` and `:148`; nothing under `ui/` was edited for the European model):
+For the UI seat. Nothing under `ui/` was edited for the European model; this was read against `ui/` as it stands
+after main's Neanderthal share was merged (2026-12-27). **What the tab does today with a European answer:**
+
+- `AncestryTab.tsx`, `isFine` (line 123) is true for it, because its 11 groups carry `region: "EUR"`. So
+  `PopulationAnswer` (line 204) and `SummaryLine` (line 532) lead with "Broad group: European", fold the groups under
+  *Technical details*, and show neither the leading group nor its `reading`.
+- `mapped` (line 607) takes it for a model with places: `close_to_panel` is null for this model, which passes
+  `!== false`, and ten of its groups have `lat`/`lon`. So `AncestryMap` draws a dot at the leading group's sampling
+  place, in Tuscany for a Greek.
+- `StaleNote` (line 420) words `stale_reason: "inputs"` as "this file or the model last changed", which is neither.
+- The models are listed in the registry's order, whatever `default_population_model` says.
+
+**The types first** (`ui/src/api/client.ts`, from line 1008; every field is served already):
+
+- `AncestryModel`: `details: { method, training, validation, accuracy, fails_on }` (five strings), `show_populations:
+  boolean`, `default_for: string`, `requires: string[]`.
+- `PopulationResult`: `reading?: string`, `confidence_words?: "weak" | "fair" | "strong"`, `confidence_reading?:
+  string`, `absent_read_as?: string`, `gate?` (the two gates' records), and in `sites` the fields `hard_region_mask`,
+  `left_out_in_hard_regions` and `required`.
+- `AncestryAnswer`: `stale_reason` gains `"inputs"`; `default_for_sample: boolean`.
+- `SampleAncestry`: `default_population_model: string`, `default_population_reason: string`.
+
+**Then the tab:**
+
 
 1. **Do not treat `european_population` as the fine model.** The tab decides "finer than continents" from the
    groups' `region` and folds such a model's populations under *Technical details*. Read the listing's
@@ -957,6 +979,8 @@ For the UI seat (the independent review read `ui/src/components/AncestryTab.tsx:
 9. **`result.note`**, when not empty (under 90 % of the positions read), beside the result.
 10. A run of `european_population` also runs `superpopulation` and `gnomad_mixture` first (`requires` in the
     listing); the job lists all three.
+11. The `share` kind (the Neanderthal share, `ShareScale`) needs nothing for this model. Its listing now carries
+    `details` like the others, so item 6 covers it.
 
 ## Not done
 
