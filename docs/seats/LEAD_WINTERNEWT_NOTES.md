@@ -103,18 +103,18 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   05a71d0f (release 11:55 UTC, three installers; release.yml 52104497455 green). Desk #1344 answered (relayed).
   History in git: branch release/0.3.27 cut from 11c15c1 with the #67 fix, trials 19/19 on all three systems. The pm's
   two later limits (#56 absolute risk, #66 modules a brief outage leaves out) are on the branch (9f57df14) and main
-  (97bb4ecb) but **not on the release page**: asked winternewt whether to add them there (a published release is
-  theirs). Worktree unlocked, scratch folder removed.
+  (97bb4ecb) but **not on the release page**: the question is the pm's on the desk,
+  [desk #1382](https://github.com/fogbank-isles/desk/issues/1382); an answer winternewt gives in this chat is relayed
+  there first. Body with the two lines ready: scratchpad `body_new.md` (rebuild from `gh release view` if gone).
+  Issues #67 and #59 closed as shipped (2026-12-27).
 - **0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).
-  **Item 9, [#68](https://github.com/dna-seq/just-dna-lite/issues/68), is mine** (taken 2026-12-27, pm 655417943): on a
-  store one format ahead, install the newest non-yanked version whose manifest our format validates
-  (`RegistryClient(url, check_version=False)`, registry INTEGRATION_0_45 section 2), say it is behind where the person
-  sees it; publishing keeps the refusal; `409 client_format_too_old` shown as is. Tell the pm by 30 December if it
-  will not fit. Design points: return what was installed; explicit version is a refusal, not a swap; sort versions
-  by SemVer over every page; test with the real client through `transport=`; no unqualified "done" without a run
-  against a real store with an older client.
+  **Item 9, [#68](https://github.com/dna-seq/just-dna-lite/issues/68) is on main** (744c4be2, 2026-12-27): install takes
+  the newest readable version in both directions; told the pm (655566627), who passes it to the other side's lead for
+  the 0.15 floors (format and compiler 0.15.0, enricher 0.15.1 if on PyPI at the cut). Not re-run: a 0.15 client
+  against a 0.14 store (stand-in only); the new Catalog card's label not clicked. Production stays on 0.14 until 0.3.28
+  is out or 5 January.
 - **[#57](https://github.com/dna-seq/just-dna-lite/issues/57) a no-build GRCh37 file read as GRCh38**: the pm measured
   ~47 false disease-causing rows on simulated people (655092925). The warning landed 2026-12-25 in cd76456 (report
   opens on it, release notes' known limit in the pm's words). Open: the real fix, telling the build from the data
