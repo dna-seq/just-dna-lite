@@ -750,13 +750,10 @@ EUROPEAN_POPULATION = AncestryModel(
             "10 Croatians, 49 of 51 Russians, 11 of 20 Hungarians and 3 of 10 Romanians tested were placed in "
             "the Eastern European group, as were all 32 Russians from six regions, 13 of 15 Slovaks and 7 of 13 "
             "Germans read at a sixth to a quarter of the positions. None of 27 French and 4 of 15 Orcadians "
-            "were named correctly (most were called north-western European), and with two fifths of the positions missing a leading probability "
-            "of 0.69 fell to between 0.37 and 0.49. A simulated child of parents from two groups got one of them, a "
-            "child of a Sardinian and a Finn \"Sardinian\" at 0.99 or more (20 of 20); real people of mixed "
-            "parentage were not measured. The check that the genome reads as European refuses some Europeans: "
-            "all 15 Adygei reference people, 1 of 107 Spanish ones, all 16 Komi and 3 of 7 Greeks from Macedonia "
-            "tested; and it let through all 20 simulated people with one Druze grandparent, who were then "
-            "called north-western European at 0.92 or more."
+            "were named correctly (most were called north-western European), a simulated child of a Sardinian and a "
+            "Finn was called Sardinian at 0.99 or more (real people of mixed parentage were not measured), and the "
+            "check that the genome reads as European refused all 15 Adygei reference people, all 16 Komi and 3 of "
+            "7 Greeks from Macedonia, while it let through 20 of 20 simulated people with one Druze grandparent."
         ),
     ),
 )

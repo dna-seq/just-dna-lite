@@ -150,6 +150,9 @@ Tuscany for a Greek, or in Ukraine for a Belarusian, reads as an origin.
    | 57 % | 0.828 to 0.882 | 0.373 to 0.488 | held |
    | 38 % | 0.601 to 0.672 | 0.260 to 0.369 | held |
 
+   The app's own texts quote these rounded: with 76 % read, 0.94 to 0.95 and 0.53 to 0.60; with 57 % (two fifths
+   missing), 0.83 to 0.88 and 0.37 to 0.49.
+
    The label is robust; the number is not. The one temperature was fitted on full readings and does not scale
    with the positions read, so fewer positions flatten the probabilities steadily; there is no cliff. The floor is
    the lowest share tried at which a leading probability over one half stayed over one half in every draw. On the
@@ -386,7 +389,7 @@ processing (96 of 97 held out, but the same person called alone was called CEU).
 
 | Test | Result |
 |---|---|
-| 752 reference people, five folds by person (frequencies, prior mean and temperature from the training folds) | leading group right for 0.918; log loss 0.30 |
+| 752 reference people, five folds by person (frequencies, prior mean and temperature from the training folds) | leading group right for 0.918 (690 of the 752, 92 of 100); log loss 0.30 |
 | The same people, one left out at a time (the person out of their class's counts and of the prior mean) | 0.920 |
 | By group, five folds | north-western European 210 of 210, Finnish 98 of 98, Spanish 106 of 107, Tuscan 111 of 111, Basque 22 of 22, Sardinian 26 of 26, Adygei 15 of 15, Eastern European 95 of 96 (one Tuscan); French 0 of 27 (23 north-western), Orcadian 4 of 15 (11 north-western), Russian 3 of 25 (22 Eastern European) |
 | One Ukrainian genome processed alone, as a user's file is, and left out of the reference | Eastern European 0.93 on each of two sequencing platforms (the coordinate models that were tried before gave 0.24 and 0.18) |

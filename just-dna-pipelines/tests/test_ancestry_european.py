@@ -440,7 +440,7 @@ def test_without_the_map_of_hard_regions_no_answer_is_given(
     assert record.status == "not_assessed" and set(record.result) == {"gate"}
     assert "offline: could not fetch" in record.reason and "was not measured" in record.reason
     view = ancestry_report.ancestry_models_view([("X", folder, None)])
-    html = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=view)
+    html = ancestry_section(view)
     assert "offline: could not fetch" in visible_text(html) and "Closest reference group" not in html
     monkeypatch.setattr(restoration, "load_hard_regions", lambda: (MASK, "the test's mask"))
     assert run(folder).status == "computed"  # a refusal is tried again
@@ -516,8 +516,7 @@ def test_a_stored_answer_does_not_survive_a_changed_continental_call_or_mixture(
     assert not state().stale and run(folder) == first
     continental_says(folder, "EAS", 0.99)  # the continental model answered anew for the same file
     assert (state().status, state().stale, state().stale_reason) == ("computed", True, "inputs")
-    html = report_environment().get_template("ancestry_section.html.j2").render(
-        ancestry_models=ancestry_report.ancestry_models_view([("X", folder, None)]))
+    html = ancestry_section(ancestry_report.ancestry_models_view([("X", folder, None)]))
     assert "another model's answer that has changed since" in visible_text(html)
     again = run(folder)
     assert again.status == "not_assessed" and "East Asian" in again.reason and "ranked" not in again.result
@@ -744,6 +743,23 @@ def visible_text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<details.*?</details>", " ", html, flags=re.S)))
 
 
+def ancestry_section(view: list[dict]) -> str:
+    """The report's Ancestry section for a view, cut from the page that holds it: the section's template uses the
+    page's own macros (the heading's icon), so it is rendered as a report renders it, never alone."""
+    page = report_environment().get_template("longevity_report.html.j2").render(
+        report_title="R", report_description="", preview_row_limit=10, user_name="t", sample_name="s",
+        longevity=None, other_modules=[], pgx_modules=[], credits=[], module_provenance=[], module_exclusions=[],
+        module_display_names={}, umami_script_tag="", ancestry_models=view)
+    opening = re.search(r'<section\b[^>]*\bid="ancestry"', page)
+    assert opening is not None, "the page has no Ancestry section"
+    depth = 0
+    for tag in re.finditer(r"<section\b|</section>", page[opening.start():]):
+        depth += 1 if tag.group().startswith("<section") else -1
+        if depth == 0:
+            return page[opening.start():opening.start() + tag.end()]
+    raise AssertionError("the Ancestry section is not closed")
+
+
 def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and_details_in_a_fold(
     tmp_path: Path, european_here: models.AncestryModel
 ) -> None:
@@ -761,7 +777,7 @@ def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and
     assert answer["reading"] == models.european_reading("eastern_european", 0.98) and answer["show_list"]
     assert answer["confidence_words"] == "strong"
 
-    html = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=one)
+    html = ancestry_section(one)
     in_sight = visible_text(html)
     assert html.index("Nearest European reference group") < html.index("Continental group")
     assert "Closest reference group: Eastern European (Ukrainian reference) (98 %, a strong placement)" in in_sight
@@ -777,7 +793,7 @@ def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and
     # Two people: the model that is one person's default leads, and says whose.
     both = ancestry_report.ancestry_models_view([("Far", far, None), ("East", east, None)])
     assert both[0]["id"] == "european_population" and both[0]["default_people"] == ["East"]
-    page = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=both)
+    page = ancestry_section(both)
     assert "Shown first: the default reading of populations for East." in visible_text(page)
 
 
@@ -788,7 +804,7 @@ def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_ab
     continental_says(south)
     _store(south, "european_population", _european([("TSI", 0.71), ("eastern_european", 0.11), ("IBS", 0.1)]))
     view = ancestry_report.ancestry_models_view([("South", south, None)])
-    html = report_environment().get_template("ancestry_section.html.j2").render(ancestry_models=view)
+    html = ancestry_section(view)
     assert "Closest reference group: Tuscan (Italy) (71 %, a fair placement)" in visible_text(html)
     assert models.EUROPEAN_GROUP_READINGS["TSI"] in visible_text(html)  # the Tuscan lead's own sentence, in sight
     assert "Closest to our Eastern European reference" not in html
