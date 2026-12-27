@@ -16,6 +16,7 @@ from dagster import (
     asset,
 )
 
+from just_dna_pipelines.annotation.ancestry_assets import user_ancestry
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.configs import ReportConfig
 from just_dna_pipelines.annotation.report_logic import (
@@ -36,6 +37,8 @@ from just_dna_pipelines.runtime import resource_tracker
     ins={
         "user_hf_module_annotations": AssetIn(),
     },
+    # Read from the sample's ancestry.json by the report itself; the dependency is what makes a run compute it.
+    deps=[user_ancestry],
     metadata={
         "partition_type": "user",
         "output_format": "html",

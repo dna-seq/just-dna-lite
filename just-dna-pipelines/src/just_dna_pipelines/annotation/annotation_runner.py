@@ -247,6 +247,7 @@ def build_run_config(request: AnnotationRequest, job_name: str) -> dict[str, Any
 
     ops: dict[str, Any] = {
         "user_hf_module_annotations": {"config": hf_config},
+        "user_ancestry": {"config": {"species": request.species, "declared_build": request.reference_genome}},
         "user_longevity_report": {
             "config": {
                 "user_name": request.user_name,

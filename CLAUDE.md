@@ -2156,6 +2156,12 @@ samples, see "Cohorts"), and `score_prs_job`, `compute_ancestry_job`, `estimate_
 (`user_annotated_vcf`, `user_annotated_vcf_duckdb`) **must** depend on `user_vcf_normalized` and take
 `normalized_parquet=`; never re-read the raw VCF.
 
+**What a report shows is an asset the report depends on** (Anton, 2026-12-28, after seven people's comparison came out
+without its Ancestry tab: "stuff like ancestry should be in dagster assets, so it cannot be 'we forgot' as DAG is
+computed and cached"). Every job that writes a report selects `user_ancestry`; its current answers are reused, and an
+error there is logged and costs the tab, never the report. A comparison brings each sample's ancestry up to date
+first (`ancestry_assets.bring_ancestry_up_to_date`). Tests: `just-dna-pipelines/tests/test_report_ancestry_dependency.py`.
+
 **Mandatory in every asset and job:**
 
 ```python

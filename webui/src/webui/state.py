@@ -1246,6 +1246,12 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                     "custom_metadata": custom_metadata if custom_metadata else None,
                 }
             }
+            run_config["ops"]["user_ancestry"] = {
+                "config": {
+                    "species": file_info.get("species", "Homo sapiens"),
+                    "declared_build": file_info.get("reference_genome", "GRCh38"),
+                }
+            }
             run_config["ops"]["user_longevity_report"] = {
                 "config": {
                     "user_name": self.safe_user_id,
@@ -2887,6 +2893,12 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
                     "study_name": file_info.get("study_name") or None,
                     "description": file_info.get("notes") or None,
                     "custom_metadata": custom_metadata if custom_metadata else None,
+                }
+            }
+            run_config["ops"]["user_ancestry"] = {
+                "config": {
+                    "species": file_info.get("species", "Homo sapiens"),
+                    "declared_build": file_info.get("reference_genome", "GRCh38"),
                 }
             }
             run_config["ops"]["user_longevity_report"] = {

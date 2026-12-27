@@ -30,9 +30,13 @@ export const dagsterRuns = (job: JobView, label: (sampleId: string) => string): 
 const STEP: Record<string, [string, string]> = {
   user_vcf_normalized: ["normalizing the file", "normalizing"],
   user_hf_module_annotations: ["matching the modules", "matching the modules"],
+  user_ancestry: ["reading the ancestry", "ancestry"],
   user_annotated_vcf_duckdb: ["adding Ensembl's columns", "Ensembl"],
   user_longevity_report: ["writing the report", "writing the report"],
 };
+
+/** The steps after the modules, whose count stays at its end while they run. */
+const MODULES_READ = new Set(["user_ancestry", "user_longevity_report"]);
 
 const runs = (n: number) => (n === 1 ? "1 run" : `${n} runs`);
 
@@ -49,13 +53,13 @@ export function shareDone(job: JobView): number | null {
   if (job.status !== "running") return null;
   const now = current(job);
   if (!now?.progress || now.progress.total === 0) return null;
-  return now.step_running === "user_longevity_report" ? 1 : now.progress.done / now.progress.total;
+  return MODULES_READ.has(now.step_running ?? "") ? 1 : now.progress.done / now.progress.total;
 }
 
 function progressWords(now: JobSample): string | null {
   const step = now.status === "preparing" ? STEP.user_vcf_normalized[0] : STEP[now.step_running ?? ""]?.[0];
-  if (now.step_running === "user_longevity_report") {
-    return now.progress?.unit === "modules" ? `${now.progress.total} modules read, writing the report` : step ?? null;
+  if (MODULES_READ.has(now.step_running ?? "")) {
+    return now.progress?.unit === "modules" ? `${now.progress.total} modules read, ${step}` : step ?? null;
   }
   if (!now.progress) return step ?? null;
   const { done, total, unit, doing } = now.progress;

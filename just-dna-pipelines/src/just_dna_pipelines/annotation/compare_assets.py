@@ -27,6 +27,7 @@ from dagster import (
     define_asset_job,
 )
 
+from just_dna_pipelines.annotation.ancestry_assets import bring_ancestry_up_to_date, user_ancestry
 from just_dna_pipelines.annotation.compare_report import write_comparison
 from just_dna_pipelines.annotation.configs import ComparisonConfig
 from just_dna_pipelines.annotation.hf_assets import user_hf_module_annotations
@@ -71,7 +72,8 @@ def comparison_run_config(sample_dirs: Sequence[str], labels: Sequence[str], out
     partitions_def=user_comparison_partitions,
     # Which samples a comparison reads is in its config, and a partition of one kind cannot name partitions of the
     # other: the dependency is on the asset, and the run's metadata names the samples.
-    deps=[AssetDep(user_hf_module_annotations, partition_mapping=AllPartitionMapping())],
+    deps=[AssetDep(user_hf_module_annotations, partition_mapping=AllPartitionMapping()),
+          AssetDep(user_ancestry, partition_mapping=AllPartitionMapping())],
     io_manager_key="user_asset_io_manager",
     metadata={"partition_type": "comparison", "output_format": "html", "storage": "output",
               "report_type": "comparison"},
@@ -79,6 +81,7 @@ def comparison_run_config(sample_dirs: Sequence[str], labels: Sequence[str], out
 def user_comparison_report(context: AssetExecutionContext, config: ComparisonConfig) -> Output[Path]:
     context.log.info(f"Comparing {', '.join(config.labels)}")
     with resource_tracker("Compare samples", context=context):
+        bring_ancestry_up_to_date([Path(d) for d in config.sample_dirs], context.log)
         path = write_comparison([Path(d) for d in config.sample_dirs], config.labels, Path(config.out_dir),
                                 user_name=config.user_name)
     manifest = json.loads(path.with_suffix(".manifest.json").read_text(encoding="utf-8"))

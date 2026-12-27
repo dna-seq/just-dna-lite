@@ -73,7 +73,7 @@ annotate_with_hf_modules_job = define_asset_job(
 # Job for generating longevity report (depends on module annotations)
 generate_longevity_report_job = define_asset_job(
     name="generate_longevity_report_job",
-    selection=AssetSelection.assets("user_longevity_report"),
+    selection=AssetSelection.assets("user_ancestry", "user_longevity_report"),
     description="Generate HTML longevity report from annotated module parquets.",
     tags={"report": "longevity", "multi-user": "true"},
     hooks={resource_summary_hook},
@@ -93,7 +93,7 @@ annotate_and_report_job = define_asset_job(
     name="annotate_and_report_job",
     selection=AssetSelection.assets(
         "quality_filters_config", "user_vcf_normalized",
-        "user_hf_module_annotations", "user_longevity_report",
+        "user_hf_module_annotations", "user_ancestry", "user_longevity_report",
     ),
     description="Full pipeline: normalize VCF, annotate with HF modules, and generate longevity report.",
     tags={"annotation": "hf_modules", "report": "longevity", "multi-user": "true"},
@@ -107,7 +107,7 @@ annotate_and_report_job = define_asset_job(
 # runner falls back to `annotate_and_report_job` when it is not.
 annotate_modules_and_report_job = define_asset_job(
     name="annotate_modules_and_report_job",
-    selection=AssetSelection.assets("user_hf_module_annotations", "user_longevity_report"),
+    selection=AssetSelection.assets("user_hf_module_annotations", "user_ancestry", "user_longevity_report"),
     description="Annotate an already-normalized VCF with modules and generate the report (no re-normalization).",
     tags={"annotation": "hf_modules", "report": "longevity", "multi-user": "true"},
     hooks={resource_summary_hook},
@@ -120,7 +120,7 @@ annotate_all_job = define_asset_job(
         "quality_filters_config", "user_vcf_normalized",
         "user_hf_module_annotations", "user_annotated_vcf_duckdb",
         "ensembl_duckdb", "ensembl_annotations",
-        "user_longevity_report",
+        "user_ancestry", "user_longevity_report",
     ),
     description="Full pipeline: normalize VCF, annotate with HF modules + Ensembl (DuckDB), and generate report.",
     tags={"annotation": "all", "multi-user": "true"},
