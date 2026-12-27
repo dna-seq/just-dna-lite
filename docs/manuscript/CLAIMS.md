@@ -207,6 +207,19 @@ Read at origin/main 8e49c316: `docs/ancestry/neanderthal_share.md` and `docs/ANC
 
 Not in the master: the mixture of three ancient source populations (`ancient_mixture`). Its reference file is not published and the publications its 366 people must cite are not compiled (`docs/ANCESTRY.md`, "Not done"), so an installation has it only after a local build; it is written when the file is published.
 
+### What a report puts first, the By gene tab, and two row details (entered 2026-12-27; in the v0.8 master, segments RS1, CR1, R10)
+
+Read at origin/main 162a1603, from `CLAUDE.md` ("Report", "HTTP API") and `docs/DECISIONS.md` D16.
+
+| Claim | Where | Evaluation | State | Baseline |
+|---|---|---|---|---|
+| A report opens on the results that call for a step, under a red warning never folded; listed only for a read genotype the module marks actionable, or a called gene pair's medicine row marked a risk with a strong or moderate recommendation; results resting only on unlisted positions stay out; no list, no section | 2.3 | `just-dna-pipelines/tests/test_action_steps.py`; `annotation/action_steps.py`; D16 (7eb79ad2, 8f4fae3a, 1a617994) | described; whether readers act more safely with it was not evaluated | none |
+| A row shows the predicted kind and place of its variant from the local Ensembl data, only where installed | 2.3 | `just-dna-pipelines/tests/test_variant_biology.py` | described | none |
+| A row shows gene activity from GTEx release 8 from an optional local copy, turned to the row's effect allele; "not tested" is never "no link" | 2.3 | `just-dna-pipelines/tests/test_variant_expression.py`; `annotation/variant_expression.py` (58702a0b) | described | none |
+| A comparison annotates again the samples that are behind when module versions differ, annotates first a person nothing was run on, and compares as they are where that cannot be done (replaces "a comparison is refused") | 2.3 | `tests/test_comparison_versions.py`; `lite_mcp/version_settling.py` | described | none |
+| A comparison's By gene tab lists, for each gene two or more modules read, every module's own row with each person's genotype and result; nothing is added up | 2.3 | `tests/test_compare_report.py` (354335a0) | described | none |
+| The Module Catalog opens on human and filters by species and reference genome; the sample table shows the sex the file supports from its chromosome X copies, marked, never saved or used | 2.3 | `tests/test_sample_sex.py`; a338271c, befa8ee0 | described | none |
+
 ### Checks against public people (planned 2026-12-24; first results in the v0.8 master since 2026-12-27, Section 4.6)
 
 From 2026-12-25 to 2026-12-27 Section 5.5 named this check as planned. Since 2026-12-27 Section 4.6 (segment PP1) reports the rows marked done below, each from `docs/VALIDATION.md` and `docs/validation/` at origin/main f4edeadd and 9afe94e1, and the planned sentence of 5.5 is gone.
