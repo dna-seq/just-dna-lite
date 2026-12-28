@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { getLocalModelSettings, getPrsQuestion, prsVariantsUrl, streamLocalAnswer, type CohortPrsScore, type PrsReading } from "../api/client";
+import { getLocalModelSettings, getPrsQuestion, getPrsVariants, streamLocalAnswer, type CohortPrsScore, type PrsReading } from "../api/client";
 
 /** The assistants a report's rows offer too (`report_logic.AI_EXPLAIN_ASSISTANTS`): each opens with the question filled in. */
 const ASSISTANTS = [
@@ -33,6 +33,9 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
   const [problem, setProblem] = createSignal<string | null>(null);
   const [question, setQuestion] = createSignal<string | null>(null);
   const [top, setTop] = createSignal(100);
+  const [fetching, setFetching] = createSignal<string | null>(null);
+  let fetcher: AbortController | null = null;
+  const stopFetch = () => { fetcher?.abort(); fetcher = null; setFetching(null); };
   let running: AbortController | null = null;
   const reset = () => {
     running?.abort();
@@ -41,7 +44,7 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
   };
   // An answer is about one person's one score: choosing another drops it.
   createEffect(on(() => `${person()}|${score()}`, reset, { defer: true }));
-  onCleanup(() => running?.abort());
+  onCleanup(() => { running?.abort(); fetcher?.abort(); });
 
   // Read for the person and score chosen, so a link carries it before the click: a tab opened after a wait is blocked.
   const [linked] = createResource(() => (person() && score() ? { person: person(), score: score() } : null),
@@ -72,6 +75,22 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
       if (running !== mine || mine.signal.aborted) return;
       setProblem(String((failure as Error).message));
       setState("idle");
+    }
+  };
+  const download = async (format: "csv" | "parquet") => {
+    const mine = (fetcher = new AbortController());
+    setProblem(null); setFetching(score());
+    try {
+      const { name, file } = await getPrsVariants(person(), score(), top(), format, props.reading, mine.signal);
+      if (fetcher !== mine) return;
+      const address = URL.createObjectURL(file);
+      const link = Object.assign(document.createElement("a"), { href: address, download: name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(address), 60_000);
+    } catch (failure) {
+      if (fetcher === mine) setProblem(String((failure as Error).message));
+    } finally {
+      if (fetcher === mine) { fetcher = null; setFetching(null); }
     }
   };
   const stop = () => { running?.abort(); running = null; setState("stopped"); };
@@ -124,12 +143,18 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
             <select aria-label="How many variants to download" onChange={(event) => setTop(Number(event.currentTarget.value))}>
               <For each={[100, 500, 2000, 0]}>{(n) => <option value={n} selected={n === top()}>{n === 0 ? "All variants" : `The ${n.toLocaleString("en")} that matter most`}</option>}</For>
             </select>
-            <a class="ui small basic teal button" href={prsVariantsUrl(person(), score(), top(), "csv", props.reading)} download=""
-               title="A table for a spreadsheet: each variant, its weight, your copies and what it adds to the score. Takes some seconds.">
-              <i class="download icon" aria-hidden="true" />CSV</a>
-            <a class="ui small basic teal button" href={prsVariantsUrl(person(), score(), top(), "parquet", props.reading)} download=""
-               title="The same table as a Parquet file. Takes some seconds.">
-              <i class="download icon" aria-hidden="true" />Parquet</a>
+            <Show when={fetching() === null} fallback={
+              <>
+                <span role="status"><i class="notched circle loading icon" aria-hidden="true" />Reading the genome for {fetching()}. This can take a minute.</span>
+                <button type="button" class="ui small button" onClick={stopFetch}><i class="stop icon" aria-hidden="true" />Stop</button>
+              </>
+            }>
+              <button type="button" class="ui small basic teal button" onClick={() => void download("csv")}
+                      title="A table for a spreadsheet: each variant, its weight, the copies this person has and what it adds to the score.">
+                <i class="download icon" aria-hidden="true" />CSV</button>
+              <button type="button" class="ui small basic teal button" onClick={() => void download("parquet")} title="The same table as a Parquet file.">
+                <i class="download icon" aria-hidden="true" />Parquet</button>
+            </Show>
           </div>
           <Show when={question()}>{(text) => <pre class="explain-score-question">{text()}</pre>}</Show>
           <Show when={problem()}><div class="ui negative message visible" role="alert">{problem()}</div></Show>

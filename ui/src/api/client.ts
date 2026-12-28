@@ -398,9 +398,19 @@ export const getLocalModelSettings = (): Promise<LocalModelSettings> => get("/ap
 export const getPrsQuestion = (sample: string, pgsId: string, reading?: PrsReading): Promise<{ question: string }> =>
   get(read(`/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/question`, reading));
 
-/** Where the variants that move one saved score most are downloaded (`top` 0 is all of them). */
-export const prsVariantsUrl = (sample: string, pgsId: string, top: number, format: "csv" | "parquet", reading?: PrsReading): string =>
-  `/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/variants?${new URLSearchParams({ top: String(top), format, ...readingQuery(reading) })}`;
+/** The variants that move one saved score most, as a file (`top` 0 is all of them). The server takes from some seconds
+ * to a minute over it, so it is fetched here, where the wait and a refusal can be shown, and not by a plain link. */
+export async function getPrsVariants(sample: string, pgsId: string, top: number, format: "csv" | "parquet", reading: PrsReading | undefined,
+                                     signal: AbortSignal): Promise<{ name: string; file: Blob }> {
+  const path = `/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/variants`;
+  const response = await fetch(`${path}?${new URLSearchParams({ top: String(top), format, ...readingQuery(reading) })}`, { signal });
+  if (!response.ok) {
+    const detail = ((await response.json().catch(() => null)) as { detail?: unknown } | null)?.detail;
+    throw new Error(typeof detail === "string" ? detail : `The server answered ${response.status}`);
+  }
+  const named = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1];
+  return { name: named ?? `${pgsId}_variants.${format}`, file: await response.blob() };
+}
 
 /** Ask the saved local model, giving its name once it starts and its words as they arrive. */
 export async function streamLocalAnswer(

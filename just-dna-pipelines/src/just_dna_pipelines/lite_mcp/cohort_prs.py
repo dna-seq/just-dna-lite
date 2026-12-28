@@ -355,7 +355,7 @@ def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[s
         best = stats.best_row or {}
         people.append(PersonTraitSummary(
             member=member, label=labels[member], ancestry=primary, n_models=len(scored),
-            n_counted=stats.n_counted or stats.n_usable, median_percentile=stats.median_pct, spread=stats.std_pct,
+            n_counted=stats.n_scoped, median_percentile=stats.median_pct, spread=stats.std_pct,
             most_reliable=best.get("pgs_id"), most_reliable_percentile=stats.best_model_pctl,
             absolute_risk=stats.absolute_risk, signal=stats.overall_signal, consistency=stats.consistency,
             not_counted=stats.not_counted,
