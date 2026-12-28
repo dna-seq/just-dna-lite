@@ -2159,7 +2159,9 @@ def test_the_served_api_answers_over_a_real_socket(home: Path) -> None:
             stderr=subprocess.STDOUT,
         )
     try:
-        deadline = time.monotonic() + 180
+        # The start is imports read from disk: over 3 minutes on a cluster node's shared disk under load. A server that
+        # dies is seen at once, so a long limit costs a working one nothing.
+        deadline = time.monotonic() + 900
         status: dict | None = None
         while status is None:
             assert proc.poll() is None and time.monotonic() < deadline, log.read_text(encoding="utf-8")
