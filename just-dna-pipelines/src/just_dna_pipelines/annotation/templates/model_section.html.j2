@@ -142,7 +142,7 @@
     {% if mod.how_it_works %}
     <details class="trait-how">
         <summary>How this works</summary>
-        {% for paragraph in mod.how_it_works %}<p>{{ paragraph }}</p>{% endfor %}
+        {% for paragraph in mod.how_it_works %}<p>{{ paragraph | bold }}</p>{% endfor %}
     </details>
     {% endif %}
 </section>

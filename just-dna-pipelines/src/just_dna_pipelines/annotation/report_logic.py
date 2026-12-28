@@ -18,6 +18,7 @@ from typing import Optional
 import jinja2
 import polars as pl
 from eliot import log_message, start_action
+from markupsafe import Markup, escape
 from pydantic import BaseModel, Field
 from just_dna_format.alleles import split_genotype
 from just_dna_format.derive import clin_sig_from_booleans, direction_from_state
@@ -4466,6 +4467,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.globals["section_icons"] = section_icons()
     env.globals["NO_DOSE_ADVICE"] = NO_DOSE_ADVICE
     # Another species' gene of the same name says nothing of how its conditions are inherited: a plain list there.
+    env.filters["bold"] = bold_text
     env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
     env.globals["condition_sources"] = f"How common each condition is: {FREQUENCY_SOURCE}. How it is inherited: {MODE_SOURCE}."
     env.globals["ancestry_cards"] = ancestry_cards
@@ -4644,6 +4646,11 @@ def readme_trait_entries(module_dir: Optional[Path]) -> dict[str, str]:
         elif not line.strip():
             label = None
     return entries
+
+
+def bold_text(text: str) -> Markup:
+    """A README paragraph for the page: escaped, with its ``**strong**`` words in bold and never as asterisks."""
+    return Markup(re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"<strong>\1</strong>", str(escape(text))))
 
 
 def readme_trait_text(module_dir: Optional[Path], names: list[str]) -> list[str]:

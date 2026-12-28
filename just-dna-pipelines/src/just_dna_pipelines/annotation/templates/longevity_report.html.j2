@@ -242,7 +242,12 @@ table.trait-table th { color: var(--muted); font-size: 0.74rem; font-weight: 700
 .evidence-no_call { background: #eef1f4; color: var(--muted); }
 .trait-meta { color: var(--muted); font-size: 0.85rem; }
 .trait-module { margin-top: 2.4rem; }
+.person-fold > summary { padding: 0.7rem 0; cursor: pointer; }
+.person-fold > summary h3 { display: inline; margin: 0; font-size: 1.1rem; }
+.person-fold > summary .person-fold-results { display: block; margin: 0.15rem 0 0 1.1rem; color: var(--muted); }
+.person-fold[open] { padding-bottom: 1.6rem; }
 .trait-module + .trait-module { padding-top: 2.2rem; border-top: 1px solid var(--line); }
+.trait-module.folded, .trait-module.folded + .trait-module.folded { margin-top: 0; padding-top: 0; }
 .trait-module > h3 {
     margin: 0 0 0.4rem;
     color: #102a43;
@@ -2098,6 +2103,9 @@ function showTabInBar(button) {
 function openFoldsAround(element) {
     let fold = element.closest ? element.closest("details") : null;
     while (fold) { fold.open = true; fold = fold.parentElement ? fold.parentElement.closest("details") : null; }
+    // A person's block in a comparison is one fold: a link to the block means what is in it.
+    const own = element.querySelector ? element.querySelector(":scope > details.person-fold") : null;
+    if (own) own.open = true;
 }
 
 function activateTabFor(element) {
@@ -3806,7 +3814,7 @@ window.addEventListener("scroll", function() {
         <h3 class="module-group" id="module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{# In a comparison the count is the positions, never the rows of every person added up (40 "variants" over 6 positions: the module seat's reviewer, 2026-12-24). #}{% set group_count = ((g.positions | length) + (g.unread_count or 0)) if (mod.people and g.positions is defined) else (g.variants | length) %}{{ g.title }} · {{ group_count }} {{ "position" if (mod.people and g.positions is defined) else "variant" }}{% if group_count != 1 %}s{% endif %}{% if g.unread_count %}, {{ g.unread_count }} with no result for anyone{% endif %}</h3>
         {# The trait in plain words, once, before its key, table or empty state (the maintainer, 2026-12-18). #}
         {{ commonness_label(g.commonness) }}{{ heritability_label(g.heritability) }}
-        {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
+        {% for p in g.description or [] %}<p class="section-intro trait-description">{{ p | bold }}</p>{% endfor %}
         {% if g.scores %}<p class="section-intro trait-scores">A polygenic score adds up many positions for this trait: {% for s in g.scores %}<a href="#{{ s.anchor }}">see {{ "each person's" if mod.people else "your" }} percentile on {{ s.pgs_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
         {% if mod.people and g.positions is defined %}{% if g.positions %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% endif %}{{ unread_fold(g.unread or [], g.unread_count or 0) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
         {% endfor %}

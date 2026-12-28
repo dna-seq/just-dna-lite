@@ -1871,6 +1871,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   read* (the model reviewer, lactose 2.0.0, 2026-12-18). `weighting` is free text and is
   never parsed for this. A module that authors no weights also shows no per-row weight and leaves
   `Module weight` out of the AI prompts (`apply_weight_visibility`, `weight_shown`): a "0.0" cell read as "no effect".
+- **A comparison's gene types stay short** (Anton, 2026-12-28, of repeated text): each person's full text waits closed
+  under their name (`details.person-fold`, its line naming each called result with its gene; a link to anything inside
+  opens it, `openFoldsAround`), a module's "heritability does not apply" is said once under its sections, and a README's
+  `**bold**` is shown bold (`report_logic.bold_text`, everything else escaped).
 - **Phenotype modules share one *Combined results* section after the per-position modules**, with one
   introduction; each module is a subsection that ends with a table of every position it reads
   (`phenotype_members`: gene, rsID, what the file showed, how it was read, which versions it marks).

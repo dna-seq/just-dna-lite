@@ -418,17 +418,22 @@
     {% for m in pgx_compare | default([]) %}{% set _ = home_tabs.update({m.module_name: m.display_name}) %}{% endfor %}
 {% endif %}
 
-{% macro pair_section_intro(module_name, s) %}
+{% macro pair_section_intro(module_name, s, heritability=true) %}
         <div class="pair-section-intro" id="about-{{ module_name }}-{{ s.slug }}">
             <h4>{{ s.title }}</h4>
-            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p }}</p>{% endfor %}
-            {{ commonness_label(s.commonness) }}{{ heritability_label(s.heritability) }}
+            {% for p in s.description or [] %}<p class="section-intro trait-description">{{ p | bold }}</p>{% endfor %}
+            {{ commonness_label(s.commonness) }}{% if heritability %}{{ heritability_label(s.heritability) }}{% endif %}
         </div>
 {% endmacro %}
 
 {% macro trait_module(mod, who) %}
-    <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
-        {% if multi_section %}
+    {#- In a comparison everyone's results stand in one table above, so each person's full text waits closed under their
+        name (seven people's stood open one after another, 88,000 px for three genes); a link to a result opens it. -#}
+    {% set folded = comparison_labels and combined_compare %}
+    <article class="trait-module{% if folded %} folded{% endif %}" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
+        {% if folded %}<details class="person-fold"><summary><h3 class="person-part">{{ mod.display_name }}</h3>
+            <span class="person-fold-results">{% for gene in mod.genes %}{% if gene.status == "called" and gene.tested_change_found is not sameas false %}{{ gene.gene }}: {% endif %}{{ result_headline(gene) }}{% if not loop.last %} · {% endif %}{% endfor %}</span></summary>
+        {% elif multi_section %}
         <h3{% if comparison_labels and " · " in mod.display_name %} class="person-part"{% endif %}>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
         {% endif %}
@@ -436,7 +441,7 @@
         {% if not home_tabs.get(mod.module_name) and mod.module_name not in stated_for %}{% set _ = stated_for.append(mod.module_name) %}{{ module_for(mod) }}{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
 
-        {% if mod.genes|length > 1 %}
+        {% if mod.genes|length > 1 and not folded %}
         <div class="trait-glance">
             <p class="trait-glance-title">{{ who.results }}</p>
             <ul>
@@ -461,7 +466,7 @@
         {% if mod.how_it_works %}
         <details class="trait-how">
             <summary>How this works</summary>
-            {% for para in mod.how_it_works %}<p>{{ para }}</p>{% endfor %}
+            {% for para in mod.how_it_works %}<p>{{ para | bold }}</p>{% endfor %}
         </details>
         {% endif %}
 
@@ -469,6 +474,7 @@
         <p class="trait-glance-title">The DNA positions this trait reads</p>
         {{ members_table(mod, who) }}
         {% endif %}
+        {% if folded %}</details>{% endif %}
     </article>
 {% endmacro %}
 
@@ -492,7 +498,11 @@
     {% if combined_compare %}
     {% for tbl in combined_compare %}{% if tbl.rows %}
     <h3 class="module-group">{{ tbl.title }}</h3>
-    {% for s in tbl.sections or [] %}{{ pair_section_intro(tbl.module_name, s) }}{% endfor %}
+    {#- Sections heritability does not apply to say so once under them all, never a box each. -#}
+    {% set not_asked = [] %}{% for s in tbl.sections or [] if (s.heritability | heritability_words).not_applicable %}{% set _ = not_asked.append((s.heritability | heritability_words).meaning) %}{% endfor %}
+    {% set once = not_asked | length > 1 and not_asked | unique | list | length == 1 %}
+    {% for s in tbl.sections or [] %}{{ pair_section_intro(tbl.module_name, s, not (once and (s.heritability | heritability_words).not_applicable)) }}{% endfor %}
+    {% if once %}<p class="heritability-label" data-heritability="not-applicable"><strong>Heritability does not apply to {% if not_asked | length == tbl.sections | length %}these sections{% else %}{{ not_asked | length }} of these sections{% endif %}.</strong> {{ not_asked[0] }}{% if not_asked[0] and not_asked[0][-1] not in ".!?" %}.{% endif %}</p>{% endif %}
     <div class="table-shell"><div class="table-scroll">
     <table class="ui compare-scores gene-pairs">
         <thead><tr><th>Gene</th><th>Medicine and setting</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>

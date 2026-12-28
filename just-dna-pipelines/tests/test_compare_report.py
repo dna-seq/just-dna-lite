@@ -611,6 +611,9 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
         assert gone not in people_part, gone
 
 
+NO_QUESTION = {"found": True, "genes": "not applicable", "spots": "not applicable", "meaning": "A tested pair, no share of a trait."}
+
+
 def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reaches_its_own_gene(monkeypatch, tmp_path) -> None:
     """The module seat on statins, 2026-12-26: both genes' "result in full" links went to the top of the person's results,
     and the explanation stood above the first person's block alone, where the others' links never led."""
@@ -622,15 +625,19 @@ def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reache
                             "called_conclusions": [], "conclusion_parts": report_logic.factor_conclusions([]),
                             "drug_rows": response} for gene in ("SLCO1B1", "CYP2C9")]
         module["sections"] = [{"title": "Fluvastatin: how it is cleared", "slug": "fluvastatin-how-it-is-cleared", "genes": ["CYP2C9"],
-                               "description": ["One enzyme clears it."], "heritability": {"found": False}}]
+                               "description": ["One enzyme **clears** it, a < b."], "heritability": NO_QUESTION},
+                              {"title": "Statins into the liver", "slug": "statins-into-the-liver", "genes": ["SLCO1B1"],
+                               "description": [], "heritability": NO_QUESTION}]
         built = _built([_module([_row("rs1", ["A", "G"])])], {"m": ("1.0.0", "sha256:aa")})
         built["context"]["phenotype_modules"] = [module]
         builts.append(built)
     feed = iter(builts)
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
-    assert html.count("One enzyme clears it.") == 1
-    assert html.index("One enzyme clears it.") < html.index('class="ui compare-scores gene-pairs"')
+    # A README's bold is bold, its other signs stay text, and what heritability does not apply to is said once.
+    assert html.count("One enzyme <strong>clears</strong> it, a &lt; b.") == 1
+    assert html.count("Heritability does not apply to these sections.") == 1 and "apply to this section" not in html
+    assert html.index("One enzyme <strong>") < html.index('class="ui compare-scores gene-pairs"')
     ids = set(re.findall(r'id="([^"]+)"', html))
     for slot, name in enumerate(("Anton", "Livia")):
         for gene in ("SLCO1B1", "CYP2C9"):
@@ -638,6 +645,10 @@ def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reache
             assert target in ids and re.search(rf'<a href="#{target}">{name}(?:\'|&#39;)s result in full</a>', html), target
     assert "about-pgx-fluvastatin-how-it-is-cleared" in ids
     assert html.count('href="#about-pgx-fluvastatin-how-it-is-cleared"') == 2          # beside each person's CYP2C9 only
+    # Each person's full text waits closed under their name, with their results named on the closed line.
+    folds = re.findall(r'<details class="person-fold"([^>]*)><summary>(.*?)</summary>', html, re.S)
+    assert len(folds) == 2 and not any("open" in attributes for attributes, _ in folds)
+    assert all("SLCO1B1: SLCO1B1 usual" in line and "CYP2C9: CYP2C9 usual" in line for _, line in folds)
 
 
 # --- Rows written once, compressed, filled in on demand (the 367 MB comparison, 2026-12-22) ------------------
