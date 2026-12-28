@@ -124,8 +124,11 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   Step 7 of the trials (the old interface opened from an installed app, by the notes' commands) is on main; it passed on
   Windows and Intel (run 52322018204). GitHub had no Apple Silicon machine three times, so the trial at the cut is its first
   run there: **if step 7 fails on Apple Silicon, take the Mac commands out of the notes**, it holds nothing else.
-  **Left, mine:** On the 30th: a head whose whole Tests run is green, versions 0.3.29 / 0.2.14 / 0.2.10, "(draft)"
-  off, `git log` since the draft read for the notes, one trial on that commit, the owner's yes (with 0.3.29 or 0.4.0).
+  **The branch is cut** (2026-12-28 evening, pm 655860636): `release/0.3.29` at 6acf22aa, from 64f25553, versions and notes
+  done, worktree `.worktrees/release-0.3.29`. Running on it: Tests 52364904280, installers 52364909553. Only picked fixes go
+  on it; each one means both runs again. **Left:** both runs green (then tell the pm and the twin); if step 7 passes on Apple
+  Silicon, take "not yet on Apple Silicon" out of the notes; the owner's yes and the number, desk #1449 (on silence
+  prepared, not published); the tag on the commit that passed; the branch merged back to main.
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).
