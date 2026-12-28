@@ -380,8 +380,8 @@ def test_one_person_s_failure_leaves_the_others_and_a_run_never_made_is_not_link
     monkeypatch.setattr(module_prs, "just_prs_scorer", lambda path, ids, ancestry: [{"pgs_id": i, "percentile": 1.0} for i in ids])
     configured = prs_assets.prs_run_config
 
-    def config(pgs_ids: list[str], folder: str) -> dict:             # Dagster refuses the first one's before any run
-        return configured(pgs_ids, folder) if folder.endswith("kid") else {"ops": {"no_such_asset": {}}}
+    def config(pgs_ids: list[str], folder: str, *basis: object) -> dict:   # Dagster refuses the first one's before any run
+        return configured(pgs_ids, folder, *basis) if folder.endswith("kid") else {"ops": {"no_such_asset": {}}}
 
     monkeypatch.setattr(prs_worker, "prs_run_config", config)
     done = prs_worker.run_prs(jobs.job_dir(_prs_job(home).job_id))
