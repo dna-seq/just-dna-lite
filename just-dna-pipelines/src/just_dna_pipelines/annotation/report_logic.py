@@ -71,7 +71,7 @@ from just_dna_pipelines.annotation.restoration import (
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.annotation.score_chart import score_charts
-from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, allele_frequencies, apply_variant_biology, read_ahead
+from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, allele_frequencies, frequencies_on_this_machine, apply_variant_biology, read_ahead
 from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_variant_expression
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, readable_rows
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
@@ -1752,6 +1752,16 @@ WELL_REVIEWED_STARS = 2
 _CONCLUSION_STARS = re.compile(r"^ClinVar: [^(|]*\((\d)★\)")
 
 
+#: How the check of a susceptibility's frequency went, on a row that keeps its mark.
+_FREQUENCY_CHECK_TEXT = {
+    "not_run": "Not checked: the gnomAD frequency files are not on this machine. ClinVar lists this change only as a "
+               "susceptibility, so a report made with those files could show it without the higher-risk mark.",
+    "no_figure": "gnomAD gives no figure for this exact change, so its mark follows ClinVar's call.",
+    "below_cutoff": "Uncommon: about {share} in 100 copies of this place in the DNA carry it (gnomAD), so its mark follows "
+                    "ClinVar's call.",
+}
+
+
 def _review_stars(variant: dict) -> int:
     """ClinVar's review stars for a row: its assertion record's, else those its ClinVar panel wrote into the result."""
     review = variant.get("clinvar_review")
@@ -1769,7 +1779,9 @@ def apply_common_susceptibilities(variants: list[dict], ensembl_cache: Optional[
     The names alone cannot decide it: ClinVar also writes "Breast-ovarian cancer, familial, susceptibility to, 1", on
     892 variants of BRCA1 and 1,003 of BRCA2, 491 of them with one review star, as IL10 has. The mark comes from ClinVar's
     call; a frequency can only take it away, so a change with no figure on this machine keeps it, as does one whose
-    call is well reviewed (`WELL_REVIEWED_STARS`). Every changed letter the person carries has to be common."""
+    call is well reviewed (`WELL_REVIEWED_STARS`). Every changed letter the person carries has to be common. ClinVar's
+    own call stays on the row either way; and a row asked about says how the check went (`frequency_check`), since the
+    same record can be red on a machine without the frequency files (the model reviewer, 2026-12-28)."""
     asked: list[tuple[dict, list[tuple]]] = []
     for v in variants:
         names = _conditions(v)
@@ -1781,11 +1793,16 @@ def apply_common_susceptibilities(variants: list[dict], ensembl_cache: Optional[
         if carried:
             asked.append((v, [(normalize_chrom(str(v["chrom"])), int(v["start"]), str(v["ref"]), a) for a in carried]))
     known = allele_frequencies([locus for _, loci in asked for locus in loci], ensembl_cache) if asked else {}
+    checked = bool(asked) and frequencies_on_this_machine(ensembl_cache)
     marked = []
     for v, loci in asked:
         share = min(known.get(locus, 0.0) for locus in loci)
         if share < COMMON_SUSCEPTIBILITY:
+            found = all(locus in known for locus in loci)
+            state = "below_cutoff" if found else "no_figure" if checked else "not_run"
+            v["frequency_check"] = {"state": state, "text": _FREQUENCY_CHECK_TEXT[state].format(share=f"{share * 100:.2g}")}
             continue
+        v["frequency_check"] = {"state": "common", "text": ""}
         hint = (f"ClinVar lists this change only as a susceptibility, and it is common: about {share * 100:.0f} in 100 "
                 "copies of this place in the DNA carry it (gnomAD). It is not counted among the higher-risk results.")
         v["susceptibility"] = {"share": share, "hint": hint}

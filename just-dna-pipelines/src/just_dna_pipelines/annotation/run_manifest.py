@@ -121,6 +121,8 @@ def _variant_record(module: str, variant: dict) -> dict:
         "tier": variant.get("tier") or None,
         # Set for a common change listed only as a susceptibility, kept out of the higher-risk count.
         "susceptibility_share": (variant.get("susceptibility") or {}).get("share"),
+        # How the frequency check of a susceptibility went (common, below_cutoff, no_figure, not_run); None: not asked.
+        "frequency_check": (variant.get("frequency_check") or {}).get("state"),
     }
 
 

@@ -2816,6 +2816,9 @@ window.addEventListener("scroll", function() {
             {% if v.clinvar_review %}
             <tr><th>ClinVar review</th><td>{{ clinvar_stars(v.clinvar_review) }}{% if v.clinvar_review.review_status %} (ClinVar: {{ v.clinvar_review.review_status }}){% endif %}{% if v.clinvar_review.stars == 1 %}. One lab's call, not yet confirmed by another.{% endif %}</td></tr>
             {% endif %}
+            {% if v.frequency_check and v.frequency_check.text %}
+            <tr><th>How common the change is</th><td>{{ v.frequency_check.text }}</td></tr>
+            {% endif %}
             {% if v.susceptibility %}
             <tr><th>How common the change is</th><td>{{ v.susceptibility.hint }}</td></tr>
             {% elif v.one_copy_pathogenic and not (v | specific_finding) %}

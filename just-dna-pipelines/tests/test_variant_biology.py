@@ -208,6 +208,22 @@ def test_the_same_record_leaves_the_higher_risk_results_by_frequency_and_review_
     if written == "assertion":
         v["clinvar_review"] = {"stars": stars}
     assert bool(report_logic.apply_common_susceptibilities([v], cache)) is neutral
+    # ClinVar's own call stays on the row, whatever its mark; a well-reviewed one is not asked about.
+    assert v["clin_sig"] == "pathogenic"
+    expected = None if stars >= 2 else "common" if neutral else "no_figure" if share is None else "below_cutoff"
+    assert (v.get("frequency_check") or {}).get("state") == expected
+
+
+def test_a_susceptibility_whose_frequency_could_not_be_checked_says_so_in_its_details(tmp_path: Path, monkeypatch) -> None:
+    """The same IL10 record is red on a machine without the frequency files: its details have to say why."""
+    monkeypatch.setattr(variant_biology, "ensembl_group_dirs", lambda cache, groups: ({}, {"frequency": "not pulled"}))
+    v = _build_variant({"rsid": "rs1", "gene": "IL10", "genotype": ["C", "T"], "module": "pathogenic", "weight": -1.0, "state": "risk",
+                        "genotype_evidence": "called", "chrom": "1", "start": 206773552, "ref": "T", "clin_sig": "pathogenic",
+                        "clinvar": True, "phenotype": _SUSCEPTIBLE, "conclusion": "ClinVar: pathogenic (1★) — x | genotype: one copy"}, {})
+    assert report_logic.apply_common_susceptibilities([v], tmp_path) == []
+    assert v["frequency_check"]["state"] == "not_run" and "susceptibility" not in v
+    page = report_environment().get_template("longevity_report.html.j2").module.variant_detail_table(v, "")
+    assert "How common the change is" in page and "Not checked: the gnomAD frequency files are not on this machine" in page
 
 
 def test_without_frequencies_on_this_machine_a_susceptibility_stays_a_higher_risk(tmp_path: Path, monkeypatch) -> None:

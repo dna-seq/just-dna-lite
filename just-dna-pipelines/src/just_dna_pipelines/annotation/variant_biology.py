@@ -207,6 +207,11 @@ def consequences_at(
     return result
 
 
+def frequencies_on_this_machine(ensembl_cache: Optional[Path] = None) -> bool:
+    """Whether the snapshot's `frequency` group is here, so a change without a figure can be told from no check."""
+    return "frequency" in ensembl_group_dirs(ensembl_cache or default_ensembl_cache_dir(load_dotenv_file=False), ["frequency"])[0]
+
+
 def allele_frequencies(loci: list[Locus], ensembl_cache: Optional[Path] = None) -> dict[Locus, float]:
     """The share of chromosomes in gnomAD's genomes carrying each exact change (chrom, start, ref, alt), from the
     snapshot's `frequency` group; absent when the snapshot, the change or its figure is not on this machine."""
