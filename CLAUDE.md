@@ -1208,6 +1208,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`phenotype_caller.open_medicines`). Results resting only on unlisted positions stay out, and no list means no section,
   never "nothing to act on". The red warning is never folded, and `check-report` ("steps") fails a list without it or one
   that differs from the manifest's `confirm_first`. Tests: `tests/test_action_steps.py`.
+- **What a ClinVar finding's conditions are comes from `annotation/condition_facts.py`**, one entry per condition: its
+  own mode of inheritance (GenCC by gene and disease, CC0) and how common it is (Orphanet, CC BY 4.0: credit it, and show
+  `meaning` and `counted` with the figure). Never from the gene alone, never a section's average; unknown stays None. The
+  table is rebuilt by `scripts/build_condition_facts.py`. Tests: `tests/test_condition_facts.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
   empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing
