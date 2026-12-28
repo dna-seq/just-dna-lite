@@ -40,6 +40,15 @@ papers:
   "36922633": {finngen: true, how: "Acne, Teder-Laving 2023: Estonian Biobank, FinnGen, Lifelines"}
   "36154123": {finngen: true, how: "Blood clots, Thibord 2022: INVENT, Million Veteran Program, FinnGen, Estonian Biobank"}
   "38561338": {finngen: true, how: "Blood clots, He 2024: the module cites the paper's FinnGen columns"}
+  "41420111": {finngen: false, how: "Migraine, 2025: United States veterans"}
+  "36036785": {finngen: false, how: "Lipoprotein(a), consensus statement 2022, no cohort of its own"}
+  "30071997": {finngen: false, how: "Familial hypercholesterolaemia, expert panel 2018, no cohort of its own"}
+  "30507093": {finngen: false, how: "Familial hypercholesterolaemia, Iran"}
+  "35768776": {finngen: false, how: "Coronary disease, small Iranian study"}
+  "28506971": {finngen: false, how: "CETP truncating variants: 12 sequencing studies and 3 Japanese ones"}
+  "39106314": {finngen: false, how: "Contraceptive eligibility criteria 2024, a guideline"}
+  "30466296": {finngen: false, how: "MTHFR and blood clots, 99 published candidate studies"}
+  "38382466": {finngen: null, how: "Glaucoma, Global Biobank Meta-analysis Initiative: 15 biobanks, not listed by the module"}
   "40205036": {finngen: null, how: "Osteoarthritis, Hatzikotoulas 2025: FinnGen is in the consortium; whether its GWAS was counted is not said in the text"}
   "37794016": {finngen: null, how: "Eczema, Budu-Aggrey 2023: 40 cohorts, listed only in the supplement"}
   "36180795": {finngen: null, how: "Stroke, Mishra 2022: FinnGen is in the consortium; its part is not said in the text"}
