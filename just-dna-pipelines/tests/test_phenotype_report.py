@@ -205,6 +205,45 @@ def test_an_undecided_gene_says_what_every_fitting_pair_has_in_common(pairs, exp
     assert report_logic.shared_by_every_pair({**gene, "alleles_not_assessable": ["*5"]}, _TPMT) == ""
 
 
+def _version(name: str, *defined: tuple[int, str]) -> dict:
+    return {"name": name, "defined_by": [{"chrom": "6", "start": start, "allele": allele} for start, allele in defined]}
+
+
+def test_only_positions_that_tell_versions_apart_count_as_assumed() -> None:
+    """TPMT's usual version is spelled out at 44 places and three tell its versions apart: the page said "34 of 44
+    positions assumed" where one of three was (the module seat, 2026-12-28)."""
+    sites = [{"chrom": "6", "start": 10, "ref": "T", "evidence": "called"}, {"chrom": "6", "start": 20, "ref": "C", "evidence": "restored_hom_ref"},
+             {"chrom": "6", "start": 30, "ref": "A", "evidence": "restored_hom_ref"}, {"chrom": "6", "start": 40, "ref": "G", "evidence": "no_call"}]
+    gene = {"gene": "TPMT", "sites": sites}
+    alleles = [_version("*1", (10, "T"), (20, "C"), (30, "A"), (40, "G")), _version("*3C", (10, "C")), _version("*3B", (20, "T"))]
+    gene["telling_sites"] = report_logic.telling_sites(gene, alleles)
+    assert [s["start"] for s in gene["telling_sites"]] == [10, 20]
+    assert report_logic.positions_assumed(gene) == {"assumed": 1, "unread": 0, "positions": 2}
+    # Rules that name no difference hide nothing: every position counts, as before.
+    assert report_logic.telling_sites(gene, []) == sites and report_logic.telling_sites(gene, alleles[:1]) == sites
+
+
+def test_each_paragraph_of_a_possible_result_names_its_medicine_and_equal_ones_are_said_once() -> None:
+    drugs = ("azathioprine", "mercaptopurine", "thioguanine")
+    advice = {"azathioprine": "It is strong.", "mercaptopurine": "It is moderate.", "thioguanine": "It is moderate."}
+    candidates = [{"haplotype_a": a, "haplotype_b": b, "phenotype": label, "conclusion": f"{d.capitalize()} is a medicine. {label} here. {advice[d]}"}
+                  for a, b, label in (("*1", "*3A", "Reduced"), ("*3B", "*3C", "None")) for d in drugs]
+    gene = {"gene": "TPMT", "candidates": candidates, "readings": report_logic.phenotype_readings(candidates, "TPMT"),
+            "rules": {"medicines": {(d, None): {c["conclusion"] for c in candidates if c["conclusion"].startswith(d.capitalize())} for d in drugs}}}
+    # The naming sentence and the advice are shared by both possibilities, so only "Reduced here." is left of each text.
+    report_logic.factor_shared_sentences(gene["readings"])
+    report_logic.name_medicines(gene)
+    assert [r["distinct"] for r in gene["readings"]] == [["Reduced here."], ["None here."]]
+    # Texts that differ stay apart, each under its own medicines.
+    own = [{**c, "conclusion": f"{c['conclusion']} {c['phenotype']} {advice[d]}"} for c, d in zip(candidates, drugs * 2)]
+    gene.update(candidates=own, readings=report_logic.phenotype_readings(own, "TPMT"),
+                rules={"medicines": {(d, None): {c["conclusion"] for c in own if c["conclusion"].startswith(d.capitalize())} for d in drugs}})
+    report_logic.factor_shared_sentences(gene["readings"])
+    report_logic.name_medicines(gene)
+    assert gene["readings"][0]["distinct"] == ["Reduced here. Reduced It is strong.", "Reduced here. Reduced It is moderate."]
+    assert gene["readings"][0]["about"] == ["azathioprine", "mercaptopurine and thioguanine"]
+
+
 def test_a_version_the_module_never_places_is_said_beside_its_pairs(tmp_path, monkeypatch) -> None:
     """statin_response lists 75 pairs with *48 or *49, which it gives no position for (its review, 2026-12-25)."""
     records = [("6", 26092913, "G", "A", "0|1", 26090951), ("6", 26090951, "C", "G", "1|0", 26090951)]

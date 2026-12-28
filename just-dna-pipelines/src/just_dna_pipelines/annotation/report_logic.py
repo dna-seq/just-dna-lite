@@ -4022,10 +4022,25 @@ def medicines_line(drug_rows: list[dict]) -> str:
     return text[0].upper() + text[1:]
 
 
+def telling_sites(gene: dict, alleles: list[dict]) -> list[dict]:
+    """The positions that tell a gene's versions apart: some version (``alleles``, the module's rules) has another
+    letter there than the reference. A module may also spell the usual version out at places no version changes (44 for
+    TPMT, of which three tell its versions apart), and no result turns on those. Every position where the rules say
+    nothing or name none."""
+    sites = gene.get("sites") or []
+    letters: dict[tuple[str, int], set[str]] = {}
+    for allele in alleles:
+        for d in allele["defined_by"]:
+            letters.setdefault((str(d["chrom"]), d["start"]), set()).add(d["allele"])
+    telling = [s for s in sites if letters.get((str(s.get("chrom")), s.get("start")), set()) - {s.get("ref")}]
+    return telling or sites
+
+
 def positions_assumed(gene: dict) -> dict[str, int]:
     """How many of a gene result's positions were taken as the usual letters (``assumed``) and how many were left open
-    (``unread``), of how many (``positions``): what marks a result *inferred* or *partly inferred* everywhere."""
-    evidence = [s.get("evidence") for s in gene.get("sites") or []]
+    (``unread``), of how many (``positions``): what marks a result *inferred* or *partly inferred* everywhere. Only the
+    positions that tell its versions apart count (`telling_sites`)."""
+    evidence = [s.get("evidence") for s in gene.get("telling_sites") or gene.get("sites") or []]
     return {"assumed": evidence.count(EVIDENCE_RESTORED), "unread": evidence.count("no_call"), "positions": len(evidence)}
 
 
@@ -4067,6 +4082,7 @@ def factor_shared_sentences(readings: list[dict]) -> list[str]:
     if len(readings) < 2:
         for r in readings:
             r["distinct"] = list(r["conclusions"])
+            r["distinct_from"] = list(r["conclusions"])
         return []
     per_text = [[[s for s in _SENTENCE_SPLIT.split(c.strip()) if s] for c in r["conclusions"]] for r in readings]
     split = [[s for text in texts for s in text] for texts in per_text]
@@ -4076,7 +4092,28 @@ def factor_shared_sentences(readings: list[dict]) -> list[str]:
         # paragraph filled a phone's screen (statin 0.3.0, the module seat, 2026-12-23).
         kept = [" ".join(s for s in text if s not in common) for text in texts]
         r["distinct"] = [paragraph for paragraph in kept if paragraph]
+        r["distinct_from"] = [c for c, paragraph in zip(r["conclusions"], kept) if paragraph]
     return list(dict.fromkeys(s for s in split[0] if s in common))
+
+
+def name_medicines(gene: dict) -> None:
+    """Say which medicine each paragraph of a possible result is about (``about``, beside ``distinct``), and print
+    paragraphs that came out the same once, naming all of theirs. The sentence that names the medicine is shared by
+    every possibility and so is printed apart, which left three thiopurine paragraphs that looked like one text
+    repeated (just-dna-curation's module seat, 2026-12-28)."""
+    drugs_of: dict[str, list[str]] = {}
+    for c in gene["candidates"]:
+        text = _reader_text(c, gene["gene"])
+        for (drug, _), texts in gene["rules"]["medicines"].items():
+            if text and c.get("conclusion") in texts and drug not in drugs_of.setdefault(text, []):
+                drugs_of[text].append(drug)
+    for r in gene["readings"]:
+        about: dict[str, list[str]] = {}
+        for paragraph, text in zip(r["distinct"], r["distinct_from"]):
+            named = about.setdefault(paragraph, [])
+            named.extend(d for d in drugs_of.get(text, []) if d not in named)
+        r["distinct"] = list(about)
+        r["about"] = [_joined(sorted(drugs)) if drugs and len(about) > 1 else "" for drugs in about.values()]
 
 
 def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dict]:
@@ -4191,6 +4228,8 @@ def build_phenotype_report_data(
         for gene in genes:
             gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": [], "medicines": {}})
             gene["in_common"] = shared_by_every_pair(gene, gene["rules"].get("functions") or {})
+            gene["telling_sites"] = telling_sites(gene, gene["rules"]["alleles"])
+            name_medicines(gene)
             # Which medicine and situation each of this run's texts is for: the calls parquet keeps the text on the
             # pair and the medicine apart, so the module's own table joins them, and only a text this run holds counts.
             texts = [c.get("conclusion") for c in gene["candidates"] if not c.get("not_assessable")]
@@ -5806,7 +5845,7 @@ def _strong_entry(v: dict, module_name: str) -> dict:
 def _all_assumed(gene: dict) -> bool:
     """Whether a gene-level result rests only on positions the file does not list, each read as the usual
     letters (restoration's gates)."""
-    sites = gene.get("sites") or []
+    sites = gene.get("telling_sites") or gene.get("sites") or []
     return bool(sites) and all(s.get("evidence") == EVIDENCE_RESTORED for s in sites)
 
 

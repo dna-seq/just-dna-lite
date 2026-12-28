@@ -990,7 +990,12 @@ clopidogrel rows only because the panel lists five pairs (just-dna-curation's mo
 conclusion opens or ends with once (`factor_conclusions`), drops a panel line that only restates "gene pair: label"
 (`_restates_label`), lists each pair once however many drug rows repeat it, and words CPIC's context codes with the
 code on hover only (`clinical_context_words`); an empty possible-results fold is not shown (drug_response 0.1.0,
-the model reviewer, 2026-12-20). **A result resting partly on assumed positions is marked wherever it is named** (`report_logic.positions_assumed`:
+the model reviewer, 2026-12-20). **An undecided gene says what every fitting pair has in common** (`shared_by_every_pair`, from the module's
+`allele_function.function_status` alone: "Every pair of versions that fits has at least one copy of TPMT that does not
+work."), never where a usual pair fits or a function is uncertain or unstated; each paragraph of a possible result names
+its medicine (`name_medicines`). **Only positions that tell a gene's versions apart count as assumed** (`telling_sites`:
+some version has another letter there; TPMT's usual version is spelled out at 44 places, three tell versions apart;
+the module seat, 2026-12-28). Tests: `tests/test_phenotype_report.py`. **A result resting partly on assumed positions is marked wherever it is named** (`report_logic.positions_assumed`:
 "partly inferred: 4 of 7 positions assumed", in At a glance, the comparison's gene row and the result's own heading;
 only a wholly assumed one goes to the *Inferred* row), its closing note counts the positions left open with the assumed
 ones, and an unread position says the gate that withheld it (`SiteEvidence.unread_reason`, `_unread_reasons`, the keys

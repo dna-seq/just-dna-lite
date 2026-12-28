@@ -78,7 +78,7 @@
     <li class="trait-reading">
         {% set named = r.diplotypes and (r.diplotypes|join(" / ") != r.phenotype) %}
         <strong>{% if named %}If your two gene versions are {{ r.diplotypes|join(" or ") }}: {% endif %}{{ r.phenotype }}</strong>{% if named %} <small class="muted-note">(the term the module's source uses for this result)</small>{% endif %}{% if r.needs_structural_call %} <span class="trait-flag">this file cannot confirm it</span>{% endif %}
-        {% for c in r.distinct %}<p>{{ c }}</p>{% endfor %}
+        {% for c in r.distinct %}<p>{% if r.about and r.about[loop.index0] %}<b>{{ r.about[loop.index0] | capitalize }}:</b> {% endif %}{{ c }}</p>{% endfor %}
     </li>
 {% endmacro %}
 
@@ -220,9 +220,10 @@
     were assumed, and, when every position was (the whole result is inferred), a mark in the title and the sentence
     before the result's text, not after five drug paragraphs (the module seat, 2026-12-23). -#}
 {% macro assumed_note(gene, assumed, who=YOU) %}
-    {% set unread = gene.sites|selectattr("evidence", "equalto", "no_call")|list|length %}
+    {% set sites = gene.telling_sites or gene.sites %}
+    {% set unread = sites|selectattr("evidence", "equalto", "no_call")|list|length %}
     <p class="trait-text trait-assumed">
-        {% if assumed == gene.sites|length %}{{ who.File }} does not list {% if assumed == 1 %}the position{% else %}any of the {{ assumed }} positions{% endif %} this result reads{% elif unread %}{{ who.File }} gives no clear reading at {{ assumed + unread }} of the {{ gene.sites|length }} positions this result reads{% else %}{{ who.File }} does not list {{ assumed }} of the {{ gene.sites|length }} positions this result reads{% endif %}.
+        {% if assumed == sites|length %}{{ who.File }} does not list {% if assumed == 1 %}the position{% else %}any of the {{ assumed }} positions{% endif %} this result reads{% elif unread %}{{ who.File }} gives no clear reading at {{ assumed + unread }} of the {{ sites|length }} positions this result reads{% else %}{{ who.File }} does not list {{ assumed }} of the {{ sites|length }} positions this result reads{% endif %}.
         {% if unread %}{{ unread }} of them {{ "is" if unread == 1 else "are" }} left open{% if gene.status == "called" %}, and every pair of versions that fits the other positions gives this same result{% endif %}. {% endif %}
         We read {% if unread %}the other {{ assumed if assumed > 1 else "one" }}{% elif assumed == 1 %}it{% else %}them{% endif %} as the usual letters because DNA close by was read, which is very likely right but not certain: a missing entry can also mean that stretch was not read at all. A lab test can confirm the result.
     </p>
@@ -241,11 +242,12 @@
 {% endmacro %}
 
 {% macro trait_result(gene, who=YOU) %}
-{% set assumed = gene.sites|selectattr("evidence", "equalto", "restored_hom_ref")|list|length %}
-{% set all_assumed = assumed > 0 and assumed == gene.sites|length and gene.status in ("called", "ambiguous") %}
+{% set sites = gene.telling_sites or gene.sites %}
+{% set assumed = sites|selectattr("evidence", "equalto", "restored_hom_ref")|list|length %}
+{% set all_assumed = assumed > 0 and assumed == sites|length and gene.status in ("called", "ambiguous") %}
 <article class="trait-result trait-{{ gene.status }}" id="phenotype-{{ gene.gene }}{{ who.id }}">
     <header class="trait-head">
-        <h4>{{ result_headline(gene) }}{% if assumed and gene.status in ("called", "ambiguous") %} {{ assumed_badge(assumed, gene.sites|length) }}{% endif %}</h4>
+        <h4>{{ result_headline(gene) }}{% if assumed and gene.status in ("called", "ambiguous") %} {{ assumed_badge(assumed, sites|length) }}{% endif %}</h4>
         <span class="gene-tag">{{ gene_link(gene.gene, " gene") }}</span>
     </header>
 
@@ -253,14 +255,14 @@
     {#- A gene the caller could not read at all. A call read from assumed positions alone is no longer made unknown
         (Anton, 2026-12-22): it shows its result with the assumed-positions sentence below. -#}
         <p class="trait-text trait-unknown">
-            {{ who.File }} lists none of the {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} this result reads.
+            {{ who.File }} lists none of the {{ sites|length }} position{% if sites|length != 1 %}s{% endif %} this result reads.
             DNA close by was read, so the usual letters are likely there, but a result needs positions read directly,
             so {{ who.your }} {{ gene.gene }} result is unknown from this file. A routine lab test settles it.
         </p>
     {% elif gene.status == "called" %}
         {% if gene.tested_change_found is sameas false %}
         <p class="trait-text">None of the changes this test uses to tell {{ gene.gene }} versions apart is in {{ who.file }}. It
-            reads {{ gene.sites|length }} position{% if gene.sites|length != 1 %}s{% endif %} and knows {{ gene.alleles_considered|length }} versions of the gene;
+            reads {{ sites|length }} position{% if sites|length != 1 %}s{% endif %} and knows {{ gene.alleles_considered|length }} versions of the gene;
             others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
             this result is <em>{{ gene.phenotype }}</em>.</p>
         {% endif %}
