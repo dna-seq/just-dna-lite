@@ -13,7 +13,6 @@ from pathlib import Path
 import polars as pl
 from pydantic import BaseModel
 
-from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.report_logic import dbsnp_url, report_environment
 from just_dna_pipelines.predictions.models import HEAD_NTV3, PredictionModel
 from just_dna_pipelines.predictions.run_config import VARIANT_SET_REGION
@@ -116,7 +115,6 @@ def build_report_context(results: pl.DataFrame, run: PredictionRun, model: Predi
         # File names only: a report is shared and served, and the server's directories are nobody's business.
         "reference_fasta_name": Path(run.reference_fasta).name,
         "parquet_name": Path(run.parquet_path).name,
-        "umami_script_tag": umami_script_tag(),
     }
 
 

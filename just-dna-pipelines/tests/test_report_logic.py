@@ -394,7 +394,7 @@ def _render(**context) -> str:
         "user_name": "t", "sample_name": "s", "longevity": None,
         "other_modules": [], "pgx_modules": [], "credits": [],
         "module_provenance": [], "module_exclusions": [],
-        "module_display_names": {}, "umami_script_tag": "",
+        "module_display_names": {},
     }
     ctx.update(context)
     return env.get_template("longevity_report.html.j2").render(**ctx)
@@ -1404,6 +1404,7 @@ def test_a_manifest_that_fails_validation_still_reports_its_stated_version(tmp_p
     assert digest == manifest["artifact"]["digest"] and digest
 
 
+from just_dna_pipelines.annotation.analytics import inject_umami_tracker
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation import run_manifest
 from just_dna_pipelines.annotation.restoration import EVIDENCE_CALLED, EVIDENCE_COLUMN, EVIDENCE_RESTORED, FLANK_COLUMN
@@ -2566,8 +2567,13 @@ def test_the_expanded_row_opens_pubmed_in_a_new_tab_and_words_an_unassessed_agre
     assert html.count("agreement between papers not assessed</small>") == 1
     assert "sends nothing anywhere" not in html and "sends none of your DNA or results anywhere." in html
     assert "visit-counting script" not in html
-    counted = " ".join(_render(other_modules=[_module_data([v])], umami_script_tag="<script defer src='x'></script>").split())
-    assert "request one small visit-counting script" in counted
+    # A file a person keeps loads no statistics script; the server that shows a report adds it, and says so.
+    page = _render(other_modules=[_module_data([v])])
+    assert "data-website-id" not in page and "stats/script.js" not in page
+    served = inject_umami_tracker(page)
+    assert served.count("data-website-id=") == 1
+    assert " ".join(served.split()).count("request one small visit-counting script") == 1
+    assert inject_umami_tracker(served) == served
     # "More details" is the combined results' control; a variant row opens with "+"
     assert "<strong>More details</strong>" not in html
 

@@ -835,7 +835,7 @@ def _rendered_with_summary(sample_dir: Path, calls: list) -> tuple[str, dict]:
     html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[], opening_summary=summary,
-        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+        module_provenance=[], module_exclusions=[], module_display_names={})
     # The page's own text: its style sheet and script name the marks whether or not any result carries one.
     html = re.sub(r"<(style|script)\b.*?</\1>", " ", html, flags=re.S)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)), summary

@@ -157,7 +157,7 @@ def _render(**context) -> str:
         "report_title": "t", "report_description": "d", "preview_row_limit": TABLE_PREVIEW_ROWS,
         "user_name": "t", "sample_name": "s", "longevity": None, "other_modules": [],
         "pgx_modules": [], "phenotype_modules": [], "credits": [], "module_provenance": [],
-        "module_exclusions": [], "module_display_names": {}, "umami_script_tag": "",
+        "module_exclusions": [], "module_display_names": {},
     }
     ctx.update(context)
     return report_environment().get_template("longevity_report.html.j2").render(**ctx)
