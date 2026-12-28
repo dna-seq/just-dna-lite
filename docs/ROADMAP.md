@@ -114,6 +114,11 @@ Anton, 2026-12-24: "I DID ASK FOR RELATEDNESS FEATURE AND LABELS for it in sampl
 and never entered this file, so nobody built it; this entry is dated 2026-12-25 and says so. What was built:
 [docs/KINSHIP.md](KINSHIP.md).
 
+**Not decided: more of KronGenome's outputs in the app.** Anton asked through the writer's session (2026-12-28) whether
+to "enable all types of prediction". The default model has 18 outputs and the app shows two of them, splicing and DNA
+accessibility. Each further one needs a score, a place in the report and a check on known variants. Owner: lead, after
+the validation extension below.
+
 ## RM24 — Prediction models from a module's model_terms (eye and skin colour)
 
 **Landing (the lead, as of 2026-12-25; rough):** not started. It needs format 0.14 on main first (26 December) and the `call_floor` rule of the 0.14 ledger; a first model read by 5 January 2027. No published module carries `model_terms` yet, so nothing waits on it.
