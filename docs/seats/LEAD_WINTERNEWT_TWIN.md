@@ -6,6 +6,26 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-28, d97e4b0d..eb671e84 (179 commits, this side's included; read by subject, not each diff)
+
+- **Release and format** (lead): 0.3.28 tagged at 372919cc on Anton's yes. The 0.15 floors are on main (4e8d1206:
+  format and compiler 0.15.0, enricher 0.15.1, registry client 0.45.1); just-prs 0.12.8 is locked and reviewed
+  (c04f1362), three scores it used to compute wrongly are set aside (f557bdc1).
+- **Decisions**: D17 the report and UI builder makes cohort reports when the lead does not respond; D18 a source
+  stating no licence is treated as open source; D19 one copy for a recessive condition is violet, a matter for children,
+  not higher risk; D20 numbers as pictures or tables, plain words; **D21 `uv run start` opens the cohort interface and
+  Reflex goes**, in two steps.
+- **Ancestry** (lead): the European model leads for a European genome (its file is still published nowhere), the
+  Neanderthal share is published, and a run now computes the ancestry its report needs (8f3373fd).
+- **Report** (report-ui-builder, lead): each condition of a ClinVar finding with its own inheritance and how common it
+  is; a common susceptibility is no higher risk; At a glance is one wide table; medicines say what they do and what the
+  guideline tells the prescriber; an undecided gene says what its fitting pairs share; animal reports speak of the animal.
+- **Validation** (lead): FinnGen for 31 conditions, gene pairs against the CDC's reference people, openSNP scores.
+- **Paper** (writer): ancestry, validation and figure sections; a larger revision ahead. **longevity-loci's lead**:
+  Longevity Map 3.1.0, published (8ad5dad2, 397e0e42).
+- **Touches this side:** D21 breaks the installers, which ship no `ui/` and wait on port 3000: filed as
+  [#70](https://github.com/dna-seq/just-dna-lite/issues/70). The 0.15 ledger's rows can be filled by the pm.
+
 ## 2026-12-25 morning (2), 4d39adb..de833bc (35 commits, this side's included)
 
 - **New UI** (report-ui-builder, bf60020, bbc040c, ba5fa88, 727307b, de833bc, 08edddb, ea9a6d1): add and remove your
