@@ -738,6 +738,8 @@ table.gene-pairs tr.pair-gene > td { background: #f4f7fb; border-top: 2px solid 
 .score-facts dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: #627d98; }
 .score-facts dd { margin: 0; max-width: 60ch; }
 .score-chart .table-shell { margin: 0; }
+.applies-to { margin: 0 0 1.2rem; padding: 0.8rem 1rem; max-width: 900px; border-left: 4px solid #1a69a4; background: #eef5fb; border-radius: 4px; line-height: 1.55; }
+.applies-to p { margin: 0.3rem 0 0; }
 .standouts { margin: 0 0 1.2rem; max-width: 900px; line-height: 1.55; }
 .standout { font-weight: 600; }
 .standout-risk { color: #8b1414; }
@@ -1330,6 +1332,7 @@ function gridRowData(tr, n, people) {
                 : td.classList.contains("finding-cell") ? "pc-finding" : "pc-effect";
             return '<div class="' + kind + '">' + td.innerHTML + "</div>";
         });
+        if (first.getAttribute("data-unranked")) data.unranked = true;
         data.people.push({html: parts.join(""), rank: Number(first.getAttribute("data-rank") || 4), effect: Number(first.getAttribute("data-effect") || 0),
             side: first.getAttribute("data-rank") === "0" ? "risk" : first.getAttribute("data-side") || "",
             finding: cells.filter(function(td) { return td.classList.contains("finding-cell"); }).map(function(td) { return td.textContent.trim().toLowerCase(); }).join(" ")});
@@ -1696,7 +1699,8 @@ const GRID_IMPORTANT_EACH = 12;
 const GRID_GROUPS = ["Higher risk: the strongest read from a file", "Carrier: matters for children", "Protective: the strongest read from a file",
     "Best evidence tier in this table", "Largest effects in this table"];
 function markImportantRows(rows) {
-    if (rows.length <= TABLE_PREVIEW_ROWS) return 0;
+    // A module asking for the study's figure only wants no row singled out (`report_logic.STUDY_ONLY_FLAG`).
+    if (rows.length <= TABLE_PREVIEW_ROWS || rows.some(function(d) { return d.unranked; })) return 0;
     const readOf = function(d) { return d.people.filter(function(p) { return p.rank <= 1; }); };
     const size = function(d) { return Math.max.apply(null, readOf(d).map(function(p) { return Math.abs(p.effect); }).concat([0])); };
     // The side of the person with the larger effect; a tie goes to the risk.
@@ -2717,6 +2721,8 @@ window.addEventListener("scroll", function() {
 {# A module named in a sentence: "the Lipid Metabolism module", but a title that opens with "Your" stands alone
    ("Your genes and thinking", never "The Your genes and thinking module"; the module seat's review, 2026-12-24). #}
 {% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}
+{# Whom a module's results are about, in its README's words: above every summary and on an empty page. #}
+{% macro applies_to_block(mod, named=false) %}{% if mod.applies_to %}<div class="applies-to" role="note"><strong>Who this applies to{% if named %}: {{ mod.display_name }}{% endif %}</strong>{% for p in mod.applies_to %}<p>{{ p | bold }}</p>{% endfor %}</div>{% endif %}{% endmacro %}
 {% macro susceptibility_badge(v) %}<span class="susceptibility-badge" tabindex="0" title="{{ v.susceptibility.hint }}">Linked to susceptibility</span>{% endmacro %}
 {% macro carrier_badge() %}<span class="carrier-badge" tabindex="0" title="One copy of a variant for a recessive condition. The person is not expected to have it. A child could have it only if the other parent passes on such a variant too.">Carrier: matters for children</span>{% endmacro %}
 {% macro col_info(tip) %}<span class="col-info" tabindex="0" role="note" aria-label="{{ tip }}" data-tip="{{ tip }}"></span>{% endmacro %}
@@ -2960,6 +2966,7 @@ window.addEventListener("scroll", function() {
 {# Tier is its own column (Anton, 2026-12-21: "make tier a separate column"), shown where a row carries one. #}
 {% set show_tier = variants | selectattr("tier") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% elif (variants | selectattr("effect_study") | list) or (variants | selectattr("effect_reported") | list) %}{{ effect_study_key(variants) }}{% endif %}
+{% if variants | selectattr("study_only") | list %}<p class="section-intro study-only-note">The study's figure for each position stands in <em>How it was measured</em>. It compares large groups of people, and this report does not work it out for {{ "any of the " ~ subj.many ~ " here" if comparison_labels is defined and comparison_labels else "you" }}.</p>{% endif %}
 {{ condition_credit(variants) }}{% if variants and not (variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
@@ -3017,7 +3024,7 @@ window.addEventListener("scroll", function() {
         {% if show_measure %}{{ measure_cell(v) }}{% endif %}{% if show_condition %}{{ condition_cell(v) }}{% endif %}
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
-        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.carrier %} data-side="carrier"{% elif c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
+        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.carrier %} data-side="carrier"{% elif c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}"{% if c.study_only %} data-unranked="1"{% endif %}>{{ compare_genotype(c) }}</td>
         {% if show_result %}<td class="finding-cell person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding">{% set about = c | specific_finding %}{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% elif c.carrier %}{{ carrier_badge() }} {% elif c.susceptibility %}{{ susceptibility_badge(c) }} {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if about %}{{ about | join("; ") }}<br><small class="other-terms">Other terms in ClinVar are in the details</small>{% else %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}{% endif %}</td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect">{{ effect_bar(c, true) }}</td>{% endif %}
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
@@ -3061,6 +3068,7 @@ window.addEventListener("scroll", function() {
 {% set show_phenotype = rows | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
 {% set show_tier = rows | selectattr("tier") | list | length > 0 %}
 {% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% elif (rows | selectattr("effect_study") | list) or (rows | selectattr("effect_reported") | list) %}{{ effect_study_key(rows) }}{% endif %}
+{% if rows | selectattr("study_only") | list %}<p class="section-intro study-only-note">The study's figure for each position stands in <em>How it was measured</em>. It compares large groups of people, and this report does not work it out for any of the {{ subj.many }} here.</p>{% endif %}
 {{ condition_credit(rows) }}{% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
 {% set read = positions | rejectattr("all_inferred") | list %}
 {% set inferred = positions | selectattr("all_inferred") | list %}
@@ -3443,6 +3451,9 @@ window.addEventListener("scroll", function() {
         </aside>
 {% endset %}
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
+    {% if multi_section and other_modules | selectattr("applies_to") | list %}
+    <section class="report-section applies-first" data-tab="overview">{% for m in other_modules %}{{ applies_to_block(m, true) }}{% endfor %}</section>
+    {% endif %}
     {% if multi_section %}<span class="overview-icon" hidden>{{ module_icon_svg(section_icons.overview) }}</span>{% endif %}
     {% if multi_section %}
     <section class="report-section about-first" id="about" data-tab="overview">
@@ -3769,6 +3780,7 @@ window.addEventListener("scroll", function() {
         {# The module's own description. A single-module report already has it in the page header; a tabbed report
            and a comparison had it nowhere (the module seat's reviewer, 2026-12-24). #}
         {% if mod.description and (multi_section or mod.people) %}<p class="section-intro module-description">{{ mod.description }}</p>{% endif %}
+        {{ applies_to_block(mod) }}
         {% if mod.version_note %}<p class="section-intro"><strong>Not the same module for {{ subj.everyone }}:</strong> {{ mod.version_note }}. Rows from different versions may differ for that reason alone.</p>{% endif %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         {# Said at the top: the scores stand under every table, and Anton looked for them on a phone (2026-12-25). #}
