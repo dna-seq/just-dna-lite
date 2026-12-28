@@ -581,19 +581,38 @@ def module_places(module_name: str, module_info: Optional[ModuleInfo]) -> list[d
     rows = (lead.filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
             .select(wanted).unique().collect().sort("chrom", "start", *[c for c in ("rsid", "category") if c in wanted]))
     places: dict[tuple, dict] = {}
+    animals = about_animals(module_info)
     for r in rows.iter_rows(named=True):
         tier = _flag_tier(r.get("flags"))
         key = (r["chrom"], r["start"], r.get("category") or "")
         place = places.setdefault(key, {"chrom": r["chrom"], "start": int(r["start"]), "rsid": r.get("rsid") or "",
                                         "gene": r.get("gene") or "", "tier": tier, "category": r.get("category") or ""})
         # Genotypes of one position may carry different tiers: the strongest stands for it.
-        if tier and (not place["tier"] or _tier_rank(tier) < _tier_rank(place["tier"])):
+        if tier and (not place["tier"] or _tier_rank(tier, animals) < _tier_rank(place["tier"], animals)):
             place["tier"] = tier
         place["gene"] = place["gene"] or r.get("gene") or ""
     return list(places.values())
 
 
-def _tier_rank(tier: str) -> tuple[int, str]:
+#: The evidence letters of a module about animals, strongest first, in the module seat's words (2026-12-28). It is the one
+#: ladder of the cat and dog modules, and it has no C.
+ANIMAL_TIERS: dict[str, str] = {
+    "F": "the change is shown to do something in the body (in the protein, in how the gene is used, or in an animal), "
+         "and it travels with the trait in the animals studied",
+    "S": "it travels with the trait in the animals studied, with the counts given, and holds in a second, separate group "
+         "of animals",
+    "A": "one study with its counts, and no second group",
+    "B": "an association only, or no counts, or a comparison across breeds where the breed itself could explain it",
+    "D": "contradicted by a later study",
+}
+
+
+def about_animals(module_info: Optional[ModuleInfo]) -> bool:
+    """Whether a module is for a species other than human, whose tiers are `ANIMAL_TIERS`."""
+    return bool(module_info and module_info.species and module_info.species != HUMAN_ID)
+
+
+def _tier_rank(tier: str, animals: bool = False) -> tuple[int, str]:
     """Sort key for a module's own evidence tier, strongest first (RM14).
 
     Every curated module that flags tiers defines them in its README as S (where used), then A, B, C,
@@ -605,6 +624,8 @@ def _tier_rank(tier: str) -> tuple[int, str]:
     if not tier:
         return (3, "")
     upper = tier.upper()
+    if animals and upper == "F":
+        return (-1, "")
     if upper == "S":
         return (0, "")
     if len(upper) == 1 and upper.isalpha():
@@ -3568,7 +3589,7 @@ def build_module_report_data(
         # Tier, then the larger effect (Anton, 2026-12-21: "sort by tier -> effect size"); weight and evidence level
         # only break ties. `apply_risk_order` then lifts the higher-risk rows, keeping this order within each class.
         variants.sort(
-            key=lambda v: (bool(v.get("restored")), _tier_rank(v["tier"]), -_effect_magnitude(v),
+            key=lambda v: (bool(v.get("restored")), _tier_rank(v["tier"], about_animals(module_info)), -_effect_magnitude(v),
                            -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
                            v.get("direction") not in _SIGNED_DIRECTIONS, *_display_tiebreak(v))
         )
@@ -4619,6 +4640,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["bold"] = bold_text
     env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
     env.filters["specific_finding"] = specific_finding if human_links else (lambda variant: [])
+    env.globals["animal_tiers"] = ANIMAL_TIERS
     env.globals["condition_sources"] = sources_line if human_links else (lambda rows: "")
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL

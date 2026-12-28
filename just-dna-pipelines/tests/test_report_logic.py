@@ -2601,6 +2601,30 @@ def test_the_tier_legend_names_the_grades_the_module_uses(tiers, said, unsaid) -
     assert unsaid not in html and (said is None or said in html)
 
 
+_DOG = {"label": "dog", "common_name": "dog", "scientific_name": "Canis lupus familiaris"}
+
+
+def test_an_animal_module_s_key_is_its_own_ladder_with_the_untested_positions_letters() -> None:
+    """Six cats (the reviewer, 2026-12-28): F11 stood untested at F under a key of A and S that called S the strongest."""
+    row = _build_variant({**_trait_row("rs1", 0.0, "risk"), "flags": ["tier:A"]}, {})
+    mod = {**_module_data([row]), "unread": [{"tier": "F", "gene": "F11", "rsid": "", "chrom": "B1", "start": 1,
+                                             "trait_label": "Bleeding", "why": []}], "unread_count": 1}
+    key = " ".join(_render(other_modules=[mod], other_species=_DOG).split("<main", 1)[1].split()).split('<ul class="tier-key">')[1].split("</ul>")[0]
+    assert re.findall(r"<strong>(\w):</strong>", key) == ["F", "A"]                     # strongest first, only those used
+    assert "from S, the strongest" not in _render(other_modules=[mod], other_species=_DOG)
+    assert '<ul class="tier-key">' not in _render(other_modules=[mod])                  # a person's module keeps its scale
+    assert [t for t in sorted("DBASF", key=lambda t: report_logic._tier_rank(t, True))] == ["F", "S", "A", "B", "D"]
+    assert [t for t in sorted("DBASF", key=report_logic._tier_rank)] == ["S", "A", "B", "D", "F"]
+
+
+@pytest.mark.parametrize(("cells", "explained"), [(["not applicable"] * 2, False), (["not applicable", "50 %"], True)])
+def test_the_heritability_bars_are_explained_only_where_a_section_has_them(cells, explained) -> None:
+    mod = _module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})])
+    mod["groups"] = [{"title": f"Trait {i}", "description": [], "variants": mod["variants"],
+                      "heritability": {"found": True, "genes": cell, "spots": cell, "meaning": "m"}} for i, cell in enumerate(cells)]
+    assert ("What heritability means" in _render(other_modules=[mod])) is explained
+
+
 @pytest.mark.parametrize(("title", "slug"), [
     ("Fractures (any site)", "fractures-any-site"), ("  Übergewicht & BMI ", "bergewicht-bmi"), ("LDL-C", "ldl-c"),
     ("", "other"), (None, "other"), ("···", "other"),

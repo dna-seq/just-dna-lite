@@ -1410,7 +1410,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   without dev, 2026-12-23; still imported as optional, so its absence costs the charts only) and embedded as
   an `<img>` data address, so the report needs no chart library and two charts' ids never meet. Only assessed rows are
   drawn; a trait with no reference curve, or a machine without just-prs's cached distributions, gets no chart and
-  keeps its table. The reference percentiles' labels sit at the plot's top edge (`_percentile_labels_on_top`), each person's label in a pixel row of its own under them, over a white edge and after everyone's lines (`people_labels_in_rows`, for the app's chart too: just-prs steps the labels down in density units, which drew seven people's axis to -0.6), and a phone gets a picture of its own, 330 px wide with the legend below and smaller type (`phone_spec`, a `<picture>` source for windows up to 600 px; the wide picture shrank to a stamp), each person's name above their number. About 3 s a picture. The section of scores computed per sample has no chart yet.
+  keeps its table. The reference percentiles' labels sit at the plot's top edge (`_percentile_labels_on_top`), each person's label in a pixel row of its own under them, over a white edge and after everyone's lines (`people_labels_in_rows`, for the app's chart too: just-prs steps the labels down in density units, which drew seven people's axis to -0.6), and a phone gets a picture of its own, 330 px wide with the legend below and smaller type (`phone_spec`, a `<picture>` source for windows up to 600 px; the wide picture shrank to a stamp), each person's name above their number. About 3 s a picture. The section of scores computed per sample has no chart yet. The axis starts at zero (`none_below_zero`): just-prs shifts dots at random and some fell under it.
   A link in one person's block opens the row on that person with their column in view (`linkPerson`,
   `openRowOnPerson`; `scripts/report_links_land.py` clicks a sample of them). `--pgs ID` (repeatable) scores PGS
   Catalog ids for everyone. A paper with no PubMed id is linked and counted by its DOI.
@@ -1589,6 +1589,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   summary, on its empty page and at the top of a tabbed report. Nothing is inferred from a name or a sex. Tests:
   `tests/test_report_logic.py`.
 - **A ClinVar table names only the sources of what it shows** (`condition_facts.sources_line`). Tests: the same file.
+- **An animal module's evidence letters are F, S, A, B, D**, strongest first (`ANIMAL_TIERS`, the module seat's words,
+  2026-12-28; no C), in the key, the order of rows and the table's sort; a person's module keeps S to D. The key names the
+  letters of positions no file gave a result for too. *What heritability means* is left out where every section says it does
+  not apply. Tests: `tests/test_report_logic.py`.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
