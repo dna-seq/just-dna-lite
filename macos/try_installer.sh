@@ -160,4 +160,17 @@ for aside in "$SUPPORT"/*.from-app-* "$SUPPORT"/.*.from-app-*; do
     [ -e "$aside" ] && fail "a copy was set aside as $(basename "$aside"): the new bundle came with data of its own"
 done
 
+say "7. the previous interface, by the command the release notes give"
+(cd "$APP_SRC" && exec ../uv run --frozen python -m just_dna_lite.cli start-old) >"$LOGS/start-old.log" 2>&1 &
+PID=$!
+waited=0
+until curl -s --max-time 10 http://localhost:3000/ | grep -qi '<html'; do
+    kill -0 "$PID" 2>/dev/null || { tail -n 80 "$LOGS/start-old.log"; fail "start-old exited before its page answered"; }
+    [ "$waited" -lt "$TIMEOUT" ] || { tail -n 80 "$LOGS/start-old.log"; fail "start-old: no page on port 3000 after ${TIMEOUT}s"; }
+    sleep 10
+    waited=$((waited + 10))
+done
+echo "start-old: the page answered on port 3000 after ${waited}s"
+stop_app
+
 say "passed: installed, started, updated over itself, started again; data and settings kept"

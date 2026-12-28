@@ -121,10 +121,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   report-ui-builder's**, withdrawn from this seat: they landed the bun fix (17196847), run trial 52320988304 and close it.
   **State 2026-12-28 evening:** #70 closed; trial 52320988304 passed on all three systems, 19 of 19 and no rebuild at every
   start. The stricter check is on main (17a2e2ff). The draft notes are on main, `docs/release_notes/v0.3.29.md`, read by the pm.
-  **Left, mine:** (1) step 7 of the trials (the old interface from an installed app, fd8e4ad0 on `bun-path`, worktree
-  `.worktrees/bun-path`) passed on Windows and Intel; Apple Silicon got no GitHub machine twice, third try running in
-  52322018204. When it passes, land step 7 on main, which the twin asked for; until then the Mac commands in the notes are
-  tried on Intel only. (2) On the 30th: a head whose whole Tests run is green, versions 0.3.29 / 0.2.14 / 0.2.10, "(draft)"
+  Step 7 of the trials (the old interface opened from an installed app, by the notes' commands) is on main; it passed on
+  Windows and Intel (run 52322018204). GitHub had no Apple Silicon machine three times, so the trial at the cut is its first
+  run there: **if step 7 fails on Apple Silicon, take the Mac commands out of the notes**, it holds nothing else.
+  **Left, mine:** On the 30th: a head whose whole Tests run is green, versions 0.3.29 / 0.2.14 / 0.2.10, "(draft)"
   off, `git log` since the draft read for the notes, one trial on that commit, the owner's yes (with 0.3.29 or 0.4.0).
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
