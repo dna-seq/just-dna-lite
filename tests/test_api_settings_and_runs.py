@@ -774,6 +774,31 @@ def test_the_publishable_modules_are_the_registered_ones_with_their_spec_version
     assert listed[0]["has_spec"] is True and listed[0]["version"] == "1.1.0"
 
 
+def test_no_store_is_signed_in_by_the_environment_and_each_publishes_with_its_own_token(
+    client: TestClient, local_modules: Path, fake_registry: FakeRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`$REGISTRY_TOKEN` is the command line's publishing credential: read here, it would sign the page in as whoever
+    owns it. And one server's token never reaches another."""
+    stores = get_registry_stores()
+    assert len(stores) > 1
+    for store in stores:
+        if store.token_env:
+            monkeypatch.setenv(store.token_env, "from-the-environment")
+    listing = client.get("/api/registry/stores").json()["stores"]
+    assert not any(s["token_set"] or s["account"] for s in listing)
+    body = {"module": MODULE, "namespace": "alice"}
+    for store in stores:
+        assert client.post(f"/api/registry/stores/{store.key}/publish", json=body).status_code == 400
+    assert fake_registry.calls == []
+
+    for store in stores:
+        registry_identity.save_store_identity(store.key, {"token": f"token-of-{store.key}"})
+    for store in stores:
+        fake_registry.calls.clear()
+        assert client.post(f"/api/registry/stores/{store.key}/publish", json=body).status_code == 200
+        assert [args for call, args in fake_registry.calls if call == "client"] == [(store.base_url, f"token-of-{store.key}")]
+
+
 def test_publishing_sends_the_module_s_spec_with_the_store_s_token(
     client: TestClient, local_modules: Path, fake_registry: FakeRegistry
 ) -> None:

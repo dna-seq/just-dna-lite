@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
-import time
 from pathlib import Path
-from typing import Annotated, Dict, Optional
+from typing import Annotated, Optional
 
 import typer
 from dagster import DagsterInstance, DagsterRunStatus, RunsFilter
@@ -27,7 +25,6 @@ from just_dna_lite.dagster_sqlite import DagsterDatabaseKeepalive
 from just_dna_lite.dagster_maintenance import human_bytes, prune_history, resolve_dagster_home
 from just_dna_lite import serve_watchdog
 from just_dna_lite.ui_build import UiBuildError, ensure_ui_build
-from just_dna_lite.inotify import CHECKED_ENV as INOTIFY_CHECKED_ENV, inotify_budget, inotify_preflight
 from just_dna_lite.process import (
     api_argv,
     install_default_modules_first,

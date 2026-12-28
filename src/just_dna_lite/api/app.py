@@ -30,7 +30,6 @@ from eliot import log_message
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
@@ -81,9 +80,11 @@ from just_dna_lite.api import (
     registry,
     registry_account,
     reruns,
+    site,
 )
 from just_dna_lite.api.guards import PUBLIC_USER, immutable_refusal, refuse_when_immutable, safe_component
 from just_dna_lite.api.guards import public_only as _public_only
+from just_dna_lite.api.site import SitePages
 
 DEFAULT_POLL_SECONDS = 1.0
 # The built UI (`bun run build` in `ui/`), served at `/` when it is there.
@@ -1242,11 +1243,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     app.include_router(registry_account.router)
     app.include_router(own_modules.router)
     app.include_router(reruns.router)
+    app.include_router(site.router)
 
     dist = ui_dist if ui_dist is not None else default_ui_dist()
     if (dist / "index.html").is_file():
         # Mounted last, so every route above (and /docs, /openapi.json) is matched before the files.
-        app.mount("/", StaticFiles(directory=dist, html=True), name="ui")
+        app.mount("/", SitePages(directory=dist, html=True), name="ui")
     return app
 
 

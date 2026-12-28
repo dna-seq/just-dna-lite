@@ -37,6 +37,7 @@ from just_dna_lite.local_llm import (
 from just_dna_lite.registry_identity import set_env_var
 
 from just_dna_lite.api.guards import refuse_when_immutable
+from just_dna_lite.api.site import as_public_page
 
 #: The longest a Test connection waits for the model server's model list, whatever the SDK's own timeouts.
 TEST_TIMEOUT_S: float = 15.0
@@ -201,7 +202,7 @@ def serve_report(path: Path) -> Response:
     public demo, else the file byte for byte. Added here, never by the generator, so a report written earlier
     gains it and a downloaded copy, which has no backend, never shows it."""
     html = path.read_text(encoding="utf-8")
-    with_button = inject_local_model_button(html, EXPLAIN_PATH)
+    with_button = inject_local_model_button(as_public_page(html, path.name), EXPLAIN_PATH)
     if with_button == html:
         return FileResponse(path, media_type="text/html")
     return HTMLResponse(with_button, headers={"Cache-Control": "no-store"})
