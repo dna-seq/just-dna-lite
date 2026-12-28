@@ -28,6 +28,7 @@ from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import gene_inheritance
+from just_dna_pipelines.annotation.section_facts import section_facts
 from just_dna_pipelines.annotation.condition_facts import FREQUENCY_SOURCE, MODE_SOURCE, condition_groups, one_copy_can_cause
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
 from just_dna_pipelines.annotation.hf_modules import (
@@ -2314,6 +2315,16 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
         v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
 
 
+def apply_section_conditions(variants: list[dict], module_name: str) -> None:
+    """How common the condition of a row's own section is, at what age it comes, and women against men, for the
+    Condition column beside its odds (Anton, 2026-12-28: the heading that says it scrolls away). Read by the row's
+    own `category`, never an average over a module; a section without a figure says that it is not known, and a table
+    none of whose sections has one shows no column (`section_facts`)."""
+    for v in variants:
+        found = section_facts(module_name, v.get("category") or "")
+        v["section_condition"] = found.model_dump() if found else None
+
+
 def _raw_measure_words(measure: str) -> str:
     """How the details name a measure that is no ratio: a beta as "difference per copy (beta)", since "beta -0.025"
     alone stood outside the technical fold (the module seat's click-through, 2026-12-23); any other as written."""
@@ -3480,6 +3491,7 @@ def build_module_report_data(
         risk_rows = apply_risk_order(variants, directional, module_name)
         apply_effect_bars(variants)
         apply_trait_labels(variants, get_module_display_name(module_name))
+        apply_section_conditions(variants, module_name)
         summary = {
             "total_variants": len(variants),
             "directional": directional,
@@ -4469,7 +4481,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     # Another species' gene of the same name says nothing of how its conditions are inherited: a plain list there.
     env.filters["bold"] = bold_text
     env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
-    env.globals["condition_sources"] = f"How common each condition is: {FREQUENCY_SOURCE}. How it is inherited: {MODE_SOURCE}."
+    env.globals["condition_sources"] = f"How common each condition is: the paper named beside it, else {FREQUENCY_SOURCE}. How it is inherited: {MODE_SOURCE}."
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL
     env.globals["gtex_notice"] = GTEX_NOTICE
