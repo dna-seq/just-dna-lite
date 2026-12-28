@@ -27,7 +27,7 @@ arrangement than either reading them or ignoring them.
 
 `get_module_meta` (`module_config.py:814`) reads `MODULES_CONFIG.module_metadata` — the merged
 `modules.yaml` — and nothing else. A module not listed there gets `name.replace("_", " ").title()`.
-Everything downstream (`get_module_display_name`, the report `<h1>`, every module `<h2>`, the webui
+Everything downstream (`get_module_display_name`, the report `<h1>`, every module `<h2>`, the app
 card grid via `build_module_metadata_dict`) is fed from that one function. The three acquisition
 paths then differ:
 
@@ -72,7 +72,7 @@ is written *into* the override.
 
 | Knob | Where authored | Governs | Today's behaviour | Wiring point | Format change |
 |---|---|---|---|---|---|
-| `title` | `module:` block (`Display`) | Module card title in the webui | Copied into `modules.yaml` at register time (local paths only); titlecased folder name for anything remote | `module_config.py:814`, `module_registry.py:171,273` | none |
+| `title` | `module:` block (`Display`) | Module card title in the app | Copied into `modules.yaml` at register time (local paths only); titlecased folder name for anything remote | `module_config.py:814`, `module_registry.py:171,273` | none |
 | `description` | `module:` block | Report subtitle (single-module run), card body | Same copy-at-register; `"Annotation module: {name}"` for anything remote | `report_logic.py:66` | none |
 | `report_title` | `module:` block | Report `<h1>` and each module `<h2>`; the two-word filename stem | Same copy-at-register; titlecase for anything remote | `report_logic.py:54,76` | none |
 | `icon` + `icon_set` | `module:` block | Module glyph | `icon` copied at register; **`icon_set` dropped on every path** — `ModuleMetadata` has no such field | `module_config.py:123` | none |
