@@ -1582,6 +1582,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the shared one, `data-tab-label` the module's (id `<anchor>-tab`, the blocks keeping their ids), and the shared tab
   keeps a line per result linking to them. Moved, never copied, so every id stays one. Test:
   `test_a_module_with_a_tab_of_its_own_shows_its_gene_types_there_and_the_shared_tab_links_to_them`.
+- **An animal module's evidence letters are F, S, A, B, D**, strongest first (`ANIMAL_TIERS`, the module seat's words,
+  2026-12-28; no C), in the key, the order of rows and the table's sort; a person's module keeps S to D. The key names the
+  letters of positions no file gave a result for too. *What heritability means* is left out where every section says it does
+  not apply. Tests: `tests/test_report_logic.py`.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
