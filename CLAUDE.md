@@ -366,11 +366,12 @@ theirs).
 **Module versions are the app's to settle, never the person's** (his rule the same day: "things not working asking for
 user to manually update by default is definately no go"): `lite_mcp.version_settling.settle_versions`, which the worker
 and `pipelines compare-report` both call first, annotates each sample that is behind again with its own modules, as
-installed now, when a module two samples share differs (`annotation/compare_update.plan_updates`; a bare name of the
+installed now (`annotation/compare_update.plan_updates`; a bare name of the
 retired collection, `cancer`, is the installed `just_dna_seq__cancer`). Each is a Dagster run of its own on that
 sample's entry, and its `note` says what changed. **A person nothing was run on is annotated first**
 (`compare_update.has_results`: `modules/manifest.json`), with the modules the others have, else with every installed one,
-and the job's `step` says so while it goes; one whose first annotation fails ends the job. Samples that agree are left alone, however old. Nobody is redone when
+and the job's `step` says so while it goes; one whose first annotation fails ends the job. Samples that agree with each other on an older version are redone too: the comparison is drawn anew and takes texts, studies and
+descriptions from the installed module, so old results stood beside new texts (Thrombophilia, 2026-12-28). Nobody is redone when
 one of them cannot be (its genome file is gone, or a module is no longer installed, whose results a new annotation
 would lose): they are compared as they are, the note says why, and the report marks the module. Only an annotation
 that fails ends the job, with that reason. `allow_mismatch` compares the annotations as they are. Never add a refusal

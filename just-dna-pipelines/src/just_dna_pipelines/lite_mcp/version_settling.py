@@ -57,7 +57,7 @@ def settle_versions(sample_ids: Sequence[Optional[str]], sample_dirs: Sequence[P
     for i, reason in blocked.items():
         first = i in plan.updates and plan.updates[i].first
         settled[i] = Settled(note=(f"Nothing was run on this sample, and it cannot be annotated now: {reason}." if first else
-                                   f"Module versions differ and this sample was compared as it is: {reason}."),
+                                   f"Not on the module versions installed now, and this sample was compared as it is: {reason}."),
                              error=reason if first else None)
         on_change(i, settled[i])
         if first:
@@ -69,7 +69,7 @@ def settle_versions(sample_ids: Sequence[Optional[str]], sample_dirs: Sequence[P
         changes = plan.updates[i].changes
         entry = settled[i] = Settled(run_id=str(uuid.uuid4()), place=place, needed=len(requests), note=(
             "Nothing had been run on this sample yet: it was annotated first." if plan.updates[i].first else
-            "Annotated again with the installed modules first, so that everyone is compared on the same versions"
+            "Annotated again with the installed modules first, so that everyone is compared on the versions installed now"
             + (f" ({', '.join(changes)})" if changes else "") + "."))
         on_change(i, entry)
         outcome = entry.outcome = run_annotation(request, instance, defs, run_id=entry.run_id)

@@ -1,10 +1,12 @@
-"""Which samples of a comparison are annotated again first, so that everyone is on the same module versions.
+"""Which samples of a comparison are annotated again first, so that everyone is on the modules installed now.
 
 Two people annotated weeks apart carry different versions of a module, and a comparison of those results shows the
 modules' differences as if they were the people's. The app holds the genomes and the modules, so it settles this
-itself (Anton, 2026-12-25: "the system must be smart about it"): when a module two samples share differs in version or
-digest, every sample that is not on the modules installed now is annotated again with its own modules, and all of
-them are then on one version. Samples that already agree are left alone, however old their modules are.
+itself (Anton, 2026-12-25: "the system must be smart about it"): every sample that is not on the modules installed now
+is annotated again with its own modules, and all of them are then on one version. Samples that agree with each other on
+an older version are annotated again too: a comparison is drawn anew, and takes each result's text, studies and
+descriptions from the module installed now, so old results stood beside new texts (Thrombophilia 3.0.13 and 3.0.14,
+2026-12-28: a corrected spot read 0.96 in its study figure and 1.04 in its result).
 
 A module annotated under a bare name, as the retired HuggingFace collection had it (``cancer``), is the installed
 store module of that name (``just_dna_seq__cancer``).
@@ -72,7 +74,7 @@ def _run_modules(sample_dir: Path) -> list[ModuleOutputMapping]:
 
 
 def plan_updates(sample_dirs: list[Path], infos: Mapping[str, ModuleInfo]) -> UpdatePlan:
-    """Who has to be annotated, for the first time or again, before *sample_dirs* are compared; an empty plan when their versions agree."""
+    """Who has to be annotated, for the first time or again, before *sample_dirs* are compared; an empty plan when all are on the modules installed now."""
     runs = [_run_modules(d) for d in sample_dirs]
     plan = UpdatePlan()
     installed = [now for modules in runs for m in modules if (now := installed_module(m.module, infos)) is not None]
@@ -87,9 +89,6 @@ def plan_updates(sample_dirs: list[Path], infos: Mapping[str, ModuleInfo]) -> Up
         for m in modules:
             seen.setdefault(installed_module(m.module, infos) or m.module, {}).setdefault(i, set()).add((m.version, m.digest))
     differing = {name for name, per in seen.items() if len(per) > 1 and len(set().union(*per.values())) > 1}
-    if not differing:
-        return plan
-
     for i, modules in enumerate(runs):
         targets: list[str] = []
         changes: list[str] = []

@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 from just_dna_pipelines import cli
 from just_dna_pipelines.annotation import compare_assets
 from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome, AnnotationRequest
-from just_dna_pipelines.annotation.compare_update import installed_module
+from just_dna_pipelines.annotation.compare_update import installed_module, plan_updates
 from just_dna_pipelines.annotation.definitions import defs
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, ModuleInfo, ModuleOutputMapping
 from just_dna_pipelines.annotation.run_progress import StepStats, report_progress
@@ -82,6 +82,20 @@ def test_the_command_line_brings_samples_up_to_date_and_never_refuses(
     said = " ".join(result.output.split())
     assert ("m 1.0.0 → 1.1.0" in said) == updated
     assert ("compared as it is: its folder is not one of this app's samples" in said) == (where == "elsewhere")
+
+
+@pytest.mark.parametrize(("versions", "redone"), [(("1.0.0", "1.0.0"), [0, 1]), (("1.1.0", "1.1.0"), []), (("1.0.0", "1.1.0"), [0])])
+def test_people_who_agree_on_an_older_version_are_annotated_again_too(tmp_path: Path, versions: tuple[str, str], redone: list[int]) -> None:
+    """The comparison takes its texts from the installed module, so results of an older one may not stand beside them."""
+    folders = [_sample(tmp_path / f"s{i}", version) for i, version in enumerate(versions)]
+    plan = plan_updates(folders, {"m": _info("m", "1.1.0")})
+    assert sorted(plan.updates) == redone and not plan.blocked
+    assert all(plan.updates[i].modules == ["m"] and plan.updates[i].changes == ["m 1.0.0 → 1.1.0"] for i in redone)
+
+
+def test_an_older_result_whose_module_is_gone_is_left_as_it_is(tmp_path: Path) -> None:
+    plan = plan_updates([_sample(tmp_path / name, "1.0.0") for name in ("s1", "s2")], {})
+    assert not plan                                     # nothing newer is installed that its texts could come from
 
 
 def test_stopping_a_comparison_ends_its_dagster_run(home: Path) -> None:
