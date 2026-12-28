@@ -321,3 +321,30 @@ live author guidelines before submitting.
 | **Genome Research** (CSHL Press) | 5.5 | **Most permissive**: refining, editing and grammar tools exempt; generated content allowed with disclosure | Methods: tool, version, description | Plagiarism and image tools; no AI detector | Least AI friction of the IF > 5 group, but the weakest fit (it wants genome biology) |
 | **F1000Research**, **Wellcome Open Research**, **Open Research Europe** | n/a | Allowed; F1000Research bars "text or code generation without rigorous revision" | Methods or Acknowledgments | ImageTwin; no AI detector | Low friction. One F1000Research clause names "computer code" among things AI may not create; ask before relying on it |
 | **eLife** | n/a | Allowed | Materials and Methods | None found | Low friction; no JIF |
+
+## Venues, 28 December 2026: the paper doubled
+
+Asked by Anton ("can you evaluate our paper after all the new features you documented, how can we change our journal
+targeting?"). Measured with `effort.py` of manuscript-skills 0.99.0 on the master at 354bb649: the body is 19,315
+words (9,480 on 22 December), the abstract 380 words, with 5 figures, 5 tables and 1 box. Outside the Methods the
+body is 11,131 words. The journals' rules were not read again on this day; they are as recorded between October and
+22 December, and the ladder files beside the master are still those of 22 December.
+
+| Journal | Its length rule, as recorded | What the paper would lose |
+|---|---|---|
+| iScience | 8,000 words advised | about 11,300 words, 59% |
+| Cell Reports Methods | 7,000 words, Methods not counted; 7 display items | about 4,100 words outside the Methods; 4 display items |
+| Cell Genomics (Technology) | 8,000 words | about 11,300 words, and a comparison with existing annotation tools |
+
+What the new sections changed for the choice: Sections 4.5 and 4.6 (module validation, checks against public
+genomes) add validation, which Cell Reports Methods asks for. The comparison of annotation with VEP, ANNOVAR or
+OpenCRAVAT is still missing, which Cell Genomics and Nucleic Acids Research ask for. Journals with no body limit in
+the catalogue: Nucleic Acids Research (asks for superior performance against alternatives), GigaScience (AI outputs
+deposited, ruled out by the authors in October), Life Science Alliance (impact factor 3.1, not verified on its own
+page).
+
+Three options were put to Anton in `#just-dna-lite > paper` (Zulip 655915402): one paper rebuilt for Cell Reports
+Methods with about 4,100 words moved to the supplement (recommended, the default); one long paper in a journal with
+no length limit; two papers, the second on ancestry. No answer yet at this entry. Until he answers nothing moves in
+the master.
+
