@@ -392,3 +392,12 @@ The record starts on 2026-11-29, when the seat took on writing. Earlier results 
 ## 2026-12-28: Section 3.1 states how Longevity Map 2.1.0 and the registry's version differ
 
 The longevity-loci lead compared 2.1.0 (this repository, the commit before pull request 43) with registry versions 3.0.1 and 3.0.5 and committed the script and table (https://github.com/dna-seq/longevity-loci/commit/a5543e7). The writer recounted the table: 511 rows with a changed cell; phenotype 510, conclusion 115, effect size 93, state 16 at eight rsIDs. The sentence "its rows were not compared" is replaced. Not compared: the repository's 2.1.0 against the copy once on HuggingFace; version 3.0.3 itself. Longevity Map 3.1.0 is in review (https://github.com/dna-seq/just-dna-lite/pull/69) and enters at the registry snapshot.
+
+## 2026-12-28: Section 4.5 rewritten from the validation run on 24 modules
+
+The lead committed a new run of the three module checks on all 24 published modules, the FinnGen comparison sorted by whether a module's source studies used FinnGen, and a comparison of gene-pair results with the CDC's reference people (`docs/validation/production_2026-12-28.md`, `finngen_2026-12-28.md`, `gene_pairs_getrm_2026-12-28.md`; commits 9e72ae15 and 50f485ed). The figures session reported that Section 4.5 was out of date.
+
+- **Section 4.5 and Table 4** now give this run: 908,057 known-answer genotypes in 22 modules, 23,964 of 25,263 comparisons with PGS Catalog scores, and FinnGen in three groups, of which only the 849 of 892 where no source study used FinnGen is called replication. The slopes of effect size and the two reversed variants are stated.
+- **A new paragraph on pairs of gene versions** replaces the sentence that the paper reports no test of that reading. It gives the 89 of 101 for CYP2C19 beside the 89 of 89, the three people with a too favourable result, and for SLCO1B1 the 62 of 87 labels beside the 87 of 87 copies.
+- **Sums** over modules were recounted from the document's table by the writer. The count of comparisons left out for an unresolved score direction is not in the document and was dropped.
+- **Not done:** Table 1 still lists the 19 default modules at the versions of 25 December; the validation ran on the versions of 28 December. The PDF was not rebuilt. APOE has no reference; the cat and dog check is not done.
