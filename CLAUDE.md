@@ -1286,6 +1286,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **Notes on a number live on its hover, not under every cell** (Anton, 2026-12-28): a bar's unit and "inferred, so a weaker
   reading", a study dot's scale and "did not specify how the effect changes"; the table's one help line is said once per
   section. *In this tab* is a plain wrapping row under the tab bar; over 12 topics it keeps the main headings.
+- **A common change listed only as a susceptibility is no higher risk** (the lead, 2026-12-28, of IL10 rs1800896 in red
+  beside disease findings): `report_logic.apply_common_susceptibilities` gives it the neutral mark *Linked to
+  susceptibility*, outside the red count, only when every condition name says "susceptibility" **and** each changed letter
+  the person carries is at `COMMON_SUSCEPTIBILITY` (5 %) or more in gnomAD's genomes, matched by exact change in the local
+  Ensembl `frequency` group (`variant_biology.allele_frequencies`). Never by the names alone: ClinVar words 892 BRCA1 and
+  1,003 BRCA2 variants the same way. No figure on this machine: it stays red. Tests: `tests/test_variant_biology.py`.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
   Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").
   `report_logic.apply_risk_order` marks a read row of a directional module higher risk by the summary card's own rule
