@@ -34,7 +34,7 @@ def client(tmp_path: Path) -> TestClient:
 
 @pytest.fixture
 def report_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    report_dir = tmp_path / "users" / "public" / "sample1" / "reports"
+    report_dir = tmp_path / "public" / "sample1" / "reports"
     report_dir.mkdir(parents=True)
     path = report_dir / "report.html"
     path.write_text(REPORT_HTML, encoding="utf-8")
