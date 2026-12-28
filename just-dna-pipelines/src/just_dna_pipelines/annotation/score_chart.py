@@ -105,7 +105,22 @@ def chart_spec(per_person: dict[str, list[dict]], distributions: pl.DataFrame) -
         _same_rounding(spec, {name: rows[0].get("percentile") for name, rows in scored.items()})
     _percentile_labels_on_top(spec)
     people_labels_in_rows(spec)
+    none_below_zero(spec)
     return spec
+
+
+def none_below_zero(node: object) -> None:
+    """The axis starts at zero and a dot below it stands on it: just-prs shifts the scores' dots up and down at random,
+    which put some at the tails under zero and began the axis at -0.05 (the paper's LDL picture, 2026-12-25)."""
+    if isinstance(node, dict):
+        y = node["encoding"].get("y") if isinstance(node.get("encoding"), dict) else None
+        if isinstance(y, dict) and y.get("field") == "density":
+            y["scale"] = {**(y.get("scale") or {}), "domainMin": 0, "clamp": True}
+        for value in node.values():
+            none_below_zero(value)
+    elif isinstance(node, list):
+        for value in node:
+            none_below_zero(value)
 
 
 # just-prs's axis, legend and pointer titles in words a reader knows (the module seat's review, 2026-12-25).
