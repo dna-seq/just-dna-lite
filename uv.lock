@@ -2281,7 +2281,7 @@ wheels = [
 
 [[package]]
 name = "just-dna-lite"
-version = "0.3.28"
+version = "0.3.29"
 source = { editable = "." }
 dependencies = [
     { name = "dagster-dg-cli" },
@@ -2345,7 +2345,7 @@ dev = [
 
 [[package]]
 name = "just-dna-pipelines"
-version = "0.2.9"
+version = "0.2.10"
 source = { editable = "just-dna-pipelines" }
 dependencies = [
     { name = "agno", extra = ["mcp"] },
@@ -4995,7 +4995,7 @@ wheels = [
 
 [[package]]
 name = "webui"
-version = "0.2.13"
+version = "0.2.14"
 source = { editable = "webui" }
 dependencies = [
     { name = "fastapi" },
