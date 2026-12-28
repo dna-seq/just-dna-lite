@@ -30,7 +30,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.section_facts import section_facts
 from just_dna_pipelines.annotation.condition_facts import condition_groups, one_copy_can_cause, sources_line, specific_finding
-from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
+from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, medicine_test_limits, open_step, position_step, step_records
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     AnnotationManifest,
@@ -6081,6 +6081,7 @@ def build_opening_summary(
     return {
         "steps": steps,
         "open_steps": open_steps,
+        "test_limits": medicine_test_limits(phenotype_modules),
         "clinvar": list(clinvar.values()),
         "strong": list(strong.values()),
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),

@@ -1096,7 +1096,7 @@ def test_a_pair_with_no_change_of_its_own_leads_with_no_tested_change_found(tmp_
     assert "No tested change found" not in _render_calls(tmp_path, [het])
     # Every medicine result names the versions the panel knows, visibly: another one is read as a listed one (GeT-RM,
     # 2026-12-28: CYP2C19 *8/*17 came out as *1/*17). A trait pair is defined by the sites it reads and says nothing.
-    said = f"only these versions of CYP2C19: {', '.join(report_logic.versions_known(list(gene.haplotype_alleles)))}."
+    said = f"only these versions of CYP2C19: {', '.join(report_logic.versions_known(list(gene.haplotype_alleles)))}. It cannot see any other version"
     for shown in (text, _render_calls(tmp_path, [het])):
         assert said in shown and shown.index(said) < shown.index("More details", shown.index(said))
     # A pair with no drug row (a trait pair, APOE e3/e3's shape) keeps its own label: the flag is not set.

@@ -540,6 +540,7 @@ table.compare-table tr.protective-row td.person-0, table.compare-table tr.protec
 .person-col .stat-box { flex: 1 1 8rem; }
 /* The results that would call for a step (`confirm_first_section.html.j2`). */
 .confirm-warning { margin: 0.2rem 0 0.9rem; color: #9b1c1c; }
+.medicine-limit { margin: 0.2rem 0 0.9rem; font-size: 0.95rem; line-height: 1.5; }
 .confirm-medicines th:nth-child(1) { width: 15%; } .confirm-medicines th:nth-child(2) { width: 25%; } .confirm-medicines th:nth-child(4) { width: 22%; }
 .confirm-medicines td p { margin: 0 0 0.5rem; max-width: none; } .confirm-medicines td p:last-child { margin-bottom: 0; }
 table.ui.confirm-table { table-layout: fixed; width: 100%; }
@@ -3276,6 +3277,7 @@ window.addEventListener("scroll", function() {
             {% endfor %}
         </ul>
 {% endmacro %}
+{% from "medicine_limit.html.j2" import medicine_limit %}
 {% macro glance_phenotype_calls(s, os_, whose, whom, whom_is, key="phenotype_calls") %}
         <ul class="summary-list">
             {% for f in s[key] %}
@@ -3323,7 +3325,7 @@ window.addEventListener("scroll", function() {
 {% endmacro %}
 {% macro glance_inferred(s, os_, whose, whom, whom_is) %}
         {% if s.inferred_strong %}{{ glance_strong(s, os_, whose, whom, whom_is, "inferred_strong") }}{% endif %}
-        {% if s.inferred_calls %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is, "inferred_calls") }}{% endif %}
+        {% if s.inferred_calls %}{% if not s.phenotype_calls %}{{ medicine_limit(s.test_limits) }}{% endif %}{{ glance_phenotype_calls(s, os_, whose, whom, whom_is, "inferred_calls") }}{% endif %}
         {% if s.inferred_drugs %}{{ glance_inferred_drugs(s, os_, whose, whom, whom_is) }}{% endif %}
 {% endmacro %}
 {% macro glance_drugs(s, os_, whose, whom, whom_is) %}
@@ -3586,6 +3588,7 @@ window.addEventListener("scroll", function() {
         <div class="build-unknown-warning">{{ build_unknown_warning(os_.label ~ "'s", os_.label) }}</div>
         {% endfor %}
         {% set gf = glance_findings %}{% set gt = glance_table %}
+        {{ medicine_limit(glance_limits) }}
         {% include "glance_table.html.j2" %}
     </section>
     {% endif %}
@@ -3638,6 +3641,7 @@ window.addEventListener("scroll", function() {
         {% endif %}
         {% if s.phenotype_calls %}
         <h3 class="summary-heading">{{ gene_results_title }}</h3>
+        {{ medicine_limit(s.test_limits) }}
         {{ glance_phenotype_calls(s, os_, whose, whom, whom_is) }}
         {% endif %}
         {% if s.phenotype_undecided %}
