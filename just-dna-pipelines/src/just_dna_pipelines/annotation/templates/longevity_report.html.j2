@@ -501,6 +501,7 @@ ul.caller-list li.weak-reading { background: #fffbeb; border: 1px dashed #b45309
 .protective-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 4px; background: #15803d; color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 table.ui tbody tr.variant-summary.risk-row:focus { outline: 3px solid #c81e1e; outline-offset: -3px; }
 /* One copy for a recessive condition: a matter for children, never in the red of a risk to the person (Anton, 2026-12-28). */
+.susceptibility-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 4px; border: 1px solid #767676; color: #444; background: #f3f3f3; font-size: 0.8rem; font-weight: 700; cursor: help; }
 .carrier-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 4px; background: #6b46c1; color: #fff; font-size: 0.8rem; font-weight: 700; cursor: help; }
 table.ui tbody tr.variant-summary.carrier-row > td { background: #f3effb; }
 table.ui tbody tr.variant-summary.carrier-row > td:first-child { box-shadow: inset 4px 0 0 #6b46c1; }
@@ -2716,6 +2717,7 @@ window.addEventListener("scroll", function() {
 {# A module named in a sentence: "the Lipid Metabolism module", but a title that opens with "Your" stands alone
    ("Your genes and thinking", never "The Your genes and thinking module"; the module seat's review, 2026-12-24). #}
 {% macro module_named(name, capital=false) %}{% if name.startswith("Your ") %}<strong>{{ name }}</strong>{% else %}{% if capital %}The{% else %}the{% endif %} <strong>{{ name }}</strong> module{% endif %}{% endmacro %}
+{% macro susceptibility_badge(v) %}<span class="susceptibility-badge" tabindex="0" title="{{ v.susceptibility.hint }}">Linked to susceptibility</span>{% endmacro %}
 {% macro carrier_badge() %}<span class="carrier-badge" tabindex="0" title="One copy of a variant for a recessive condition. The person is not expected to have it. A child could have it only if the other parent passes on such a variant too.">Carrier: matters for children</span>{% endmacro %}
 {% macro col_info(tip) %}<span class="col-info" tabindex="0" role="note" aria-label="{{ tip }}" data-tip="{{ tip }}"></span>{% endmacro %}
 {# The condition's own frequency beside the odds, for tables whose sections have one (`section_facts`). Each unknown is
@@ -2789,7 +2791,7 @@ window.addEventListener("scroll", function() {
                rs1333049 was assumed G/G inside a 9p21 stretch called heterozygous throughout; RM14 item 2). #}
             {# A ClinVar panel's composed line ("ClinVar: pathogenic (2★) — A|B|C | genotype: ...") as the list it is
                (Anton, 2026-12-28); its call, stars and genotype have rows of their own. #}
-            {% if v.conditions and (v.conclusion or "").startswith("ClinVar: ") and " | genotype: " in v.conclusion %}<tr><th>{{ "Condition" if v.conditions | length == 1 else "Conditions" }} ClinVar lists</th><td>{{ condition_list(v.conditions, v.gene, v.one_copy_pathogenic) }}</td></tr>
+            {% if v.conditions and (v.conclusion or "").startswith("ClinVar: ") and " | genotype: " in v.conclusion %}<tr><th>{{ "Condition" if v.conditions | length == 1 else "Conditions" }} ClinVar lists</th><td>{{ condition_list(v.conditions, v.gene, v.one_copy_pathogenic and not v.susceptibility) }}</td></tr>
             {% else %}{{ variant_detail_row("Conclusion, if the assumed genotype is right" if v.restored else "Conclusion", v.conclusion) }}{% endif %}
             {% if v.restored %}
             {# One sentence per row; the explanation is once, under How to read this report (RM14:
@@ -2802,7 +2804,7 @@ window.addEventListener("scroll", function() {
                the module's spelling, and this line the file's own. #}
             {% if v.file_spelling %}<tr><th>As the file writes it</th><td>{{ v.file_spelling }}. This is the same change as the one shown here: inside a repeated stretch of DNA, one insertion or deletion can be written at more than one place.</td></tr>{% endif %}
             {% if v.effect_copies is not none or v.strand_settled %}<tr><th>Copies of the version the study measured</th><td>{% if v.strand_settled %}One copy of the version studied, whichever strand was used: the two letters here are mirror letters (A and T, or C and G), and one of each is one copy either way{% else %}{{ v.effect_copies }} of 2 ({{ v.effect_allele }}){{ single_x(v) }}{% endif %}</td></tr>{% endif %}
-            {{ variant_detail_row("Direction", "Not a higher risk for a person with one copy; it can matter for their children" if v.carrier else "Unknown for this genotype: the study's version cannot be matched to it" if v is unmatched_to_reader else "The module marks this result as neither higher nor lower risk" if v.direction == "neutral" else v.direction | capitalize) }}
+            {{ variant_detail_row("Direction", "Not a higher risk for a person with one copy; it can matter for their children" if v.carrier else "Not counted as a higher risk: a common change, listed only as a susceptibility" if v.susceptibility else "Unknown for this genotype: the study's version cannot be matched to it" if v is unmatched_to_reader else "The module marks this result as neither higher nor lower risk" if v.direction == "neutral" else v.direction | capitalize) }}
             {% if v.effect_bar %}<tr><th>{{ "Effect for this genotype" if group else "Effect for your genotype" }}</th>{% set said = group.effect_text if group else v.effect_bar.text %}<td>{{ said }}{% if v.effect_bar.key_unit and v.effect_bar.key_unit not in said %}<br><small class="effect-detail-unit">Unit: {{ v.effect_bar.key_unit }}</small>{% endif %}</td></tr>{% endif %}
             {% if v.effect_study %}<tr><th>Study estimate</th><td class="study-estimate-raw">{{ v.effect_study.raw }}</td></tr>{% endif %}
             {% if not group %}{{ condition_detail(v) }}{% endif %}
@@ -2814,7 +2816,9 @@ window.addEventListener("scroll", function() {
             {% if v.clinvar_review %}
             <tr><th>ClinVar review</th><td>{{ clinvar_stars(v.clinvar_review) }}{% if v.clinvar_review.review_status %} (ClinVar: {{ v.clinvar_review.review_status }}){% endif %}{% if v.clinvar_review.stars == 1 %}. One lab's call, not yet confirmed by another.{% endif %}</td></tr>
             {% endif %}
-            {% if v.one_copy_pathogenic %}
+            {% if v.susceptibility %}
+            <tr><th>How common the change is</th><td>{{ v.susceptibility.hint }}</td></tr>
+            {% elif v.one_copy_pathogenic %}
             <tr><th>Inheritance</th><td><span class="inherit-badge inherit-{{ v.inheritance.tone }}" title="{{ v.inheritance.hint }}" tabindex="0">{{ v.inheritance.label }}</span> {{ v.inheritance.hint }}</td></tr>
             {% endif %}
             {# Format 0.7 `clin_sig_concordance`: the authorities consulted disagree with each other
@@ -2908,7 +2912,7 @@ window.addEventListener("scroll", function() {
         <td class="genotype-cell" data-label="{{ (v.sample_label ~ "'s genotype") if v.sample_label else "Your genotype" }}">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}</td>
         {% if show_phenotype %}<td data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
-        {% if show_result %}<td class="finding-cell" data-label="Finding">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% if v.one_copy_pathogenic %}{% set about = v.conditions | higher_risk_conditions(v.gene) %}{% if about %}<small class="risk-about">for {{ about | join(", ") }}</small> {% endif %}{% endif %}{% elif v.carrier %}{{ carrier_badge() }} {% elif v.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
+        {% if show_result %}<td class="finding-cell" data-label="Finding">{% if v.higher_risk %}<span class="risk-badge">Higher risk</span> {% if v.one_copy_pathogenic %}{% set about = v.conditions | higher_risk_conditions(v.gene) %}{% if about %}<small class="risk-about">for {{ about | join(", ") }}</small> {% endif %}{% endif %}{% elif v.carrier %}{{ carrier_badge() }} {% elif v.susceptibility %}{{ susceptibility_badge(v) }} {% elif v.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column" data-label="Effect">{{ effect_bar(v) }}</td>{% endif %}{% if show_condition %}{{ condition_cell(v) }}{% endif %}
         {% if show_weight %}<td class="weight-cell" data-label="Weight" style="background-color:{{ v.weight_color }}">{% if v.weight_shown is not defined or v.weight_shown %}{{ v.weight }}{% endif %}</td>{% endif %}
         {# Population, papers by distinct PubMed id (analyses apart) and the agreement label. The compiled module
@@ -3011,7 +3015,7 @@ window.addEventListener("scroll", function() {
         {% for c in pos.cells %}{% set slot = loop.index0 %}
         {% if c %}
         <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="{{ 0 if c.higher_risk else (2 if c.restored else 1) }}"{% if c.carrier %} data-side="carrier"{% elif c.lower_risk and not c.restored %} data-side="prot"{% endif %} data-effect="{{ c.effect_bar.width if c.effect_bar else 0 }}">{{ compare_genotype(c) }}</td>
-        {% if show_result %}<td class="finding-cell person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% if c.one_copy_pathogenic %}{% set about = c.conditions | higher_risk_conditions(c.gene) %}{% if about %}<small class="risk-about">for {{ about | join(", ") }}</small> {% endif %}{% endif %}{% elif c.carrier %}{{ carrier_badge() }} {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
+        {% if show_result %}<td class="finding-cell person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding">{% if c.higher_risk %}<span class="risk-badge">Higher risk</span> {% if c.one_copy_pathogenic %}{% set about = c.conditions | higher_risk_conditions(c.gene) %}{% if about %}<small class="risk-about">for {{ about | join(", ") }}</small> {% endif %}{% endif %}{% elif c.carrier %}{{ carrier_badge() }} {% elif c.susceptibility %}{{ susceptibility_badge(c) }} {% elif c.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if c.restored and c.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ c.phenotype }}</td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect">{{ effect_bar(c, true) }}</td>{% endif %}
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the

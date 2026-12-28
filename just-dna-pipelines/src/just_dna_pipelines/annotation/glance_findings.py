@@ -12,7 +12,7 @@ from typing import Iterable, Optional
 
 #: The first conditions a finding names before the fold.
 CONDITIONS_SHOWN = 3
-_KIND_ORDER = {"two_variants": 1, "dominant": 2, "x_linked": 3, "mixed": 4, "unknown": 5, "recessive": 6}
+_KIND_ORDER = {"two_variants": 1, "dominant": 2, "x_linked": 3, "mixed": 4, "unknown": 5, "recessive": 6, "susceptibility": 7}
 _YOU_CARRY = re.compile(r"\b([Yy])ou (carry|have)\b")
 
 
@@ -146,7 +146,8 @@ def glance_findings(summaries: list[dict]) -> dict:
 _ONE_COPY_WORDS = {"dominant": "One copy can be enough", "recessive": "Two copies are needed: one makes a carrier",
                    "x_linked": "X chromosome: one copy can be enough for a male",
                    "mixed": "One copy can be enough for some of its conditions",
-                   "unknown": "Not stated whether one copy is enough"}
+                   "unknown": "Not stated whether one copy is enough",
+                   "susceptibility": "Linked to susceptibility: a common change"}
 
 _LABEL_IN_BRACKETS = re.compile(r"^.*\(([^()]+)\)$")
 
@@ -180,7 +181,7 @@ def glance_table(findings: dict) -> list[dict]:
         if note not in [n["text"] for n in row["notes"]]:
             row["notes"].append({"text": note, "hint": f["hint"]})
         # Red is for copies that can be enough by the conditions' own names; a carrier or an unstated case is not tinted.
-        enough = f["zygosity"] == "hom" or kind in ("dominant", "mixed", "x_linked", "two_variants")
+        enough = kind != "susceptibility" and (f["zygosity"] == "hom" or kind in ("dominant", "mixed", "x_linked", "two_variants"))
         for p in f["people"]:
             row["cells"][slot[p["label"]]] = {"main": "two copies" if f["zygosity"] == "hom" else "one copy", "sub": p["genotype_str"],
                                               "target": p["row"], "is_row": True, "tone": "risk" if enough else "", "inferred": False}
