@@ -271,9 +271,11 @@ body { background: var(--tint); }
 }
 .new-analysis-item:hover:not(:disabled), .new-analysis-item:focus-visible { background: #f3f4f5; }
 .new-analysis-item.open { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); background: #f6fffd; }
-.new-analysis-item:disabled { opacity: 0.55; cursor: default; }
+/* Off, but its reason is what the person needs to read: the text stays dark, the icon and the border say it is off. */
+.new-analysis-item:disabled { background: #f7f7f7; border-style: dashed; color: #333; cursor: default; }
 .new-analysis-item > .icon { font-size: 1.5rem; color: var(--teal); }
-.new-analysis-item small { display: block; color: #767676; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }
+.new-analysis-item:disabled > .icon { color: #9a9a9a; }
+.new-analysis-item small { display: block; color: #4a4a4a; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }
 
 /* The cohort sidebar (docs/ui_mockups/cohort_open.html; Anton's go, 2026-12-21): New cohort on top, My cohorts and
    Example cohorts as cards, the Sample editor button at the foot. The open card joins the panel by the same teal
@@ -392,6 +394,7 @@ body { background: var(--tint); }
 .sample-species { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .sample-sources-help { margin: 8px 0 0; }
 .add-samples-part { flex: 1; margin: 4px 0 8px; font-size: 1rem; }
+.add-samples-where { margin: 0.9rem 0 0.3rem; font-size: 0.95rem; }
 .editor-delete.ui.button { margin: 0; flex-shrink: 0; }
 
 /* The cohort's Polygenic scores tab: add by id, filter, tick to rerun, one column per sample with a percentile bar. */
@@ -1052,4 +1055,4 @@ body:has(.faq-page) { background: #f9fafb; }
 }
 
 /* The notice that some of the app's standard modules are not installed. */
-.missing-modules { margin-bottom: 1rem; }
+.missing-modules { margin-bottom: 1rem; } .missing-names { margin-top: 0.5rem; } .missing-names > summary { cursor: pointer; }

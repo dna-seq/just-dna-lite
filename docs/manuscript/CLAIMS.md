@@ -222,7 +222,20 @@ Read at origin/main a8490121: `docs/ANCESTRY.md` and `docs/ancestry/european_pop
 | The two public genomes: Eastern European 0.98; Tuscan 0.69 with Eastern European 0.12 | 4.4 | the same document, "The two public genomes" | done, two people | none |
 | The model's file (3.5 MB) is not published on 27 December 2026, so a new installation shows the model of 68 populations first | 3.2.2 | `ancestry/models.py` (`published=None`, 3,502,966 bytes); `docs/ANCESTRY.md`, "It is the default only where this machine can run it" | done by reading; **rewrite the sentence when the file is published** | none |
 
-Not in the master: the mixture of three ancient source populations (`ancient_mixture`). Its reference file is not published and the publications its 366 people must cite are not compiled (`docs/ANCESTRY.md`, "Not done"), so an installation has it only after a local build; it is written when the file is published.
+### Three ancient sources of European ancestry (entered 2026-12-28; in the v0.8 master, segments AM1, AM2, AM3)
+
+Read at origin/main f723fea6: `docs/ancestry/ancient_mixture.md`, `docs/ANCESTRY.md` ("`ancient_mixture`", "The European gate", "The two public genomes") and `ancestry/models.py`.
+
+| Claim | Section | Evidence | State | Control |
+|---|---|---|---|---|
+| The model fits a European genome as a mixture of 84 hunter-gatherers, 230 early farmers and 52 Steppe herders of AADR v62.0 at 166,087 transversion sites, by least squares with the sources' sampling variance subtracted and a block bootstrap | 1.2, 3.2.2 | `docs/ancestry/ancient_mixture.md`, "Source populations", "Markers", "Two estimators" | done by reading | the likelihood fit on the same people (wholly Steppe person: 72 to 81%) |
+| It answers only for a genome the gnomAD mixture reads as European, whose absent positions can be restored, with 50,000 sites read and a distance of at most 0.06; a source at zero carries a warning | 3.2.2 | `docs/ANCESTRY.md`, "The European gate", the `fit` table | done by reading | none |
+| Simulated exact mixtures: largest error 0.018 of 70 people; leave-out means 0.978, 0.986, 0.949; 19 of 84 hunter-gatherers under 0.90; Iron Gates 0.075 Steppe | 4.4 | `ancient_mixture.md`, Validation (a), (b) | done | each person left out of their own source |
+| Against Haak et al. 2015 for 21 populations: rank correlation 0.98, 0.88, 0.70; mean absolute difference 0.075, 0.053, 0.066; largest 0.20; published values measured from the figure's bars | 4.4, 1.2, 5.4 | the same, Validation (c) | done; the cause of the scale difference not established | the published shares |
+| The distance limit was set on the 254 Europeans it is quoted for; 563 people from outside West Eurasia are beyond it; 25 of 25 Puerto Ricans pass it | 4.4 | the same, "The out-of-range check" | done, not held out | none |
+| The European condition keeps 254 of 254 Europeans and 120 of 120 children of two European groups, refuses 126 of 126 children with a parent from another continent, and lets 14 of 18 grandchildren of a Bedouin, Druze or Adygei person pass | 4.4, 5.4 | `docs/ANCESTRY.md`, "The European gate" table | done on simulated families | none |
+| The two public genomes: 16/40/44% and 8/50/42%, each within the spread of 13 Ukrainians and 10 Romanians of the resource | 4.4 | `docs/ANCESTRY.md`, "The two public genomes"; `ancient_mixture.md`, same heading | done, two people | array-genotyped people of the same countries |
+| The model's file (1.4 MB) is not published on 28 December 2026 and the source genomes' publications are not compiled | 3.2.2 | `ancestry/models.py` (`published=None`, licence text) | done by reading; **rewrite when the file is published** | none |
 
 ### What a report puts first, the By gene tab, and two row details (entered 2026-12-27; in the v0.8 master, segments RS1, CR1, R10)
 
