@@ -1,16 +1,17 @@
 # Module validation on production, 2026-12-28
 
 V7 (known-answer genomes), V6 (direction against PGS Catalog weights) and V5 (direction in FinnGen R12 and Pan-UKB) on
-all 24 modules of the namespace just-dna-seq, at the versions the production registry
+all 25 modules of the namespace just-dna-seq, at the versions the production registry
 (https://module-registry.just-dna.life) served on 2026-12-28. Each was downloaded and verified against its digest. Code: commit
-`75a2273b` for V7 and V6, `c0d3e41b` for V5. What each check shows and does not show: [`docs/VALIDATION.md`](../VALIDATION.md).
+`75a2273b` for V7 and V6, `c0d3e41b` for V5; `7cad2cc8` for all three on heart_vessels, metabolism_kidneys, thrombophilia
+and cancer_risk, which were published or updated later that day (the matching engine is the same in all three commits). What each check shows and does not show: [`docs/VALIDATION.md`](../VALIDATION.md).
 FinnGen by condition, with effect sizes: [`finngen_2026-12-28.md`](finngen_2026-12-28.md). The run before this one:
 [`production_2026-12-22.md`](production_2026-12-22.md).
 
 **In short**
 
-- **V7:** the engine found 908,057 of 908,057 authored genotypes, none was lost or mismatched.
-- **V6:** 23,964 of 25,263 comparisons with PGS Catalog scores point the same way. One effect is compared with every score that
+- **V7:** the engine found 908,417 of 908,417 authored genotypes, none was lost or mismatched.
+- **V6:** 25,844 of 27,221 comparisons with PGS Catalog scores point the same way. One effect is compared with every score that
   holds it, so these are comparisons, not separate effects.
 - **V5:** in FinnGen, 849 of 892 effects point the same way where no source study used FinnGen.
 
@@ -27,24 +28,25 @@ be compared.
 | bones_joints_pain | 0.1.10 | `sha256:54b609fe5cba…` |
 | brain_ageing | 0.1.5 | `sha256:2bbdf13561db…` |
 | cancer | 2.1.4 | `sha256:1157e98306cf…` |
+| cancer_risk | 0.1.1 | `sha256:91ae15363c47…` |
 | cardio | 2.1.4 | `sha256:cdbfcf21d0bf…` |
 | cognitive_intelligence | 3.0.7 | `sha256:20e54f03971d…` |
 | coronary | 2.4.18 | `sha256:1067933c1d6a…` |
 | drug_response | 0.2.2 | `sha256:08aa138fe9dd…` |
 | eyes_ears | 0.3.12 | `sha256:b6633580f39b…` |
 | gut_liver_teeth | 0.3.15 | `sha256:fe7da0f83d50…` |
-| heart_vessels | 0.1.5 | `sha256:a643cd22c2da…` |
+| heart_vessels | 0.1.6 | `sha256:2bf5ae1d765a…` |
 | lactose_tolerance | 2.0.5 | `sha256:e79601884e75…` |
 | lipidmetabolism | 3.0.15 | `sha256:d2407ecc60c2…` |
 | longevitymap | 3.1.0 | `sha256:96a9c3a96c4c…` |
-| metabolism_kidneys | 0.1.4 | `sha256:f46cbe8b39d6…` |
+| metabolism_kidneys | 0.1.5 | `sha256:9aaa719ef9d9…` |
 | pathogenic | 2.0.4 | `sha256:f047498ccc0c…` |
 | pharmgkb | 1.0.7 | `sha256:0acb2177c222…` |
 | skin_looks | 0.4.13 | `sha256:3f8491d4b358…` |
 | sleep_rhythm_quirks | 1.0.19 | `sha256:50f5d33c2434…` |
 | statin_response | 0.3.9 | `sha256:f6b2dd925f6a…` |
 | superhuman | 2.4.7 | `sha256:60c139b10a4f…` |
-| thrombophilia | 3.0.13 | `sha256:25f1e04f413c…` |
+| thrombophilia | 3.0.14 | `sha256:b61b247b648b…` |
 | vo2max | 3.0.8 | `sha256:2236a9a0bc1b…` |
 
 ## Results
@@ -68,6 +70,9 @@ be compared.
 | brain_ageing | V5, FinnGen R12, not settled | 5 | 4 | 1 | 71 | 0.376–0.964 | Stroke from a clot in the heart 4/5 |
 | cancer | V7 | 145664 | 145664 | 0 | 0 | 1.000–1.000 |  |
 | cancer | V6 | 0 | 0 | 0 | 145664 | – |  |
+| cancer_risk | V7 | 120 | 120 | 0 | 0 | 0.969–1.000 |  |
+| cancer_risk | V6 | 1 | 0 | 1 | 39 | 0.000–0.793 | clumped 0/1, genome-wide 0/0 |
+| cancer_risk | V5, FinnGen R12, source includes FinnGen | 39 | 39 | 0 | 1 | 0.910–1.000 | Prostate cancer 39/39 |
 | cardio | V7 | 123398 | 123398 | 0 | 129 | 1.000–1.000 |  |
 | cardio | V6 | 0 | 0 | 0 | 123527 | – |  |
 | cognitive_intelligence | V7 | 75 | 75 | 0 | 0 | 0.951–1.000 |  |
@@ -86,8 +91,9 @@ be compared.
 | gut_liver_teeth | V6 | 10 | 10 | 0 | 926 | 0.723–1.000 | clumped 10/10, genome-wide 0/0 |
 | gut_liver_teeth | V5, FinnGen R12, independent | 155 | 152 | 3 | 180 | 0.945–0.993 | Barrett's oesophagus 16/17, Haemorrhoids 97/99, Irritable bowel syndrome 5/5, Primary biliary cholangitis 34/34 |
 | gut_liver_teeth | V5, FinnGen R12, source includes FinnGen | 257 | 257 | 0 | 178 | 0.985–1.000 | Diverticular disease 131/131, Gallstones 55/55, Groin hernia 71/71 |
-| heart_vessels | V7 | 339 | 339 | 0 | 0 | 0.989–1.000 |  |
-| heart_vessels | V6 | 1172 | 1069 | 103 | 173 | 0.894–0.927 | clumped 0/0, genome-wide 1069/1172 |
+| heart_vessels | V7 | 459 | 459 | 0 | 0 | 0.992–1.000 |  |
+| heart_vessels | V6 | 1786 | 1659 | 127 | 204 | 0.916–0.940 | clumped 105/105, genome-wide 1554/1681 |
+| heart_vessels | V5, FinnGen R12, source includes FinnGen | 39 | 39 | 0 | 114 | 0.910–1.000 | Atrial fibrillation 39/39 |
 | lactose_tolerance | V7 | 18 | 18 | 0 | 0 | 0.824–1.000 |  |
 | lactose_tolerance | V6 | 0 | 0 | 0 | 18 | – |  |
 | lipidmetabolism | V7 | 3183 | 3183 | 0 | 0 | 0.999–1.000 |  |
@@ -95,9 +101,10 @@ be compared.
 | lipidmetabolism | V5, FinnGen R12, independent | 2 | 2 | 0 | 1059 | 0.342–1.000 | Coronary heart disease 2/2 |
 | longevitymap | V7 | 513 | 513 | 0 | 0 | 0.993–1.000 |  |
 | longevitymap | V6 | 17 | 16 | 1 | 252 | 0.730–0.990 | clumped 16/17, genome-wide 0/0 |
-| metabolism_kidneys | V7 | 1209 | 1209 | 0 | 0 | 0.997–1.000 |  |
-| metabolism_kidneys | V6 | 1004 | 992 | 12 | 356 | 0.979–0.993 | clumped 84/84, genome-wide 908/920 |
+| metabolism_kidneys | V7 | 1329 | 1329 | 0 | 0 | 0.997–1.000 |  |
+| metabolism_kidneys | V6 | 2347 | 2282 | 65 | 446 | 0.965–0.978 | clumped 209/211, genome-wide 2073/2136 |
 | metabolism_kidneys | V5, FinnGen R12, source includes FinnGen | 55 | 55 | 0 | 348 | 0.935–1.000 | Kidney stones 55/55 |
+| metabolism_kidneys | V5, FinnGen R12, not settled | 40 | 40 | 0 | 348 | 0.912–1.000 | Type 2 diabetes 40/40 |
 | pathogenic | V7 | 616852 | 616852 | 0 | 1779 | 1.000–1.000 |  |
 | pathogenic | V6 | 0 | 0 | 0 | 618633 | – |  |
 | pharmgkb | V7 | 0 | 0 | 0 | 1 | – |  |
@@ -118,20 +125,21 @@ be compared.
 | thrombophilia | V7 | 666 | 666 | 0 | 0 | 0.994–1.000 |  |
 | thrombophilia | V6 | 0 | 0 | 0 | 302 | – |  |
 | thrombophilia | V5, FinnGen R12, independent | 3 | 2 | 1 | 75 | 0.208–0.939 | Blood clots in the veins 2/3 |
-| thrombophilia | V5, FinnGen R12, source includes FinnGen | 49 | 46 | 3 | 76 | 0.835–0.979 | Blood clots in the veins 46/49 |
+| thrombophilia | V5, FinnGen R12, source includes FinnGen | 49 | 47 | 2 | 76 | 0.863–0.989 | Blood clots in the veins 47/49 |
 | thrombophilia | V5, FinnGen R12, not settled | 90 | 90 | 0 | 79 | 0.959–1.000 | Blood clots in the veins 90/90 |
 | vo2max | V7 | 456 | 456 | 0 | 0 | 0.992–1.000 |  |
 | vo2max | V6 | 0 | 0 | 0 | 182 | – |  |
 
-V5 compared nothing for these modules, whose traits have no endpoint of the same meaning in the list of the two cohorts: bodybuilding, cancer, cardio, cognitive_intelligence, drug_response, heart_vessels, lactose_tolerance, longevitymap, pathogenic, pharmgkb, statin_response, superhuman, vo2max.
+V5 compared nothing for these modules, whose traits have no endpoint of the same meaning in the list of the two cohorts: bodybuilding, cancer, cardio, cognitive_intelligence, drug_response, lactose_tolerance, longevitymap, pathogenic, pharmgkb, statin_response, superhuman, vo2max.
 
 ## Disagreements
 
 - **big_five_personality_snps, V6:** 13 of 1018 comparisons; 1 of 188 effects disagree with every score, 8 with some. 13 listed in the JSON.
 - **brain_ageing, V6:** 2 of 64 comparisons; 0 of 8 effects disagree with every score, 2 with some. 2 listed in the JSON.
+- **cancer_risk, V6:** 1 of 1 comparisons; 1 of 1 effects disagree with every score, 0 with some. 1 listed in the JSON. It is rs5759167 in PGS003419, which gives the letter T a weight of +0.83. That is probably an odds ratio stored as a beta, and then the two would agree; this was not confirmed.
 - **coronary, V6:** 132 of 3651 comparisons; 6 of 311 effects disagree with every score, 87 with some. 132 listed in the JSON.
-- **heart_vessels, V6:** 103 of 1172 comparisons; 1 of 81 effects disagree with every score, 44 with some. 103 listed in the JSON.
+- **heart_vessels, V6:** 127 of 1786 comparisons; 1 of 120 effects disagree with every score, 56 with some. 127 listed in the JSON.
 - **lipidmetabolism, V6:** 1036 of 17970 comparisons; 8 of 1008 effects disagree with every score, 374 with some. 1036 listed in the JSON.
 - **longevitymap, V6:** 1 of 17 comparisons; 1 of 17 effects disagree with every score, 0 with some. 1 listed in the JSON.
-- **metabolism_kidneys, V6:** 12 of 1004 comparisons; 0 of 116 effects disagree with every score, 10 with some. 12 listed in the JSON.
+- **metabolism_kidneys, V6:** 65 of 2347 comparisons; 0 of 156 effects disagree with every score, 33 with some. 65 listed in the JSON.
 - **V5:** listed by condition in the FinnGen document, each row in the JSON.

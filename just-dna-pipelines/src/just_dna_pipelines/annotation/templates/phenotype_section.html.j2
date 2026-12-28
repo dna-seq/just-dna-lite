@@ -149,6 +149,7 @@
             {% endif %}
         </p>
 
+        {% if gene.texts_withheld %}<p class="texts-withheld">The module's rules for this gene are not available: this result was read with another version of the module than the one installed now.</p>{% endif %}
         {% if gene.rules.alleles %}
         <p class="trait-subhead">The module's rule</p>
         <div class="table-scroll">
@@ -398,7 +399,7 @@
                     <td>chr{{ site.chrom }}:{{ site.start }}</td>
                     <td>{{ site.ref }}</td>
                     <td>{% if site.observed %}{{ site.observed|join("/") }}{% else %}none{% endif %}</td>
-                    <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% elif not site.either %}reference in every version{% endif %}{% if site.either %}{% if site.marks %}; {% endif %}either letter in {{ site.either|join(", ") }}{% endif %}</td>
+                    <td class="cell-wrap">{% if site.marks %}{{ site.marks|join(", ") }}{% elif site.rules_withheld %}not available: read with another version of the module{% elif not site.either %}reference in every version{% endif %}{% if site.either %}{% if site.marks %}; {% endif %}either letter in {{ site.either|join(", ") }}{% endif %}</td>
                     <td class="cell-wrap">
                         <span class="evidence evidence-{{ site.evidence }}">{% if site.evidence == "called" %}read{% elif site.evidence == "restored_hom_ref" %}assumed{% else %}no data{% endif %}</span>
                         {{ site_reading(site, who) }}

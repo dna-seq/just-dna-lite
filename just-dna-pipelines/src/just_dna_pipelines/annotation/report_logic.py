@@ -256,7 +256,7 @@ def uncovered_calls(
     if not calls.height:
         return []
     authored: dict[tuple[str, int], dict] = {}
-    if module_info is not None:
+    if module_info is not None and not module_info.texts_withheld:
         lead = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
         names = lead.collect_schema().names()
         if {"chrom", "start", "genotype"} <= set(names):
@@ -1237,6 +1237,10 @@ def apply_meta_combinations(
     return kept, findings
 
 
+#: The condition names inside a ClinVar panel's composed line ("ClinVar: pathogenic (2★) — A|B | genotype: ...").
+_COMPOSED_CONDITIONS = r"^ClinVar: .*? — (.*) \| genotype: "
+
+
 def load_annotated_weights(
     weights_parquet: Path,
     module_name: str,
@@ -1280,11 +1284,18 @@ def load_annotated_weights(
             ModuleTable.ANNOTATIONS,
             module_info=module_info,
         )
+        withheld = module_info is not None and module_info.texts_withheld
+        if withheld and annotations_lf is not None:
+            # The gene and the section stay; the result's wording is the installed build's, not this result's.
+            annotations_lf = annotations_lf.drop("phenotype", strict=False)
         enriched = (
             weights_lf
             if annotations_lf is None
             else _join_annotations(weights_lf, annotations_lf, module_name)
         )
+        if withheld and "phenotype" not in enriched.collect_schema().names() and "conclusion" in enriched.collect_schema().names():
+            # A ClinVar panel's own line, kept with the result, names the conditions the inheritance label needs.
+            enriched = enriched.with_columns(pl.col("conclusion").str.extract(_COMPOSED_CONDITIONS, 1).alias("phenotype"))
         # Independent of the annotations table: a module can carry a concordance record without
         # curated annotations, so this join is not nested under the one above.
         concordance_lf = _scan_optional_module_table(
@@ -2986,6 +2997,9 @@ def apply_ancestry_match(variants: list[dict], superpopulation: Optional[str]) -
     counts = {"included": 0, "not_included": 0, "no_match_coded": 0, "text_only": 0, "no_population": 0,
               "not_inferred": 0}
     for v in variants:
+        if v.get("texts_withheld"):
+            v["ancestry_match"] = None      # its studies are left out, which says nothing of whom they looked at
+            continue
         v["ancestry_match"] = ancestry_match(v.get("evidence_summary"), superpopulation)
         if v.get("restored"):
             continue
@@ -4269,9 +4283,11 @@ def build_phenotype_report_data(
             gene["from_chip"] = from_chip
             gene["chip_missing"] = sum(1 for s in gene["sites"] if s.get("evidence") == "no_call") if from_chip else 0
         info = (module_infos or {}).get(output.module)
-        rules = phenotype_rules(output.module, info)
+        withheld = info is not None and info.texts_withheld
+        rules = {} if withheld else phenotype_rules(output.module, info)
         display_name, description = module_display(output.module, info)
         for gene in genes:
+            gene["texts_withheld"] = withheld
             gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": [], "medicines": {}})
             gene["in_common"] = shared_by_every_pair(gene, gene["rules"].get("functions") or {})
             gene["telling_sites"] = telling_sites(gene, gene["rules"]["alleles"])
@@ -4706,7 +4722,8 @@ def phenotype_members(genes: list[dict]) -> list[dict]:
                 for name, d in defined
                 if str(d["chrom"]) == str(site["chrom"]) and d["start"] == site["start"] and d.get("either")
             ]
-            rows.append({**site, "gene": gene["gene"], "marks": marks, "either": either})
+            rows.append({**site, "gene": gene["gene"], "marks": marks, "either": either,
+                         "rules_withheld": bool(gene.get("texts_withheld"))})
     return rows
 
 
@@ -5684,12 +5701,36 @@ def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, spec
 
 
 def builds_differ(run: tuple[Optional[str], Optional[str]], texts: tuple[Optional[str], Optional[str]]) -> Optional[bool]:
-    """Whether two (version, digest) pairs name different builds of a module: by digest where both state one, else by
-    version. None when neither can be compared, which is not a match."""
-    for mine, other in ((run[1], texts[1]), (run[0], texts[0])):
-        if mine and other:
-            return mine != other
-    return None
+    """Whether two (version, digest) pairs name different builds of a module: by digest where both state one. Without
+    both digests, two versions that differ are two builds, and one version is None: a module can be built again under
+    its version, so nothing shows that the builds are the same (the model reviewer, 2026-12-28)."""
+    if run[1] and texts[1]:
+        return run[1] != texts[1]
+    return True if run[0] and texts[0] and run[0] != texts[0] else None
+
+
+def info_for_results(info: ModuleInfo, output: Optional[ModuleOutputMapping]) -> ModuleInfo:
+    """The installed module as the report may use it beside *output*'s results: itself, or, where another build read
+    them, a copy without the tables that explain a result (studies, ClinVar reviews and disagreements, combinations,
+    reference scores), marked ``texts_withheld``. A result then stands with the text it was read with, and its place says
+    that the matching explanation is not available, instead of showing another build's (the model reviewer, 2026-12-28)."""
+    if output is None:
+        return info
+    version, digest, _ = read_module_provenance(info)
+    if not builds_differ((output.version, output.digest), (version, digest)):
+        return info
+    return info.model_copy(update={
+        "texts_withheld": True, "studies_url": None, "concordance_url": None, "clinical_assertions_url": None,
+        "meta_url": None if info.model_terms_url is None else info.meta_url, "meta_resolved_url": None,
+        "score_references_url": None})
+
+
+def section_rows(section: dict) -> list[dict]:
+    """Every variant row of one section's view model: a module's table, Longevity Map's pathways, a drug section."""
+    if "variants" in section:
+        return section["variants"]
+    parts = list(section["categories"].values()) if "categories" in section else section.get("drugs") or []
+    return [v for part in parts for v in part["variants"]]
 
 
 def texts_of_another_build(module_provenance: list[dict], person: str = "") -> dict[str, list[dict]]:
@@ -5704,8 +5745,11 @@ def texts_of_another_build(module_provenance: list[dict], person: str = "") -> d
     return {
         row["name"]: [{"person": person,
                        "run": named(row["version"], row["digest"], row["texts_version"]),
-                       "texts": named(row["texts_version"], row["texts_digest"], row["version"])}]
-        for row in module_provenance if row.get("texts_differ")
+                       "texts": named(row["texts_version"], row["texts_digest"], row["version"]),
+                       "unchecked": not row["texts_differ"]}]
+        for row in module_provenance
+        if row.get("texts_differ") or (row.get("texts_differ", False) is None and (row.get("version") or row.get("digest"))
+                                       and (row.get("texts_version") or row.get("texts_digest")))
     }
 
 
@@ -6341,6 +6385,7 @@ def build_report_context(
         manifest = _read_annotation_manifest(modules_dir)
         module_infos = with_run_sources(discover_hf_modules(), manifest)
         module_outputs = {m.module: m for m in manifest.modules} if manifest else {}
+        module_infos = {name: info_for_results(info, module_outputs.get(name)) for name, info in module_infos.items()}
         module_exclusions = build_module_exclusions(manifest)
         lead_tables = {name: m.lead_table for name, m in module_outputs.items()}
 
@@ -6418,6 +6463,11 @@ def build_report_context(
                 mod_data["description"] = module_display(mod_name, info)[1]
                 other_modules_data.append(mod_data)
 
+        for section in ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data:
+            info = module_infos.get(section["module_name"])
+            if info is not None and info.texts_withheld:
+                for v in section_rows(section):
+                    v["texts_withheld"] = True
         other_modules_data = medical_sections_first(other_modules_data)
         for section in ([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data:
             section["icon"] = section_icon(section["module_name"], module_infos.get(section["module_name"]))

@@ -1,9 +1,13 @@
-{# The results and the texts of one section from two builds of the module: said, never mixed silently. #}
+{# Results and texts of one section from two builds of the module: the installed build's explanations are left out
+   (`report_logic.info_for_results`), and builds that could not be told apart are said to be so. #}
 {% set moved = (texts_moved | default({})).get(files_module) %}
 {% if moved %}
+{% set differ = moved | rejectattr("unchecked") | list %}{% set unchecked = moved | selectattr("unchecked") | list %}
 <div class="files-mismatch texts-moved" role="note">
-    <p><strong>The results and the explanations below come from different versions of this module.</strong>
-    An explanation or a study figure may not agree with the result beside it.</p>
-    <ul>{% for m in moved %}<li>{% if m.person %}{{ m.person }}: {% endif %}results read with {{ m.run }}; explanations and studies from {{ m.texts }}.</li>{% endfor %}</ul>
+    {% if differ %}<p><strong>Some explanations are left out here: results below were read with another version of this module than the one installed now.</strong>
+    Each such result is shown as it was read. The studies and descriptions of the installed version are not shown beside it, since they may not agree with it.</p>
+    <ul>{% for m in differ %}<li>{% if m.person %}{{ m.person }}: {% endif %}results read with {{ m.run }}; installed now: {{ m.texts }}.</li>{% endfor %}</ul>{% endif %}
+    {% if unchecked %}<p><strong>It could not be checked whether the results and the explanations below come from the same build of this module{% if unchecked[0].person %} for {{ unchecked | map(attribute="person") | join(", ") }}{% endif %}.</strong>
+    One of the two does not state which build it is, so an explanation may not agree with the result beside it.</p>{% endif %}
 </div>
 {% endif %}

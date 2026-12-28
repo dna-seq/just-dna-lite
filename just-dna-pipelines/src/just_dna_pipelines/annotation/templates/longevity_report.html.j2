@@ -2882,6 +2882,7 @@ window.addEventListener("scroll", function() {
                 <td>This variant identifier resolves to {{ v.locus_count }} positions in the reference, and the module states one result for all of them. At most one of these positions is the variant the module is about; the data does not say which.</td>
             </tr>
             {% endif %}
+            {% if v.texts_withheld %}<tr class="texts-withheld"><th>Explanation and studies</th><td>The matching text is not available: this result was read with another version of the module than the one installed now.</td></tr>{% endif %}
             {% if v.studies and studies %}
             <tr><th>Supporting studies</th><td>
                 {{ studies_table(v, study_tbody_id) }}
@@ -3072,7 +3073,7 @@ window.addEventListener("scroll", function() {
         </div>
         {% set activity = pos.cells | select | map(attribute="expression") | select | first %}{% if activity %}<div class="position-studies expression-row"><h4 class="studies-head">Gene activity, measured in other people's donated tissue (GTEx), the same for {{ subj.everyone }} here</h4><p>{{ activity.sentences | join(" ") }} <a class="gtex-source" href="#gtex-notice">Source: GTEx release 8, not the most current or most accurate data</a></p></div>{% endif %}
         {% if v.section_condition %}<div class="position-studies"><h4 class="studies-head">How common the condition is: population estimates</h4>{{ condition_facts_list(v.section_condition) }}</div>{% endif %}
-        {% if pos.studies_cell %}<div class="position-studies"><h4 class="studies-head">Studies behind this position, the same for {{ subj.everyone }}</h4>{{ studies_table(pos.studies_cell, detail_id ~ "Study") }}</div>{% endif %}
+        {% if pos.studies_cell %}<div class="position-studies"><h4 class="studies-head">Studies behind this position, {% if pos.studies_for %}for {{ pos.studies_for }}{% else %}the same for {{ subj.everyone }}{% endif %}</h4>{{ studies_table(pos.studies_cell, detail_id ~ "Study") }}</div>{% endif %}
     </td></tr>
     {% endfor %}
 </tbody>
