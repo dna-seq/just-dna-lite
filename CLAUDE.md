@@ -1442,6 +1442,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the finding, the effect and the evidence, each cell naming itself from its `data-label` since the header is hidden; in a
   comparison each person's cells follow their name, the shared Evidence last, and the opened details stack each label over
   its text. Tests match these cells with their `data-label`. Every other table (summary panels, the comparison's overview, score, members and trait tables) is a card per row too: `labelPhoneTables` copies the lowest header cell over each column (merged cells counted) into its cells' `data-label`, labels floated beside the value, a cell spanning the row keeps none, and rows a deferred block adds are labelled when it loads; the table toolbar wraps, its search on a line of its own (Anton, 2026-12-22: "html reports must have a way to be read on phone"); the rule per screen size is [docs/REPORT_LAYOUT.md](docs/REPORT_LAYOUT.md). Test: `test_on_a_phone_every_other_table_names_each_cell_after_its_column`.
+- **The "Ages and risks" tab** (`annotation/age_risk.py`, `ages_section.html.j2`; Anton, 2026-12-28, of the paper's figure:
+  "so readers will see it is from real ui"), in a comparison and a single report of several sections: per condition, the
+  ages it is first recorded at in England (`condition_ages.tsv`, PMID 31650125, found by the row's `trait_efo_id`, never by
+  words), each person's strongest variant by the report's own bar (so against carrying no copy, which the tab says; the
+  paper divides by a population's average), and a dotted line at the age of whoever's details carry the optional
+  `birth_date` (`SampleDetails`, YYYY-MM-DD, a past day). The page prints ages, never a birth date, and nothing else reads
+  it. No bar is said as what it is: no odds raised, a dosage model not stated, no result. Tests:
+  `just-dna-pipelines/tests/test_age_risk.py`.
 - **A comparison's "By gene" tab** (`compare_report.genes_across_modules`, `by_gene_section.html.j2`; Livia, 2026-12-24)
   gathers each gene two or more modules read: every module's own row there (gene pairs and drug response included) with
   each person's genotype and finding, linked by `row_target`. Genes match by exact name; nothing is added up or judged,

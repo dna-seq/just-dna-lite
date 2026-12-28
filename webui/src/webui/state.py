@@ -1824,6 +1824,8 @@ class UploadState(SafeGridMixin, LazyFrameGridMixin, rx.State):
             metadata["vcf_sample"] = MetadataValue.text(file_info["vcf_sample"])
         if file_info.get("subject_id"):
             metadata["subject_id"] = MetadataValue.text(file_info["subject_id"])
+        if file_info.get("birth_date"):
+            metadata["birth_date"] = MetadataValue.text(file_info["birth_date"])
         # Family labels, set outside this form: carried through its save like `vcf_sample`, never dropped.
         for family_key in FAMILY_KEYS:
             if file_info.get(family_key):
