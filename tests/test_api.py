@@ -2166,7 +2166,8 @@ def test_the_served_api_answers_over_a_real_socket(home: Path) -> None:
         while status is None:
             assert proc.poll() is None and time.monotonic() < deadline, log.read_text(encoding="utf-8")
             try:
-                status = httpx.get(f"http://127.0.0.1:{port}/api/status", timeout=5, trust_env=False).json()
+                # One answer opens Dagster and took 11 to 16 s on a loaded machine: at 5 s a try none could ever arrive.
+                status = httpx.get(f"http://127.0.0.1:{port}/api/status", timeout=120, trust_env=False).json()
             except httpx.TransportError:
                 time.sleep(0.5)
         assert status["samples"] == 1
