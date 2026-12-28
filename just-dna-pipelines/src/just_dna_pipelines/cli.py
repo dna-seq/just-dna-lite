@@ -80,7 +80,8 @@ def validate_module_command(
     come back matched to its own row. V6: each effect's sign against the weight of the same variant in the PGS
     Catalog scores for the same trait (EFO id), from our processed catalog, each score oriented by just-prs's curated
     direction; clumped and genome-wide scores are counted apart. V5: each effect's sign against the same allele's
-    beta in FinnGen R12 (independent) and Pan-UKB (overlapping the source studies), reported as two rows. V8 follows."""
+    beta in FinnGen R12, in three rows (source studies without FinnGen data, with it, and not settled), and in Pan-UKB
+    (overlapping the source studies), a fourth."""
     load_env()
     wanted = [c.strip().lower() for c in checks.split(",") if c.strip()]
     unknown = sorted(set(wanted) - {"v5", "v6", "v7"})
