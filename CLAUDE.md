@@ -257,7 +257,8 @@ listing it names it under `missing` (served, never stored). `python-multipart` i
 `lifted_from` from the facet record beside its parquet (`builds.read_parquet_build`, null before normalization),
 `declared_build` (the details' `reference_genome`, else the public genome's config) and `species` (the details', else
 null); `reference_genome` is the analysed build, else the declared one, else GRCh38. The details of every sample are read
-through one Dagster instance (`samples.read_details_many`). `GET` and
+through one Dagster instance (`samples.read_details_many`). **A cohort route asks only which samples exist, through
+`catalog.sample_refs()` (file names, no Dagster), never `list_samples()`**, which took many seconds on a slow disk. `GET` and
 `PATCH /api/samples/{user}/{sample}/details` (`samples.SampleDetails`: species, build, subject, sex, tissue, study,
 notes, custom fields) read and write the Reflex form's record, the latest `user_vcf_source` materialization: a change
 writes a new one holding the last one's metadata with only the given fields replaced (`notes` stored as
@@ -2313,7 +2314,9 @@ small. Tests: `just-dna-pipelines/tests/test_resource_tracker.py`.
   `UInt32` (fill `end = start + 1`, `qual = None`, `filter = "."`).
 - **fsspec over HTTP passes `client_kwargs={"trust_env": True}`**: aiohttp otherwise ignores
   `http_proxy`/`https_proxy`, and behind a proxy every read fails as `FileNotFoundError` (the GIAB mask on the
-  cluster, 2026-11-30). Tests: `just-dna-pipelines/tests/test_http_proxy.py`.
+  cluster, 2026-11-30). A library's own reads take it from `runtime.honour_proxy_in_fsspec`, which `load_env()` calls; one
+  just-prs catalog serves the whole process (`prs_files.shared_catalog`), never a new one per person. Tests:
+  `just-dna-pipelines/tests/test_http_proxy.py`, `test_prs_files_catalog.py`.
 - **Never `huggingface_hub.snapshot_download`** (duplicates into the HF blob store). Use
   `HfFileSystem(token=get_token())` and `fs.get(remote, local)` file by file.
 
