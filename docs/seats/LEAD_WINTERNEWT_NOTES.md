@@ -113,8 +113,8 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   just-prs told (655797314). [#70](https://github.com/dna-seq/just-dna-lite/issues/70): D21 (`uv run start` opens the
   cohort interface) breaks installed apps, since the installers ship no `ui/` and wait on port 3000; offered to the twin,
   not claimed, so 0.3.29 is cut before the switch or with #70 done. Desk #710 updated 2026-12-28, default unchanged.
-  Unattended: click the Catalog's "needs a newer app" label on a 0.14 build (tag v0.3.28, drug_response 0.2.1 taken,
-  0.2.2 passed over), the API on its own port with private folders, never `uv run start`.
+  The Catalog's "needs a newer app" label was clicked on 0.3.28's code against production (2026-12-28): it works; two
+  small faults found there are fixed in 0b1ee494, for 0.3.29.
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).
