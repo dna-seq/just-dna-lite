@@ -1990,7 +1990,8 @@ The Catalog talks to one server at a time, chosen in the store selector.
   else `UnreadableVersion` (a 409 in the API), never another version in its place. The result (`Installed`) names the
   newest version passed over: `note()` ("this app is older than the module store ...") in the API's answer, the Reflex
   message, the new Catalog's card (`newer_needs_newer_app`, read from `.newer_needs_newer_app.json` beside the modules,
-  so no update to the same version is offered) and the defaults report's `behind`; `count_line` is unchanged. Another
+  so no update to the same version is offered; the note names the format it was written on, and one from another format is
+  not believed, #71) and the defaults report's `behind`; `count_line` is unchanged. Another
   API version, publishing and checking keep the refusal. Tests: `just-dna-pipelines/tests/test_store_across_formats.py`
   (the real client over `httpx.MockTransport`, stores one minor ahead and behind `VersionInfo.local()`).
 - **Card counts are `manifest.stats` as the compiler wrote it**, projected unchanged by the registry:

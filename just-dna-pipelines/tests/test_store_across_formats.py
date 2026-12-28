@@ -142,6 +142,22 @@ def test_an_app_behind_the_store_installs_the_newest_version_it_reads_and_says_w
     assert module_store.newer_needs_newer_app(NS, NAME, "1.12.0", modules_dir) is None
 
 
+@pytest.mark.parametrize("written_on", [None, _format_beside(-1)])
+def test_a_note_written_by_an_app_on_another_format_is_not_believed(serve, manifests, written_on: str | None) -> None:
+    """#71: 0.3.28, on format 0.14, noted drug_response 0.2.2 as unreadable and kept no format in the note; the next
+    app reads 0.2.2, and its Catalog went on saying a newer app is needed and offered no update."""
+    modules_dir = serve(ahead_store(manifests))
+    module_store.install_registry_module(NS, NAME, None, URL, modules_dir=modules_dir)
+    note = modules_dir / ".newer_needs_newer_app.json"
+    known = json.loads(note.read_text(encoding="utf-8"))
+    entry = known[module_store.local_key(NS, NAME)]
+    assert entry.pop("format", None) == VersionInfo.local().format
+    if written_on is not None:
+        entry["format"] = written_on
+    note.write_text(json.dumps(known), encoding="utf-8")
+    assert module_store.newer_needs_newer_app(NS, NAME, "1.10.0", modules_dir) is None
+
+
 def test_an_app_ahead_of_the_store_installs_its_newest_version_and_says_nothing_about_age(serve, manifests) -> None:
     store = Store(_format_beside(-1), {"1.0.0": ("readable", False), "2.0.0": ("readable", False)}, manifests)
     modules_dir = serve(store)
