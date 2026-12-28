@@ -127,7 +127,7 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   **The branch is cut** (2026-12-28 evening, pm 655860636): `release/0.3.29` at 6acf22aa, from 64f25553, versions and notes
   done, worktree `.worktrees/release-0.3.29`. **Everything passed on 6acf22aa:** Tests 52364904280 whole, installers 52364909553
   on all three systems, 19 of 19, old interface opened. The branch's head is now 9c19a4c5: one sentence of the release notes
-  after 6acf22aa, no code; its Tests run was started. It installs *Drug Response* 0.2.2 and *Statin response* 0.3.9 from
+  after 6acf22aa, no code; its Tests run 52373621086 is green, whole. It installs *Drug Response* 0.2.2 and *Statin response* 0.3.9 from
   production on format 0.15.2 (checked 2026-12-28 evening). **The release job needs an Apple Silicon machine at GitHub**, which
   was missing most of 2026-12-28: a tag pushed then makes no release page until `gh run rerun RUN --failed` gets one. The
   twin's lead named no fix (655865359); 0.15.2, registry 0.45.2 and just-prs 0.12.9 wait for the next release. **Left:** the
