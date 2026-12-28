@@ -1,0 +1,14 @@
+[
+  {
+    "target": "prod",
+    "canonical_id": "just-dna-seq/longevitymap@3.1.0",
+    "namespace": "just-dna-seq",
+    "name": "longevitymap",
+    "version": "3.1.0",
+    "owner": "just-dna-seq",
+    "artifact_digest": "sha256:96a9c3a96c4c284aed08a474277c618037d92c7e758eacd2996021f68299179e",
+    "content_signature": "sha256:fc4c488f2f27ede25e8a8969054a07ae8e4e1d3f4e8ef327813f4ecefc802f70",
+    "registry_url": "https://module-registry.just-dna.life",
+    "published_at": "2026-12-28T11:24:56+00:00"
+  }
+]
