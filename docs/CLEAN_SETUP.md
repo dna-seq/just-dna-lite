@@ -24,14 +24,14 @@ uv sync
 Choose one of these commands from the repo root:
 
 ```bash
-# Start full stack (Web UI + Dagster pipelines)
+# Start everything (the interface, its API, the MCP server and Dagster)
 uv run start
 
 # Or start only Dagster UI
 uv run dagster-ui
 
-# Or start only Web UI
-uv run ui
+# Or start only the interface and its API (built by an earlier `uv run start`)
+uv run pipelines api
 ```
 
 On first run you should see a line confirming the config file was created:
@@ -80,7 +80,7 @@ The bootstrap code lives in `src/just_dna_lite/cli.py` (`_ensure_dagster_config`
 The initialization is called by:
 
 1. Workspace scripts: `uv run start` and `uv run dagster-ui`.
-2. The Web UI when it needs a Dagster instance (see `webui/src/webui/state.py`).
+2. The API and the MCP server when they need a Dagster instance (`annotation_runner.ensure_dagster_home`).
 
 ## Ensembl Reference Cache
 

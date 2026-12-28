@@ -69,7 +69,7 @@ the query token belongs in the address). `fastmcp dev apps` is a preview for too
 `@app.ui()`; this server has none, so that page stays empty.
 
 While that stack is running, the other two pages are the ones the launcher prints: the web app
-(Reflex, `http://localhost:3000` only when that port was free) and the Dagster dashboard
+(`http://localhost:3007` unless `JUST_DNA_API_PORT` or `--port` moved it) and the Dagster dashboard
 (`http://127.0.0.1:3005` unless `DAGSTER_PORT` or `--dagster-port` moved it).
 
 ## Tools

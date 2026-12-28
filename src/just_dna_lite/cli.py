@@ -39,6 +39,7 @@ from just_dna_lite.process import (
     install_launcher_signal_handlers,
     lite_mcp_http_argv,
     process_name,
+    reap_api_leftover,
     reap_dagster_instance,
     reap_webui_leftovers,
     shutdown_managed_processes,
@@ -131,7 +132,7 @@ app.command("annotate")(annotate_cmd)
 # The MCP server (samples, modules, annotation jobs, validation). stdio by default, which is what an
 # MCP client launches: `claude mcp add just-dna-lite -- uv run --project <checkout> pipelines mcp`.
 app.command("mcp")(mcp_serve)
-# The HTTP API over the same functions (docs/UI_REWRITE_PLAN.md, stage 1). Not started by `uv run start` yet.
+# The HTTP API over the same functions (docs/UI_REWRITE_PLAN.md, stage 1). `uv run start` starts it.
 app.command("api")(api_serve)
 # The library's own commands. This app is the installed `pipelines`, so a command added to
 # `just_dna_pipelines.cli` has to be registered here too (tests/test_cli_entrypoints.py checks it).
@@ -388,8 +389,8 @@ def _start_lite_mcp_http(child_processes: list[subprocess.Popen], root: Path) ->
     return f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/mcp"
 
 
-@app.command("start")
-def start_all(
+@app.command("start-old")
+def start_old(
     granian: Annotated[
         bool, typer.Option("--granian", help="Use Granian for the backend.")
     ] = True,
@@ -413,7 +414,8 @@ def start_all(
         typer.Option("--immutable", help="Start in immutable (public demo) mode. Disables file uploads and serves only pre-configured public genomes."),
     ] = False,
 ) -> None:
-    """Start the full stack: Dagster (Pipelines) and Reflex UI.
+    """Start the previous interface (Reflex): Dagster and its web UI on port 3000. It goes once the cohort interface
+    has everything it has (docs/DECISIONS.md, D21).
 
     Use --immutable for public demos, workshops, or conferences.
     Equivalent to setting JUST_DNA_IMMUTABLE_MODE=true in .env.
@@ -594,8 +596,9 @@ def _ensembl_lane_dir(cache_dir: Optional[str]) -> Path:
     return get_default_ensembl_cache_dir()
 
 
-@app.command("start-next")
-def start_next(
+@app.command("start-next", hidden=True)  # the name 0.3.27 and 0.3.28 announced; goes with `start-old`
+@app.command("start")
+def start_all(
     dagster_file: Annotated[
         str, typer.Option("--dagster-file", "-f", help="The Dagster file to run.")
     ] = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py",
@@ -604,13 +607,15 @@ def start_next(
     ] = None,
     dagster_host: Annotated[str, typer.Option("--dagster-host", help="Host for the Dagster webserver.")] = "",
     port: Annotated[
-        Optional[int], typer.Option("--port", help=f"Port of the new UI and its API (default ${API_PORT_ENV} or {DEFAULT_API_PORT}).")
+        Optional[int], typer.Option("--port", help=f"Port of the interface and its API (default ${API_PORT_ENV} or {DEFAULT_API_PORT}).")
     ] = None,
     immutable: Annotated[bool, typer.Option("--immutable", help="Start in immutable (public demo) mode.")] = False,
 ) -> None:
-    """Start the stack with the new UI (docs/UI_REWRITE_PLAN.md, "Two commands"): Dagster, the MCP server and the API
-    serving the new UI. uv does every step: the UI is built with bun when its sources changed, and a missing piece
-    is named with the command that installs it (Anton, 2026-12-21)."""
+    """Start the app: Dagster, the MCP server and the API serving the cohort interface (docs/DECISIONS.md, D21).
+    uv does every step: the interface is built with bun when its sources changed, and bun itself is fetched when this
+    computer has none.
+
+    Use --immutable for public demos, workshops, or conferences."""
     if immutable:
         os.environ["JUST_DNA_IMMUTABLE_MODE"] = "true"
     root = _find_workspace_root(Path.cwd()) or Path.cwd()
@@ -625,9 +630,12 @@ def start_next(
     resolved_dagster_port = _resolve_dagster_port(dagster_port)
     api_host = os.getenv(API_HOST_ENV, "127.0.0.1")
     api_port = resolve_api_port(port)
+    leftover_api = reap_api_leftover(root, api_port)
+    if leftover_api:
+        typer.secho("🧹 Stopped this app's server left from a previous session.", fg=typer.colors.YELLOW)
     if find_port_listeners(api_port):
         typer.secho(
-            f"Port {api_port} is already in use (another start-next?). Stop it, or pass --port.",
+            f"Port {api_port} is already in use by another program. Stop it, or pass --port.",
             fg=typer.colors.RED, err=True,
         )
         raise typer.Exit(1)
@@ -639,7 +647,7 @@ def start_next(
     _ensure_dagster_config(dagster_home_path)
     os.environ["DAGSTER_HOME"] = dagster_home
 
-    typer.secho("🏗️  Starting Just DNA Lite with the new UI...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
+    typer.secho("🏗️  Starting Just DNA Lite...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
     install_default_modules_first()
     create_dagster_storage_first()  # before any child opens Dagster (#67)
     leftover = reap_dagster_instance(dagster_home_path)
@@ -663,15 +671,15 @@ def start_next(
         mcp_url = _start_lite_mcp_http(child_processes, root)
         ui_host = "localhost" if api_host in ("127.0.0.1", "0.0.0.0") else api_host
         typer.echo("\n" + "═" * 65)
-        typer.secho("🚀 Just DNA Lite (new UI) is starting!", fg=typer.colors.GREEN, bold=True)
+        typer.secho("🚀 Just DNA Lite is starting!", fg=typer.colors.GREEN, bold=True)
         if os.getenv("JUST_DNA_IMMUTABLE_MODE", "").lower() in ("true", "1", "yes"):
             typer.secho("🔒 IMMUTABLE MODE — public genomes only", fg=typer.colors.YELLOW, bold=True)
-        typer.echo(f"  • New UI:       http://{ui_host}:{api_port}  (open this)")
+        typer.echo(f"  • Web page:     http://{ui_host}:{api_port}  (open this)")
         typer.echo(f"  • API docs:     http://{ui_host}:{api_port}/docs")
         typer.echo(f"  • Pipelines UI: http://localhost:{resolved_dagster_port} (Dagster)")
         if mcp_url:
             typer.echo(f"  • MCP server:   {mcp_url}")
-        typer.echo("  The old UI is still `uv run start`.")
+        typer.echo("  The previous interface is `uv run start-old`.")
         typer.echo("═" * 65 + "\n")
         dagster_proc = subprocess.Popen(
             dg_dev_argv(root / dagster_file, resolved_dagster_port, resolved_dagster_host),
@@ -1253,11 +1261,11 @@ def _start_all_cli() -> None:
     _start_app()
 
 
-def _start_next_cli() -> None:
-    """Entry point for ``uv run start-next``: the new UI's stack."""
-    _next_app = typer.Typer(add_completion=False, invoke_without_command=True)
-    _next_app.command()(start_next)
-    _next_app()
+def _start_old_cli() -> None:
+    """Entry point for ``uv run start-old``: the previous interface."""
+    _old_app = typer.Typer(add_completion=False, invoke_without_command=True)
+    _old_app.command()(start_old)
+    _old_app()
 
 
 def _start_dagster_cli() -> None:

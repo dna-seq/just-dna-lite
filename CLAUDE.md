@@ -9,11 +9,15 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
 
 ### Running
 
-- `uv run start` from the repo root starts the full stack (`uv run dagster` for pipelines only).
-  **`uv run start-next`** starts the same Dagster and MCP with the new UI (`ui/`) served by the API on 3007
-  (`--port`): `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
-  than `ui/dist`, and without bun it stops with the install command (Anton, 2026-12-21: "uv should do it for me and
-  tell me if something is missing"). Tests: `tests/test_ui_build.py`, `tests/test_cli_entrypoints.py`.
+- `uv run start` from the repo root starts everything (`uv run dagster` for pipelines only): Dagster, the MCP server and
+  the API (3007, `--port`), which serves the cohort interface (`ui/`; docs/DECISIONS.md, D21, 2026-12-28; `start-next` is
+  the same command). `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
+  than `ui/dist`; without bun it fetches the pinned one into `ui/.bun`, held to its published SHA-256 (`BUN_DOWNLOADS`;
+  raise version and checksums together). `ui_build.py` is standard library only: the installers' workflow and the
+  Containerfile run it as a script before anything is installed, so a person's computer builds nothing. A server this
+  checkout left on the port is replaced (`process.reap_api_leftover`); any other program there is refused by name of the
+  port. **`uv run start-old`** (`start_old`) is the previous Reflex interface on 3000, until it is deleted. Tests:
+  `tests/test_ui_build.py`, `tests/test_cli_entrypoints.py`, `tests/test_process_shutdown.py`.
   `uv run serve` is the single-process server (demos, workshops, no hot reload); it owns the Granian
   workers and the compute pool, so it never `waitpid(-1)`s.
 - **Launchers never exec a uv console-script wrapper.** Locked-down Windows (AppLocker, Smart App
@@ -23,9 +27,9 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   `webui_dev_argv`. Fenced by `tests/test_cli_entrypoints.py`.
 - **Ctrl+C must kill the whole Dagster daemon tree.** `dg` is detached (`start_new_session` on POSIX,
   `CREATE_NEW_PROCESS_GROUP` on Windows); `just_dna_lite.process` sends SIGINT then SIGKILL (POSIX) or
-  `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). Startup reaps stale Reflex processes holding
+  `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). `start-old` reaps stale Reflex processes holding
   port 3000. A second `uv run start` is last-writer-wins. See `tests/test_process_shutdown.py`.
-- **Preflight before anything spawns** (`start_all`, and `webui.run` unless `JUST_DNA_INOTIFY_CHECKED` says the
+- **Preflight before anything spawns** (`start_old`, and `webui.run` unless `JUST_DNA_INOTIFY_CHECKED` says the
   launcher already did): an outdated Node (`frontend_runtime`) and, on Linux, too few free inotify instances
   (`just_dna_lite.inotify`: refuse below 4 free, warn below 32, naming the holders and the `sysctl` fix).
   Out of instances the stack died in watchfiles with "Too many open files (os error 24)".
@@ -37,7 +41,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   writer, 2026-12-25, with the API polled on a fresh home; measured 5 of 6 processes failing). The first caller does it
   under a file lock and leaves `.storage_ready`. A home already broken that way is deleted, not repaired: it holds no
   sample data. **The launchers make it first** (`process.create_dagster_storage_first`, a child running
-  `ensure_dagster_home`, in `start`, `start-next`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
+  `ensure_dagster_home`, in `start`, `start-old`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
   child): `dg dev` opens the home outside that lock, its webserver and daemon together, and on an empty home it and the
   web UI left two heads; the Windows installer trial died so (issue 67). Tests:
   `just-dna-pipelines/tests/test_dagster_first_run.py`, `tests/test_dagster_storage_first.py`.
@@ -173,7 +177,7 @@ the MCP server's surface over HTTP (the cohort and sample routes call `just_dna_
 functions the MCP's cohort tools call, so neither side has logic of its own; Anton, 2026-12-22): samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
 `/api/jobs/{id}/events`), results, validation, report files. Routes call the MCP's own functions, so a job started
 here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
-(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start-next` starts it
+(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start` starts it
 with the stack (see Running). `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
 it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9.4 CSS (with its icon font) and logo, and
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.

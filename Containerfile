@@ -2,7 +2,7 @@
 # Just-DNA-Lite Containerfile
 #
 # Uses the official uv base image (Python 3.13 on Debian Trixie).
-# Builds and runs the full stack: Reflex Web UI + Dagster Pipelines.
+# Builds and runs the full stack: the web interface, the MCP server and Dagster Pipelines.
 #
 # Build:
 #   podman build -t just-dna-lite .
@@ -13,7 +13,7 @@
 #
 # Run manually:
 #   podman run -it --rm \
-#     -p 3000:3000 -p 3005:3005 -p 8000:8000 \
+#     -p 3007:3007 -p 3005:3005 \
 #     -v ./my_genomes:/app/data/input/users/default \
 #     -v ./my_results:/app/data/output/users/default \
 #     -v just-dna-cache:/app/data/cache \
@@ -22,9 +22,7 @@
 #
 # With environment overrides:
 #   podman run -it --rm \
-#     -p 3000:3000 -p 3005:3005 -p 8000:8000 \
-#     -e PUBLIC_BACKEND_URL=https://your-server:8000 \
-#     (or -e API_URL=https://your-server:8000)
+#     -p 3007:3007 -p 3005:3005 \
 #     -e PUBLIC_DAGSTER_WEB_URL=https://your-server:3005 \
 #     -e HF_TOKEN=hf_xxx \
 #     -e GEMINI_API_KEY=xxx \
@@ -79,13 +77,9 @@ ENV HOME=/root
 
 # Activate the venv via PATH so scripts are directly callable
 ENV PATH="/app/.venv/bin:$PATH"
-# Fix backend port to 8000 inside the container (no auto-discovery needed)
-ENV BACKEND_PORT=8000
-# Default API URL for same-machine Docker (browser on host → mapped port).
-# Public hosts: set PUBLIC_BACKEND_URL or API_URL to https://your-domain:8000 at runtime.
-ENV API_URL=http://localhost:8000
-# Use Granian for the backend server
-ENV REFLEX_USE_GRANIAN=true
+# Reachable from outside the container: the interface and its API are one server on one port
+ENV JUST_DNA_API_HOST=0.0.0.0
+ENV JUST_DNA_API_PORT=3007
 # Dagster home inside the data volume
 ENV DAGSTER_HOME=/app/data/interim/dagster
 # Bind Dagster to all interfaces so it's reachable from outside the container
@@ -107,19 +101,15 @@ ENV JUST_DNA_PIPELINES_CACHE_DIR=/app/data/cache
 # PRS cache inside the data volume (PGS Catalog scores, percentiles)
 ENV PRS_CACHE_DIR=/app/data/cache/just-prs
 
-# ── Layer 4: Pre-initialize Reflex (creates .web dir, installs npm deps) ──────
-# Speeds up first startup by ~20-30s.
-WORKDIR /app/webui
-RUN reflex init
-WORKDIR /app
+# ── Layer 4: Build the interface, so that a start builds and fetches nothing ──
+RUN python src/just_dna_lite/ui_build.py && rm -rf ui/node_modules ui/.bun
 
 # Ports:
-#   3000 - Reflex frontend (Vite dev server)
+#   3007 - the web interface and its API
 #   3005 - Dagster web UI (default DAGSTER_PORT)
-#   8000 - Reflex backend API + websocket
-EXPOSE 3000 3005 8000
+EXPOSE 3005 3007
 
-# The start command runs both Reflex UI and Dagster pipelines.
+# The start command runs the interface, the MCP server and Dagster.
 # Called directly via PATH (venv activated via ENV) rather than `uv run`
 # to avoid permission issues in Podman rootless mode.
 CMD ["start"]

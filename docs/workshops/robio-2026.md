@@ -154,7 +154,7 @@ uv sync
 uv run start
 ```
 
-Open the URL printed in the terminal (usually `http://localhost:3000`).
+Open the URL printed in the terminal (usually `http://localhost:3007`).
 
 To use the AI Module Creator, copy `.env.template` to `.env` and add a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Everything else works without any API keys.
 
@@ -250,7 +250,7 @@ uv run pipelines verify-ensembl
 
 # Start the app and confirm it loads
 uv run start
-# Open http://localhost:3000 — check: Upload tab, PRS tab, Module Manager
+# Open http://localhost:3007 — check: Upload tab, PRS tab, Module Manager
 ```
 
 ### Disk space summary

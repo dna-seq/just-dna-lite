@@ -237,7 +237,7 @@ The honest lesson of these stories is *not* "you can cure yourself at home." It 
 
 ### What is the AI Module Creator?
 
-*The in-app creator described here is part of the previous interface, opened with `uv run start`; the pictures below show that interface. The cohort interface (`uv run start-next`) does not carry it. For writing a module with your own assistant, use [just-module-creator](https://github.com/dna-seq/just-module-creator).*
+*The in-app creator described here is part of the previous interface, opened with `uv run start-old`; the pictures below show that interface. The cohort interface (`uv run start`) does not carry it. For writing a module with your own assistant, use [just-module-creator](https://github.com/dna-seq/just-module-creator).*
 
 An agentic pipeline that turns a research paper (PDF, CSV, or text description) into a validated annotation module. You upload a paper, describe what you want, and the AI reads it, queries biomedical databases (EuropePMC, Open Targets, BioRxiv), extracts variants, and produces a ready-to-use module.
 

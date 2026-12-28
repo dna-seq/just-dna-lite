@@ -127,5 +127,5 @@ def test_start_refuses_before_spawning_anything(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(cli, "reap_dagster_instance", must_not_run)
     monkeypatch.setattr(cli.subprocess, "Popen", must_not_run)
     with pytest.raises(typer.Exit) as exited:
-        cli.start_all()
+        cli.start_old()
     assert exited.value.exit_code == 1
