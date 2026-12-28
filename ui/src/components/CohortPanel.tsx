@@ -36,6 +36,7 @@ import { AncestryTab } from "./AncestryTab";
 import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
 import { AnnotatedTables } from "./AnnotatedTables";
+import { cohortNeeds, needSentence } from "./cohortNeeds";
 import { dateFormat, NewAnalysisButton, NewAnalysisPanel, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 /** How many comparisons the Reports tab lists before *Show older*. */
@@ -258,10 +259,14 @@ export function CohortView(props: ViewProps) {
 
   const sharedWords = () => comparedWords(shared().filter(props.moduleMerged).length,
                                          shared().filter((m) => !props.moduleMerged(m)).map(props.moduleTitle));
+  const needs = (atLeast: number): string | undefined => {
+    const need = cohortNeeds(allIds().length, pending().length, gone().length, atLeast);
+    return need && needSentence(need);
+  };
   const compareBlocker = (): string | undefined => {
     if (props.readOnly) return "Turned off on this public demo: a comparison holds a CPU for minutes.";
     if (props.cohort === null) return "Make this example your own cohort first (About cohort), then compare.";
-    if (members().length < 2) return "Add at least two samples on this machine to compare them (About cohort, Add samples).";
+    if (needs(2)) return needs(2);
     if (lacking("annotation_modules").length > 0)
       return `No modules exist yet for the species of ${namedWithSpecies(lacking("annotation_modules"))}, so there is nothing to compare.`;
     if (speciesIds().length > 1) return "The samples are not of one species: a comparison needs samples of one species.";
@@ -292,11 +297,13 @@ export function CohortView(props: ViewProps) {
       title: "Choose annotation modules",
       description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
         ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
+        : members().length > 0 && members().length < allIds().length
+        ? `Pick modules and run them on the ${samplesWord(members().length)} on this machine.`
         : "Pick modules and run them on every sample in the cohort.",
       tab: "Reports",
       open: picking(),
       disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : needs(1) ? needs(1)
         : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
         : undefined,
       run: () => setPicking(!picking()),
@@ -309,7 +316,7 @@ export function CohortView(props: ViewProps) {
         : "The same scores for each sample, side by side.",
       tab: "Polygenic scores",
       disabled: props.cohort === null ? "Make this example your own cohort first (About cohort), then score it."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : needs(1) ? needs(1)
         : lacking("prs").length === members().length ? `No polygenic scores exist yet for the species of ${namedWithSpecies(members())}.`
         : undefined,
       run: () => {
@@ -796,11 +803,19 @@ function AboutCohort(props: ViewProps & {
             <td>
               <Show when={props.shared.length > 0}
                     fallback={
-                      <span class="muted">
-                        {props.members.length < 2
-                          ? "Add at least two samples to compare them."
-                          : "None yet: New analysis, Choose annotation modules, runs some on everyone."}
-                      </span>
+                      <Show when={cohortNeeds(props.allIds.length, props.pending.length, props.gone.length, 2)}
+                            fallback={<span class="muted">None yet: New analysis, Choose annotation modules, runs some on everyone.</span>}>
+                        {(need) => (
+                          <span class="muted cohort-need">
+                            {need().words}.{" "}
+                            <Show when={need().step === "download" && !props.readOnly}>
+                              <button type="button" class="link-button" disabled={props.downloading} onClick={() => props.onDownload()}>
+                                {props.downloading ? "Downloading…" : `Download ${props.pending.length === 1 ? "it" : "them"}`}
+                              </button>
+                            </Show>
+                          </span>
+                        )}
+                      </Show>
                     }>
                 <details class="shared-modules">
                   <summary>
