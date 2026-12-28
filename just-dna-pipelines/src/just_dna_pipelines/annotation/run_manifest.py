@@ -119,6 +119,8 @@ def _variant_record(module: str, variant: dict) -> dict:
         "evidence": variant.get("evidence_summary"),
         "ancestry_match": variant.get("ancestry_match"),
         "tier": variant.get("tier") or None,
+        # Set for a common change listed only as a susceptibility, kept out of the higher-risk count.
+        "susceptibility_share": (variant.get("susceptibility") or {}).get("share"),
     }
 
 

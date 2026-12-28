@@ -71,7 +71,7 @@ from just_dna_pipelines.annotation.restoration import (
 )
 from just_dna_pipelines.annotation.run_manifest import build_run_manifest, write_run_manifest
 from just_dna_pipelines.annotation.score_chart import score_charts
-from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_variant_biology, read_ahead
+from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, allele_frequencies, apply_variant_biology, read_ahead
 from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_variant_expression
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
@@ -1716,7 +1716,7 @@ def _reader_sign(variant: dict) -> int:
     results and listed in their chips: an unknown shown as a yes (the module seat's review of Bones, joints and
     pain, 2026-12-23: 13 rows on Anton's report, 11 on Livia's). 0 too for a carrier result, which concerns a
     person's children and has a mark of its own (`gene_inheritance`)."""
-    if unmatched_to_reader(variant) or variant.get("carrier"):
+    if unmatched_to_reader(variant) or variant.get("carrier") or variant.get("susceptibility"):
         return 0
     return _variant_sign(variant.get("weight"), variant.get("state"), variant.get("direction"))
 
@@ -1732,6 +1732,7 @@ def apply_risk_order(variants: list[dict], directional: bool, module_name: str) 
     Each marked row gets an anchor the summary card and the report's list link to.
     """
     for v in variants:
+        v.pop("risk_anchor", None)      # from an earlier pass, before another section's rows settled this one
         sign = _reader_sign(v) if directional and not v.get("restored") else 0
         v["higher_risk"] = sign < 0
         v["lower_risk"] = sign > 0
@@ -1742,6 +1743,43 @@ def apply_risk_order(variants: list[dict], directional: bool, module_name: str) 
         v["risk_anchor"] = f"risk-{_SLUG_SAFE.sub('-', module_name)}-{n}"
     set_row_anchors(variants, module_name)
     return risky
+
+
+#: From this share of chromosomes in gnomAD's genomes on, a change listed only as a susceptibility is no "higher risk".
+COMMON_SUSCEPTIBILITY = 0.05
+
+
+def apply_common_susceptibilities(variants: list[dict], ensembl_cache: Optional[Path] = None) -> list[dict]:
+    """Mark the read (likely) pathogenic rows whose conditions are all susceptibilities and whose exact change is
+    common, and return them: "Linked to susceptibility", outside the higher-risk count (the lead, 2026-12-28, of IL10
+    rs1800896, 40 % of chromosomes, standing in red beside disease findings).
+
+    The names alone cannot decide it: ClinVar also writes "Breast-ovarian cancer, familial, susceptibility to, 1", on
+    892 variants of BRCA1 and 1,003 of BRCA2. A change with no frequency on this machine keeps its mark, and every
+    changed letter the person carries has to be common."""
+    asked: list[tuple[dict, list[tuple]]] = []
+    for v in variants:
+        names = _conditions(v)
+        if (v.get("restored") or v.get("clin_sig") not in _PATHOGENIC_CLIN_SIG or not names or not v.get("ref")
+                or not v.get("chrom") or not v.get("start") or not all("susceptibility" in n.lower() for n in names)):
+            continue
+        carried = sorted({a for a in re.split(r"[/|]", v["genotype_str"]) if a and a != v["ref"]})
+        if carried:
+            asked.append((v, [(normalize_chrom(str(v["chrom"])), int(v["start"]), str(v["ref"]), a) for a in carried]))
+    known = allele_frequencies([locus for _, loci in asked for locus in loci], ensembl_cache) if asked else {}
+    marked = []
+    for v, loci in asked:
+        share = min(known.get(locus, 0.0) for locus in loci)
+        if share < COMMON_SUSCEPTIBILITY:
+            continue
+        hint = (f"ClinVar lists this change only as a susceptibility, and it is common: about {share * 100:.0f} in 100 "
+                "copies of this place in the DNA carry it (gnomAD). It is not counted among the higher-risk results.")
+        v["susceptibility"] = {"share": share, "hint": hint}
+        v["carrier"] = False
+        v["inheritance"] = {**v["inheritance"], "label": "Linked to susceptibility", "hint": hint,
+                            "kind": "susceptibility", "tone": "susceptibility"}
+        marked.append(v)
+    return marked
 
 
 def set_row_anchors(variants: list[dict], module_name: str) -> None:
@@ -5734,7 +5772,7 @@ def build_opening_summary(
                     "review": None, "in_clinvar": False,
                 })
                 pair = {k: v["inheritance"][k] for k in ("label", "hint", "kind", "tone", "two_variants")
-                        if (v.get("inheritance") or {}).get("two_variants")}
+                        if (v.get("inheritance") or {}).get("two_variants") or (v.get("susceptibility") and k != "two_variants")}
                 entry["inheritance"].update(pair)
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
                 # ClinVar is named only for a row its module marks as in ClinVar: from format 0.13 the
@@ -6164,6 +6202,13 @@ def build_report_context(
         # dog's file with a human answer. The species is the run's own, from its manifest.
         other_species = species_report_notes(manifest.species if manifest else None)
         off = other_species.get("notes", {})
+        # Common changes listed only as susceptibilities, before anything is counted or listed from the rows.
+        if "ensembl" not in off:
+            marked = {id(v) for v in apply_common_susceptibilities([v for mod in other_modules_data for v in mod["variants"]])}
+            for mod in other_modules_data:
+                if any(id(v) in marked for v in mod["variants"]):
+                    mod["risk_rows"] = apply_risk_order(mod["variants"], mod["summary"]["directional"], mod["module_name"])
+                    mod["summary"]["total_negative"] = sum(1 for v in _called(mod["variants"]) if _reader_sign(v) < 0)
         ancestry_record = None if "ancestry" in off else sample_ancestry(modules_dir.parent)
         superpopulation = usable_superpopulation(ancestry_record)
         expression_rows = 0

@@ -6,7 +6,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from just_dna_pipelines.annotation import variant_biology
+from just_dna_pipelines.annotation import report_logic, variant_biology
 from just_dna_pipelines.annotation.report_logic import _build_variant, ensembl_gene_url, ensembl_variant_url, report_environment
 from just_dna_pipelines.annotation.variant_biology import apply_variant_biology, consequences_at, region_of
 
@@ -139,3 +139,58 @@ def test_every_badge_word_is_in_the_glossary() -> None:
     """Livia, 2026-12-24: a short glossary of the badge words. A label added to `LABELS` without an entry fails here."""
     assert set(variant_biology.LABELS.values()) <= set(variant_biology.BADGE_GLOSSARY)
     assert all(text.endswith((".", '"')) and len(text) > 30 for text in variant_biology.BADGE_GLOSSARY.values())
+
+
+def _frequencies(root: Path, monkeypatch, rows: list[tuple]) -> Path:
+    """A snapshot with a `frequency` group: rows of (chrom, start, ref, alt, share in gnomAD's genomes)."""
+    (root / "data").mkdir(parents=True)
+    (root / "groups" / "frequency").mkdir(parents=True)
+    for chrom in {r[0] for r in rows}:
+        here = [(i, *r) for i, r in enumerate(rows) if r[0] == chrom]
+        pl.DataFrame({"chrom": [chrom] * len(here), "start": [r[2] for r in here], "ref": [r[3] for r in here],
+                      "alt": [r[4] for r in here], "id": ["rs"] * len(here), "row_idx": [r[0] for r in here]},
+                     schema_overrides={"start": pl.UInt32, "row_idx": pl.UInt32}).write_parquet(
+            root / "data" / f"homo_sapiens-chr{chrom}.parquet")
+        pl.DataFrame({"chrom": [chrom] * len(here), "row_idx": [r[0] for r in here], "af_gnomad_genomes": [r[5] for r in here]},
+                     schema_overrides={"row_idx": pl.UInt32, "af_gnomad_genomes": pl.Float32}).write_parquet(
+            root / "groups" / "frequency" / f"homo_sapiens-chr{chrom}.parquet")
+    monkeypatch.setattr(variant_biology, "ensembl_group_dirs", lambda cache, groups: ({g: cache / "groups" / g for g in groups}, {}))
+    return root
+
+
+_SUSCEPTIBLE = "Leprosy, susceptibility to, 1|Hepatitis C virus, susceptibility to"
+_BREAST = "Breast-ovarian cancer, familial, susceptibility to, 1"
+
+
+@pytest.mark.parametrize("gene, chrom, start, ref, genotype, phenotype, neutral", [
+    ("IL10", "1", 206773552, "T", ["C", "T"], _SUSCEPTIBLE, True),
+    ("IL10", "1", 206773552, "T", ["C", "C"], _SUSCEPTIBLE, True),
+    # A disease among the names keeps the mark, however common the change.
+    ("IL10", "1", 206773552, "T", ["C", "T"], _SUSCEPTIBLE + "|Crohn disease", False),
+    # BRCA1 is written as a susceptibility too: a rare change, one with no figure here, and an insertion at a place
+    # where another change (A>G) is common all stay red.
+    ("BRCA1", "17", 43000001, "G", ["A", "G"], _BREAST, False),
+    ("BRCA1", "17", 43000002, "G", ["A", "G"], _BREAST, False),
+    ("BRCA1", "17", 43093220, "A", ["A", "ATGAAATACTGCTACTCTCT"], _BREAST, False),
+    # Two changed letters, one of them rare.
+    ("IL10", "1", 206773552, "T", ["A", "C"], _SUSCEPTIBLE, False),
+])
+def test_only_a_common_change_listed_as_a_susceptibility_alone_leaves_the_higher_risk_results(
+        tmp_path: Path, monkeypatch, gene, chrom, start, ref, genotype, phenotype, neutral) -> None:
+    """The lead, 2026-12-28: IL10 rs1800896 stood in red beside disease findings; ClinVar words BRCA1 the same way."""
+    cache = _frequencies(tmp_path, monkeypatch, [("1", 206773552, "T", "C", 0.4006), ("1", 206773552, "T", "A", 0.00001),
+                                                 ("17", 43000001, "G", "A", 0.00002), ("17", 43093220, "A", "G", 0.2993)])
+    v = _build_variant({"rsid": "rs1", "gene": gene, "genotype": genotype, "module": "pathogenic", "weight": -1.0, "state": "risk",
+                        "genotype_evidence": "called", "chrom": chrom, "start": start, "ref": ref, "clin_sig": "pathogenic",
+                        "clinvar": True, "phenotype": phenotype, "conclusion": "x"}, {})
+    assert len(report_logic.apply_risk_order([v], True, "pathogenic")) == 1 and v["risk_anchor"]
+    assert bool(report_logic.apply_common_susceptibilities([v], cache)) is neutral
+    assert bool(report_logic.apply_risk_order([v], True, "pathogenic")) is not neutral
+    assert v["higher_risk"] is not neutral and ("risk_anchor" in v) is not neutral
+    if neutral:
+        assert v["inheritance"]["label"] == "Linked to susceptibility" and "about 40 in 100" in v["susceptibility"]["hint"]
+
+
+def test_without_frequencies_on_this_machine_a_susceptibility_stays_a_higher_risk(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(variant_biology, "ensembl_group_dirs", lambda cache, groups: ({}, {"frequency": "not pulled"}))
+    assert variant_biology.allele_frequencies([("1", 206773552, "T", "C")], tmp_path) == {}

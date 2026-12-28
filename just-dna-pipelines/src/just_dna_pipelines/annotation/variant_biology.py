@@ -207,6 +207,38 @@ def consequences_at(
     return result
 
 
+def allele_frequencies(loci: list[Locus], ensembl_cache: Optional[Path] = None) -> dict[Locus, float]:
+    """The share of chromosomes in gnomAD's genomes carrying each exact change (chrom, start, ref, alt), from the
+    snapshot's `frequency` group; absent when the snapshot, the change or its figure is not on this machine."""
+    cache = ensembl_cache or default_ensembl_cache_dir(load_dotenv_file=False)
+    groups, missing = ensembl_group_dirs(cache, ["frequency"]) if loci else ({}, {})
+    if "frequency" not in groups:
+        if loci:
+            log_message(message_type="allele_frequencies_skipped", reason=missing.get("frequency", "not pulled"))
+        return {}
+    wanted = pl.DataFrame(
+        sorted({(normalize_chrom(c), int(s), r, a) for c, s, r, a in loci}), orient="row",
+        schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String})
+    found: dict[Locus, float] = {}
+    for chrom in wanted["chrom"].unique().sort().to_list():
+        core_file = cache / "data" / f"homo_sapiens-chr{chrom}.parquet"
+        frequency_file = groups["frequency"] / f"homo_sapiens-chr{chrom}.parquet"
+        if not core_file.exists() or not frequency_file.exists():
+            continue
+        here = wanted.filter(pl.col("chrom") == chrom)
+        core = (pl.scan_parquet(core_file).filter(pl.col("start").is_in(here["start"].unique().to_list()))
+                .join(here.lazy(), on=["chrom", "start", "ref", "alt"], how="inner")
+                .select("chrom", "start", "ref", "alt", "row_idx").collect())
+        if core.is_empty():
+            continue
+        rows = (pl.scan_parquet(frequency_file).filter(pl.col("row_idx").is_in(core["row_idx"].unique().to_list()))
+                .select("row_idx", "af_gnomad_genomes").collect().join(core, on="row_idx", how="inner")
+                .drop_nulls("af_gnomad_genomes")
+                .group_by("chrom", "start", "ref", "alt").agg(pl.col("af_gnomad_genomes").max()))
+        found.update({(c, int(s), r, a): float(f) for c, s, r, a, f in rows.iter_rows()})
+    return found
+
+
 # Where in or near a gene the most severe consequence lies, for the badge's colour (Anton, 2026-12-21: "a visual code
 # on where the mutation is (intron/exon/etc) and what type it is").
 _REGIONS: tuple[tuple[str, frozenset[str]], ...] = (

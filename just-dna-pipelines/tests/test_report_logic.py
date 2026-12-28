@@ -7,6 +7,7 @@ from phenotype_fixtures import compile_fixture, probe_local
 
 from just_dna_pipelines.annotation.hf_modules import read_module_provenance
 from just_dna_pipelines.annotation.module_prs import declared_scores, module_prs_view
+from just_dna_pipelines.annotation.glance_findings import glance_findings, glance_table
 from just_dna_pipelines.annotation.report_logic import _annotated_rows
 
 
@@ -2075,6 +2076,24 @@ def test_two_variants_in_one_gene_are_a_risk_again_unless_both_sit_on_one_copy(s
     report_logic.apply_two_variant_genes(rows)
     assert len(report_logic.apply_risk_order(rows, True, "m")) == (2 if risk else 0)
     assert all(v["carrier"] is not risk for v in rows)
+
+
+def test_a_common_susceptibility_shows_a_neutral_mark_on_its_row_and_at_a_glance(monkeypatch) -> None:
+    """IL10 rs1800896 on two copies: no red on the row, none in the glance table, and its hint says how common it is."""
+    names = "Leprosy, susceptibility to, 1|Hepatitis C virus, susceptibility to"
+    module = _summary_module("pathogenic", [_summary_row(
+        "rs1800896", "IL10", ["C", "C"], clin_sig="pathogenic", clinvar=True, weight=-1.0, phenotype=names, chrom="1",
+        start=206773552, ref="T", conclusion=f"ClinVar: pathogenic (1★) — {names} | genotype: homozygous (two copies)")])
+    monkeypatch.setattr(report_logic, "allele_frequencies", lambda loci, cache=None: {locus: 0.4006 for locus in loci})
+    report_logic.apply_common_susceptibilities(module["variants"])
+    module["risk_rows"] = report_logic.apply_risk_order(module["variants"], True, "pathogenic")
+    row = _render(other_modules=[module]).split("<tbody", 1)[1]
+    assert ">Linked to susceptibility</span>" in row and "Higher risk</span>" not in row.split("</tbody>")[0]
+    assert "about 40 in 100 copies" in row
+    summary = report_logic.build_opening_summary(None, [module], [], [], {}, {})
+    table = glance_table(glance_findings([{"label": n, "s": summary} for n in ("Anna", "Ben")]))
+    cells = [c for section in table for r in section["rows"] for c in r["cells"] if c]
+    assert cells and all(c["tone"] == "" for c in cells)
 
 
 def test_a_clinvar_line_joined_with_bars_is_shown_as_a_list() -> None:
