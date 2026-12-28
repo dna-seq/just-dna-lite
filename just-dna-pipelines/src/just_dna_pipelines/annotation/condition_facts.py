@@ -98,6 +98,17 @@ def condition_groups(names: list[str], gene: Optional[str]) -> list[ConditionGro
     return found
 
 
+def sources_line(rows: list[dict]) -> str:
+    """Where the condition lists of a ClinVar table's rows take their facts from, naming only what is shown there: a
+    table with no figure in it named the sources of its figures (Livia's four variants, 2026-12-28)."""
+    shown = [c for v in rows if v.get("conclusion") and v.get("clinvar")
+             for g in condition_groups(v.get("conditions") or [], v.get("gene")) for c in g.conditions]
+    said = [f"How common each condition is: the paper named beside it, else {FREQUENCY_SOURCE}."] if any(c.how_common for c in shown) else []
+    if any(c.mode for c in shown):
+        said.append(f"How it is inherited: {MODE_SOURCE}.")
+    return " ".join(said)
+
+
 def higher_risk_conditions(names: list[str], gene: Optional[str]) -> list[str]:
     """Of a finding read in one copy, the conditions its *Higher risk* is about: those one copy can cause, named only
     where the same variant is also listed for others, so that the label is never read as being about a condition that

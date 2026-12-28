@@ -5246,6 +5246,19 @@ def test_a_findings_conditions_are_grouped_by_the_copies_each_needs_with_how_com
     assert "<th>Direction</th>" not in details and "<th>Inheritance</th>" not in details
 
 
+@pytest.mark.parametrize(("gene", "names", "common", "inherited"), [
+    ("TTN", "Dilated cardiomyopathy 1G|Autosomal recessive limb-girdle muscular dystrophy type 2J", True, True),
+    ("TTN", "Dilated cardiomyopathy 1G", False, True),    # no figure for it, but its inheritance is known
+    ("TTN", "TTN-related disorder", False, False),       # nothing known of it: neither source is named
+], ids=["figure-and-mode", "mode-only", "neither"])
+def test_a_clinvar_table_names_only_the_sources_of_what_it_shows(gene, names, common, inherited) -> None:
+    v = _build_variant(_summary_row("rs1", gene, ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
+                                    conclusion=f"ClinVar: pathogenic (2★) — {names} | genotype: heterozygous (one copy)"), {})
+    html = _render(other_modules=[_module_data([v])])
+    assert ("How common each condition is:" in html) is common and ("orphadata.com" in html) is common
+    assert ("How it is inherited:" in html) is inherited
+
+
 def test_a_finding_of_one_group_keeps_its_whole_wording_and_its_direction() -> None:
     names = "Dilated cardiomyopathy 1G"
     v = _build_variant(_summary_row("rs1", "TTN", ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
