@@ -299,6 +299,28 @@ def test_the_status_reads_no_sample_details_from_dagster(
     assert asked == []
 
 
+def test_sample_details_are_read_through_one_kept_instance_and_stay_current(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Opening Dagster costs seconds on a loaded shared disk, so reads share one instance of a home; what another
+    instance writes meanwhile is still seen, and another home is never answered from the first one's."""
+    opened: list[str] = []
+    real_get = DagsterInstance.get
+    samples_store.ensure_dagster_home()
+    monkeypatch.setattr(samples_store, "_reading_instances", {})
+    with monkeypatch.context() as counting:
+        counting.setattr(DagsterInstance, "get", lambda: opened.append(os.environ["DAGSTER_HOME"]) or real_get())
+        assert samples_store.read_details("alice/s1").subject_id == ""
+        assert samples_store.read_details("alice/s1").subject_id == ""
+        assert len(opened) == 1
+    samples_store.write_details("alice/s1", samples_store.SampleDetailsChange(subject_id="first"))
+    assert samples_store.read_details("alice/s1").subject_id == "first"
+    samples_store.write_details("alice/s1", samples_store.SampleDetailsChange(subject_id="second"))
+    assert samples_store.read_details("alice/s1").subject_id == "second"
+    monkeypatch.setenv("DAGSTER_HOME", str(home / "another"))
+    assert samples_store.read_details("alice/s1").subject_id == ""
+
+
 def test_status_describes_this_installation(client: TestClient, home: Path) -> None:
     add_sample(home, "alice", "s1.vcf")
     write_job(home, status="running")
