@@ -1345,6 +1345,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   entry of its own into the working copy, without an icon, which hides the shipped one), else a plain grey helix, never
   the format's database cylinder. The app's module lists take the same choice (`chosen_icon`) and the manifest's title.
   Tests: `tests/test_module_icons.py`.
+- **A comparison says whose results it is reading** (`report_progress`, unit `people`, from `build_comparison`): in the
+  job's step and printed by `compare-report`; seven people take minutes (the model reviewer, 2026-12-28). The bars'
+  key stacks under 600 px and folds why some rows have no bar. Tests: `tests/test_api.py`, `tests/test_report_logic.py`.
 - **A report for several people** (RM20; Anton, 2026-12-20): `uv run pipelines compare-report SAMPLE_DIR... -l NAME
   ...` (`annotation/compare_report.py`). `report_logic.build_report_context` gives each sample's view model (the one its
   single report renders, so no field is dropped); `merge_module` joins a module's rows on `variant_key` (else rsID) and

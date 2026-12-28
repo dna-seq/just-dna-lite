@@ -3006,6 +3006,17 @@ def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
     assert "Units: personality trait score." in key and "pmid-" not in key
 
 
+def test_the_bar_key_folds_its_exceptions_and_stacks_on_a_phone() -> None:
+    """On a phone the sample bar took half the width beside a long text (the model reviewer, 2026-12-28)."""
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 0.1, "beta", direction="neutral", unit="cm per copy"), {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
+    shown, folded = key.split("<summary>Why some rows have no bar</summary>")
+    assert "no bar where the study gave no size" in folded and "gave no size" not in shown
+    assert re.search(r"max-width: 600px\) \{ \.effect-bar-key \{ flex-direction: column", html)
+
+
 def test_the_key_names_a_unit_with_commas_whole() -> None:
     """The lead's hold on sleep (2026-12-24): the key cut a unit at its first comma, "a step between the answers
     never or rarely", leaving out the answers that give the scale its meaning."""

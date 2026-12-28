@@ -1998,6 +1998,20 @@ def test_a_comparison_that_breaks_says_what_broke_and_not_dagster_s_wrapper(
     assert instance.get_run_by_id(done.run_id).status == DagsterRunStatus.FAILURE
 
 
+def test_a_comparison_says_whose_results_it_is_reading(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seven people take minutes: the job's step names how many are read and who is next (the model reviewer, 2026-12-28)."""
+    builts = iter([_view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.0.0")])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    steps: list[str | None] = []
+    save = compare_worker.save_job
+    monkeypatch.setattr(compare_worker, "save_job", lambda record: (steps.append(record.step), save(record))[1])
+    done = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.0.0")).job_id),
+                                         DagsterInstance.ephemeral())
+    assert done.status == "succeeded"
+    assert [s.split(": ")[1] for s in dict.fromkeys(steps) if s and ": " in s] == [
+        "0 of 2 read, now Anton", "1 of 2 read, now Livia", "2 of 2 read, now putting them side by side"]
+
+
 def test_a_comparison_no_run_was_made_for_names_none(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A link to a run that does not exist opens an error page."""
     monkeypatch.setattr(compare_worker, "comparison_run_config", lambda *args, **kw: {"ops": {"no_such_op": {}}})
