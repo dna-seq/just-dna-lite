@@ -1,5 +1,5 @@
 import { createEffect, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
-import type { CohortPrs, CohortPrsScore, PrsPersonSummary, VegaLiteSpec } from "../api/client";
+import type { CohortPrs, CohortPrsScore, PrsModels, PrsPersonSummary, PrsReading, VegaLiteSpec } from "../api/client";
 import { ExplainScore } from "./ExplainScore";
 import { Notice } from "./Fomantic";
 import { reportLook } from "./prsChartLook";
@@ -94,6 +94,10 @@ export function PrsByTrait(props: {
   chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
   /** Each person's summary of a trait's scores (the old report's cards); absent where the server cannot give it. */
   summary?: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
+  /** Which models the summary counts: a change reads the open trait's summary again. */
+  models?: PrsModels;
+  /** How the scores shown were read, for the question about one of them. */
+  reading?: PrsReading;
 }) {
   const byId = () => new Map(props.prs.scores.map((s) => [s.pgs_id, s]));
   const traits = () => {
@@ -138,10 +142,10 @@ export function PrsByTrait(props: {
               </button>
               <Show when={isOpen()}>
                 <Show when={props.summary}>
-                  {(summary) => <TraitSummary pgsIds={trait.pgs_ids} summary={summary()} label={props.label} ordinal={props.ordinal} />}
+                  {(summary) => <TraitSummary pgsIds={trait.pgs_ids} models={props.models} summary={summary()} label={props.label} ordinal={props.ordinal} />}
                 </Show>
                 <TraitChart pgsIds={trait.pgs_ids} chart={props.chart} />
-                <ExplainScore scores={scores()} members={props.prs.members} label={props.label} />
+                <ExplainScore scores={scores()} members={props.prs.members} label={props.label} reading={props.reading} />
               </Show>
             </div>
           );
@@ -158,11 +162,12 @@ export function PrsByTrait(props: {
  * most reliable model, how many models, how far they spread, and the absolute risk or why there is none. */
 function TraitSummary(props: {
   pgsIds: string[];
+  models?: PrsModels;
   summary: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
   label: (id: string) => string;
   ordinal: (n: number) => string;
 }) {
-  const [data] = createResource(() => props.pgsIds.join(","), () => props.summary(props.pgsIds));
+  const [data] = createResource(() => `${props.pgsIds.join(",")}|${props.models}`, () => props.summary(props.pgsIds));
   const people = () => (data.error ? [] : (data.latest?.people ?? []));
   const pct = (value: number | null) => (value === null ? "none" : props.ordinal(Math.trunc(value)));
   return (

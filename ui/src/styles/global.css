@@ -401,6 +401,9 @@ body { background: var(--tint); }
 .prs-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
 .prs-tools .spacer { flex: 1; }
 .prs-tools .ui.button { margin: 0; }
+.prs-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 4px 0 8px; }
+.prs-reading select { max-width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #cbd5de; border-radius: 4px; background: #fff; }
+.prs-not-yet.ui.message { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .prs-table-wrap { overflow-x: auto; }
 .prs-table.ui.table th.tick, .prs-table.ui.table td.tick { width: 2.2rem; }
 .prs-table tr.ticked td { background: #eef7f6; }

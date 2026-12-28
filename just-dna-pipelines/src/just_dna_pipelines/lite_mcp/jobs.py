@@ -41,6 +41,7 @@ from just_dna_pipelines.annotation.resources import get_workspace_root
 from just_dna_pipelines.annotation.run_progress import ProgressListener, StepStats
 from just_dna_pipelines.lite_mcp import turn
 from just_dna_pipelines.lite_mcp.catalog import lite_mcp_dir
+from just_dna_pipelines.prs_files import ScoreBasis
 from just_dna_pipelines.lite_mcp.turn import (  # noqa: F401 - the queue's settings, named from here too
     HEAVY_KINDS,
     MAX_HEAVY_JOBS_ENV,
@@ -143,6 +144,8 @@ class PrsRequest(BaseModel):
     pgs_ids: list[str] = Field(min_length=1)
     sample_dirs: list[str] = Field(min_length=1, description="One folder per sample the job scores, in order; a "
                                    "sample skipped from the start (its entry says why) has none")
+    basis: ScoreBasis = Field(default_factory=ScoreBasis, description="The reference group and the reading of missing "
+                              "positions somebody chose; the default otherwise")
 
 
 class AncestryRequest(BaseModel):

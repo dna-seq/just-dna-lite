@@ -586,10 +586,10 @@ export function CohortView(props: ViewProps) {
               {(cohort) => (
                 <CohortPrsTab sourceKey={`${props.user}/${cohort().cohort_id}`} members={members()} label={memberLabel}
                               readOnly={props.readOnly} onRunning={setPrsRunning}
-                              load={() => getCohortPrs(props.user, cohort().cohort_id)}
-                              chart={(ids) => getCohortPrsChart(props.user, cohort().cohort_id, ids, seriesNames(cohort().members, memberLabel))}
-                              summary={(ids) => getPrsSummary(`/api/users/${encodeURIComponent(props.user)}/cohorts/${cohort().cohort_id}`, ids)}
-                              score={(ids) => startCohortPrs(props.user, cohort().cohort_id, ids)} />
+                              load={(reading) => getCohortPrs(props.user, cohort().cohort_id, reading)}
+                              chart={(ids, reading) => getCohortPrsChart(props.user, cohort().cohort_id, ids, seriesNames(cohort().members, memberLabel), reading)}
+                              summary={(ids, reading, models) => getPrsSummary(`/api/users/${encodeURIComponent(props.user)}/cohorts/${cohort().cohort_id}`, ids, reading, models)}
+                              score={(ids, reading) => startCohortPrs(props.user, cohort().cohort_id, ids, reading)} />
               )}
             </Show>
           </Match>

@@ -49,7 +49,7 @@ from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
 from just_dna_pipelines.annotation.indel_spelling import find_respellings
 from just_dna_pipelines.annotation.phenotype_caller import GeneDefinition
 from just_dna_pipelines.lite_mcp import samples
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, SUPERPOPULATIONS
 from just_dna_pipelines.annotation.builds import TARGET_BUILD, UnsupportedBuildError, read_parquet_build
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
@@ -531,7 +531,7 @@ def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypa
             percentile=50.0, percentile_reliable=True, percentile_caveat="", reference_panel_ancestry="EUR",
             trait_reported="A trait", trait="", z_score=0.0, quality_label="Moderate", synthetic_quality=None,
             weight_mass_coverage=0.5, concept_label="", trait_efo="",
-            **{f"pct_{code}": 50.0 for code in module_prs.SUPERPOPULATIONS})
+            **{f"pct_{code}": 50.0 for code in SUPERPOPULATIONS})
 
     monkeypatch.setattr(module_prs, "PRSCatalog", Catalog)
     monkeypatch.setattr(module_prs, "enrich_prs_result", enriched)

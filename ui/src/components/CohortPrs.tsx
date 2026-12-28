@@ -10,7 +10,9 @@ import {
   type JobView,
   type JobSample,
   type PrsCell,
+  type PrsModels,
   type PrsPersonSummary,
+  type PrsReading,
 } from "../api/client";
 import { Notice } from "./Fomantic";
 import { PrsByTrait } from "./PrsByTrait";
@@ -86,6 +88,18 @@ function PrsResult(props: { cell: PrsCell | null | undefined; notReady?: string 
 
 type PrsView = "traits" | "scores";
 
+/** The reference groups a percentile can be read against, in just-prs's order and words. */
+const GROUPS = [["AFR", "African"], ["AMR", "Admixed American"], ["EAS", "East Asian"], ["EUR", "European"], ["SAS", "South Asian"]] as const;
+
+/** Which models a trait's summary counts, as the old app offered them. */
+const MODELS: [PrsModels, string][] = [
+  ["high_moderate", "High and moderate quality"], ["high_quality", "High quality only"],
+  ["usable", "At least half of the variants found"], ["all", "Every model"],
+];
+
+/** The most ids one request may name (`prs_files.max_pgs_ids`'s default). */
+const MOST_AT_ONCE = 200;
+
 /** The Polygenic scores tab of a cohort, or of one sample as a cohort of one. It opens **By trait** (Anton, 653739774:
  * "by trait distribution by default"): a row per trait, the open one showing just-prs's distribution chart. **By
  * score** is the table (Anton, 653692725: "datagrid with selection as well as computed results"): one row per score,
@@ -99,15 +113,25 @@ export function CohortPrsTab(props: {
   members: string[];
   label: (id: string) => string;
   readOnly: boolean;
-  load: () => Promise<CohortPrs>;
-  chart: (pgsIds: string[]) => Promise<VegaLiteSpec>;
-  summary?: (pgsIds: string[]) => Promise<{ people: PrsPersonSummary[] }>;
-  score?: (pgsIds: string[]) => Promise<JobView>;
+  load: (reading: PrsReading) => Promise<CohortPrs>;
+  chart: (pgsIds: string[], reading: PrsReading) => Promise<VegaLiteSpec>;
+  summary?: (pgsIds: string[], reading: PrsReading, models: PrsModels) => Promise<{ people: PrsPersonSummary[] }>;
+  score?: (pgsIds: string[], reading: PrsReading) => Promise<JobView>;
   /** What to say where nothing is scored yet and this tab cannot score. */
   emptyHint?: string;
   onRunning?: (running: boolean) => void;
 }) {
-  const [prs, { refetch }] = createResource(() => `${props.sourceKey}|${props.members.join("|")}`, () => props.load());
+  const [against, setAgainst] = createSignal("");
+  const [asRead, setAsRead] = createSignal(false);
+  const [models, setModels] = createSignal<PrsModels>("high_moderate");
+  const reading = (): PrsReading => ({ against: against(), asRead: asRead() });
+  const chosenReading = () => against() !== "" || asRead();
+  const [prs, { refetch }] = createResource(() => `${props.sourceKey}|${props.members.join("|")}|${against()}|${asRead()}`,
+                                            () => props.load(reading()));
+  /** The scores somebody has no result for in the reading chosen: a reading of one's own starts with none computed. */
+  const notYet = () => (!chosenReading() || prs.loading || prs.error ? [] : (prs()?.scores ?? [])
+    .filter((s) => props.members.some((m) => s.results[m] === null && !prs()?.not_ready[m])).map((s) => s.pgs_id));
+  const chart = (ids: string[]) => props.chart(ids, reading());
   const [view, setView] = createSignal<PrsView>("traits");
   const canScore = () => !props.readOnly && props.score !== undefined;
   /** Whom a score is computed for, in the buttons' words: a sample alone is "this sample". */
@@ -147,7 +171,7 @@ export function CohortPrsTab(props: {
     setError(null);
     stop?.();
     try {
-      const started = await props.score!(ids);
+      const started = await props.score!(ids, reading());
       setJob(started);
       props.onRunning?.(true);
       stop = followJob(started.job_id, setJob, (last) => {
@@ -274,7 +298,7 @@ export function CohortPrsTab(props: {
             <span class="muted">
               <Show when={view() === "traits"} fallback={<>{scores().length} of {prs()?.scores.length} scores</>}>
                 {counted(prs()?.traits.length ?? 0, "trait")}, {counted(prs()?.scores.length ?? 0, "score")}
-              </Show> · percentile within each person's reference group</span>
+              </Show> · percentile within {against() ? `the ${GROUPS.find(([code]) => code === against())?.[1]} reference group` : "each person's reference group"}</span>
             <span class="spacer" />
             <Show when={canScore() && view() === "scores"}>
               <button type="button" class="ui small basic teal button" disabled={selected().size === 0 || running()}
@@ -283,14 +307,44 @@ export function CohortPrsTab(props: {
               </button>
             </Show>
           </div>
+          <div class="prs-reading">
+            <label>Compare with{" "}
+              <select aria-label="Reference group to compare with" value={against()} onChange={(event) => setAgainst(event.currentTarget.value)}>
+                <option value="">{props.members.length === 1 ? "The person's own group" : "Each person's own group"}</option>
+                <For each={GROUPS}>{([code, name]) => <option value={code}>{name}</option>}</For>
+              </select>
+            </label>
+            <Show when={view() === "traits" && props.summary}>
+              <label>Summary counts{" "}
+                <select aria-label="Which score models the summary counts" value={models()} onChange={(event) => setModels(event.currentTarget.value as PrsModels)}>
+                  <For each={MODELS}>{([key, name]) => <option value={key}>{name}</option>}</For>
+                </select>
+              </label>
+            </Show>
+            <label title="A whole genome's file lists only the places that differ from the reference. Normally a place it does not list counts as the usual letters. Files from a chip, an exome or a panel are always scored on what they list.">
+              <input type="checkbox" checked={asRead()} onChange={(event) => setAsRead(event.currentTarget.checked)} />
+              {" "}Count only positions the file lists
+            </label>
+          </div>
+          <Show when={notYet().length > 0}>
+            <div class="ui info message visible prs-not-yet" role="status">
+              <span>{counted(notYet().length, "score")} {notYet().length === 1 ? "is" : "are"} not computed this way yet. The results you had stay as they are.</span>
+              <Show when={canScore()}>
+                <button type="button" class="ui small teal button" disabled={running()} onClick={() => void run(notYet().slice(0, MOST_AT_ONCE))}>
+                  <i class="calculator icon" aria-hidden="true" />Compute {notYet().length > MOST_AT_ONCE ? `the first ${MOST_AT_ONCE}` : notYet().length === 1 ? "it" : "them"}
+                </button>
+              </Show>
+            </div>
+          </Show>
           <Show when={view() === "traits"}>
-            <PrsByTrait prs={prs()!} query={query()} label={props.label} ordinal={ordinal} chart={props.chart} summary={props.summary} />
+            <PrsByTrait prs={prs()!} query={query()} label={props.label} ordinal={ordinal} chart={chart} reading={reading()} models={models()}
+                        summary={props.summary && ((ids) => props.summary!(ids, reading(), models()))} />
           </Show>
           <Show when={view() === "scores" && wide()}>
             {/* Remade when the people or the right to score change: a grid's columns are fixed when it is made. */}
             <Show when={`${props.members.join("|")}#${canScore()}`} keyed>
               <PrsScoreGrid scores={scores()} members={props.members} label={props.label} notReady={prs()?.not_ready ?? {}}
-                            ordinal={ordinal} canScore={canScore()} selected={selected()} onSelect={setSelected} chart={props.chart} />
+                            ordinal={ordinal} canScore={canScore()} selected={selected()} onSelect={setSelected} chart={chart} />
             </Show>
           </Show>
           <Show when={view() === "scores" && !wide()}>
