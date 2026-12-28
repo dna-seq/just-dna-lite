@@ -441,7 +441,7 @@ def test_without_the_map_of_hard_regions_no_answer_is_given(
     assert "offline: could not fetch" in record.reason and "was not measured" in record.reason
     view = ancestry_report.ancestry_models_view([("X", folder, None)])
     html = ancestry_section(view)
-    assert "offline: could not fetch" in visible_text(html) and "Closest reference group" not in html
+    assert "offline: could not fetch" in html and "offline: could not fetch" not in visible_text(html)
     monkeypatch.setattr(restoration, "load_hard_regions", lambda: (MASK, "the test's mask"))
     assert run(folder).status == "computed"  # a refusal is tried again
 
@@ -517,7 +517,7 @@ def test_a_stored_answer_does_not_survive_a_changed_continental_call_or_mixture(
     continental_says(folder, "EAS", 0.99)  # the continental model answered anew for the same file
     assert (state().status, state().stale, state().stale_reason) == ("computed", True, "inputs")
     html = ancestry_section(ancestry_report.ancestry_models_view([("X", folder, None)]))
-    assert "another model's answer that has changed since" in visible_text(html)
+    assert "another model's answer that has changed since" in html
     again = run(folder)
     assert again.status == "not_assessed" and "East Asian" in again.reason and "ranked" not in again.result
     continental_says(folder)
@@ -760,41 +760,24 @@ def ancestry_section(view: list[dict]) -> str:
     raise AssertionError("the Ancestry section is not closed")
 
 
-def test_the_report_shows_the_default_model_first_with_the_sentence_in_sight_and_details_in_a_fold(
+def test_the_report_s_card_is_the_european_answer_for_a_european_genome_and_the_continental_one_for_another(
     tmp_path: Path, european_here: models.AncestryModel
 ) -> None:
     east, far = _sample(tmp_path, "east"), _sample(tmp_path, "far")
     continental_says(east)
     _store(east, "european_population", _european([("eastern_european", 0.98), ("Russian", 0.015)]))
     continental_says(far, "EAS", 0.99)
-    one = ancestry_report.ancestry_models_view([("East", east, None)])
-    assert [m["id"] for m in one][0] == "european_population"
-    assert [m["id"] for m in one][1:] == [m for m in models.MODELS if m != "european_population"]
-    assert one[0]["default_people"] == ["East"] and not any(m["default_people"] for m in one[1:])
-    answer = one[0]["people"][0]["answer"]
-    assert not answer["fine"] and answer["names_group"] and answer["lead"] == "closest"
-    assert answer["lead_name"] == "Eastern European (Ukrainian reference)" and answer["closest"] == "Eastern European"
-    assert answer["reading"] == models.european_reading("eastern_european", 0.98) and answer["show_list"]
-    assert answer["confidence_words"] == "strong"
-
-    html = ancestry_section(one)
+    view = ancestry_report.ancestry_models_view([("Far", far, None), ("East", east, None)])
+    assert {m["id"]: m["default_people"] for m in view if m["default_people"]} == {
+        "fine_population": ["Far"], "european_population": ["East"]}
+    html = ancestry_section(view)
     in_sight = visible_text(html)
-    assert html.index("Nearest European reference group") < html.index("Continental group")
-    assert "Closest reference group: Eastern European (Ukrainian reference) (98 %, a strong placement)" in in_sight
-    assert models.EASTERN_EUROPEAN_READING in in_sight and models.SINGLE_GROUP_READING in in_sight
-    assert "Shown first: the default reading of populations for this genome." in in_sight
-    for model in models.MODELS.values():  # every model's details are on the page, inside its fold
+    assert "East Eastern European, 98 %" in in_sight and "Far East Asian, 99 %" in in_sight
+    # The sentence saying who else gets the answer is in the fold, once (Anton, 2026-12-28), and so are the details.
+    assert models.EASTERN_EUROPEAN_READING not in in_sight and html.count(str(escape(models.EASTERN_EUROPEAN_READING))) == 1
+    for model in models.MODELS.values():
         for text in model.details.model_dump().values():
             assert text not in in_sight and html.count(str(escape(text))) == 1
-
-    # A person whose continental group is not European: nothing leads, the registry's order stands.
-    other = ancestry_report.ancestry_models_view([("Far", far, None)])
-    assert [m["id"] for m in other] == list(models.MODELS) and not any(m["default_people"] for m in other)
-    # Two people: the model that is one person's default leads, and says whose.
-    both = ancestry_report.ancestry_models_view([("Far", far, None), ("East", east, None)])
-    assert both[0]["id"] == "european_population" and both[0]["default_people"] == ["East"]
-    page = ancestry_section(both)
-    assert "Shown first: the default reading of populations for East." in visible_text(page)
 
 
 def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_about_it(
@@ -802,13 +785,11 @@ def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_ab
 ) -> None:
     south = _sample(tmp_path, "south")
     continental_says(south)
-    _store(south, "european_population", _european([("TSI", 0.71), ("eastern_european", 0.11), ("IBS", 0.1)]))
-    view = ancestry_report.ancestry_models_view([("South", south, None)])
-    html = ancestry_section(view)
-    assert "Closest reference group: Tuscan (Italy) (71 %, a fair placement)" in visible_text(html)
-    assert models.EUROPEAN_GROUP_READINGS["TSI"] in visible_text(html)  # the Tuscan lead's own sentence, in sight
+    _store(south, "european_population", _european([("TSI", 0.55), ("eastern_european", 0.21), ("IBS", 0.1)]))
+    html = ancestry_section(ancestry_report.ancestry_models_view([("South", south, None)]))
+    assert "Tuscan, 55 % Uncertain Tuscan 55 % Eastern European 21 % Spanish 10 %" in visible_text(html)
+    assert str(escape(models.EUROPEAN_GROUP_READINGS["TSI"])) in html
     assert "Closest to our Eastern European reference" not in html
-    assert "Eastern European" in visible_text(html)  # the group is still in the open list, under its short name
 
 
 # --------------------------------------------------------------------------- the real model on the two public genomes

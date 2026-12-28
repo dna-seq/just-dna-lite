@@ -2,10 +2,10 @@
 report html?").
 
 Read from each sample's ``ancestry.json`` through `ancestry.results.sample_state`, the reader the HTTP API serves:
-nothing is computed here. A report shows the same as the new UI's Ancestry tab (`ui/src/components/AncestryTab.tsx`):
-per model its description, caveats and reference, then each person's answer, a population model's nearest
-populations under their region, a mixture's shares as a ring with its list, each group in one colour and one place
-for every person of the model, and a single share (the Neanderthal one) with its range, everyone on one scale. A model not computed for someone says so.
+nothing is computed here. **In sight is one small card per person** (`ancestry_cards`): the name, the closest group with
+its bars, the ancient shares, and "Uncertain" where the placement is weak. Everything else, every model's text and every
+number, is in one closed fold after the cards, said once for everyone and never per person (Anton, 2026-12-28, of a tab
+that repeated its explanations under each of seven people: "Just give ancestry results and all small stuff will be hidden").
 """
 from __future__ import annotations
 
@@ -13,11 +13,15 @@ import math
 from pathlib import Path
 from typing import Any, Optional
 
-from just_dna_pipelines.ancestry.models import GNOMAD_MIXTURE, MODELS, AncestryModel
+from just_dna_pipelines.ancestry.models import (
+    ANCIENT_MIXTURE,
+    EUROPEAN_POPULATION,
+    GNOMAD_MIXTURE,
+    MODELS,
+    SUPERPOPULATION,
+    AncestryModel,
+)
 from just_dna_pipelines.ancestry.results import ModelState, sample_state
-
-#: A leading group's long name heads an answer when it is at most this long; a longer one gives way to the short name.
-MAX_LEAD_NAME_CHARS = 40
 
 #: The UI's colours (`AncestryTab.tsx`, `PALETTE`), in the same order, so a page and the tab colour alike.
 PALETTE: tuple[str, ...] = ("#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227", "#7b4fc4", "#1aa3a3", "#b8473e",
@@ -25,16 +29,8 @@ PALETTE: tuple[str, ...] = ("#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227
 NO_SHARE_COLOUR = "#d4d8dd"
 #: A population model lists at most this many, as the tab does.
 TOP_POPULATIONS = 5
-#: A mixture's share under this is left out of its ring (it would be a hairline).
-MIN_RING_SHARE = 0.005
-#: A mixture's share under this sits behind "and N groups under 1 %", as in the tab (the lead's 654778202).
-MIN_LISTED_SHARE = 0.01
-
-REGION_WORDS: dict[str, str] = {
-    "AFR": "African", "AMR": "American", "CSA": "Central and South Asian", "SAS": "South Asian", "EAS": "East Asian",
-    "EUR": "European", "MID": "Middle Eastern and North African", "OCE": "Oceanian",
-}
-
+#: A group under this share is left out of a card's bars; the fold's table has every one.
+MIN_CARD_SHARE = 0.05
 
 def percent_words(x: float) -> str:
     """A share as the tab says it: never "0 %" for something there, never "100 %"."""
@@ -57,11 +53,6 @@ def short_name(model: AncestryModel, group_id: str, name: str) -> str:
     return name[:cut] if cut > 0 else name
 
 
-def headline(model: AncestryModel) -> str:
-    """The sentence that stays visible when the model's text folds: its `headline`, else its first caveat."""
-    return getattr(model, "headline", None) or (model.caveats[0] if model.caveats else "")
-
-
 def distance_words(distance: float, threshold: float) -> str:
     """The distance against the limit in words a near case reads as near, as the tab's `distanceWords`."""
     r = distance / threshold
@@ -72,17 +63,6 @@ def distance_words(distance: float, threshold: float) -> str:
     if r <= 1.1:
         return "just beyond the panel's range"
     return "beyond the panel's range"
-
-
-def distance_gauge(distance: Optional[float], threshold: Optional[float]) -> Optional[dict[str, Any]]:
-    """The gauge's positions in percent of 0 to one and a half times the limit (the dot clamped at the end), and its
-    words; None where the model measures no distance."""
-    if distance is None or not threshold:
-        return None
-    end = threshold * 1.5
-    return {"distance": distance, "threshold": threshold, "beyond": distance > threshold,
-            "limit_at": round(min(100.0, threshold / end * 100), 1), "dot_at": round(min(100.0, distance / end * 100), 1),
-            "words": distance_words(distance, threshold)}
 
 
 #: gnomAD's three European groups, shown as one share with the three folded: the fit read a Ukrainian as 17 % "Finnish"
@@ -130,7 +110,7 @@ def _ranked_groups(state: ModelState) -> list[str]:
     return [row["label"] for row in (state.result or {}).get("ranked") or []]
 
 
-def model_colours(states: list[Optional[ModelState]]) -> dict[str, str]:
+def model_colours(states: list[Optional[ModelState]], palette: tuple[str, ...] = PALETTE) -> dict[str, str]:
     """A colour per group of one model, in the one order every person's answer is drawn in: a population model's groups
     as the answers rank them, the first person's first; a mixture's by what they add up to over everyone (Anton,
     2026-12-25: "why red is first in livia and second in anton")."""
@@ -146,116 +126,68 @@ def model_colours(states: list[Optional[ModelState]]) -> dict[str, str]:
                     sums[row["group"]] = sums.get(row["group"], 0.0) + row["share"]
             continue
         for group in _ranked_groups(state):
-            colours.setdefault(group, PALETTE[len(colours) % len(PALETTE)])
+            colours.setdefault(group, palette[len(colours) % len(palette)])
     for group in sorted(sums, key=lambda g: (-sums[g], g)):
-        colours.setdefault(group, PALETTE[len(colours) % len(PALETTE)])
+        colours.setdefault(group, palette[len(colours) % len(palette)])
     return colours
 
 
-#: What a genome outside the panel is told in place of a population; the new UI's Ancestry tab says the same.
+#: What a genome outside the panel is told in place of a population.
 NOT_CLOSE_NOTE = ("Most of the world's peoples are not in the panel. This genome lies too far from every population that "
                   "is, so naming the nearest one would point to the wrong people.")
 
 
 def _population_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
-    """The lead line, the note and the nearest populations under their region.
+    """The groups, most likely first, with the words and numbers the fold's table shows for them.
 
-    A model finer than continents (`fine`) leads with the broad group alone for everyone, its nearest populations
-    folded under Technical details: the panel lacks most peoples, so a Ukrainian read "North-western European 92 %" and a
-    Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular shows users some shit"; the lead's plan, 654954972).
-    A model whose labels were measured for that (`AncestryModel.show_populations`, the European model) leads with
-    its group instead, the list open, and its `reading` beside the lead: the sentence that says who else gets a
-    leading Eastern European answer is never folded.
+    A model finer than continents (`fine`) is never a card's answer: the panel lacks most peoples, so a Ukrainian read
+    "North-western European 92 %" and a Romanian "Tuscan 89 %" (Anton, 2026-12-25: "going to granular shows users some
+    shit"). The European model's labels were measured for it (`AncestryModel.show_populations`).
     """
     not_close = result.get("close_to_panel") is False
-    top = result.get("ranked", [])[:TOP_POPULATIONS]
     unsure = result.get("close_to_panel") is None and result.get("confident") is False
-    region_of = {g.id: g.region for g in model.groups}
-    stated = {g["group"]: g for g in result.get("broad_groups") or []}
-    regions: dict[str, list[dict[str, Any]]] = {}
-    for row in top:
-        regions.setdefault(region_of.get(row["label"]) or "", []).append({
-            "name": row["name"], "short": short_name(model, row["label"], row["name"]),
-            "label": row["label"], "colour": colours.get(row["label"], NO_SHARE_COLOUR),
-            "share": row["probability"], "words": percent_words(row["probability"]),
-            "width": max(1.0, row["probability"] * 100),
-        })
-    grouped = sorted(
-        ({"region": region,
-          "name": (stated.get(region) or {}).get("name") or REGION_WORDS.get(region, region) or "Other",
-          "share": (stated.get(region) or {}).get("probability") or sum(r["share"] for r in rows),
-          "rows": rows} for region, rows in regions.items()),
-        key=lambda g: -g["share"])
-    for g in grouped:
-        g["words"] = percent_words(g["share"])
-    fine = any(g.region and g.region != g.id for g in model.groups) and not model.show_populations
-    full = top[0]["name"] if top else ""
-    lead = ("not_close" if not_close else "unsure" if unsure else "closest")
+    distance, threshold = result.get("distance"), result.get("distance_threshold")
     return {
-        "kind": "population", "fine": fine,
-        "panel_size": len(model.groups), "lead": lead, "muted": not_close or unsure,
-        "closest": short_name(model, top[0]["label"], top[0]["name"]) if top else "",
-        "closest_full": full,
-        # The label a reader is to see: the group's own name where it is short enough to head a line.
-        "lead_name": (full if len(full) <= MAX_LEAD_NAME_CHARS else short_name(model, top[0]["label"], full)) if top else "",
-        "names_group": model.show_populations,
+        "kind": "population",
+        "uncertain": not_close or unsure or result.get("confidence_words") == "weak",
         "reading": result.get("reading") or "",
-        "confidence_words": result.get("confidence_words") or "",
-        "gauge": distance_gauge(result.get("distance"), result.get("distance_threshold")), "closest_words": percent_words(top[0]["probability"]) if top else "",
         "note": NOT_CLOSE_NOTE if not_close else (result.get("note") or ""),
         "broad": result.get("broad_group_name") or result.get("broad_group") or "",
-        "show_list": fine or len(result.get("ranked", [])) > 1 or unsure,
-        "show_regions": any(g["region"] for g in grouped) and len(result.get("ranked", [])) > 1,
-        "regions": grouped,
-        "sites": result.get("sites"),
+        "distance": f"{distance:.1f} of {threshold:.1f}: {distance_words(distance, threshold)}" if distance is not None and threshold else "",
+        "rows": [{"label": r["label"], "name": r["name"], "short": short_name(model, r["label"], r["name"]),
+                  "share": r["probability"], "words": percent_words(r["probability"]), "colour": colours[r["label"]],
+                  "interval": "", "part": False} for r in result.get("ranked", [])[:TOP_POPULATIONS]],
+        "positions": result.get("sites"),
     }
 
 
-#: The ring's radius in its 100 by 100 box (`ancestry_section.html.j2`), and so its length around.
-RING_RADIUS = 40
-RING_AROUND = 2 * math.pi * RING_RADIUS
-
-
-def ring_arcs(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Each share's arc of the ring, clockwise from the top: ``start`` and ``length`` along it, a hairline left free
-    between two shares. The shown shares fill the ring, so a hairline left out leaves no gap."""
-    total = sum(r["share"] for r in rows) or 1.0
-    arcs, at = [], 0.0
-    for row in rows:
-        part = row["share"] / total
-        arcs.append({**row, "start": at * RING_AROUND, "length": max(0.4, part * RING_AROUND - (1 if part < 1 else 0))})
-        at += part
-    return arcs
-
-
 def _mixture_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
-    """The reading sentence, always (it says what a share is not, and why, and must stand beside the shares), the
-    ring and every share in the model's one order (`model_colours`), the European groups as one with its parts folded
+    """Every share in the model's one order (`model_colours`), gnomAD's European groups as one with its parts under it
     (`merged_shares`)."""
     shares, parts = merged_shares(result.get("shares") or [], result.get("coarse_shares"))
 
-    def view(row: dict[str, Any], colour_of: str) -> dict[str, Any]:
+    def view(row: dict[str, Any], colour_of: str, part: bool = False) -> dict[str, Any]:
         return {"name": row["name"], "short": row.get("short") or short_name(model, row["group"], row["name"]),
-                "label": row["group"], "share": row["share"],
+                "label": row["group"], "share": row["share"], "part": part,
                 "colour": colours.get(colour_of, NO_SHARE_COLOUR) if row["share"] > 0 else NO_SHARE_COLOUR,
-                "words": percent_words(row["share"]), "width": row["share"] * 100,
+                "words": percent_words(row["share"]),
                 "interval": (f"{percent_words(row['low'])} to {percent_words(row['high'])}"
                              if row.get("low") is not None and row.get("high") is not None else "")}
 
     order = list(colours)
-    rows = [view(row, row["group"]) for row in
-            sorted(shares, key=lambda r: order.index(r["group"]) if r["group"] in colours else len(order))]
-    reading = result.get("reading") or ""
+    rows: list[dict[str, Any]] = []
+    for row in sorted(shares, key=lambda r: order.index(r["group"]) if r["group"] in colours else len(order)):
+        rows.append(view(row, row["group"]))
+        if parts and row["group"] == EUROPEAN:
+            rows.extend(view(p, EUROPEAN, part=True) for p in parts)
     return {
-        "kind": "mixture", "muted": False,
-        "reading": reading,
-        "unsettled": result.get("converged") is False,
-        "note": result.get("note") or "",
-        "rows": [r for r in rows if r["share"] >= MIN_LISTED_SHARE],
-        "small": [r for r in rows if r["share"] < MIN_LISTED_SHARE],
-        "ring": ring_arcs([r for r in rows if r["share"] >= MIN_RING_SHARE]),
-        "parts": [view(row, EUROPEAN) for row in parts],
-        "markers": result.get("markers"),
+        "kind": "mixture",
+        "uncertain": result.get("converged") is False,
+        "reading": result.get("reading") or "",
+        "note": " ".join(t for t in ("The fit did not settle: read these shares as rough." if result.get("converged") is False
+                                     else "", result.get("note") or "") if t),
+        "rows": rows,
+        "positions": result.get("markers"),
     }
 
 
@@ -264,40 +196,16 @@ def tenths_words(x: float) -> str:
     return f"{math.floor(x * 1000 + 0.5) / 10:.1f}"
 
 
-def share_scale(people: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
-    """The one scale a share model's answers are drawn on, or None where nobody has one; each answer gets its place on it.
-
-    People stay in the page's own order, never ranked: one genome's error is larger than the differences between people
-    (the lead's 655436319), so their ranges are drawn above one another, where they are seen to overlap. The scale ends at
-    4 %, or at the next whole percent above the highest range.
-    """
-    answers = [p["answer"] for p in people if p.get("answer")]
-    if not answers:
-        return None
-    groups = sorted(answers[0]["comparison"], key=lambda g: -g["share"])
-    end = max(4, *(math.ceil(x * 100 - 1e-9) for x in [a["high"] for a in answers] + [g["share"] for g in groups]))
-
-    def at(x: float) -> float:
-        return round(min(100.0, x * 100 / end * 100), 2)
-
-    for a in answers:
-        a.update(at=at(a["share"]), low_at=at(a["low"]), width=round(at(a["high"]) - at(a["low"]), 2))
-    return {
-        "reading": answers[0]["reading"],
-        "ticks": [{"at": at(t / 100), "words": f"{t} %"} for t in range(0, end + 1, math.ceil(end / 6))],
-        "groups": [{**g, "at": at(g["share"]), "words": f"{tenths_words(g['share'])} %", "colour": PALETTE[i % len(PALETTE)]}
-                   for i, g in enumerate(groups)],
-        "overlap": len(answers) > 1 and max(a["low"] for a in answers) <= min(a["high"] for a in answers),
-    }
-
-
 def _share_answer(result: dict[str, Any], model: AncestryModel, colours: dict[str, str]) -> dict[str, Any]:
-    """One number with its range; `share_scale` places it beside everyone else's."""
+    """One number with its range."""
     return {
-        "kind": "share", "share": result["share"], "low": result["low"], "high": result["high"],
-        "words": f"{tenths_words(result['share'])} %",
-        "range": f"{tenths_words(result['low'])} to {tenths_words(result['high'])} %",
-        "comparison": result["comparison"], "markers": result["markers"],
+        "kind": "share", "uncertain": False,
+        "rows": [{"label": "share", "name": model.title, "short": model.title, "share": result["share"], "part": False,
+                  "words": f"{tenths_words(result['share'])} %", "colour": PALETTE[0],
+                  "interval": f"{tenths_words(result['low'])} to {tenths_words(result['high'])} %"}],
+        "comparison": [{"name": g["name"], "people": g["people"], "words": f"{tenths_words(g['share'])} %"}
+                       for g in sorted(result["comparison"], key=lambda g: -g["share"])],
+        "positions": result["markers"],
         "reading": result.get("reading") or "", "note": result.get("note") or "",
     }
 
@@ -328,28 +236,79 @@ def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[
     states = [{m.id: m for m in sample.models} for sample in stored]
     if not any(m.status == "computed" for s in states for m in s.values()):
         return []
-    # A person's default population model leads the section where it has an answer for them (D14); the other
-    # models follow in the registry's order.
-    leading = {model_id: [label for (label, _, _), sample, state in zip(people, stored, states)
-                          if sample.default_population_model == model_id
-                          and model_id in state and state[model_id].status == "computed"]
-               for model_id in MODELS}
-    order = sorted(MODELS.values(), key=lambda m: not leading[m.id])
     view = []
-    for model in order:
+    for model in MODELS.values():
         per_person = [s.get(model.id) for s in states]
-        colours = model_colours(per_person)
+        # The ancient shares stand under the closest group on one card, so they take other colours.
+        colours = model_colours(per_person, PALETTE[5:] if model.id == ANCIENT_MIXTURE.id else PALETTE)
+        rows = [{"label": label, **_person_answer(state, model, colours)}
+                for (label, _, _), state in zip(people, per_person)]
+        answers = [p["answer"] for p in rows if p.get("answer")]
+        # One text per distinct answer, never one per person: seven people of one group share its sentence.
+        said = list(dict.fromkeys(t for a in answers for t in (a["reading"], a["note"])
+                                  if t and t not in model.description))
         view.append({
             "id": model.id, "title": model.title, "description": model.description, "kind": model.kind,
-            "caveats": list(model.caveats), "headline": headline(model),
-            "reference": model.reference.model_dump(),
-            "details": model.details.model_dump(),
-            "default_people": leading[model.id],
-            "people": [{"label": label, **_person_answer(state, model, colours)}
-                       for (label, _, _), state in zip(people, per_person)],
+            "said": said, "caveats": [c for c in model.caveats if c not in said and c not in model.description],
+            "reference": model.reference.model_dump(), "details": model.details.model_dump(),
+            "comparison": next((a["comparison"] for a in answers if a["kind"] == "share"), []),
+            "default_people": [label for (label, _, _), sample in zip(people, stored)
+                               if sample.default_population_model == model.id],
+            "people": rows, "table": _table(rows),
         })
-        view[-1]["share_scale"] = share_scale(view[-1]["people"]) if model.kind == "share" else None
-        # A mixture's reading stands in sight beside each person's shares; the fold does not say it again.
-        shown = {(p.get("answer") or {}).get("reading") for p in view[-1]["people"]} | {headline(model)}
-        view[-1]["other_caveats"] = [c for c in model.caveats if c not in shown]
     return view
+
+
+def _table(people: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The fold's rows for one model: a group per row with each person's number, in the order the people's answers name
+    them, then what was read. A group outside someone's five nearest has no number there."""
+    answers = [p.get("answer") for p in people]
+    groups: dict[tuple[str, bool], dict[str, Any]] = {}
+    for answer in answers:
+        for row in (answer or {}).get("rows", []):
+            groups.setdefault((row["label"], row["part"]), {"head": row["name"], "part": row["part"], "cells": []})
+    for (label, part), line in groups.items():
+        for answer in answers:
+            row = next((r for r in (answer or {}).get("rows", []) if (r["label"], r["part"]) == (label, part)), None)
+            line["cells"].append("" if row is None else row["words"] + (f" ({row['interval']})" if row["interval"] else ""))
+    lines = list(groups.values())
+
+    def add(head: str, cell: Any) -> None:
+        cells = [cell(a) if a else "" for a in answers]
+        if any(cells):
+            lines.append({"head": head, "part": False, "cells": cells})
+
+    add("Distance to the panel", lambda a: a.get("distance", ""))
+    add("Positions used", lambda a: "{:,} of {:,}".format(
+        a["positions"]["used"], a["positions"].get("panel") or a["positions"]["in_table"]) if a.get("positions") else "")
+    add("Read from the file", lambda a: "{:,}".format(
+        a["positions"].get("observed") or a["positions"].get("called") or 0) if a.get("positions") else "")
+    if lines:
+        lines.append({"head": "Computed", "part": False, "cells": [p.get("computed_at", "") if p.get("answer") else "" for p in people]})
+    return lines
+
+
+def ancestry_cards(models: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What stands in sight: per person the closest group with its bars, and the ancient shares.
+
+    The closest group is the European model's where that is the person's default and has an answer, else the continental
+    group; never the finer reading, whose panel lacks most peoples. ``stale`` is said in two words beside the name.
+    """
+    by_id = {m["id"]: m for m in models}
+    european, continental = by_id[EUROPEAN_POPULATION.id], by_id[SUPERPOPULATION.id]
+    cards = []
+    for i, person in enumerate(continental["people"]):
+        first = european["people"][i] if person["label"] in european["default_people"] else person
+        shown = first if first.get("answer") else person
+        ancient = by_id[ANCIENT_MIXTURE.id]["people"][i]
+        answer, sources = shown.get("answer"), ancient.get("answer")
+        rows = (answer or {}).get("rows", [])
+        cards.append({
+            "label": person["label"], "answer": rows[0] if rows else None,
+            "uncertain": bool(answer and answer["uncertain"]),
+            "stale": bool(rows and shown.get("stale")) or bool(sources and ancient.get("stale")),
+            "rows": [r for r in rows if r["share"] >= MIN_CARD_SHARE] or rows[:1],
+            "ancient": [r for r in (sources or {}).get("rows", []) if r["share"] > 0],
+            "ancient_uncertain": bool(sources and sources["uncertain"]),
+        })
+    return cards

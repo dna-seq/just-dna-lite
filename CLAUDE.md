@@ -1518,12 +1518,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   facet's `callset_type`, which `SampleQc.callset_type` also serves); a score's *not assessed* reason is worded about the
   person in a comparison (`compare_scores`).
 - **The ancestry models' answers have a tab of their own** (`annotation/ancestry_report.py`,
-  `ancestry_section.html.j2`; Anton, 2026-12-24: "Do you also add ancestry to the report html?"): read from each sample's
-  `ancestry.json` through `ancestry.results.sample_state` (computes nothing), shown as the new UI's Ancestry tab shows
-  them: each model's description, caveats and reference, each person's answer (a fine population answer its broad group, the nearest folded,
-  nearest populations under their region, a mixture as a ring with its list, `ring_arcs`, groups in one order for every person, by what they add up to: Anton, 2026-12-25), one colour per group for every person, from the
-  UI's palette. A model not computed, not installed or not assessed says so; no section when nothing is computed. A
-  comparison shows the people side by side. Tests: `just-dna-pipelines/tests/test_ancestry_report.py`.
+  `ancestry_section.html.j2`): read from each sample's `ancestry.json` through `ancestry.results.sample_state` (computes
+  nothing). **In sight is one card per person and nothing else** (`ancestry_cards`): name, closest group with its bars
+  (from 5 %), the three ancient shares, "Uncertain" for a weak placement. Every explanation, count, date and other model
+  is in one closed fold after the cards, said once for everyone, a table per model with a column per person. Anton,
+  2026-12-28, of the tab before, which repeated a paragraph under each of seven people: "Just give ancestry results and
+  all small stuff will be hidden"; this replaces the rule that who else gets an answer stands in sight. The closest group
+  is the European model's where that is the person's default and answered, else the continental group, never the finer
+  reading. One colour per group for every person. No section when nothing is computed. Tests:
+  `just-dna-pipelines/tests/test_ancestry_report.py` (`test_a_card_holds_the_answer_and_its_bars_and_nothing_else`
+  holds the words in sight exactly).
 - **The section of gene pairs is *Gene types: positions read together*** (`report_logic.GENE_RESULTS_TITLE`: the
   section, its tab, At a glance; Livia, 2026-12-24, read "Combined results", then "Gene results from several
   positions", as a synthesis of every module; it holds only modules with haplotype tables). Where

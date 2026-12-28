@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -14,6 +13,8 @@ from markupsafe import escape
 from just_dna_pipelines.ancestry import results
 from just_dna_pipelines.annotation import ancestry_report
 from just_dna_pipelines.ancestry.models import (
+    ANCIENT_MIXTURE,
+    EUROPEAN_POPULATION,
     FINE_POPULATION,
     GNOMAD_MIXTURE,
     MIXTURE_READING,
@@ -26,9 +27,8 @@ from just_dna_pipelines.ancestry.models import (
 from just_dna_pipelines.ancestry.results import ModelRecord, normalized_key, write_record
 from just_dna_pipelines.annotation.ancestry_report import (
     PALETTE,
-    RING_AROUND,
+    ancestry_cards,
     ancestry_models_view,
-    distance_gauge,
     distance_words,
     NOT_CLOSE_NOTE,
     percent_words,
@@ -87,9 +87,7 @@ def test_nothing_computed_shows_nothing(tmp_path: Path) -> None:
 
 def test_every_model_is_listed_and_one_not_computed_says_so(two_people) -> None:
     view = ancestry_models_view(two_people)
-    # No continental call is stored for either, so their default population model is the one for every continent,
-    # and it has an answer: it leads (D14), the others follow in the registry's order.
-    assert [m["id"] for m in view] == [FINE_POPULATION.id, *(m for m in MODELS if m != FINE_POPULATION.id)]
+    assert [m["id"] for m in view] == list(MODELS)
     superpop = next(m for m in view if m["id"] == SUPERPOPULATION.id)
     assert {p["status"] for p in superpop["people"]} <= {"not_computed", "not_installed"}
     assert [p["label"] for p in superpop["people"]] == ["Anton", "Livia"]
@@ -101,15 +99,11 @@ def test_a_group_has_one_colour_for_everyone_assigned_as_the_answers_rank_them(t
     _store(two_people[0][1], FINE_POPULATION.id, _fine([(eur[0], 0.92), (eur[1], 0.05)], close=True))
     view = {m["id"]: m for m in ancestry_models_view(two_people)}
     mixture = view[GNOMAD_MIXTURE.id]["people"]
-    colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"] + p["answer"]["small"]} for p in mixture]
+    colour = [{r["label"]: r["colour"] for r in p["answer"]["rows"]} for p in mixture]
     # The three European groups are one row, first in the ranking; a share of nothing is grey.
     assert colour[0]["eur"] == colour[1]["eur"] == PALETTE[0]
     assert colour[0]["eas"] == colour[1]["eas"] != PALETTE[1]
-    # The ring holds the shares there are, in the rows' colours.
-    ring = mixture[1]["answer"]["ring"]
-    assert [r["label"] for r in ring] == ["eur"] and ring[0]["length"] == pytest.approx(RING_AROUND)
-    fine = view[FINE_POPULATION.id]["people"]
-    by_label = [{r["label"]: r["colour"] for g in p["answer"]["regions"] for r in g["rows"]} for p in fine]
+    by_label = [{r["label"]: r["colour"] for r in p["answer"]["rows"]} for p in view[FINE_POPULATION.id]["people"]]
     shared = set(by_label[0]) & set(by_label[1])
     assert shared and all(by_label[0][x] == by_label[1][x] for x in shared)
 
@@ -120,40 +114,31 @@ def test_a_mixtures_groups_stand_in_one_order_for_everyone(two_people) -> None:
     _store(two_people[1][1], GNOMAD_MIXTURE.id, _mixture({"nfe": 0.50, "eas": 0.42, "afr": 0.08}))
     people = next(m for m in ancestry_models_view(two_people) if m["id"] == GNOMAD_MIXTURE.id)["people"]
     for person in people:
-        a = person["answer"]
-        assert [r["label"] for r in a["ring"]] == [r["label"] for r in a["rows"]] == ["eur", "eas", "afr"]
-        assert [r["colour"] for r in a["ring"]] == list(PALETTE[:3])
-        ends = [r["start"] + r["length"] for r in a["ring"]]
-        assert a["ring"][0]["start"] == 0 and ends[-1] == pytest.approx(RING_AROUND, abs=1.01)
-        assert all(end < after["start"] for end, after in zip(ends, a["ring"][1:]))        # no share runs into the next
+        rows = [r for r in person["answer"]["rows"] if not r["part"]]
+        assert [r["label"] for r in rows] == ["eur", "eas", "afr"]
+        assert [r["colour"] for r in rows] == list(PALETTE[:3])
 
 
-def test_a_fine_answer_leads_with_the_broad_group_and_says_when_a_genome_is_not_close(two_people) -> None:
-    fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)["people"]
-    anton, livia = fine[0]["answer"], fine[1]["answer"]
-    assert (anton["lead"], anton["muted"]) == ("not_close", True)
-    assert (livia["lead"], livia["muted"]) == ("closest", False)
-    assert anton["broad"] == "European" and anton["note"] == NOT_CLOSE_NOTE
-    assert anton["fine"] and livia["fine"] and anton["panel_size"] == len(FINE_POPULATION.groups)
-    assert [g["name"] for g in livia["regions"]] == ["European"] and livia["regions"][0]["words"] == "95 %"
+def test_a_genome_far_from_the_panel_is_told_so_once_and_only_in_the_fold(two_people) -> None:
+    fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)
+    assert [p["answer"]["uncertain"] for p in fine["people"]] == [True, False]
+    assert fine["said"] == [NOT_CLOSE_NOTE]
+    in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(two_people)))
+    assert str(escape(NOT_CLOSE_NOTE)) in fold and str(escape(NOT_CLOSE_NOTE)) not in in_sight
 
 
-def test_a_close_genome_with_one_listed_population_still_has_it_in_the_details(two_people) -> None:
-    only = next(g.id for g in FINE_POPULATION.groups if g.region == "EUR")
-    _store(two_people[1][1], FINE_POPULATION.id, _fine([(only, 0.97)], close=True))
-    fine = next(m for m in ancestry_models_view(two_people) if m["id"] == FINE_POPULATION.id)["people"]
-    assert fine[1]["answer"]["show_list"] and [r["label"] for g in fine[1]["answer"]["regions"] for r in g["rows"]] == [only]
-
-
-def test_a_share_under_one_percent_is_set_apart_and_every_share_is_kept(two_people) -> None:
-    mixture = next(m for m in ancestry_models_view(two_people) if m["id"] == GNOMAD_MIXTURE.id)["people"]
-    for person, stored in zip(mixture, ({"nfe": 0.78, "fin": 0.17, "asj": 0.05, "eas": 0.0},
-                                        {"nfe": 0.62, "asj": 0.24, "fin": 0.14, "eas": 0.0})):
-        a = person["answer"]
-        assert {r["label"] for r in a["rows"] + a["small"]} == {"eur", "eas"}
-        assert {r["label"]: r["share"] for r in a["parts"]} == {g: x for g, x in stored.items() if g != "eas"}
-        assert all(r["share"] >= 0.01 for r in a["rows"]) and all(r["share"] < 0.01 for r in a["small"])
-        assert [r["label"] for r in a["small"]] == ["eas"]
+def test_every_share_is_in_the_fold_s_table(two_people) -> None:
+    mixture = next(m for m in ancestry_models_view(two_people) if m["id"] == GNOMAD_MIXTURE.id)
+    stored = ({"nfe": 0.78, "fin": 0.17, "asj": 0.05, "eas": 0.0}, {"nfe": 0.62, "asj": 0.24, "fin": 0.14, "eas": 0.0})
+    for person, shares in zip(mixture["people"], stored):
+        rows = person["answer"]["rows"]
+        assert {r["label"]: r["share"] for r in rows if r["part"]} == {g: x for g, x in shares.items() if g != "eas"}
+        assert [r["label"] for r in rows if not r["part"]] == ["eur", "eas"]
+    name = {g.id: g.name for g in GNOMAD_MIXTURE.groups}
+    table = {line["head"]: line["cells"] for line in mixture["table"]}
+    for group in stored[0]:
+        assert table[name[group]] == [percent_words(shares[group]) for shares in stored]
+    assert table["Positions used"] == ["95 of 100"] * 2 and table["Computed"] == ["2026-12-24"] * 2
 
 
 def test_the_european_groups_are_one_share_with_the_three_folded_and_other_shares_untouched() -> None:
@@ -195,9 +180,9 @@ def test_the_european_share_and_its_range_are_the_result_s_own_coarse_shares_whe
     assert (new["label"], new["share"], new["interval"]) == ("eur", 0.9, "88 % to 93 %")
     assert (old["label"], old["interval"]) == ("eur", "") and old["share"] == pytest.approx(0.91)
     assert new["colour"] == old["colour"] == PALETTE[0]  # one row, one colour, whichever way it was summed
-    assert [r["label"] for r in people["New"]["parts"]] == [r["label"] for r in people["Old"]["parts"]] == ["nfe", "asj", "fin"]
+    assert [r["label"] for r in people["New"]["rows"] if r["part"]] == [r["label"] for r in people["Old"]["rows"] if r["part"]] == ["nfe", "asj", "fin"]
     html = _page(ancestry_models=ancestry_models_view([("New", with_field, None)]))
-    assert "(88 % to 93 %)" in html and "How the European share was fitted" in html
+    assert "(88 % to 93 %)" in html
 
 
 @pytest.mark.parametrize(("name", "short"), [
@@ -219,81 +204,96 @@ def test_a_near_distance_reads_as_near(distance: float, words: str) -> None:
     assert distance_words(distance, 7.7) == words
 
 
-def test_the_gauge_marks_the_limit_and_clamps_a_far_dot() -> None:
-    near, far = distance_gauge(7.6, 7.7), distance_gauge(30.0, 7.7)
-    assert near["limit_at"] == far["limit_at"] == round(100 / 1.5, 1)
-    assert near["dot_at"] < near["limit_at"] and not near["beyond"]
-    assert far["dot_at"] == 100.0 and far["beyond"]
-    assert distance_gauge(None, 7.7) is None and distance_gauge(5.0, None) is None
-
-
-def test_a_model_s_text_folds_under_one_visible_sentence(two_people) -> None:
-    for m in ancestry_models_view(two_people):
-        model = MODELS[m["id"]]
-        assert m["headline"] == model.headline
-        assert m["other_caveats"] == [c for c in model.caveats if c != model.headline]
-    html = _page(ancestry_models=ancestry_models_view(two_people))
+def _sight_and_fold(html: str) -> tuple[str, str]:
+    """The Ancestry section's HTML outside its one fold, and the fold's."""
     section = html[html.index('id="ancestry"'):]
+    section = section[:section.index("</section>")]
+    assert section.count("<details") == 1 and "<details open" not in section
+    start, end = section.index("<details"), section.index("</details>")
+    return section[:start] + section[end:], section[start:end]
+
+
+def _words(html: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+
+def _european(ranked: list[tuple[str, float]], words: str) -> dict:
+    name = {g.id: g.name for g in EUROPEAN_POPULATION.groups}
+    return {"ranked": [{"label": g, "name": name[g], "probability": p} for g, p in ranked], "broad_group": "EUR",
+            "broad_group_name": "European", "distance": None, "close_to_panel": None, "confidence_words": words,
+            "reading": f"Closest to {name[ranked[0][0]]}, and who else is.", "note": "",
+            "sites": {"panel": 100, "used": 95, "observed": 40, "absent_read_as_reference": 55, "unusable": 5}}
+
+
+@pytest.fixture()
+def family(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Path, None]]:
+    """Two people with one strong answer, one with a weak one, one of another continent, one with no answer."""
+    monkeypatch.setattr(results, "can_run", lambda model: True)
+    people = [(label, _sample(tmp_path, label), None) for label in ("Dad", "Mom", "Livia", "Mei", "New")]
+    ranked = {"Dad": ([("eastern_european", 0.98), ("Russian", 0.015)], "strong"),
+              "Mom": ([("eastern_european", 0.93), ("CEU_GBR", 0.05)], "strong"),
+              "Livia": ([("TSI", 0.69), ("eastern_european", 0.12), ("IBS", 0.04)], "weak")}
+    for label, folder, _ in people[:4]:
+        group = "EAS" if label == "Mei" else "EUR"
+        _store(folder, SUPERPOPULATION.id, {"ranked": [{"label": group, "name": {"EAS": "East Asian", "EUR": "European"}[group],
+                                                        "probability": 0.97}], "broad_group": group, "confident": True})
+        if label in ranked:
+            _store(folder, EUROPEAN_POPULATION.id, _european(*ranked[label]))
+            _store(folder, ANCIENT_MIXTURE.id, {**_mixture({}), "reading": "Rough shares.", "shares": [
+                {"group": g.id, "name": g.name, "share": x, "low": x - 0.03, "high": x + 0.03}
+                for g, x in zip(ANCIENT_MIXTURE.groups, (0.16, 0.40, 0.44))]})
+    return people
+
+
+def test_a_card_holds_the_answer_and_its_bars_and_nothing_else(family) -> None:
+    """Anton, 2026-12-28, of a tab repeating its explanations under each person: "Just give ancestry results and all
+    small stuff will be hidden"."""
+    cards = {c["label"]: c for c in ancestry_cards(ancestry_models_view(family))}
+    assert [(c["answer"] or {}).get("short") for c in cards.values()] == [
+        "Eastern European", "Eastern European", "Tuscan", "East Asian", None]
+    assert [label for label, c in cards.items() if c["uncertain"]] == ["Livia"]
+    assert [r["label"] for r in cards["Livia"]["rows"]] == ["TSI", "eastern_european"]     # 4 % is the fold's
+    assert [r["label"] for r in cards["Dad"]["rows"]] == ["eastern_european"]
+    assert not cards["Mei"]["ancient"] and len(cards["Dad"]["ancient"]) == 3
+
+    in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
+    # The whole of what is in sight, word for word: a sentence or a number added there fails here.
+    ancient = "Ancient ancestry Steppe herders 44 % Early farmers 40 % Hunter-gatherers 16 %"
+    seen = _words(in_sight[in_sight.index("<h2>"):])
+    assert seen == ("Ancestry Dad Eastern European, 98 % Eastern European 98 % " + ancient
+                    + " Mom Eastern European, 93 % Eastern European 93 % North-western European 5 % " + ancient
+                    + " Livia Tuscan, 69 % Uncertain Tuscan 69 % Eastern European 12 % " + ancient
+                    + " Mei East Asian, 97 % East Asian 97 % New No answer yet")
+    assert "New: not computed for this file yet" in _words(fold)
+
+
+def test_an_explanation_stands_once_however_many_people_share_it(family) -> None:
+    html = _page(ancestry_models=ancestry_models_view(family))
+    _, fold = _sight_and_fold(html)
+    for reading in ("Closest to Eastern European (Ukrainian reference), and who else is.", "Closest to Tuscan (Italy), and who else is.",
+                    "Rough shares."):
+        assert fold.count(reading) == html.count(reading) == 1
     for model in MODELS.values():
-        visible = f'<p class="anc-headline">{escape(model.headline)}</p>'
-        assert section.count(visible) == 1
-        # Every caveat that is not the headline sits after the visible line, inside the fold.
-        start = section.index(visible)
-        fold = section[start:section.index("</details>", start)]
-        assert "How this model works and its limits" in fold
-        assert all(str(escape(c)) in fold for c in model.caveats if c != model.headline)
+        for text in (model.description, *model.caveats, *model.details.model_dump().values()):
+            assert str(escape(text)) in fold
 
 
-def test_a_mixture_s_reading_stands_beside_every_person_s_shares_and_is_not_folded(tmp_path: Path) -> None:
-    """The sentence that says what a share is not, and why, is in sight wherever shares are: once for each
-    person, outside the fold, whatever the headline says; the fold does not repeat it."""
-    anton, livia = _sample(tmp_path, "anton"), _sample(tmp_path, "livia")
-    for folder, shares in ((anton, {"nfe": 0.8, "fin": 0.2}), (livia, {"nfe": 0.6, "asj": 0.4})):
-        _store(folder, GNOMAD_MIXTURE.id, {**_mixture(shares), "reading": MIXTURE_READING})
-    assert GNOMAD_MIXTURE.headline != MIXTURE_READING and "eight coarse groups" in MIXTURE_READING
-    view = {m["id"]: m for m in ancestry_models_view([("Anton", anton, None), ("Livia", livia, None)])}[GNOMAD_MIXTURE.id]
-    assert [p["answer"]["reading"] for p in view["people"]] == [MIXTURE_READING, MIXTURE_READING]
-    assert MIXTURE_READING not in view["other_caveats"] and view["other_caveats"] == list(GNOMAD_MIXTURE.caveats[1:])
-    html = _page(ancestry_models=ancestry_models_view([("Anton", anton, None), ("Livia", livia, None)]))
-    section = html[html.index('id="ancestry"'):]
-    mixture = section[section.index(f'<p class="anc-headline">{escape(GNOMAD_MIXTURE.headline)}</p>'):]
-    fold, people = mixture[:mixture.index("</details>")], mixture[mixture.index("</details>"):]
-    assert people.count(str(escape(MIXTURE_READING))) == 2
-    assert f"<li>{escape(MIXTURE_READING)}</li>" not in fold and "<li>" in fold  # not among the folded caveats
+def test_one_person_s_card_does_not_name_them(family) -> None:
+    in_sight, _ = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family[:1])))
+    assert "<h3>" not in in_sight and "Eastern European, 98 %" in in_sight
 
 
 def test_a_stale_answer_says_whether_the_file_or_the_model_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     folder = _sample(tmp_path, "anton")
     _store(folder, GNOMAD_MIXTURE.id, _mixture({"nfe": 1.0}))
     people = [("Anton", folder, None)]
-    assert "anc-stale" not in _page(ancestry_models=ancestry_models_view(people)).split('id="ancestry"')[1]
+    assert "Run it again" not in _page(ancestry_models=ancestry_models_view(people))
     monkeypatch.setitem(MODELS, GNOMAD_MIXTURE.id, GNOMAD_MIXTURE.model_copy(update={"version": GNOMAD_MIXTURE.version + 1}))
     newer_model = _page(ancestry_models=ancestry_models_view(people))
-    assert "The model has changed since this was computed" in newer_model and "this file last changed" not in newer_model
+    assert "the model has changed since this was computed" in newer_model and "this file last changed" not in newer_model
     (folder / NORMALIZED_PARQUET_NAME).write_bytes(b"PAR1 normalized again PAR1")
     newer_file = _page(ancestry_models=ancestry_models_view(people))  # a new file is said first, whatever the model
-    assert "Computed before this file last changed" in newer_file and "The model has changed" not in newer_file
-
-
-class _Text(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.inside, self.depth, self.text = False, 0, []
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "section" and ("id", "ancestry") in attrs:
-            self.inside = True
-        if self.inside and tag == "section":
-            self.depth += 1
-
-    def handle_endtag(self, tag):
-        if self.inside and tag == "section":
-            self.depth -= 1
-            self.inside = self.depth > 0
-
-    def handle_data(self, data):
-        if self.inside:
-            self.text.append(data)
+    assert "computed before this file last changed" in newer_file and "the model has changed" not in newer_file
 
 
 def _page(**context) -> str:
@@ -304,29 +304,12 @@ def _page(**context) -> str:
     return report_environment().get_template("longevity_report.html.j2").render(**ctx)
 
 
-def test_the_page_shows_each_person_s_answer_in_its_colours(two_people) -> None:
-    html = _page(ancestry_models=ancestry_models_view(two_people))
-    parser = _Text()
-    parser.feed(html)
-    text = " ".join(" ".join(parser.text).split())
-    assert 'data-tab-label="Ancestry"' in html
-    assert "Good enough for polygenic scores." in text and "Not a match for commercial ancestry services" in text
-    assert "Broad group: European . This model cannot say more" in text.replace("European.", "European .")
-    # No population stands outside the closed Technical details, for the close genome as for the other.
-    # (Looked for in the fine model's own block: another model's details may quote the same percentage.)
-    fine_block = next(block for block in html.split('<div class="anc-model">')[1:]
-                      if block.lstrip().startswith(f"<h3>{FINE_POPULATION.title}</h3>"))
-    outside = re.sub(r"<summary>Technical details</summary>.*?Positions read", "", fine_block, flags=re.S)
-    assert html.count("<summary>Technical details</summary>") == fine_block.count("<summary>Technical details</summary>") == 2
-    for share in (0.92, 0.89):
-        assert percent_words(share) in html and percent_words(share) not in outside
-    assert "Closest in the panel:" not in text and f"Nearest of the panel's {len(FINE_POPULATION.groups)} populations" in text.replace("&#39;", "'")
-    assert text.count("A share is like a group, never evidence of that ancestry.") == 2
-    assert percent_words(0.78) in text and percent_words(0.24) in text
-    assert f"background: {PALETTE[0]}" in html and 'class="anc-ring"' in html and "anc-stack" not in html
-    assert "Not computed for this file yet" in text
-    for name in ("Anton", "Livia"):
-        assert f'data-person="{name}"' in html
+def test_a_stale_answer_says_so_on_its_card(family) -> None:
+    (family[0][1] / NORMALIZED_PARQUET_NAME).write_bytes(b"PAR1 normalized again PAR1")
+    cards = ancestry_cards(ancestry_models_view(family))
+    assert [c["label"] for c in cards if c["stale"]] == ["Dad"]
+    in_sight, _ = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
+    assert in_sight.count("Out of date: run it again") == 1
 
 
 def test_a_page_without_answers_has_no_ancestry_section() -> None:
@@ -347,66 +330,21 @@ def _share(share: float, low: float, high: float) -> dict:
             "reading": NEANDERTHAL_READING, "note": ""}
 
 
-def _share_section(people: list[tuple[str, Path, None]]) -> tuple[dict, str]:
-    """The Neanderthal model's view, and its block of the rendered page."""
-    view = ancestry_models_view(people)
-    html = _page(ancestry_models=view)
-    return (next(m for m in view if m["id"] == NEANDERTHAL_SHARE.id),
-            html[html.index("<h3>Neanderthal share</h3>"):html.index("</section>", html.index("<h3>Neanderthal share</h3>"))])
+def test_the_neanderthal_share_is_in_the_fold_with_its_range_and_the_groups_averages(family) -> None:
+    _store(family[0][1], NEANDERTHAL_SHARE.id, _share(0.0177, 0.0109, 0.0245))
+    _store(family[1][1], NEANDERTHAL_SHARE.id, _share(0.0209, 0.0144, 0.0274))
+    in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
+    assert "Neanderthal" not in in_sight and "1.8 % (1.1 to 2.5 %)" in fold and "2.1 % (1.4 to 2.7 %)" in fold
+    assert fold.count(str(escape(NEANDERTHAL_READING))) == 1
+    assert all(f"{name} {ancestry_report.tenths_words(mean)} %" in _words(fold) for name, _, mean in NEANDERTHAL_COMPARISON)
 
 
-def test_everyone_s_share_stands_on_one_scale_in_the_page_s_order_with_its_range(tmp_path: Path) -> None:
-    """The lead's 655436319: the number with its range, one scale, the groups' means as marks, no ranking."""
-    stored = {"Livia": _share(0.0209, 0.0144, 0.0274), "Anton": _share(0.0177, 0.0109, 0.0245), "Dad": _share(0.0194, 0.0128, 0.0261)}
-    people = []
-    for label, result in stored.items():
-        folder = _sample(tmp_path, label)
-        _store(folder, NEANDERTHAL_SHARE.id, result)
-        people.append((label, folder, None))
-    model, html = _share_section(people)
-    assert re.findall(r'class="anc-share-row" data-person="(\w+)"', html) == list(stored)      # given order, not by share
-    assert "<strong>1.8 %</strong> <small>(1.1 to 2.5 %)</small>" in html
-    # A place on the scale is the number over the scale's end, the same for people and groups.
-    end = 0.04
-    for person, result in zip(model["people"], stored.values()):
-        a = person["answer"]
-        assert a["at"] == pytest.approx(result["share"] / end * 100, abs=0.01)
-        assert (a["low_at"], a["low_at"] + a["width"]) == pytest.approx((result["low"] / end * 100, result["high"] / end * 100), abs=0.02)
-    assert {g["name"]: g["at"] for g in model["share_scale"]["groups"]} == pytest.approx(
-        {name: mean / end * 100 for name, _, mean in NEANDERTHAL_COMPARISON}, abs=0.01)
-    assert html.count('class="anc-share-mean"') == len(stored) * len(NEANDERTHAL_COMPARISON)
-    assert "All these ranges overlap" in html and "anc-ring" not in html
-    # The reading stands once, above the rows and outside every fold; the near-same headline makes way for it.
-    reading = str(escape(NEANDERTHAL_READING))
-    shown = re.sub(r"<details.*?</details>", "", html, flags=re.S)
-    assert shown.count(reading) == 1 and shown.index(reading) < shown.index("anc-share-row")
-    assert str(escape(NEANDERTHAL_SHARE.headline)) not in html
-
-
-def test_ranges_apart_are_not_said_to_overlap_and_a_high_one_stretches_everyone_s_scale(tmp_path: Path) -> None:
-    low, high = _sample(tmp_path, "low"), _sample(tmp_path, "high")
-    _store(low, NEANDERTHAL_SHARE.id, _share(0.0, 0.0, 0.004))
-    _store(high, NEANDERTHAL_SHARE.id, _share(0.0602, 0.0465, 0.0739))        # Oase 1's
-    model, html = _share_section([("Low", low, None), ("High", high, None)])
-    assert "All these ranges overlap" not in html and "0.0 %" in html
-    scale = model["share_scale"]
-    assert [t["words"] for t in scale["ticks"]] == ["0 %", "2 %", "4 %", "6 %", "8 %"] and scale["ticks"][-1]["at"] == 100
-    assert model["people"][1]["answer"]["at"] == pytest.approx(0.0602 / 0.08 * 100, abs=0.01)
-
-
-@pytest.mark.parametrize(("installed", "reason"), [(True, "Not computed for this file yet"), (False, "not installed on this machine")])
-def test_one_person_has_no_word_on_overlap_and_one_without_an_answer_keeps_the_reason(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed: bool, reason: str
-) -> None:
+def test_a_model_whose_files_are_not_here_says_so_in_the_fold(two_people, monkeypatch: pytest.MonkeyPatch) -> None:
     # The test's own word on whether the model's file is here, never this machine's cache.
-    monkeypatch.setattr(results, "is_installed", lambda model: installed)
+    monkeypatch.setattr(results, "is_installed", lambda model: False)
     monkeypatch.setattr(results, "not_installed_reason", lambda model: f"{model.title} is not installed on this machine")
-    anton, livia = _sample(tmp_path, "anton"), _sample(tmp_path, "livia")
-    _store(anton, NEANDERTHAL_SHARE.id, _share(0.0177, 0.0109, 0.0245))
-    assert "All these ranges overlap" not in _share_section([("Anton", anton, None)])[1]
-    _, html = _share_section([("Anton", anton, None), ("Livia", livia, None)])
-    row = html[html.index('data-person="Livia"'):html.index("anc-share-axis")]
-    assert "anc-share-other" in row and reason in row and "anc-share-dot" not in row
+    in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(two_people)))
+    assert "Neanderthal share is not installed on this machine" in fold and "not installed" not in in_sight
 
 
 @pytest.mark.parametrize(("x", "words"), [(0.0177, "1.8"), (0.0125, "1.3"), (0.0009, "0.1"), (0.0, "0.0"), (0.0739, "7.4")])

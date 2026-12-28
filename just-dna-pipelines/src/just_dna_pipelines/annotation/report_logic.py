@@ -72,7 +72,7 @@ from just_dna_pipelines.annotation.variant_biology import BADGE_GLOSSARY, apply_
 from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_variant_expression
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
-from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
+from just_dna_pipelines.annotation.ancestry_report import ancestry_cards, ancestry_models_view
 from just_dna_pipelines.input_formats import INPUT_FORMAT_KEY, format_by_id, input_kind_of_record
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
@@ -4449,6 +4449,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         autoescape=True,
     )
     env.globals["section_icons"] = section_icons()
+    env.globals["ancestry_cards"] = ancestry_cards
     env.globals["gtex_notice"] = GTEX_NOTICE
     env.globals["shared_question_parts"] = shared_question_parts(animal=not human_links)
     env.filters["with_shared_parts"] = partial(with_shared_parts, animal=not human_links)
