@@ -75,6 +75,7 @@ from just_dna_pipelines.module_registry import (
     list_custom_modules,
     refresh_module_registry,
 )
+from just_dna_pipelines.prs_files import SCORED_WITH_FIELD
 from just_dna_pipelines.runtime import environ_guard
 
 # just-dna-registry calls a bare load_dotenv() at import, which climbs above this checkout; import it
@@ -106,6 +107,7 @@ from webui.prs_checkpoint import (
     PrsCheckpoint,
     _prs_partition_key,
     checkpoint_in_worker,
+    installed_prs_libraries,
     restore_in_worker,
 )
 from webui.features import module_creator_available, registry_publication_available
@@ -5041,6 +5043,7 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
                 row = _chip_tab_row(row, sample_path)
                 row["_source_file"] = sample_path
                 row["computed_at"] = computed_at_now()
+                row[SCORED_WITH_FIELD] = installed_prs_libraries()[1]
                 if sample_label:
                     row["sample"] = sample_label
                     row["sample_color"] = color_map.get(sample_label, "")
@@ -5151,7 +5154,13 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         if checkpoint.status == "stale":
             self.status_message = "Stored PRS results are from an older version — please recompute."
             return None
+        again = ""
+        if checkpoint.outdated:
+            again = (f"Not shown: {len(checkpoint.outdated)} saved score(s) an older version computed wrongly "
+                     f"({', '.join(checkpoint.outdated)}). Select them and compute them again.")
         if not checkpoint.rows:
+            if again:
+                self.status_message = again
             return None
         source_file = self.prs_initialized_for_file
         # A chip sample's saved rows pass the rule too: rows saved before the tab applied it carry a percentile.
@@ -5160,7 +5169,8 @@ class PRSState(SafeGridMixin, PRSComputeStateMixin, LocalModelExplainMixin, Lazy
         if checkpoint.sample_type in ("wgs", "array"):
             self.sample_type = checkpoint.sample_type
             self.sample_type_source = "metadata"
-        self.status_message = f"Restored {checkpoint.row_count} PRS result(s) from previous session"
+        restored = f"Restored {checkpoint.row_count} PRS result(s) from previous session"
+        self.status_message = f"{restored}. {again}" if again else restored
         self._prs_view_generation += 1
         return self._prs_view_generation
 

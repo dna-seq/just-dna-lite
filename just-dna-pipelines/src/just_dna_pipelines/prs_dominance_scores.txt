@@ -1,0 +1,7 @@
+# PGS Catalog scores whose scoring file marks rows dominant or recessive. just-prs before 0.12.8 scored those rows
+# as additive, so a result saved earlier is another number (`prs_files.is_outdated_score`). One id a line.
+# All 5,337 GRCh38 files of our mirror were read for it, 2026-12-28. PGS004700 also has recessive rows; just-prs
+# still adds those up as before, so its saved results stay.
+PGS000318
+PGS000319
+PGS000802

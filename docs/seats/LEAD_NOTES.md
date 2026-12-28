@@ -1,7 +1,7 @@
 # Lead notes
 
 The state the seat's last holder left. State, not rules: the rules are the priming, `LEAD.md` beside
-this file, and the kit's role. Rewritten to the present on 2026-12-28, about 00:20 CET.
+this file, and the kit's role. Rewritten to the present on 2026-12-28, about 07:10 CET.
 
 ## How this seat works today
 
@@ -15,19 +15,22 @@ this file, and the kit's role. Rewritten to the present on 2026-12-28, about 00:
   starts a local store; it failed once under load ("connection refused") and passed alone.
 - **Heavy work goes to the cluster**; our group's core share is often full, so jobs wait.
 - **Renders for the module seat** (just-dna-curation) go through `.worktrees/lead-qc`: never move its checkout
-  while a render job runs. Pages with the private family's results go by direct message, never into this repository.
+  while a render job runs. Pages with the private family's results never go into this repository. Cohort reports go to
+  the maintainer's Drive folder REPORTS without asking, as **one** HTML file with date and time in its name: the packer
+  `onefile.py` and the browser comparison `cmp1.py` are in the runs folder, `cohort-1227/onefile` (limit about 7 MB; the
+  Drive connector takes files only from inside this clone, `.worktrees/lead-control/data/output/drive`).
 - **Reply length:** a report to the person stays about eight lines; the watchdog counts it.
 
 ## Next, in this order
 
-1. **Move main to format 0.15, for release 0.3.29.** Winternewt's pm said it can go to main now: format and compiler
-   0.15.0, enricher 0.15.1, registry client 0.45.0 (0.45.1 was relayed since). The code is prepared on
-   `origin/bump/format-0.15` (a332b417: `report_logic.py`, `species.py` and two test files) and predates the dog
-   change (ae63754c), which touched the same two modules, so expect to rebase it by hand. The floors in
-   `pyproject.toml` and the lock are still to raise. Winternewt's items for 0.3.29 are in `LEAD_WINTERNEWT_NOTES.md`.
-2. **Land just-prs 0.12.8** (`bump/just-prs-0.12.8`) once correspondence reports its score review on the two public
-   genomes. Clean: it adds the reviewed pair and I land it. Anything moved: it posts how many, the largest change and
-   the cause, and I decide between repairing stored scores and raising the row format.
+1. **Land the report seat's branches** when it names the commits: `plain-land` (medicine card, ancestry, carrier mark),
+   then `condition-column` (how common each condition is, how many copies it needs, short Gene types tab), then the
+   neutral mark for a common change with susceptibilities only. Then render the next family page from main, pack, upload.
+2. **Release 0.3.29.** Format 0.15 and just-prs 0.12.8 are on main. Raise the just-prs floor to 0.12.8 (the lock has it,
+   `pyproject.toml` says 0.12.7). Winternewt's items are in `LEAD_WINTERNEWT_NOTES.md`. No full click-through of the UI
+   passed on the night of 27 December (pages timed out on the slow machine, main too): repeat it first.
+   When just-prs uploads its corrected curves for PGS000318 and PGS000319 (correspondence watches), set aside the saved
+   rows that carry `percentile_caveat`: the version mark cannot see that change.
 3. **The six cats**, when curation's first cat module arrives (below).
 4. **30 December:** check again whether `skin_looks` carries the eye-colour model (ROADMAP, the validation item).
 5. **29 December:** the relatedness test on real files of mixed callers. **30 December:** the 90 % rule in the old

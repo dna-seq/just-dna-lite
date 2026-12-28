@@ -2474,7 +2474,7 @@ wheels = [
 
 [[package]]
 name = "just-prs"
-version = "0.12.7"
+version = "0.12.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -2497,9 +2497,9 @@ dependencies = [
     { name = "typer" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6b/7b/d56725d4a88859b944aee72f3c6902c1a02d4a7452ee18121944d957c3f0/just_prs-0.12.7.tar.gz", hash = "sha256:e68f1faf8d656804ebf6b4c3dc70088f631da37d622792945a2840c05c622ec0", size = 532411, upload-time = "2026-12-26T02:03:03.911Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/7c/91a626bf28f7d6253b52b1fae69f2fb045ff7df5e019a96083fda80aaaa2/just_prs-0.12.8.tar.gz", hash = "sha256:baf45392ea2c1335724a38dda3a0f826f06f2e437c211bca5c8cadaf6ade9615", size = 540245, upload-time = "2026-12-27T21:12:59.664Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/40/37/76ed86ec91a7eb7f0ceed6f81156e54ab639d7c2e7ccf6991094d0928423/just_prs-0.12.7-py3-none-any.whl", hash = "sha256:df4e4a96a2803c8e34f4bdfefcd43bee6d1efc18f6ac525ae6e265b33043ccae", size = 579282, upload-time = "2026-12-26T02:03:01.934Z" },
+    { url = "https://files.pythonhosted.org/packages/79/2f/2d81bbf50623b19b730e35af30f4d657f69e5b6eebb0a371d37dafddeb9f/just_prs-0.12.8-py3-none-any.whl", hash = "sha256:0a7ca6e239782fa2243cc388dba28c40853198a9b0ac11eb97d3a4df0f67b62f", size = 587184, upload-time = "2026-12-27T21:12:58.499Z" },
 ]
 
 [[package]]

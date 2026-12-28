@@ -106,6 +106,29 @@ def test_a_saved_risk_from_a_studys_case_share_is_not_restored(instance: Dagster
     assert (restored["pgs_id"], restored["score"]) == (row["pgs_id"], row["score"])
 
 
+def test_a_score_an_older_library_got_wrong_is_set_aside_and_its_neighbours_stay(
+        instance: DagsterInstance, parquet_path: str) -> None:
+    """just-prs 0.12.8 scores dominant and recessive rows as such; a result saved before is another number."""
+    old, neighbour = {**_rows()[0], "pgs_id": "PGS000319"}, _rows()[1]
+    path = _checkpoint(instance, parquet_path, [old, neighbour])
+    key = _prs_partition_key(parquet_path)
+    restored = restore_prs_checkpoint(instance, key)
+    assert (restored.rows, restored.outdated, restored.row_count) == ([neighbour], ["PGS000319"], 1)
+
+    # Another score computed meanwhile neither drops the old row nor the notice.
+    other = {**_rows()[0], "just_prs": "0.12.8"}
+    _checkpoint(instance, parquet_path, [neighbour, other])
+    restored = restore_prs_checkpoint(instance, key)
+    assert (restored.rows, restored.outdated) == ([neighbour, other], ["PGS000319"])
+    assert old in json.loads(path.read_text(encoding="utf-8"))
+
+    # Computed again, it is shown and the old row is gone.
+    now = {**old, "score": 2.0, "just_prs": "0.12.8"}
+    _checkpoint(instance, parquet_path, [neighbour, other, now])
+    restored = restore_prs_checkpoint(instance, key)
+    assert (restored.rows, restored.outdated) == ([neighbour, other, now], [])
+
+
 def test_the_event_does_not_grow_with_the_rows(instance: DagsterInstance, parquet_path: str) -> None:
     partition_key = _prs_partition_key(parquet_path)
     _checkpoint(instance, parquet_path, _rows(padding=10))

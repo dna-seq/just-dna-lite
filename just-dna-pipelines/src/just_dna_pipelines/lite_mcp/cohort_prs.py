@@ -38,7 +38,7 @@ from just_dna_pipelines.annotation.module_prs import (
 from just_dna_pipelines.ancestry.results import NOT_PREPARED
 from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir
 from just_dna_pipelines.input_formats import sample_file_for
-from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
+from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, readable_rows
 
 
 #: The question's length limit, under the local model route's own (`webui.local_llm.MAX_PROMPT_CHARS`, 16,000).
@@ -116,7 +116,8 @@ def _checkpoint_rows(folder: Path) -> dict[str, dict]:
     rows = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(rows, list):
         return {}
-    return {str(r.get("pgs_id") or "").strip().upper(): withhold_study_share_risk(r) for r in rows if isinstance(r, dict)}
+    shown = readable_rows([r for r in rows if isinstance(r, dict)])
+    return {str(r.get("pgs_id") or "").strip().upper(): r for r in shown}
 
 
 def _number(value: object) -> Optional[float]:
