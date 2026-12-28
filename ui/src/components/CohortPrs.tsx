@@ -29,6 +29,7 @@ const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? ""
 
 export function ordinal(n: number): string {
   const v = Math.floor(n);
+  if (v < 1) return "under 1st";
   const teen = v % 100 >= 11 && v % 100 <= 13;
   const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[v % 10] ?? "th";
   return `${v}${suffix}`;
