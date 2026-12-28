@@ -126,6 +126,9 @@ class ModuleInfo(BaseModel):
     # under 0.3 carries no manifest at all — and never "unversioned", "unverified" or "these
     # weights are comparable to another module's". A local install still answers from the manifest
     # on disk, which is the richer path; these are the remote fallback.
+    # Set by the report alone, on its own copy: the results it shows were read with another build of the module, so
+    # this build's explanations are not put beside them (`report_logic.info_for_results`).
+    texts_withheld: bool = False
     manifest_version: Optional[str] = None
     manifest_digest: Optional[str] = None
     manifest_weighting: Optional[str] = None

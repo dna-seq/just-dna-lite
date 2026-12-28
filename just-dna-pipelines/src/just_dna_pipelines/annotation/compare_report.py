@@ -525,6 +525,9 @@ def compare_positions(variants: list[dict], people: int, labels: Optional[list[s
         pos["detail_groups"] = detail_groups(pos, labels or [])
         # The studies belong to the position, not to a person: shown once under the row (Anton, 2026-12-22).
         pos["studies_cell"] = next((c for c in present if c.get("studies")), None)
+        # Not the same for everyone where another build of the module read someone's result: named for the others.
+        pos["studies_for"] = _join_words([str(c.get("sample_label") or "") for c in present if not c.get("texts_withheld")]) \
+            if pos["studies_cell"] and any(c.get("texts_withheld") for c in present) else ""
     return list(positions.values())
 
 
@@ -539,7 +542,7 @@ def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
         fill = (pos.get("filled") or {}).get(slot)
         if cell is not None:
             key: tuple = ("row", cell.get("genotype_str"), bool(cell.get("restored")), cell.get("conclusion"),
-                          cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"))
+                          cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"), bool(cell.get("texts_withheld")))
             made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk")), "carrier": bool(cell.get("carrier")),
                     "lower_risk": bool(cell.get("lower_risk"))}
         elif fill:

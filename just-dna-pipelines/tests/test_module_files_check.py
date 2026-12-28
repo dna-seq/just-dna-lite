@@ -11,13 +11,16 @@ import json
 import shutil
 from pathlib import Path
 
+import polars as pl
 import pytest
 from just_dna_format.manifest import MARKETPLACE_COMPILED_BY
 
+import phenotype_fixtures
 from phenotype_fixtures import compile_fixture, probe_local
 from test_phenotype_report import _card, _run
 
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, check_module_files, module_source
+from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.report_logic import report_environment
 from just_dna_pipelines.annotation.report_logic import TABLE_PREVIEW_ROWS, builds_differ, generate_longevity_report, texts_of_another_build
 
@@ -238,7 +241,9 @@ def test_results_and_texts_of_two_builds_are_never_mixed_without_saying_so(tmp_p
     said = section[section.index("texts-moved"):]
     said = said[:said.index("</div>")]
     assert section.index("texts-moved") < section.index('id="phenotype-HFE"'), "before the results"
-    assert "different versions of this module" in said
+    assert "another version of this module" in said
+    # The result stands as it was read, and the installed build's rules are not put beside it.
+    assert "The module's rules for this gene are not available" in section and "reference in every version" not in section
     for version in (ran, installed):
         assert not version or f"version {version}" in said
     assert "build 000000000000" in said if installed is None else "build" not in said
@@ -248,7 +253,7 @@ def test_results_and_texts_of_two_builds_are_never_mixed_without_saying_so(tmp_p
 
 @pytest.mark.parametrize(("run", "texts", "differ"), [
     (("1", "a"), ("1", "a"), False), (("1", "a"), ("1", "b"), True), (("1", "a"), ("2", "a"), False),
-    (("1", ""), ("2", "b"), True), (("1", None), ("1", "b"), False), (("", ""), ("1", "b"), None), ((None, "a"), ("1", None), None)])
+    (("1", ""), ("2", "b"), True), (("1", None), ("1", "b"), None), (("1", "a"), ("1", None), None), (("", ""), ("1", "b"), None), ((None, "a"), ("1", None), None)])
 def test_builds_are_compared_by_digest_and_by_version_only_without_one(run: tuple, texts: tuple, differ: bool | None) -> None:
     assert builds_differ(run, texts) is differ
 
@@ -261,4 +266,55 @@ def test_the_variant_and_drug_sections_say_their_texts_are_of_another_build(sect
     row = {**_provenance_row("m", True), "texts_version": "2.0.0", "texts_digest": "sha256:cd", "texts_differ": True}
     html = _render(**{section: [mod]}, texts_moved=texts_of_another_build([row]))
     start = html.index('id="module-m"')
-    assert "results read with version 1.0.0; explanations and studies from version 2.0.0" in html[start:html.index("</section>", start)]
+    assert "results read with version 1.0.0; installed now: version 2.0.0" in html[start:html.index("</section>", start)]
+
+
+def test_one_version_without_both_digests_is_said_to_be_unchecked_never_a_match() -> None:
+    """A module can be built again under its version, so an equal version alone proves nothing (the model reviewer)."""
+    row = {**_provenance_row("m", True), "version": "1.0.0", "digest": "", "texts_version": "1.0.0", "texts_digest": "sha256:cd",
+           "texts_differ": builds_differ(("1.0.0", ""), ("1.0.0", "sha256:cd"))}
+    said = texts_of_another_build([row])
+    assert said["m"][0]["unchecked"] is True
+    mod = {"module_name": "m", "display_name": "M", "variants": [], "drugs": [],
+           "summary": {"total_variants": 0, "directional": False, "weighted": False,
+                       "total_positive": 0, "total_negative": 0, "total_weight": 0.0}}
+    html = _render(other_modules=[mod], texts_moved=said)
+    section = html[html.index('id="module-m"'):]
+    assert "could not be checked whether the results and the explanations below come from the same build" in section
+    assert "left out here" not in section
+
+
+@pytest.mark.parametrize("same_version", [True, False])
+def test_a_results_own_text_stays_and_another_builds_explanation_is_left_out(tmp_path: Path, monkeypatch, same_version: bool) -> None:
+    """The row, its opened details and the question for an assistant: none carries the installed build's wording, its
+    studies or a genotype list of its own, and the place says so (the model reviewer, 2026-12-28)."""
+    module = "pleiotropy_tradeoff"
+    monkeypatch.setattr(phenotype_fixtures, "FIXTURES_DIR", Path(__file__).parent / "fixtures" / "meta")
+    before = _run(tmp_path, monkeypatch, [module], [("12", 111446804, "T", "C", "0|1", None)])
+    module_dir = tmp_path / "compiled" / module
+    own = pl.read_parquet(module_dir / "weights.parquet").filter(
+        (pl.col("variant_key") == "rs3184504") & (pl.col("genotype").list.len() == 2) & (pl.col("genotype").list.n_unique() == 2)
+    )["conclusion"][0]
+    first = own.split(":")[0]
+    paper = "20560212"
+    assert first in before and paper in before and "texts-withheld" not in before[before.index("</style>"):]
+
+    changed = "WORDING OF THE INSTALLED BUILD"
+    for name, column in (("annotations", "phenotype"), ("studies", "population")):
+        table = pl.read_parquet(module_dir / f"{name}.parquet")
+        table.with_columns(pl.lit(changed).alias(column)).write_parquet(module_dir / f"{name}.parquet")
+    manifest = _manifest(module_dir)
+    manifest["artifact"]["digest"] = "sha256:" + "0" * 64
+    if not same_version:
+        manifest["identity"]["version"] = "99.0.0"
+    _write_manifest(module_dir, manifest)
+    info = probe_local(module_dir, module)
+    monkeypatch.setattr(report_logic, "discover_hf_modules", lambda: {module: info})
+
+    after = generate_longevity_report(tmp_path / "modules", tmp_path / "later.html", module_names=[module]).read_text()
+    section = after[after.index(f'id="module-{module}"'):]
+    assert first in section and "SH2B3" in section, "the result itself stays"
+    assert changed not in after and changed.replace(" ", "%20") not in after and paper not in section
+    assert "The matching text is not available" in section
+    asked = section[section.index('data-q="'):]
+    assert "SH2B3" in asked[:asked.index('"', 8)]

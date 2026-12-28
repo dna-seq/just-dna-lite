@@ -138,10 +138,24 @@ def test_a_person_whose_results_another_build_read_is_named_above_the_table(monk
     section = html[html.index('id="module-m"'):]
     said = section[section.index("texts-moved"):]
     assert section.index("texts-moved") < section.index("<table")
-    assert f"Anton: results read with version {old}; explanations and studies from version {new}." in said[:said.index("</div>")]
+    assert f"Anton: results read with version {old}; installed now: version {new}." in said[:said.index("</div>")]
     assert "Livia" not in said[:said.index("</div>")]
     moved = json.loads(path.with_suffix(".manifest.json").read_text())["texts_moved"]
     assert [m["person"] for m in moved["m"]] == ["Anton"]
+
+
+def test_the_studies_under_a_position_name_whom_they_are_for_where_someones_are_left_out() -> None:
+    """Another build of the module read Anton's result: the installed build's studies are Livia's alone."""
+    def cell(slot: int, label: str, **more) -> dict:
+        return {**_row("rs1", ["A", "G"]), "compare_key": "k", "compare_kind": "same", "compare_text": "", "sample_slot": slot,
+                "sample_label": label, **more}
+    old = cell(0, "Anton", texts_withheld=True, phenotype="", studies=[])
+    new = cell(1, "Livia", studies=[{"pmid": "1"}])
+    pos = compare_report.compare_positions([old, new], 2, ["Anton", "Livia"])[0]
+    assert pos["studies_for"] == "Livia" and pos["studies_cell"] is new
+    assert [g["labels"] for g in pos["detail_groups"]] == [["Anton"], ["Livia"]], "one shared text would be another build's"
+    both = compare_report.compare_positions([cell(0, "Anton", studies=[{"pmid": "1"}]), new], 2, ["Anton", "Livia"])[0]
+    assert both["studies_for"] == ""
 
 
 def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypatch, tmp_path) -> None:
