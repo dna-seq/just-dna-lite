@@ -3602,6 +3602,23 @@ def test_a_what_each_section_is_list_is_read_the_same_way(tmp_path) -> None:
     assert report_logic.readme_trait_text(tmp_path, ["Not a trait"]) == []
 
 
+def test_a_module_of_one_section_shows_its_title_and_text_above_the_table(tmp_path) -> None:
+    """Cancer risk 0.1.0 says of its one section that a result applies only to someone who has a prostate; the page
+    left the section's text out, since only a module of several sections got one (2026-12-28)."""
+    (tmp_path / "README.md").write_text(_TRAIT_LIST_README, encoding="utf-8")
+    rows = [{**_build_variant(_trait_row(f"rs{i}", 0.0, "neutral"), {}), "category": "Gallstones"} for i in (1, 2)]
+    one = report_logic.only_section(rows, tmp_path)
+    assert one == {"title": "Gallstones", "description": ["Hard lumps in the gallbladder."]}
+    html = _render(other_modules=[{**_module_data(rows), "only_section": one}])
+    heading, text = html.index('-gallstones">Gallstones</h3>'), html.index("Hard lumps in the gallbladder.")
+    assert heading < text < html.index("rs1", text)
+    # Several sections, none, or one the README does not describe: no such heading.
+    assert report_logic.only_section([rows[0], {**rows[1], "category": "Liver iron"}], tmp_path) is None
+    assert report_logic.only_section([{**rows[0], "category": None}], tmp_path) is None
+    assert report_logic.only_section([{**rows[0], "category": "Tooth decay"}], tmp_path) is None
+    assert report_logic.only_section([], tmp_path) is None
+
+
 def test_an_ambiguous_trait_entry_shows_nothing(tmp_path) -> None:
     (tmp_path / "README.md").write_text(_TRAIT_LIST_README.replace("- **Liver iron:** iron stored in the liver.\n", ""),
                                         encoding="utf-8")

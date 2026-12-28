@@ -3595,6 +3595,7 @@ def build_module_report_data(
             "risk_rows": risk_rows,
             "standouts": standout_rows(variants, get_module_display_name(module_name)),
             "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
+            "only_section": only_section(variants, local_module_dir(module_info)),
             # The one table's label; a grouped module labels each group instead (describe_groups).
             "heritability": heritability_for(
                 readme_heritability(local_module_dir(module_info)),
@@ -4869,6 +4870,19 @@ def readme_section_lines(module_dir: Optional[Path], heading: str) -> list[str]:
         if inside:
             body.append(line)
     return body
+
+
+def only_section(variants: list[dict], module_dir: Optional[Path]) -> Optional[dict]:
+    """The title and README text of a module whose rows all name one ``category``; None with several (each group has
+    its own, `describe_groups`), with none, or where the README does not describe it. Without it Cancer risk 0.1.0,
+    whose one section says its results apply only to someone who has a prostate, showed the women's results with no such
+    word above the table (2026-12-28)."""
+    names = {v.get("category") or "" for v in variants}
+    if len(names) != 1 or names == {""}:
+        return None
+    name = names.pop()
+    text = readme_trait_text(module_dir, [name, category_words(name)])
+    return {"title": category_words(name), "description": text} if text else None
 
 
 def describe_groups(groups: Optional[list[dict]], module_dir: Optional[Path]) -> Optional[list[dict]]:

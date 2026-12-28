@@ -327,6 +327,16 @@ def test_effect_bars_share_one_scale_across_people() -> None:
     assert len(rs1) == 2 and rs1[0]["effect_bar"]["width"] == rs1[1]["effect_bar"]["width"] < 50
 
 
+def test_a_comparison_of_a_one_section_module_keeps_the_section_s_text(monkeypatch, tmp_path) -> None:
+    one = {"title": "Prostate cancer", "description": ["A result here applies only to someone who has a prostate."]}
+    same = {"m": ("1.0.0", "sha256:aa")}
+    builts = iter([_built([{**_module([{**_row("rs1", g), "category": "Prostate cancer"}]), "only_section": one}], same)
+                   for g in (["A", "G"], ["G", "G"])])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+    assert html.index(one["title"] + "</h3>") < html.index(one["description"][0])
+
+
 def test_a_comparison_s_bar_names_its_unit_in_each_person_s_cell_and_a_ratio_s_does_not(monkeypatch, tmp_path) -> None:
     """Bones 0.1.7 read "+0.078, 1 copy" in a person's column, the unit standing only in a column scrolled out of
     sight (just-dna-curation's module seat, 2026-12-26). How common the condition is comes over with its section."""

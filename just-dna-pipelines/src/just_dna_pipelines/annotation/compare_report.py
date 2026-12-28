@@ -346,6 +346,8 @@ def merge_module(mods: list[dict], labels: list[str],
         record["ratings"] = list(dict.fromkeys(c["quality_text"] for c in record["cells"] if c and c.get("quality_text")))
         record["chart"] = charts.get(record["pgs_id"])
     return {**mods[0], "variants": merged, "positions": positions, "groups": groups, "people": people,
+            "only_section": None if groups else report_logic.only_section(merged + absent, module_dir)
+            or next((m["only_section"] for m in mods if m.get("only_section")), None),
             "unread": listed, "unread_count": len(absent),
             "uncovered": None, "pgs_scores": pgs, "pgs_compare": scores, "score_summaries": report_logic.score_summaries([m.get("pgs_scores") or [] for m in mods], labels),
             "risk_rows": [v for v in merged if v.get("higher_risk")]}
