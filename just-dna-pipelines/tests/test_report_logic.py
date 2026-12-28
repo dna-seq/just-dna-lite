@@ -3602,6 +3602,41 @@ def test_a_what_each_section_is_list_is_read_the_same_way(tmp_path) -> None:
     assert report_logic.readme_trait_text(tmp_path, ["Not a trait"]) == []
 
 
+def _study_only_rows(flags: list[str]) -> list[dict]:
+    rows = [_build_variant({**_summary_row(f"rs{i}", f"GENE{i}", ["C", "T"], state="neutral", direction="neutral", phenotype="1 T copy"),
+                            "effect_size": size, "effect_measure": "OR", "effect_allele": "T", "trait_efo_id": "MONDO_0008315",
+                            "effect_unit": "odds ratio per copy of the effect allele", "flags": flags}, {})
+            for i, size in enumerate((1.26, 1.05))]
+    report_logic.apply_effect_bars(rows)
+    return rows
+
+
+def test_a_row_flagged_study_estimate_only_gives_the_study_figure_once_and_nothing_personal() -> None:
+    """Cancer risk's pilot asks for "No personal odds" (just-dna-curation's model reviewer, 2026-12-28)."""
+    usual, only = _study_only_rows(["tier:B"]), _study_only_rows(["tier:B", "study_estimate_only"])
+    assert all(v["effect_bar"] for v in usual) and report_logic.standout_rows(usual)
+    assert not any(v["effect_bar"] or v["effect_study"] or v["effect_reported"] for v in only)
+    assert report_logic.standout_rows(only) == [] and [v["effect_copies"] for v in only] == [1, 1]
+    assert only[0]["measure_note"]["how"] == "1.26× the odds, per copy of T"
+    assert usual[0]["measure_note"]["how"] == "Odds, per copy of T"
+    table = _render(other_modules=[_module_data(only)]).split("<main", 1)[1]
+    assert table.count("1.26× the odds, per copy of T") == 1 and 'class="effect-column"' not in table
+    assert "effect-bar-fill" not in table and "What stands out" not in table and "study-only-note" in table
+    assert "does not work it out for you." in table
+
+
+def test_whom_a_module_applies_to_stands_above_its_summary_and_on_its_empty_page(tmp_path) -> None:
+    (tmp_path / "README.md").write_text("# M\n\n## Who this applies to\n\nProstate cancer associations in research.\n\n"
+                                        "Applies only to people with a prostate.\n\n## Other\n\nx\n")
+    said = report_logic.readme_section(tmp_path, report_logic.APPLIES_TO_HEADING)
+    assert said == ["Prostate cancer associations in research.", "Applies only to people with a prostate."]
+    full = _render(other_modules=[{**_module_data(_study_only_rows([])), "applies_to": said}])
+    assert full.index("Applies only to people with a prostate.") < full.index('class="summary-card"')
+    empty = _render(other_modules=[{**_module_data([]), "applies_to": said}])
+    assert empty.index("Applies only to people with a prostate.") < empty.index('class="no-results"')
+    assert "Who this applies to" not in _render(other_modules=[_module_data([])]).split("<main", 1)[1]
+
+
 def test_a_module_of_one_section_shows_its_title_and_text_above_the_table(tmp_path) -> None:
     """Cancer risk 0.1.0 says of its one section that a result applies only to someone who has a prostate; the page
     left the section's text out, since only a module of several sections got one (2026-12-28)."""

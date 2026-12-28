@@ -1309,6 +1309,7 @@ _FLAG_WORDS: dict[str, str] = {
     "limited_panel": "the test reads only some of the places that define this result",
     "strand_unconfirmed": "which DNA strand the study wrote its allele on is not confirmed",
     "dosage_model_poor": "the study's per-copy model fits this variant poorly",
+    "study_estimate_only": "the study's figure is given as the study gave it, and nothing is worked out for one person",
     # The model reviewer's wordings from the modules' vocabularies (2026-12-20), the curator to correct.
     "weak_evidence": "evidence for this finding is limited",
     "selection_on_same_data": "the same people were used to select the variant and estimate its effect, so the "
@@ -1990,13 +1991,20 @@ def _effect_magnitude(variant: dict) -> float:
     Only orders rows of one module within one tier; never shown, never compared across modules.
     """
     size = variant.get("effect_size")
-    if not isinstance(size, (int, float)) or size != size:
+    if variant.get("study_only") or not isinstance(size, (int, float)) or size != size:
         return 0.0
     measure = str(variant.get("effect_measure") or "").strip().lower()
     if measure in _RATIO_MEASURES:
         return abs(math.log(size)) if size > 0 else 0.0
     return abs(float(size))
 
+
+#: A row's flag asking for the study's figure once per position and nothing about the person's own odds: no bar, no
+#: multiple of their copies, no place among the largest effects (just-dna-curation's model reviewer on Cancer risk,
+#: 2026-12-28: "No personal odds"). The genotype and its copies stay.
+STUDY_ONLY_FLAG = "study_estimate_only"
+#: The README section saying whom a module's results are about, shown above its summary and on its empty page.
+APPLIES_TO_HEADING = "Who this applies to"
 
 # Flags under which a row gets no bar, each with the run manifest's reason and the caveat shown beside the
 # value as reported (none: the bare value). `strand_unconfirmed`: the orientation is not settled (the model
@@ -2007,6 +2015,7 @@ _NO_BAR_FLAGS: dict[str, tuple[str, str]] = {
     "strand_unconfirmed": ("the module marks this allele's orientation as unconfirmed (strand_unconfirmed)", ""),
     "dosage_model_poor": ("the module marks the study's per-copy model as a poor fit (dosage_model_poor)",
                           "per-copy model fits poorly"),
+    STUDY_ONLY_FLAG: ("the module gives the study's figure only, never one worked out for a person (study_estimate_only)", ""),
 }
 
 
@@ -2573,7 +2582,8 @@ def apply_study_estimates(variants: list[dict]) -> None:
     fill the axis). One axis for the whole module put every insomnia dot at the centre of a scale set by one restless
     legs row, under a note naming "this table's largest study dot" (sleep 1.0.12's review, 2026-12-25)."""
     for v in variants:
-        v["effect_study"] = _study_estimate(v) if v.get("effect_missing") else None
+        # A row asking for the study's figure only has it in *How it was measured* (`measure_note`), once per position.
+        v["effect_study"] = _study_estimate(v) if v.get("effect_missing") and not v.get("study_only") else None
     tables: dict[str, list[dict]] = {}
     for v in variants:
         if v.get("effect_study") and v["effect_study"]["kind"] == "dot":
@@ -2669,6 +2679,10 @@ def measure_note(variant: dict) -> dict:
         # people without a copy (the module seat and the model reviewer on gut 0.3.10, 2026-12-26; the reviewer's words).
         versus = (f"The study reported this figure for {version}. It did not say how the result differs between people "
                   "with one copy and people with two.")
+    if variant.get("study_only") and (number := _shown_reported_number(variant)):
+        signed = number if key in _RATIO_MEASURES or number.startswith("-") else f"+{number}"
+        what = f"{signed}× {ratio_words(measure)}" if key in _RATIO_MEASURES and not measure.lower().startswith("log(") \
+            else f"{what}: {signed}"
     return {"stated": True, "ratio": key in _RATIO_MEASURES, "how": f"{what}, {dose}", "versus": versus}
 
 
@@ -2697,7 +2711,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         v["measure_note"] = measure_note(v)
         if v["effect_missing"] is not None:
             # A size with no per-copy model is shown as reported, with no dosage arithmetic.
-            v["effect_reported"] = _reported_effect_text(v)
+            v["effect_reported"] = "" if v.get("study_only") else _reported_effect_text(v)
             v["effect_study_value"] = _reported_number(v)
             caveat = _NO_BAR_FLAGS[v["no_bar"]][1] if v.get("no_bar") else ""
             if v["effect_reported"] and caveat:
@@ -3181,6 +3195,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     # One copy of each mirror letter settles the count whichever strand the study wrote on (`_strand_settled`):
     # the flag then withholds only the bold letter, since which of the two is the study's stays unknown.
     variant["strand_settled"] = "strand_unconfirmed" in raw_flags and _strand_settled(variant)
+    variant["study_only"] = STUDY_ONLY_FLAG in raw_flags
     variant["no_bar"] = next((f for f in raw_flags if f in _NO_BAR_FLAGS
                               and not (variant["strand_settled"] and f == "strand_unconfirmed")), None)
     if variant["strand_settled"]:
@@ -3594,6 +3609,7 @@ def build_module_report_data(
             "meta_findings": meta_findings,
             "risk_rows": risk_rows,
             "standouts": standout_rows(variants, get_module_display_name(module_name)),
+            "applies_to": readme_section(local_module_dir(module_info), APPLIES_TO_HEADING),
             "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
             "only_section": only_section(variants, local_module_dir(module_info)),
             # The one table's label; a grouped module labels each group instead (describe_groups).

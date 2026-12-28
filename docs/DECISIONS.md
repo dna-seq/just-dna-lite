@@ -303,3 +303,15 @@ Anton: "if it is numbers we visualize, if it is text it should be nice and clear
 - *In this tab* is an open row of links that covers nothing.
 - The warning over *Worth confirming with a doctor* is one line, still never folded.
 - Rejected: the same note repeated under every person's cell. It is on hover, and said once per section.
+
+## D21 — The cohort interface becomes the default and the old Reflex interface goes (2026-12-28)
+
+Anton: "I think we should make the cohort UI default (so it will run on uv run start) and drop the old reflex ui", and
+"do we really need reflex at all if we drop old ui? I think we can get rid of reflex dependencies (but make sure it does
+not break anything and we do not have transitive issues)". This ends the time both interfaces ran side by side
+(`docs/UI_REWRITE_PLAN.md`, stage 5). The report and UI builder does it in two steps: `uv run start` opens the cohort
+interface and the old one stays as `uv run start-old`; the old one and its dependencies are deleted once each of its
+features was clicked in both and what is missing is said. Correspondence checks what else needs Reflex. The live demo
+changes last, after the new interface passes its checks there.
+
+Rejected: keeping both until everything matches, which leaves two interfaces to maintain.
