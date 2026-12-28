@@ -847,7 +847,7 @@ function AboutCohort(props: ViewProps & {
           </div>
         )}
       </Show>
-      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Upload files below, or add samples already on this machine.</p>}>
+      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Upload files, or add samples from the list below.</p>}>
         <div class="table-scroll-x">
         <table class="ui very basic table members-table phone-labelled">
           <thead>
@@ -976,7 +976,7 @@ function AboutCohort(props: ViewProps & {
                            return joined ? ` to ${cohort?.name || "this cohort"}` : null;
                          }} />
           <div class="add-samples-head">
-            <h4 class="add-samples-part">Already on this machine</h4>
+            <h4 class="add-samples-part">Samples you can add</h4>
             <div class="ui small icon input">
               <input ref={search} type="search" placeholder="Search a name or folder" aria-label="Search the samples to add"
                      value={query()} onInput={(event) => setQuery(event.currentTarget.value)} />
@@ -984,6 +984,8 @@ function AboutCohort(props: ViewProps & {
             </div>
           </div>
           <Show when={candidates().length > 0 || toFetch().length > 0} fallback={<p class="muted">No other sample{query() ? ` matches “${query()}”` : " on this machine or to download"}.</p>}>
+            <Show when={candidates().length > 0}>
+            <h5 class="add-samples-where"><i class="folder icon" aria-hidden="true" />On this machine</h5>
             <ul class="add-list">
               <For each={candidates()}>
                 {(sample) => {
@@ -1026,12 +1028,17 @@ function AboutCohort(props: ViewProps & {
                   );
                 }}
               </For>
+            </ul>
+            </Show>
+            <Show when={toFetch().length > 0}>
+            <h5 class="add-samples-where"><i class="cloud download icon" aria-hidden="true" />Public genomes, to download first</h5>
+            <ul class="add-list">
               <For each={toFetch()}>
                 {({ genome, id }) => (
                   <li class="add-download">
                     <span class="add-name">
                       <b>{genome.label}</b>{" "}
-                      <span class="ui mini basic orange label"><i class="cloud download icon" aria-hidden="true" />Public genome, to download</span>{" "}
+                      <span class="ui mini basic orange label"><i class="cloud download icon" aria-hidden="true" />To download</span>{" "}
                       <span class="muted">{genome.filename} · {genome.reference_genome} · {genome.license}. It joins the cohort now; Download above fetches it from Zenodo.</span>
                     </span>
                     <button type="button" class="ui mini teal button" disabled={busy()} onClick={() => void add(id)}>
@@ -1041,6 +1048,7 @@ function AboutCohort(props: ViewProps & {
                 )}
               </For>
             </ul>
+            </Show>
           </Show>
         </div>
       </Show>
