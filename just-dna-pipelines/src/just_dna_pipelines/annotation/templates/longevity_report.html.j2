@@ -265,6 +265,17 @@ h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem
 .condition-list { margin: 0.25rem 0 0 1.1rem; padding: 0; font-size: 0.93em; line-height: 1.4; }
 .condition-list li { margin: 0 0 0.3rem; }
 .condition-mode { display: inline-block; padding: 0 0.4rem; border: 1px solid #9fb3c8; border-radius: 4px; background: #f0f4f8; color: #243b53; font-size: 0.88em; }
+table.condition-table { width: 100%; max-width: 46rem; border-collapse: collapse; line-height: 1.4; border: 0; }
+.condition-table tr > th, .condition-table tr > td { padding: 0.2rem 0.8rem 0.2rem 0 !important; text-align: left; vertical-align: top; border: 0 !important; background: none !important; width: auto; }
+.condition-table thead th { font-weight: 400 !important; color: var(--muted) !important; }
+.condition-table tr.condition-group > th { padding-top: 0.6rem !important; color: #102a43; }
+.condition-table tbody tr:first-child.condition-group > th { padding-top: 0.1rem !important; }
+.condition-table tr.mode-recessive > th { color: #4c2a92 !important; }
+.condition-table tr.mode-dominant > th, .condition-table tr.mode-x_linked > th, .condition-table tr.mode-both > th { color: #a61b1b !important; }
+.condition-table td:nth-child(2) { width: 42%; }
+.condition-common.unknown { color: var(--muted); }
+.condition-counted summary { cursor: pointer; text-decoration: underline dotted; }
+.condition-credit { color: var(--muted); font-size: 0.85rem; }
 .kind-help { display: block; margin-top: 0.35rem; font-weight: 400; font-size: 0.85rem; line-height: 1.35; color: #52606d; }
 .condition-list { margin: 0; padding-left: 1.1rem; }
 .summary-where { color: var(--muted); font-size: 0.9em; font-weight: 700; }
@@ -2746,7 +2757,7 @@ window.addEventListener("scroll", function() {
                rs1333049 was assumed G/G inside a 9p21 stretch called heterozygous throughout; RM14 item 2). #}
             {# A ClinVar panel's composed line ("ClinVar: pathogenic (2★) — A|B|C | genotype: ...") as the list it is
                (Anton, 2026-12-28); its call, stars and genotype have rows of their own. #}
-            {% if v.conditions and (v.conclusion or "").startswith("ClinVar: ") and " | genotype: " in v.conclusion %}<tr><th>{{ "Condition" if v.conditions | length == 1 else "Conditions" }} ClinVar lists</th><td><ul class="condition-list">{% for name in v.conditions %}<li>{{ name }}</li>{% endfor %}</ul></td></tr>
+            {% if v.conditions and (v.conclusion or "").startswith("ClinVar: ") and " | genotype: " in v.conclusion %}<tr><th>{{ "Condition" if v.conditions | length == 1 else "Conditions" }} ClinVar lists</th><td>{{ condition_list(v.conditions, v.gene) }}</td></tr>
             {% else %}{{ variant_detail_row("Conclusion, if the assumed genotype is right" if v.restored else "Conclusion", v.conclusion) }}{% endif %}
             {% if v.restored %}
             {# One sentence per row; the explanation is once, under How to read this report (RM14:
@@ -2908,7 +2919,7 @@ window.addEventListener("scroll", function() {
 {# Tier is its own column (Anton, 2026-12-21: "make tier a separate column"), shown where a row carries one. #}
 {% set show_tier = variants | selectattr("tier") | list | length > 0 %}
 {% if variants | selectattr("effect_bar") | list %}{{ effect_bar_key(variants) }}{% elif (variants | selectattr("effect_study") | list) or (variants | selectattr("effect_reported") | list) %}{{ effect_study_key(variants) }}{% endif %}
-{% if variants and not (variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
+{{ condition_credit(variants) }}{% if variants and not (variants | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
 {# Read rows in the table, inferred rows folded under it (RM14 item 2): about 1,400 inferred rows per
    public-genome report, half in definite second-person wording, led the tables as if they were findings. #}
 {# A comparison keeps a position's rows together: an inferred row stays beside its partner unless every row of the pair is inferred (RM20). #}
@@ -3007,7 +3018,7 @@ window.addEventListener("scroll", function() {
 {% set show_phenotype = rows | selectattr("trait_label") | map(attribute="trait_label") | unique | list | length > 1 %}
 {% set show_tier = rows | selectattr("tier") | list | length > 0 %}
 {% if rows | selectattr("effect_bar") | list %}{{ effect_bar_key(rows) }}{% elif (rows | selectattr("effect_study") | list) or (rows | selectattr("effect_reported") | list) %}{{ effect_study_key(rows) }}{% endif %}
-{% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
+{{ condition_credit(rows) }}{% if rows and not (rows | selectattr("measure_note") | map(attribute="measure_note") | selectattr("stated") | list) %}<p class="no-size-note">No effect bar is drawn in this table: the module gives these positions no effect size in a form the report can draw. Where a result's own words name a size, that size comes from the study.</p>{% endif %}
 {% set read = positions | rejectattr("all_inferred") | list %}
 {% set inferred = positions | selectattr("all_inferred") | list %}
 {# A short table holds its inferred positions too, greyed, after the read ones: folded under one row they were missed
@@ -3166,6 +3177,11 @@ window.addEventListener("scroll", function() {
     disease-causing variants {{ whom }} {{ "do" if whom == "you" else "does" }} not have, and miss most of the real
     ones.</strong> Check the build with whoever made the file before you trust any result here.</p>
 {% endmacro %}
+{# A finding's conditions by how many copies each needs, each with how common it is (Anton, 2026-12-28). A figure counted
+   for a disease of another name opens to say which; one that is not known says so in two words. #}
+{% macro condition_common(c) %}{% if c.how_common %}{% if c.counted and c.counted | lower != c.name | lower %}<details class="condition-counted"><summary>{{ c.how_common }} {{ c.meaning }}</summary>Counted for “{{ c.counted }}”{% if c.where %} ({{ c.where }}){% endif %}.</details>{% else %}<span class="condition-common"{% if c.where %} title="{{ c.where }}"{% endif %}>{{ c.how_common }} {{ c.meaning }}</span>{% endif %}{% else %}<span class="condition-common unknown">not known</span>{% endif %}{% endmacro %}
+{% macro condition_list(names, gene) %}{% set groups = names | condition_groups(gene) %}{% if groups %}{% set ns = namespace(known=false) %}{% for g in groups %}{% if g.conditions | selectattr("how_common") | list %}{% set ns.known = true %}{% endif %}{% endfor %}<table class="condition-table">{% if ns.known %}<thead><tr><th>Condition</th><th>How common</th></tr></thead>{% endif %}<tbody>{% for g in groups %}<tr class="condition-group mode-{{ g.mode or 'unknown' }}"><th colspan="2">{{ g.title }}</th></tr>{% for c in g.conditions %}<tr><td>{{ c.name }}</td>{% if ns.known %}<td>{{ condition_common(c) }}</td>{% endif %}</tr>{% endfor %}{% endfor %}</tbody></table>{% if not ns.known %}<p class="condition-credit">How common {{ "it is" if names | length == 1 else "they are" }}: not known.</p>{% endif %}{% else %}<ul class="condition-list">{% for name in names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
+{% macro condition_credit(rows) %}{% if rows | selectattr("conclusion") | selectattr("clinvar") | list %}<p class="condition-credit">{{ condition_sources }}</p>{% endif %}{% endmacro %}
 {% macro glance_clinvar(s, os_, whose, whom, whom_is) %}
         <ul class="summary-list">
             {% for f in s.clinvar %}
@@ -3178,9 +3194,7 @@ window.addEventListener("scroll", function() {
                 {% if f.conditions %}
                 <div class="condition-block">
                     <span class="condition-head">{% if f.in_clinvar %}ClinVar lists{% else %}Its module lists{% endif %} this variant for {{ f.conditions | length }} condition{% if f.conditions | length != 1 %}s{% endif %}{% if f.conditions | length > 1 %}; a variant listed for several does not mean having them all{% endif %}:</span>
-                    <ul class="condition-list">
-                        {% for c in f.inheritance.per_condition %}<li>{{ c.name }}{% if f.inheritance.kind == "mixed" %} <span class="condition-mode inherit-{{ c.kind }}">{{ c.meaning }}</span>{% endif %}</li>{% endfor %}
-                    </ul>
+                    {{ condition_list(f.conditions, f.gene) }}
                 </div>
                 {% endif %}
                 {{ glance_also(f) }}

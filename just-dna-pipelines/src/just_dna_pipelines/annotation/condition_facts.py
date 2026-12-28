@@ -66,3 +66,34 @@ def condition_facts(gene: Optional[str], names: list[str]) -> list[ConditionFact
         common = {k: row.get(k) or None for k in ("how_common", "meaning", "where", "counted")}
         found[name.lower()] = ConditionFacts(name=name, mode=_mode(name, gene or "", row.get("modes") or ""), **common)
     return list(found.values())
+
+
+#: The heading each mode is listed under, in the order a reader needs them: what one copy can cause first.
+GROUP_TITLES: tuple[tuple[Optional[Mode], str], ...] = (
+    ("dominant", "One copy is enough"),
+    ("x_linked", "On the X chromosome: one copy is enough for a male"),
+    ("both", "One copy is enough in some forms, two are needed in others"),
+    ("recessive", "Two copies needed"),
+    (None, "Not stated how many copies it takes"),
+)
+
+
+class ConditionGroup(BaseModel):
+    """The conditions of one finding that need the same number of copies."""
+
+    mode: Optional[Mode]
+    title: str
+    conditions: list[ConditionFacts]
+
+
+def condition_groups(names: list[str], gene: Optional[str]) -> list[ConditionGroup]:
+    """A finding's conditions by how many copies each needs; empty where no name names a condition."""
+    facts = condition_facts(gene, names)
+    groups = [ConditionGroup(mode=mode, title=title, conditions=[c for c in facts if c.mode == mode]) for mode, title in GROUP_TITLES]
+    return [g for g in groups if g.conditions]
+
+
+def one_copy_can_cause(names: list[str], gene: Optional[str]) -> bool:
+    """Whether some condition of the finding is known to need one copy only, so that a person with one copy is never
+    called just a carrier."""
+    return any(c.mode in ("dominant", "x_linked", "both") for c in condition_facts(gene, names))

@@ -27,6 +27,7 @@ from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import gene_inheritance
+from just_dna_pipelines.annotation.condition_facts import FREQUENCY_SOURCE, MODE_SOURCE, condition_groups, one_copy_can_cause
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
@@ -4464,6 +4465,9 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     )
     env.globals["section_icons"] = section_icons()
     env.globals["NO_DOSE_ADVICE"] = NO_DOSE_ADVICE
+    # Another species' gene of the same name says nothing of how its conditions are inherited: a plain list there.
+    env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
+    env.globals["condition_sources"] = f"How common each condition is: {FREQUENCY_SOURCE}. How it is inherited: {MODE_SOURCE}."
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL
     env.globals["gtex_notice"] = GTEX_NOTICE
@@ -5479,7 +5483,9 @@ def inheritance_of(conditions: list[str]) -> str:
 def finding_inheritance(conditions: list[str], gene: Optional[str]) -> str:
     """How a finding is inherited, by its conditions' names and how its gene's diseases are inherited: a value of
     `inheritance_of`, or ``gene_both`` (`gene_inheritance.settle`)."""
-    return gene_inheritance.settle(inheritance_of(conditions), conditions, gene)
+    settled = gene_inheritance.settle(inheritance_of(conditions), conditions, gene)
+    # One of its conditions may need one copy only, though the gene or the other names say recessive.
+    return "gene_both" if settled == "recessive" and one_copy_can_cause(conditions, gene) else settled
 
 
 def copies_meaning(inheritance: str, zygosity: str) -> str:

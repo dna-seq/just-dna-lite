@@ -1925,7 +1925,7 @@ def test_the_opening_summary_names_top_tier_or_pathogenic_results_read_first_and
     assert "ClinVar lists as\n                likely pathogenic" not in html
     # every condition ClinVar lists is shown, under words saying whose list it is (Anton, 2026-12-24)
     assert "ClinVar lists this variant for 2 conditions" in html
-    assert "<li>autosomal recessive ABCA4-related retinopathy</li>" in html and "<li>Retinitis pigmentosa</li>" in html
+    assert "<td>autosomal recessive ABCA4-related retinopathy</td>" in html and "<td>Retinitis pigmentosa</td>" in html
     # each result links to its own row, whose id is in the page; a drug leads to the drug's own block
     assert abca4["row"] and f'id="{abca4["row"]}"' in html and f"revealRow(event, '{abca4['row']}')" in html
     f5 = s["strong"][0]
@@ -2083,7 +2083,7 @@ def test_a_clinvar_line_joined_with_bars_is_shown_as_a_list() -> None:
     v = _build_variant(_summary_row("rs1", "CLCN1", ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
                                     conclusion=f"ClinVar: pathogenic (2★) — {names} | genotype: heterozygous (one copy)"), {})
     html = _render(other_modules=[_module_data([v])])
-    assert "<li>Myopathy</li><li>Myotonia levior</li><li>Tip-toe gait</li>" in html
+    assert all(f"<td>{name}</td>" in html for name in ("Myopathy", "Myotonia levior", "Tip-toe gait"))
     assert "Myopathy|" not in html.split("<tbody", 1)[1].split("data-q")[0] and "Conditions ClinVar lists" in html
 
 
@@ -5162,3 +5162,30 @@ def test_the_question_about_a_gene_result_says_it_is_partly_inferred(evidence, s
     if said:
         assert said in prompt
         assert prompt.index("Result:") < prompt.index("How sure the reading is") < prompt.index("Positions read")
+
+
+def test_a_findings_conditions_are_grouped_by_the_copies_each_needs_with_how_common_each_is() -> None:
+    """The TTN change is listed for a heart disease one copy can cause and for a muscle disease that needs two."""
+    names = "Dilated cardiomyopathy 1G|Autosomal recessive limb-girdle muscular dystrophy type 2J|TTN-related disorder|See cases"
+    v = _build_variant(_summary_row("rs1", "TTN", ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
+                                    conclusion=f"ClinVar: pathogenic (2★) — {names} | genotype: heterozygous (one copy)"), {})
+    assert not v["carrier"]
+    html = _render(other_modules=[_module_data([v])])
+    table = html.split('<table class="condition-table">', 1)[1].split("</table>")[0]
+    order = ["One copy is enough", "Dilated cardiomyopathy 1G", "Two copies needed", "type 2J", "Not stated", "TTN-related disorder"]
+    assert [table.index(text) for text in order] == sorted(table.index(text) for text in order)
+    # The figure is Orphanet's for a disease it names otherwise, which one tap shows; the unknown ones say so.
+    assert "in 1,000,000 have it now</summary>Counted for" in table and table.count(">not known<") == 2
+    assert "See cases" not in table and html.count("orphadata.com") == 1
+
+
+def test_a_condition_one_copy_can_cause_keeps_the_finding_from_being_a_carrier_result() -> None:
+    from just_dna_pipelines.annotation import condition_facts
+    facts = condition_facts.condition_facts("TTN", ["Dilated cardiomyopathy 1G"])
+    assert [f.mode for f in facts] == ["dominant"]
+    assert report_logic.finding_inheritance(["Dilated cardiomyopathy 1G", "Autosomal recessive TTN disease"], "TTN") != "recessive"
+
+
+def test_another_species_gene_of_the_same_name_gets_a_plain_list() -> None:
+    env = report_logic.report_environment(human_links=False)
+    assert env.filters["condition_groups"](["Dilated cardiomyopathy 1G"], "TTN") == []
