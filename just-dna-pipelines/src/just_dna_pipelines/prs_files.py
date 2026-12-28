@@ -4,8 +4,10 @@ Kept free of heavy imports: the web UI's compute workers import it, and `report_
 discovery when it is imported.
 """
 
+import functools
 import os
 import re
+from pathlib import Path
 from typing import Any
 
 #: The PRS checkpoint beside each sample's normalized parquet (`webui.prs_checkpoint` writes it).
@@ -100,3 +102,32 @@ def withhold_study_share_risk(row: dict[str, Any]) -> dict[str, Any]:
     if row.get("heritability_detail"):
         withheld["heritability_detail"] = _HERITABILITY_RISK.sub("", str(row["heritability_detail"]))
     return withheld
+
+
+#: The field of a saved row naming the just-prs that computed it. A row without it was saved before 0.12.8.
+SCORED_WITH_FIELD = "just_prs"
+#: The first just-prs that scores a file's dominant and recessive rows as such, as PLINK2 does.
+DOMINANCE_FIXED_IN = (0, 12, 8)
+_DOMINANCE_SCORES = Path(__file__).with_name("prs_dominance_scores.txt")
+
+
+@functools.cache
+def dominance_scores() -> frozenset[str]:
+    """The scores with dominant or recessive rows, from the list kept beside this module."""
+    lines = _DOMINANCE_SCORES.read_text(encoding="utf-8").splitlines()
+    return frozenset(line.strip() for line in lines if line.strip() and not line.startswith("#"))
+
+
+def is_outdated_score(row: dict[str, Any]) -> bool:
+    """Whether a saved row's score is one an older just-prs computed wrongly: a score with dominant or recessive
+    rows, saved by a just-prs before 0.12.8 or by one the row does not name."""
+    if str(row.get("pgs_id") or "").strip().upper() not in dominance_scores():
+        return False
+    version = tuple(int(n) for n in re.findall(r"\d+", str(row.get(SCORED_WITH_FIELD) or ""))[:3])
+    return version < DOMINANCE_FIXED_IN
+
+
+def readable_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The saved rows that may be shown: **every reader of `prs_results.json` takes them from here**. An outdated
+    score is left out, so it reads as not computed yet; a risk against a study's share of cases is withheld."""
+    return [withhold_study_share_risk(row) for row in rows if not is_outdated_score(row)]

@@ -7,8 +7,10 @@ Two uses:
 - **A repair** of rows an older library got wrong, ``--over-covered --write``: until just-prs 0.12.2 a full coverage
   that summed to 1.0000000000000002 was read as 1 %, so a good score was stored as "Very Low".
 
-``uv run python -m webui.prs_review SAMPLE_DIR [--over-covered] [--write]``. It writes only with ``--write``, and
-never when a score or a percentile moved: that is a new result, to be looked at by a person first.
+``uv run python -m webui.prs_review SAMPLE_DIR [--over-covered | --outdated] [--write]``. It writes only with
+``--write``, and never when a score or a percentile moved: that is a new result, to be looked at by a person first.
+``--outdated`` is the exception: its rows are the scores just-prs before 0.12.8 computed wrongly (dominant and
+recessive rows read as additive), so a moved result is the repair.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from typing import Any, Optional
 
 import typer
 
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, SCORED_WITH_FIELD, is_outdated_score
 from just_dna_pipelines.runtime import load_env
 
 load_env()  # before webui.state: its imports decide where the caches are
@@ -40,7 +42,7 @@ from webui.prs_checkpoint import (
 Row = dict[str, Any]
 
 #: Where and when a row was computed, not what was computed.
-PROVENANCE_FIELDS = frozenset({"computed_at", "_source_file", "_low_match"})
+PROVENANCE_FIELDS = frozenset({"computed_at", "_source_file", "_low_match", SCORED_WITH_FIELD})
 #: A change in one of these is another result about a person.
 RESULT_FIELDS = ("score", "percentile")
 ABSENT = "<absent>"
@@ -76,7 +78,7 @@ def merge_recomputed(stored: list[Row], recomputed: dict[str, Row]) -> list[Row]
             merged.append(row)
             continue
         provenance = {name: row[name] for name in PROVENANCE_FIELDS if name in row}
-        merged.append({**now, **provenance})
+        merged.append({**now, **provenance, SCORED_WITH_FIELD: installed_prs_libraries()[1]})
     return merged
 
 
@@ -111,9 +113,12 @@ def _recompute(parquet: Path, rows: list[Row], genome_build: str, sample_type: s
 def main(
     sample_dir: Path = typer.Argument(..., help="The sample's output folder, holding its normalized parquet."),
     over_covered: bool = typer.Option(False, help="Only the rows whose coverage is a hair over 1."),
+    outdated: bool = typer.Option(False, help="Only the scores an older just-prs computed wrongly; moved results are saved."),
     write: bool = typer.Option(False, help="Save the recomputed rows, unless a score or a percentile moved."),
 ) -> None:
     """Recompute a sample's stored PRS rows and say what changed."""
+    if outdated and over_covered:
+        raise typer.BadParameter("--outdated and --over-covered are two repairs: run one at a time")
     parquet = sample_dir.resolve() / NORMALIZED_PARQUET_NAME
     checkpoint = parquet.parent / PRS_CHECKPOINT_FILENAME
     stored = _read_prs_checkpoint_file(checkpoint)
@@ -129,7 +134,11 @@ def main(
     genome_build = _metadata_text(metadata, "genome_build") or "GRCh38"
     sample_type = _metadata_text(metadata, "sample_type")
 
-    chosen = [row for row in stored if is_over_covered(row)] if over_covered else stored
+    chosen = stored
+    if outdated:
+        chosen = [row for row in stored if is_outdated_score(row) and not row.get("sample")]
+    elif over_covered:
+        chosen = [row for row in stored if is_over_covered(row)]
     typer.echo("prs-ui {}, just-prs {}: ".format(*installed_prs_libraries()) + f"{len(chosen)} of {len(stored)} rows")
     if not chosen:
         return
@@ -147,7 +156,7 @@ def main(
             shown = {name: changes[name] for name in (*RESULT_FIELDS, "quality_label") if name in changes}
             typer.echo(f"{pgs_id}: " + "; ".join(f"{name} {old!r} -> {new!r}" for name, (old, new) in shown.items()))
     typer.echo("fields changed: " + (", ".join(f"{name} {n}" for name, n in counts.most_common()) or "none"))
-    if moved:
+    if moved and not outdated:
         typer.echo(f"a score or a percentile moved in {len(moved)} rows; nothing saved")
         raise typer.Exit(1)
     if not write:

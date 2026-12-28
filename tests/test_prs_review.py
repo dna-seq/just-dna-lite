@@ -98,6 +98,20 @@ def test_a_moved_result_is_said_and_not_saved(monkeypatch, instance, sample, mov
     assert _restored(instance) == STORED
 
 
+def test_the_outdated_repair_saves_moved_results_of_those_scores_alone(monkeypatch, instance, sample) -> None:
+    rows = [_row("PGS000319", 1.0, "Moderate"), _row("PGS000001", 1.0, "Moderate"),
+            _row("PGS000318", 1.0, "Moderate", just_prs="0.12.8")]
+    checkpoint_prs_results(instance, str(sample / "user_vcf_normalized.parquet"), rows, "GRCh38", "EUR", "wgs")
+    asked = _recompute_as(monkeypatch, percentile="81.3")
+    monkeypatch.setattr(prs_review, "installed_prs_libraries", lambda: ("0.5.6", "0.12.8"))
+    result = _invoke(sample, "--outdated", "--write")
+    assert result.exit_code == 0, result.output
+    assert asked == ["PGS000319"] and "62.0" in result.output and "81.3" in result.output
+    shown = _restored(instance)
+    assert [(r["pgs_id"], r["percentile"]) for r in shown] == [
+        ("PGS000319", "81.3"), ("PGS000001", "62.0"), ("PGS000318", "62.0")]
+
+
 def test_without_write_nothing_is_saved(monkeypatch, instance, sample) -> None:
     asked = _recompute_as(monkeypatch)
     result = _invoke(sample)

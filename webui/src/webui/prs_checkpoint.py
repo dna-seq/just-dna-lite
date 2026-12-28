@@ -19,7 +19,7 @@ from typing import Any, Literal
 from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
 from pydantic import BaseModel
 
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, is_outdated_score, readable_rows
 from webui.dagster_env import get_dagster_instance
 
 logger = logging.getLogger(__name__)
@@ -83,6 +83,8 @@ class PrsCheckpoint(BaseModel):
     rows: list[dict[str, Any]] = []
     sample_type: str = ""
     row_count: int = 0
+    #: Saved scores left out because an older just-prs computed them wrongly (`prs_files.is_outdated_score`).
+    outdated: list[str] = []
 
 
 def _prs_partition_key(parquet_path: str) -> str:
@@ -122,6 +124,16 @@ def _read_prs_checkpoint_file(path: Path) -> list[dict[str, Any]] | None:
     return data
 
 
+def _outdated_rows_kept(path: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The file's outdated rows not computed again in *rows*: they are not shown, so a compute of other scores must
+    not drop them, or the notice asking to compute them again would go with them."""
+    if not path.is_file():
+        return []
+    now = {row.get("pgs_id") for row in rows}
+    return [row for row in _read_prs_checkpoint_file(path) or []
+            if is_outdated_score(row) and not str(row.get("sample") or "") and row.get("pgs_id") not in now]
+
+
 def checkpoint_prs_results(
     instance: DagsterInstance,
     parquet_path: str,
@@ -136,6 +148,7 @@ def checkpoint_prs_results(
     starts from an empty list, and its first checkpoint would replace hours of scores.
     """
     _set_unreadable_rows_aside(instance, parquet_path)
+    rows = [*rows, *_outdated_rows_kept(Path(parquet_path).parent / PRS_CHECKPOINT_FILENAME, rows)]
     final_path = _write_prs_checkpoint_file(Path(parquet_path).parent, rows)
     pgs_ids = [r.get("pgs_id", "") for r in rows]
     instance.report_runless_asset_event(
@@ -202,13 +215,16 @@ def restore_prs_checkpoint(instance: DagsterInstance, partition_key: str) -> Prs
     rows = _read_prs_checkpoint_file(Path(path_text))
     if rows is None:
         return PrsCheckpoint(status="absent")
-    rows = [withhold_study_share_risk(row) for row in rows if not str(row.get("sample") or "")]
+    own = [row for row in rows if not str(row.get("sample") or "")]
+    outdated = [str(row["pgs_id"]) for row in own if is_outdated_score(row)]
+    rows = readable_rows(own)
     count_text = _metadata_text(mat.metadata, "row_count")
     return PrsCheckpoint(
         status="restored",
         rows=rows,
         sample_type=_metadata_text(mat.metadata, "sample_type"),
-        row_count=int(count_text) if count_text else len(rows),
+        row_count=(int(count_text) if count_text else len(own)) - len(outdated),
+        outdated=outdated,
     )
 
 

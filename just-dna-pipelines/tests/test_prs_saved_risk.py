@@ -11,7 +11,12 @@ from just_prs.trait_summary import row_has_absolute_risk, row_risk_withheld
 from just_dna_pipelines import prs_files
 from just_dna_pipelines.annotation.report_logic import load_prs_results
 from just_dna_pipelines.lite_mcp.cohort_prs import _checkpoint_rows
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
+from just_dna_pipelines.prs_files import (
+    PRS_CHECKPOINT_FILENAME,
+    dominance_scores,
+    normalize_pgs_ids,
+    withhold_study_share_risk,
+)
 
 KEPT = {"pgs_id": "PGS000004", "score": 0.41, "percentile": "84.1", "trait": "Breast cancer", "match_rate": 97.0}
 
@@ -56,3 +61,16 @@ def test_the_report_and_the_cohort_view_read_saved_rows_without_it(tmp_path: Pat
     (tmp_path / PRS_CHECKPOINT_FILENAME).write_text(json.dumps([_saved("gwas_catalog_cohort")]), encoding="utf-8")
     assert not any(row_has_absolute_risk(r) for r in load_prs_results(tmp_path))
     assert not any(row_has_absolute_risk(r) for r in _checkpoint_rows(tmp_path).values())
+
+
+@pytest.mark.parametrize("saved_by, shown", [(None, False), ("0.12.7", False), ("0.12.8", True), ("0.13.0", True)])
+def test_a_score_an_older_just_prs_got_wrong_is_not_read(tmp_path: Path, saved_by: str | None, shown: bool) -> None:
+    """Dominant and recessive rows were scored as additive before 0.12.8; a score without them stays, whoever saved it."""
+    row = {"pgs_id": "PGS000319", "percentile": "83.8"} | ({"just_prs": saved_by} if saved_by else {})
+    (tmp_path / "prs_results.json").write_text(json.dumps([row, {"pgs_id": "PGS000001", "percentile": "50.0"}]))
+    expected = {"PGS000001", "PGS000319"} if shown else {"PGS000001"}
+    assert {r["pgs_id"] for r in load_prs_results(tmp_path)} == expected == set(_checkpoint_rows(tmp_path))
+
+
+def test_the_list_of_dominance_scores_holds_well_formed_ids() -> None:
+    assert dominance_scores() and list(dominance_scores()) == normalize_pgs_ids(list(dominance_scores()))
