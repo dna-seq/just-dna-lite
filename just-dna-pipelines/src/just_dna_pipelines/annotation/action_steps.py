@@ -1,9 +1,13 @@
-"""The few results that would call for a specific step, listed first and under a warning (Anton, 2026-12-26).
+"""The few results that would call for a specific step, under one line of warning (Anton, 2026-12-26 and 2026-12-28).
 
 They asked for recommendations beyond "live healthily", and then, of the list: "we have to give huge warnings that
 they have to first revalidate the results ... we actually mean it as we are research grade and it can fully happen
 that with additional data the conclusions of recommendations can change". So the section never stands without its
-warning (`confirm_first_section.html.j2`), and check-report fails a page where it does.
+warning (`confirm_first_section.html.j2`), and check-report fails a page where it does. The first version was a red box
+over a list that named medicines and no effect; Anton, 2026-12-28: "It should be a smaller warning for a subsection ...
+why is the effect not written? I do not know if I have to take more or less or anything else". So each medicine now says
+what happens to it in the body and what the guideline tells the prescriber, both in the module's own sentences
+(`medicine_advice`), never in ours.
 
 A result is listed only where its module says so, never from an effect's size, a tier or a label:
 
@@ -18,6 +22,7 @@ A gene the file could not decide is listed apart where a change was read that th
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 ACTIONABLE = "actionable"
@@ -45,14 +50,107 @@ def position_step(v: dict, module: str, display_name: str, anchor: str, links: d
             "anchor": anchor}
 
 
-def medicine_step(gene: dict, module: str, display_name: str, anchor: str, headline: str, partly: bool) -> Optional[dict]:
-    """A called gene pair's medicines that call for a step, as one entry, or None."""
-    drugs = list(dict.fromkeys(d["drug"] for d in gene.get("drug_rows") or [] if calls_for_step(d)))
-    if gene.get("status") != "called" or not drugs:
-        return None
-    return {"key": f"{module}|{gene['gene']}|{'|'.join(drugs)}", "gene": gene["gene"], "rsid": None, "genotype_str": "",
-            "step": f"Show this result to the prescriber before taking {_any_of(drugs)}",
-            "result": headline, "partly": partly, "module": module, "display_name": display_name, "anchor": anchor}
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+#: Where the advice starts. A sentence that only names the guideline (how it counts a mixed pair) is not advice.
+_ADVISES = re.compile(r"\bguideline (?:advises|suggests|gives (?!no\b))|\bCPIC sets\b")
+#: The guideline's grade of its own advice, a sentence or the tail of one: not advice.
+_GRADE = re.compile(r"(?:^|; )it calls this advice\b.*$", re.IGNORECASE)
+#: Sentences after the advice that still answer "more or less": what a larger dose does, and who cannot take the other
+#: medicine. The rest there is about the test and about other medicines.
+_ALSO_SAID = re.compile(r"\b(?:larger|higher) dose\b|\bnot an option\b")
+_ANOTHER = re.compile(r"\bconsider (?:another|a different)\b|\bas alternatives\b|\bto avoid\b")
+_LIMIT = re.compile(r"\b(?:upper limit on the starting dose|starting dose limit)\b")
+_USUAL_START = re.compile(r"\busual starting dose\b")
+_LESS = re.compile(r"\blower (?:starting|maintenance|daily|than usual)?\s*dose\b|\bdose half the usual\b")
+_MORE = re.compile(r"\bhigher (?:starting|maintenance|daily)?\s*dose\b|\bhalf again to twice as high\b")
+NO_DOSE_ADVICE = "No dose advice in the module"
+
+
+def advice_in_a_word(advice: str) -> str:
+    """Whether the guideline's text says another medicine, less or more, read from its own phrases; "" when it uses
+    none of them, since a wrong word here is worse than none."""
+    if _LIMIT.search(advice):
+        return "A limit on the starting dose"
+    another, start, less, more = (bool(p.search(advice)) for p in (_ANOTHER, _USUAL_START, _LESS, _MORE))
+    if less and more:
+        return ""
+    amount = "less" if less else "more" if more else ""
+    if another:
+        return f"Another medicine, or {amount} of this one" if amount else "Another medicine"
+    if start:
+        return {"less": "Usual dose at first, then less", "more": "Usual dose at first; more for some uses"}.get(amount, "Usual dose")
+    return amount.capitalize()
+
+
+def medicine_advice(conclusion: str) -> dict:
+    """What a pair's text for one medicine says in the body, and what the guideline tells the prescriber.
+
+    ``consequence`` is the sentence just before the first one where the guideline advises, ``advice`` runs from that one to
+    where the guideline grades its advice, ``also`` holds the later sentences of `_ALSO_SAID`. All empty where the
+    text holds no advice."""
+    sentences = _SENTENCE_END.split(conclusion.strip())
+    first = next((i for i, s in enumerate(sentences) if _ADVISES.search(s)), None)
+    if first is None:
+        return {"consequence": "", "advice": "", "also": []}
+    advice, rest = [], sentences[first:]
+    while rest:
+        sentence = rest.pop(0)
+        kept = _GRADE.sub("", sentence).strip()
+        if kept:
+            advice.append(kept if kept.endswith(".") else f"{kept}.")
+        if kept != sentence:
+            break
+    consequence = re.sub(r"^So (\w)", lambda m: m.group(1).upper(), sentences[first - 1]) if first else ""
+    return {"consequence": consequence, "advice": " ".join(advice), "also": [s for s in rest if _ALSO_SAID.search(s)]}
+
+
+def _unnamed(text: str, drug: str) -> str:
+    """The text with its medicine's name taken out, so medicines with one text share a line."""
+    text = re.sub(rf"^{re.escape(drug)}\b", "This medicine", text, flags=re.IGNORECASE)
+    return re.sub(rf"\b{re.escape(drug)}\b", "this medicine", text, flags=re.IGNORECASE)
+
+
+def _effect(row: dict) -> str:
+    """The module's short line without the medicine's name, which stands beside it: "Cleared faster than usual"."""
+    line = (row.get("concise") or row.get("response") or "").strip().rstrip(".")
+    line = re.sub(rf"^{re.escape(row['drug'])}\s+", "", line, flags=re.IGNORECASE)
+    return line[:1].upper() + line[1:]
+
+
+def medicine_steps(gene: dict, module: str, display_name: str, anchor: str, headline: str, partly: bool) -> list[dict]:
+    """A called gene pair's medicines that call for a step: an entry per medicine, those with the same text sharing
+    one. A medicine with advice for several situations (clopidogrel) keeps each, the situation named in the text."""
+    if gene.get("status") != "called":
+        return []
+    texts: dict[str, dict] = {}
+    for row in gene.get("drug_rows") or []:
+        if not calls_for_step(row):
+            continue
+        read = medicine_advice(row.get("conclusion") or "")
+        entry = texts.setdefault(row["drug"], {"effect": _effect(row),
+                                               "consequence": read["consequence"], "advice": [], "also": []})
+        if read["advice"] and all(a["text"] != read["advice"] for a in entry["advice"]):
+            entry["advice"].append({"word": advice_in_a_word(read["advice"]), "text": read["advice"]})
+        entry["also"] += [s for s in read["also"] if s not in entry["also"]]
+    for entry in texts.values():
+        said = " ".join(a["text"] for a in entry["advice"])
+        entry["also"] = [s for s in entry["also"] if s.removeprefix("It notes that ").rstrip(".") not in said]
+    shared: dict[str, dict] = {}
+    for drug, entry in texts.items():
+        plain = _unnamed(repr(entry), drug)
+        shared.setdefault(plain, {"drugs": [], "own": entry})["drugs"].append(drug)
+    steps = []
+    for plain, line in shared.items():
+        own, drugs = line["own"], line["drugs"]
+        if len(drugs) > 1:
+            own = {"effect": own["effect"], "consequence": _unnamed(own["consequence"], drugs[0]),
+                   "advice": [{**a, "text": _unnamed(a["text"], drugs[0])} for a in own["advice"]],
+                   "also": [_unnamed(s, drugs[0]) for s in own["also"]]}
+        steps.append({**own, "key": f"{module}|{gene['gene']}|{'|'.join(drugs)}|{plain}", "gene": gene["gene"], "rsid": None,
+                      "genotype_str": "", "drugs": ", ".join(drugs).capitalize(),
+                      "step": "; ".join(f"{a['word']}: {a['text']}" if a["word"] else a["text"] for a in own["advice"]) or NO_DOSE_ADVICE,
+                      "result": headline, "partly": partly, "module": module, "display_name": display_name, "anchor": anchor})
+    return steps
 
 
 def open_step(gene: dict, module: str, display_name: str, anchor: str) -> Optional[dict]:
@@ -74,11 +172,13 @@ def group_steps(summaries: list[dict]) -> dict:
             for entry in (summary.get("s") or {}).get(kind) or []:
                 line = lines.setdefault((entry["key"], entry.get("step") or ""), {**entry, "people": []})
                 line["people"].append({**entry, "label": summary["label"]})
-    return {kind: list(lines.values()) for kind, lines in grouped.items()}
+    # One medicine's lines together, whoever has them.
+    return {kind: sorted(lines.values(), key=lambda line: line.get("drugs") or "") for kind, lines in grouped.items()}
 
 
 def step_records(grouped: dict) -> dict:
     """The section as the run manifest keeps it, for check-report."""
-    return {kind: [{"module": line["module"], "gene": line["gene"], "rsid": line.get("rsid"), "step": line.get("step"),
+    return {kind: [{"module": line["module"], "gene": line["gene"], "rsid": line.get("rsid"), "drugs": line.get("drugs"),
+                    "effect": line.get("effect"), "step": line.get("step"),
                     "people": [p["label"] for p in line["people"]]} for line in grouped[kind]]
             for kind in ("steps", "open_steps")}

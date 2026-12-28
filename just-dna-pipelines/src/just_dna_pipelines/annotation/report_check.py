@@ -556,13 +556,13 @@ def _check_confirm_first(root: Node, manifest: Optional[dict]) -> list[Finding]:
         return ([Finding("steps", "failed", "confirm-first", f"{sum(expected)} recorded result(s) are not on the page")]
                 if expected and sum(expected) else [])
     bad = []
-    warnings = section.find_all("div", "confirm-warning")
+    warnings = section.find_all("p", "confirm-warning")
     text = _squash(section.text())
-    if len(warnings) != 1 or "without confirmation by a medical lab or a doctor" not in _squash(warnings[0].text()):
+    if len(warnings) != 1 or "Confirm with a medical lab or a doctor first" not in _squash(warnings[0].text()):
         bad.append("the warning to confirm the result first is missing")
-    elif section.find_all("details"):
-        bad.append("part of the section is folded away")
-    elif "Then:" in text and text.index("Do not act on these results") > text.index("Then:"):
+    elif any(fold.find_all("p", "confirm-warning") or fold.find_all("tr") for fold in section.find_all("details")):
+        bad.append("the warning or a result is folded away")
+    elif section.find_all("table") and text.index("Confirm with a medical lab") > text.index(_squash(section.find_all("table")[0].text())[:40]):
         bad.append("a step stands above the warning")
     shown = [sum(len(row.find_all("li")) for row in section.find_all("tr") if key in row.attrs)
              for key in ("data-step", "data-open-step")]

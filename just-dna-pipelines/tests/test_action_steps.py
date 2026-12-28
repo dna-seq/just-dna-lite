@@ -1,4 +1,5 @@
-"""The list of results that would call for a specific step (`action_steps`) and the warning it never goes without.
+"""The list of results that would call for a specific step (`action_steps`): what each medicine does in the body, what
+the guideline tells the prescriber, and the warning the list never goes without.
 
 Anton, 2026-12-26: "we have to give huge warnings that they have to first revalidate the results". Medicine rows are
 called through `call_gene` on a panel shaped like CYP2C19 / clopidogrel, where CPIC's advice for a normal result (take
@@ -15,14 +16,22 @@ from typing import Optional
 import pytest
 
 from just_dna_pipelines.annotation import report_logic
-from just_dna_pipelines.annotation.action_steps import calls_for_step, group_steps, step_records
+from just_dna_pipelines.annotation.action_steps import (
+    NO_DOSE_ADVICE,
+    advice_in_a_word,
+    calls_for_step,
+    group_steps,
+    medicine_advice,
+    medicine_steps,
+    step_records,
+)
 from just_dna_pipelines.annotation.phenotype_caller import GeneDefinition, SiteEvidence, _write_calls, call_gene
 from just_dna_pipelines.annotation.report_check import check_report
 from just_dna_pipelines.annotation.report_logic import _build_variant
 from just_dna_pipelines.annotation.run_manifest import run_manifest_path
 
 COMMON, SLOW, FAST = "10:1", "10:2", "10:3"
-WARNING = "Do not act on these results without confirmation by a medical lab or a doctor. And we are serious about this!"
+WARNING = "Confirm with a medical lab or a doctor first. Never start, stop or change a medicine because of this page."
 
 
 def _panel() -> GeneDefinition:
@@ -79,7 +88,85 @@ def test_a_medicine_is_listed_only_where_the_module_says_risk_and_the_guideline_
     html = _html(summary, mods)
     assert (WARNING in html) is listed
     if listed:
-        assert summary["steps"][0]["step"] == "Show this result to the prescriber before taking clopidogrel"
+        # This panel's texts hold no advice, and the report never makes any up.
+        assert (summary["steps"][0]["drugs"], summary["steps"][0]["step"]) == ("Clopidogrel", NO_DOSE_ADVICE)
+        assert NO_DOSE_ADVICE in html
+
+
+# Shaped like drug_response 0.2.0's own texts, shortened.
+START = "The enzyme does most of the work. One of your two copies carries *17. "
+END = " It calls this advice moderate. Two other blockers depend less on this gene, and the guideline gives no advice for them."
+FAST_BLOCKER = (START + "So the drug is likely cleared faster than usual: a standard dose is more likely to fail. The 2020 CPIC "
+                "guideline advises the usual starting dose. Against the stomach bacterium H. pylori, it suggests the prescriber "
+                "consider a dose of {drug} half again to twice as high." + END)
+SLOW_ONE = (START + "So more of it stays in the blood. The 2023 CPIC guideline advises the usual starting dose, raised more slowly "
+            "than usual, and a lower maintenance dose." + END)
+SLOW_TWO = (START + "So much more of it stays in the blood. The 2023 CPIC guideline advises the prescriber to consider another "
+            "antidepressant. If citalopram is still the right choice, it suggests a lower starting dose." + END)
+HEART = ("These do not balance out, and the guideline counts the pair as slow. The measured rate of heart attacks is higher. For a "
+         "heart attack, the 2022 CPIC guideline advises the prescriber against the ordinary dose, and names prasugrel as "
+         "alternatives; prasugrel is not an option for someone who has had a stroke. It calls this advice strong, raised from "
+         "moderate. This result alone does not justify a higher dose. This test reads only a few places.")
+STROKE = ("Less active drug is made. After a stroke, the 2022 CPIC guideline suggests the prescriber consider a different "
+          "platelet-blocking drug; it calls this advice moderate. It notes that prasugrel is not an option for someone who has had "
+          "a stroke. This result alone does not justify a higher dose.")
+LIMIT = ("Your two copies clear it slowly. For adults with this result, CPIC sets an upper limit on the starting dose; your "
+         "prescriber can consider another statin.")
+
+
+@pytest.mark.parametrize(("text", "word", "starts", "ends", "before"), [
+    (FAST_BLOCKER, "Usual dose at first; more for some uses", "The 2020 CPIC", "twice as high.", "The drug is likely cleared"),
+    (SLOW_ONE, "Usual dose at first, then less", "The 2023 CPIC", "a lower maintenance dose.", "More of it stays"),
+    (SLOW_TWO, "Another medicine, or less of this one", "The 2023 CPIC", "a lower starting dose.", "Much more of it"),
+    (HEART, "Another medicine", "For a heart attack", "had a stroke.", "The measured rate"),
+    (STROKE, "Another medicine", "After a stroke", "platelet-blocking drug.", "Less active drug"),
+    (LIMIT, "A limit on the starting dose", "For adults", "another statin.", "Your two copies"),
+], ids=["more", "less", "another-or-less", "heart", "stroke", "limit"])
+def test_the_advice_is_the_module_s_own_sentences_and_its_word_comes_from_them(text, word, starts, ends, before) -> None:
+    """Anton, 2026-12-28: "I do not know if I have to take more or less or anything else"."""
+    read = medicine_advice(text)
+    assert read["advice"].startswith(starts) and read["advice"].endswith(ends) and read["consequence"].startswith(before)
+    assert advice_in_a_word(read["advice"]) == word
+    assert "calls this advice" not in read["advice"] + " ".join(read["also"])
+    # A dose the text says is not justified is told as said, never as "more".
+    assert ("This result alone does not justify a higher dose." in read["also"]) is (text in (HEART, STROKE))
+
+
+@pytest.mark.parametrize("text", ["", "CYP2C19 *2/*2: Poor Metabolizer", "The guideline gives no advice for this medicine."])
+def test_a_text_without_advice_gives_none(text: str) -> None:
+    assert medicine_advice(text) == {"consequence": "", "advice": "", "also": []} and advice_in_a_word("") == ""
+
+
+def test_an_advice_that_says_both_less_and_more_gets_no_word() -> None:
+    assert advice_in_a_word("The guideline advises a lower starting dose, then a higher maintenance dose.") == ""
+
+
+def _drug(drug: str, text: str, concise: str, context: str = "general") -> dict:
+    return {"drug": drug, "conclusion": text, "concise": concise, "clinical_context": context, "direction": "risk",
+            "recommendation_strength": "strong"}
+
+
+def _steps(*rows: dict, headline: str = "Rapid Metabolizer") -> list[dict]:
+    return medicine_steps({"gene": "CYP2C19", "status": "called", "drug_rows": list(rows)}, "m", "Medicines", "a", headline, False)
+
+
+def test_medicines_with_one_text_share_a_line_and_a_medicine_keeps_each_situation() -> None:
+    blockers = [_drug(d, FAST_BLOCKER.format(drug=d), f"{d.capitalize()} cleared faster than usual") for d in ("lansoprazole", "omeprazole")]
+    clopidogrel = [_drug("clopidogrel", HEART, "Clopidogrel switched on less than usual", "ACS"),
+                   _drug("clopidogrel", STROKE, "Clopidogrel switched on less than usual", "NVI")]
+    first, second = _steps(*blockers, *clopidogrel)
+    assert (first["drugs"], first["effect"]) == ("Lansoprazole, omeprazole", "Cleared faster than usual")
+    assert "a dose of this medicine half again" in first["advice"][0]["text"] and "lansoprazole" not in str(first["advice"])
+    assert [a["text"].split(",")[0] for a in second["advice"]] == ["For a heart attack", "After a stroke"]
+    # Said in the first situation's advice already, and once however many situations repeat it.
+    assert second["also"] == ["This result alone does not justify a higher dose."]
+
+
+def test_people_whose_advice_differs_never_share_a_line() -> None:
+    def person(label: str, text: str, result: str) -> dict:
+        return {"label": label, "s": {"steps": _steps(_drug("citalopram", text, "Citalopram cleared slowly"), headline=result)}}
+    grouped = group_steps([person("Dad", SLOW_ONE, "Intermediate"), person("Son", SLOW_TWO, "Poor"), person("Girl", SLOW_ONE, "Intermediate")])
+    assert [[p["label"] for p in line["people"]] for line in grouped["steps"]] == [["Dad", "Girl"], ["Son"]]
 
 
 def test_a_medicine_row_without_a_direction_is_not_guessed() -> None:
@@ -99,7 +186,7 @@ def test_an_undecided_gene_is_named_apart_only_where_a_change_that_matters_was_r
     summary, mods = _summary(tmp_path, slow)
     assert summary["steps"] == [] and [s["drugs"] for s in summary["open_steps"]] == ["clopidogrel"]
     html = _html(summary, mods)
-    assert WARNING in html and "Could matter, but the file cannot settle it" in html and "Then:</span>" not in html
+    assert WARNING in html and "Could matter, but the file cannot settle it" in html and "What happens in the body" not in html
     # rsC's G is read on both copies too, but the common version carries it: alone it names no medicine
     common = _call(None, ["C", "C"])
     assert common.status == "not_assessable" and common.markers_seen and common.open_medicines == []
@@ -139,7 +226,9 @@ def test_people_with_the_same_result_share_a_line_and_other_steps_keep_their_own
     ('class="confirm-warning"', 'class="note"', "failed"),
     ('<section class="report-section" id="confirm-first"', '<section class="report-section" id="other"', "failed"),
     ("data-step=", "data-gone=", "failed"),
-], ids=["as-rendered", "no-heading", "no-box", "no-section", "no-line"])
+    ('<p class="confirm-warning" role="note">' + WARNING + "</p>",
+     '<details><p class="confirm-warning" role="note">' + WARNING + "</p></details>", "failed"),
+], ids=["as-rendered", "no-words", "no-class", "no-section", "no-line", "folded"])
 def test_check_report_fails_a_list_without_its_warning(old: str, new: str, outcome: str, tmp_path: Path) -> None:
     summary, mods = _summary(tmp_path, _call(["A", "G"], ["C", "C"]))
     html = _html(summary, mods)
@@ -154,6 +243,24 @@ def test_check_report_fails_a_list_without_its_warning(old: str, new: str, outco
 def test_the_warning_stands_before_the_first_step_and_is_not_folded(tmp_path: Path) -> None:
     html = _html(*_summary(tmp_path, _call(["A", "A"], ["C", "C"])))
     section = re.search(r'<section class="report-section" id="confirm-first".*?</section>', html, re.S).group(0)
-    assert section.index(WARNING) < section.index("Then:") and "<details" not in section
-    assert "Never start, stop or change a medicine because of this page" in section
+    assert section.index(WARNING) < section.index("<table") and "<details" not in section
+
+
+def _card(*rows: dict) -> str:
+    html = report_logic.report_environment().get_template("confirm_first_section.html.j2").render(
+        confirm_first=group_steps([{"label": "", "s": {"steps": _steps(*rows)}}]))
+    return " ".join(html.split())
+
+
+def test_one_answer_for_every_situation_is_said_once_and_other_wordings_wait_in_a_fold() -> None:
+    concise = "Clopidogrel switched on less than usual"
+    html = _card(_drug("clopidogrel", HEART, concise, "ACS"), _drug("clopidogrel", STROKE, concise, "NVI"))
+    seen, fold = html.split("<details>")
+    assert html.count("Another medicine.") == 1 and "For a heart attack" in seen and "After a stroke" in fold
+    assert "does not justify a higher dose" in seen
+
+
+def test_situations_with_different_answers_all_stay_in_sight() -> None:
+    html = _card(_drug("x", HEART, "X slow", "ACS"), _drug("x", SLOW_ONE, "X slow", "other"))
+    assert "<details" not in html and "Another medicine." in html and "Usual dose at first, then less." in html
     assert html.index('id="confirm-first"') < html.index("<h2>At a glance") if "<h2>At a glance" in html else True

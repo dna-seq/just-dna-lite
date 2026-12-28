@@ -26,7 +26,7 @@ from just_dna_format.meta import parse_members
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
-from just_dna_pipelines.annotation.action_steps import group_steps, medicine_step, open_step, position_step, step_records
+from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
 from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
@@ -4087,7 +4087,13 @@ def build_phenotype_report_data(
         rules = phenotype_rules(output.module, info)
         display_name, description = module_display(output.module, info)
         for gene in genes:
-            gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": []})
+            gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": [], "medicines": {}})
+            # Which medicine and situation each of this run's texts is for: the calls parquet keeps the text on the
+            # pair and the medicine apart, so the module's own table joins them, and only a text this run holds counts.
+            texts = [c.get("conclusion") for c in gene["candidates"] if not c.get("not_assessable")]
+            for d in gene["drug_rows"]:
+                about = gene["rules"]["medicines"].get((d["drug"], d.get("clinical_context")), ())
+                d["conclusion"] = next((t for t in texts if t in about), None)
             # An unknown result sends nothing to an assistant: its prompt would carry a diplotype nobody read.
             gene["ai_explain_links"] = [] if gene["status"] == "unknown" else _build_phenotype_ai_links(display_name, gene)
             gene["phased_sites"] = sum(1 for s in gene["sites"] if s.get("phase_set") is not None)
@@ -4449,6 +4455,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
         autoescape=True,
     )
     env.globals["section_icons"] = section_icons()
+    env.globals["NO_DOSE_ADVICE"] = NO_DOSE_ADVICE
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["gtex_notice"] = GTEX_NOTICE
     env.globals["shared_question_parts"] = shared_question_parts(animal=not human_links)
@@ -5132,7 +5139,11 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
             }
             for b in g.activity_bins
         ]
-        rules[gene] = {"alleles": alleles, "pairs": pairs, "activity": activity, "bins": bins}
+        medicines: dict[tuple[str, Optional[str]], set[str]] = {}
+        for d in g.diplotypes:
+            if d.get("drug") and d.get("conclusion"):
+                medicines.setdefault((d["drug"], d.get("clinical_context")), set()).add(d["conclusion"])
+        rules[gene] = {"alleles": alleles, "pairs": pairs, "activity": activity, "bins": bins, "medicines": medicines}
     return rules
 
 
@@ -5765,9 +5776,8 @@ def build_opening_summary(
             if g["status"] == "called" and g["phenotype"]:
                 entry = _call(mod, g)
                 (inferred_calls if entry["all_assumed"] else phenotype_calls).append(entry)
-                step = None if entry["all_assumed"] else medicine_step(
-                    g, mod["module_name"], mod["display_name"], entry["anchor"], entry["headline"], bool(entry["assumed"]))
-                steps.extend([step] if step else [])
+                steps.extend([] if entry["all_assumed"] else medicine_steps(
+                    g, mod["module_name"], mod["display_name"], entry["anchor"], entry["headline"], bool(entry["assumed"])))
             elif g["status"] == "not_assessable" and g.get("definition_unread"):
                 # Not the file's doing: the module's own definition of the gene could not be applied (an open
                 # position that could not be placed). Said apart, never under "Not decided from your file".
