@@ -75,16 +75,25 @@ function Start-App([string]$App, [int]$N) {
     # stdin from NUL, so the launcher's `pause` after an error returns instead of waiting for a key.
     $proc = Start-Process -FilePath 'cmd.exe' -PassThru -WindowStyle Hidden -ArgumentList "/c `"`"$bat`" < NUL > `"$log`" 2>&1`""
     $waited = 0
+    $up = $false
     while ($true) {
         if ($proc.HasExited) { Fail "start ${N}: the launcher exited with $($proc.ExitCode) before the page answered" }
         try {
             $r = Invoke-WebRequest -Uri 'http://localhost:3007/' -UseBasicParsing -TimeoutSec 10
             if ($r.StatusCode -eq 200 -and $r.Content -match '(?i)<html') {
                 Write-Host "start ${N}: the page answered 200 after ${waited}s"
-                Report-Modules $N
-                return $proc
+                $up = $true
             }
         } catch { }
+        if ($up) {
+            # The installer brings the interface built. A build that counts as stale is made again on the person's
+            # computer, with a downloaded bun, and the page answers all the same (issue 70).
+            if (-not (Select-String -Path $log -SimpleMatch 'UI build is up to date' -Quiet)) {
+                Fail "start ${N}: the app built its interface on this computer instead of using the one in the installer"
+            }
+            Report-Modules $N
+            return $proc
+        }
         if ($waited -ge $Timeout) { Fail "start ${N}: no page on port 3007 after ${Timeout}s" }
         Start-Sleep -Seconds 10
         $waited += 10
