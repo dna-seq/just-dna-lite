@@ -451,6 +451,8 @@
         {% endif %}
         {#- Once per module: its own tab's heading says it, and in a comparison the first person's block. -#}
         {% if not home_tabs.get(mod.module_name) and mod.module_name not in stated_for %}{% set _ = stated_for.append(mod.module_name) %}{{ module_for(mod) }}{% endif %}
+        {#- A closed block would hide it: above everyone's table instead. -#}
+        {% set moved_said_above = folded %}
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
 
         {% if mod.genes|length > 1 and not folded %}
@@ -508,6 +510,7 @@
     {#- A comparison opens on everyone's results side by side (`compare_report.compare_gene_pairs`); each person's
         own blocks, with the positions read and the rules, follow under it. -#}
     {% if combined_compare %}
+    {% for files_module in phenotype_modules | map(attribute="module_name") | unique if not home_tabs.get(files_module) %}{% include "texts_moved.html.j2" %}{% endfor %}
     {% for tbl in combined_compare %}{% if tbl.rows %}
     <h3 class="module-group">{{ tbl.title }}</h3>
     {#- Sections heritability does not apply to say so once under them all, never a box each. -#}

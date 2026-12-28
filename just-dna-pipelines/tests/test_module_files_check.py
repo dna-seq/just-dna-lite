@@ -19,7 +19,7 @@ from test_phenotype_report import _card, _run
 
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, check_module_files, module_source
 from just_dna_pipelines.annotation.report_logic import report_environment
-from just_dna_pipelines.annotation.report_logic import TABLE_PREVIEW_ROWS
+from just_dna_pipelines.annotation.report_logic import TABLE_PREVIEW_ROWS, builds_differ, generate_longevity_report, texts_of_another_build
 
 MODULE = "hfe_compound_het"
 # The two sites test_phenotype_report reads as a phased C282Y / H63D pair.
@@ -217,3 +217,48 @@ def test_the_readme_is_named_by_the_publishers_hash_and_checked_against_the_file
     assert module_readme_hash(module) == (first, False)
     (module / "README.md").unlink()
     assert module_readme_hash(module) == (first, None)                      # nothing to compare: not checked
+
+
+@pytest.mark.parametrize("installed", ["0.0.1", "99.0.0", None])
+def test_results_and_texts_of_two_builds_are_never_mixed_without_saying_so(tmp_path: Path, monkeypatch, installed: str | None) -> None:
+    """A page drawn later takes its texts from the module installed then (Thrombophilia, 2026-12-28: a result of
+    3.0.13 beside a study figure of 3.0.14). An older, a newer, and another build of the same version are all said."""
+    html = _run(tmp_path, monkeypatch, [MODULE], HFE_RECORDS)
+    assert "texts-moved" not in html[html.index("</style>"):]            # one build: nothing to say
+    module_dir = tmp_path / "compiled" / MODULE
+    manifest = _manifest(module_dir)
+    ran = manifest["identity"]["version"]
+    manifest["identity"]["version"] = installed or ran
+    manifest["artifact"]["digest"] = "sha256:" + "0" * 64
+    _write_manifest(module_dir, manifest)
+
+    page = generate_longevity_report(tmp_path / "modules", tmp_path / "later.html", module_names=[MODULE])
+    html = page.read_text()
+    section = html[html.index(f'id="module-{MODULE}"'):]
+    said = section[section.index("texts-moved"):]
+    said = said[:said.index("</div>")]
+    assert section.index("texts-moved") < section.index('id="phenotype-HFE"'), "before the results"
+    assert "different versions of this module" in said
+    for version in (ran, installed):
+        assert not version or f"version {version}" in said
+    assert "build 000000000000" in said if installed is None else "build" not in said
+    entry = json.loads(page.with_suffix(".manifest.json").read_text())["modules"][0]
+    assert entry["texts_differ"] is True and entry["texts_version"] == (installed or ran) and entry["version"] == ran
+
+
+@pytest.mark.parametrize(("run", "texts", "differ"), [
+    (("1", "a"), ("1", "a"), False), (("1", "a"), ("1", "b"), True), (("1", "a"), ("2", "a"), False),
+    (("1", ""), ("2", "b"), True), (("1", None), ("1", "b"), False), (("", ""), ("1", "b"), None), ((None, "a"), ("1", None), None)])
+def test_builds_are_compared_by_digest_and_by_version_only_without_one(run: tuple, texts: tuple, differ: bool | None) -> None:
+    assert builds_differ(run, texts) is differ
+
+
+@pytest.mark.parametrize("section", ["other_modules", "pgx_modules"])
+def test_the_variant_and_drug_sections_say_their_texts_are_of_another_build(section: str) -> None:
+    mod = {"module_name": "m", "display_name": "M", "variants": [], "drugs": [],
+           "summary": {"total_variants": 0, "directional": False, "weighted": False,
+                       "total_positive": 0, "total_negative": 0, "total_weight": 0.0}}
+    row = {**_provenance_row("m", True), "texts_version": "2.0.0", "texts_digest": "sha256:cd", "texts_differ": True}
+    html = _render(**{section: [mod]}, texts_moved=texts_of_another_build([row]))
+    start = html.index('id="module-m"')
+    assert "results read with version 1.0.0; explanations and studies from version 2.0.0" in html[start:html.index("</section>", start)]

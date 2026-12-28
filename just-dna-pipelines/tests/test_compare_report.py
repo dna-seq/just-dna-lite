@@ -123,6 +123,27 @@ def test_a_module_version_that_differs_is_marked_in_its_section(monkeypatch, tmp
     assert built["context"]["other_modules"][0]["version_note"] == "versions differ: Anton 1.0.0, Livia 1.1.0"
 
 
+@pytest.mark.parametrize(("old", "new"), [("1.0.0", "1.1.0"), ("1.1.0", "1.0.0")])
+def test_a_person_whose_results_another_build_read_is_named_above_the_table(monkeypatch, tmp_path, old: str, new: str) -> None:
+    """The page's texts come from the installed module (*new*); whoever's results do not is said, in either order."""
+    built = []
+    for version in (old, new):
+        person = _built([_module([_row("rs1", ["A", "G"])])], {"m": (version, f"sha256:{version}")})
+        person["module_provenance"][0].update(texts_version=new, texts_digest=f"sha256:{new}", texts_differ=version != new)
+        built.append(person)
+    builts = iter(built)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    html = _page(path)
+    section = html[html.index('id="module-m"'):]
+    said = section[section.index("texts-moved"):]
+    assert section.index("texts-moved") < section.index("<table")
+    assert f"Anton: results read with version {old}; explanations and studies from version {new}." in said[:said.index("</div>")]
+    assert "Livia" not in said[:said.index("</div>")]
+    moved = json.loads(path.with_suffix(".manifest.json").read_text())["texts_moved"]
+    assert [m["person"] for m in moved["m"]] == ["Anton"]
+
+
 def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypatch, tmp_path) -> None:
     same = {"m": ("1.0.0", "sha256:aa"), "only_a": ("1.0.0", "sha256:cc")}
     a = _built([_module([_row("rs1", ["A", "G"]), _row("rs2", ["C", "T"])]), _module([_row("rs9", ["A", "A"])], "only_a")], same)

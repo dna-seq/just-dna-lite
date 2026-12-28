@@ -1,0 +1,9 @@
+{# The results and the texts of one section from two builds of the module: said, never mixed silently. #}
+{% set moved = (texts_moved | default({})).get(files_module) %}
+{% if moved %}
+<div class="files-mismatch texts-moved" role="note">
+    <p><strong>The results and the explanations below come from different versions of this module.</strong>
+    An explanation or a study figure may not agree with the result beside it.</p>
+    <ul>{% for m in moved %}<li>{% if m.person %}{{ m.person }}: {% endif %}results read with {{ m.run }}; explanations and studies from {{ m.texts }}.</li>{% endfor %}</ul>
+</div>
+{% endif %}

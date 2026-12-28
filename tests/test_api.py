@@ -1452,9 +1452,9 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
     # of the chart, never the whole chart failing for it (just-dna-curation, 2026-12-23: PGS002847).
     named_panel = {"PGS000010": "European", "PGS000018": "European"}
     real_rows = cohort_prs._member_rows
-    monkeypatch.setattr(cohort_prs, "_member_rows", lambda members, real=real_rows: {
+    monkeypatch.setattr(cohort_prs, "_member_rows", lambda members, *basis: {
         m: {i: ({**row, "reference_panel_ancestry": named_panel.get(i, "European"), "ancestry": None}, src)
-            for i, (row, src) in rows.items()} for m, rows in real(members).items()})
+            for i, (row, src) in rows.items()} for m, rows in real_rows(members, *basis).items()})
     monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010"]))
     partial_chart = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010,PGS000018"})
     assert partial_chart.status_code == 200, partial_chart.text
@@ -1868,11 +1868,11 @@ def test_only_the_sample_that_is_behind_is_annotated_again(
 
 
 @pytest.mark.parametrize(("first", "second"), [
-    ({"m": "1.0.0"}, {"m": "1.0.0"}),                              # both old, and equal: nothing to settle
-    ({"m": "1.0.0"}, {"other": "3.0.0"}),                          # nothing in common
+    ({"m": "1.1.0"}, {"m": "1.1.0"}),                              # both on what is installed now
+    ({"m": "1.1.0"}, {"other": "3.1.0"}),                          # nothing in common
     ({"m": "1.1.0", "gone": "1.0.0"}, {"m": "1.1.0"}),             # a module only one has does not matter
 ])
-def test_samples_whose_versions_agree_are_compared_as_they_are(
+def test_samples_on_the_installed_versions_are_compared_as_they_are(
     home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]],
     first: dict[str, str], second: dict[str, str]
 ) -> None:

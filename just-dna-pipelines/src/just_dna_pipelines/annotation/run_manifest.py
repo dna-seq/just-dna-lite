@@ -222,6 +222,10 @@ def build_run_manifest(
             "digest": p.get("digest") or None,
             "source": p.get("source_url") or None,
             "files_match": p.get("files_match"),
+            # The build the page's texts came from, and whether it is another than the one that read the results.
+            "texts_version": p.get("texts_version") or None,
+            "texts_digest": p.get("texts_digest") or None,
+            "texts_differ": p.get("texts_differ"),
             # The README the report's texts came from (outside the digest): the publisher's hash of it, and
             # whether the file read was that one. Two renders of one digest are told apart by this.
             "readme_sha256": p.get("readme_sha256"),

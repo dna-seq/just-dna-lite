@@ -5445,6 +5445,8 @@ def build_module_provenance(
         output = module_outputs.get(name)
         info = module_infos.get(name)
         digest = (output.digest if output else None) or ""
+        version = (output.version if output else None) or ""
+        texts_version, texts_digest, _ = read_module_provenance(info)
         rows.append(
             {
                 "name": name,
@@ -5472,6 +5474,11 @@ def build_module_provenance(
                 "files_match": output.files_match if output else None,
                 "files_check": (output.files_check if output else None) or "",
                 "coverage": output.coverage if output else None,
+                # The build the page's texts, studies and descriptions come from: the module as it is installed when
+                # the page is drawn, which need not be the one that read the results above.
+                "texts_version": texts_version or "",
+                "texts_digest": texts_digest or "",
+                "texts_differ": builds_differ((version, digest), (texts_version, texts_digest)),
                 # The README this report read its section texts and heritability from: it sits outside the
                 # digest, so the record names it by the publisher's own hash, and says whether the file here
                 # is that one (None: not checked).
@@ -5674,6 +5681,32 @@ def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, spec
              "why": unlisted if row["reason"] == "restoration_off" else COVERAGE_REASON_TEXT.get(row["reason"], row["reason"])}
             for row in sites.iter_rows(named=True)
         ]
+
+
+def builds_differ(run: tuple[Optional[str], Optional[str]], texts: tuple[Optional[str], Optional[str]]) -> Optional[bool]:
+    """Whether two (version, digest) pairs name different builds of a module: by digest where both state one, else by
+    version. None when neither can be compared, which is not a match."""
+    for mine, other in ((run[1], texts[1]), (run[0], texts[0])):
+        if mine and other:
+            return mine != other
+    return None
+
+
+def texts_of_another_build(module_provenance: list[dict], person: str = "") -> dict[str, list[dict]]:
+    """Module name to what its section says when its results and its texts come from different builds of the module
+    (Thrombophilia, 2026-12-28: results of 3.0.13 beside the studies of 3.0.14 put 1.04 beside 0.96 for one variant).
+
+    ``person`` names whose results they are, on a page about several."""
+    def named(version: str, digest: str, other: str) -> str:
+        build = f"build {digest.split(':')[-1][:12]}"
+        return build if not version else f"version {version}, {build}" if version == other and digest else f"version {version}"
+
+    return {
+        row["name"]: [{"person": person,
+                       "run": named(row["version"], row["digest"], row["texts_version"]),
+                       "texts": named(row["texts_version"], row["texts_digest"], row["version"])}]
+        for row in module_provenance if row.get("texts_differ")
+    }
 
 
 def files_mismatch_warnings(module_provenance: list[dict]) -> dict[str, str]:
@@ -6505,6 +6538,7 @@ def build_report_context(
             credits=credits,
             module_provenance=module_provenance,
             files_mismatch=files_mismatch_warnings(module_provenance),
+            texts_moved=texts_of_another_build(module_provenance),
             coverage_notes=coverage_notes,
             opening_summary=opening_summary,
             confirm_first=group_steps([{"label": "", "s": opening_summary}]),
