@@ -1,0 +1,324 @@
+{
+ "rules": "# Written before any result was looked at (2026-12-28)\nQuestion: does the app, reading public genotypes through its own steps, put each module change in the breed known for it?\nEvery animal of the public table is counted, none chosen. A breed counts when at least 5 cats (2 dogs) carry its name.\n\"Holds\" = the named breed's share of changed copies is higher than in all other animals together (one-sided Fisher test, P < 0.01),\n and the breed is reported with its rank among breeds. Anything else is written as it came out.\nCats (survey, 10.1371/journal.pgen.1009804): curly coat LPAR6 -> Cornish Rex, German Rex; MYBPC3 A31P -> Maine Coon; MYBPC3 R820W -> Ragdoll; PKD1 -> Persian; ABCB1 -> Balinese, Siamese group.\n Blood type, F11 and SLC7A9 sites with no survey column are left out and named.\nDogs (EVA PRJEB24066): MC1R two copies -> Golden Retriever; TYRP1 brown -> Weimaraner; SLC2A9 -> Black Russian Terrier, Dalmatian; ABCB1 -> Australian Shepherd, Shetland Sheepdog, Collie; PDE6B -> Irish Setter; CBD103 black -> Labrador, Curly Coated Retriever.\n Breed comes from the public sample record only; an animal whose record names none is counted as \"breed not named\".\n With 1 to 4 dogs a breed no test is made; the calls are listed.\nLimit: the changes were first found in these breeds, so this checks the app's places, letters and wording, and says nothing new about the biology.\n",
+ "v7": {
+  "cat_traits": {
+   "version": "0.1.0",
+   "digest": "sha256:f05437cef819733d859e123b098b3fe011c026db46c6d9bad720345469af0b72",
+   "n": 21,
+   "agreeing": 21,
+   "disagreeing": 0,
+   "disagreements": [],
+   "not_assessed": {}
+  },
+  "dog_traits": {
+   "version": "0.1.0",
+   "digest": "sha256:f5e4f9dd3ee306b8b78733422a435cb3b28a93722eb7e2c6c01ffd1998646990",
+   "n": 30,
+   "agreeing": 30,
+   "disagreeing": 0,
+   "disagreements": [],
+   "not_assessed": {}
+  }
+ },
+ "cats": [
+  {
+   "change": "Curly coat (LPAR6)",
+   "site": [
+    "A1",
+    22865218,
+    "CGTTT",
+    "C",
+    "LPAR6"
+   ],
+   "breed": [
+    "Cornish Rex"
+   ],
+   "changed": 212,
+   "copies": 212,
+   "others_changed": 17,
+   "others_copies": 21856,
+   "p": 0.0,
+   "rank": 1,
+   "breeds": 77,
+   "holds": true,
+   "top": [
+    [
+     1.0,
+     "Cornish Rex"
+    ],
+    [
+     0.05063291139240506,
+     "Savannah"
+    ],
+    [
+     0.03333333333333333,
+     "Manx"
+    ]
+   ],
+   "most_carriers": [
+    [
+     106,
+     "Cornish Rex"
+    ],
+    [
+     8,
+     "Savannah"
+    ],
+    [
+     2,
+     "Sphynx"
+    ]
+   ]
+  },
+  {
+   "change": "Heart muscle disease, R820W (MYBPC3)",
+   "site": [
+    "D1",
+    99269394,
+    "G",
+    "A",
+    "MYBPC3"
+   ],
+   "breed": [
+    "Ragdoll"
+   ],
+   "changed": 34,
+   "copies": 2230,
+   "others_changed": 10,
+   "others_copies": 19838,
+   "p": 1.0190348291558901e-25,
+   "rank": 3,
+   "breeds": 77,
+   "holds": true,
+   "top": [
+    [
+     0.05714285714285714,
+     "American Bobtail Longhair"
+    ],
+    [
+     0.05555555555555555,
+     "American Bobtail Shorthair"
+    ],
+    [
+     0.015246636771300448,
+     "Ragdoll"
+    ]
+   ],
+   "most_carriers": [
+    [
+     33,
+     "Ragdoll"
+    ],
+    [
+     4,
+     "American Bobtail Longhair"
+    ],
+    [
+     2,
+     "RagaMuffin"
+    ]
+   ]
+  },
+  {
+   "change": "Heart muscle disease, A31P (MYBPC3)",
+   "site": [
+    "D1",
+    99280283,
+    "C",
+    "G",
+    "MYBPC3"
+   ],
+   "breed": [
+    "Maine Coon"
+   ],
+   "changed": 171,
+   "copies": 3942,
+   "others_changed": 16,
+   "others_copies": 18130,
+   "p": 1.4772598246821327e-108,
+   "rank": 1,
+   "breeds": 77,
+   "holds": true,
+   "top": [
+    [
+     0.04337899543378995,
+     "Maine Coon"
+    ],
+    [
+     0.041666666666666664,
+     "Pixiebob Longhair"
+    ],
+    [
+     0.03666666666666667,
+     "Maine Coon Polydactyl"
+    ]
+   ],
+   "most_carriers": [
+    [
+     163,
+     "Maine Coon"
+    ],
+    [
+     10,
+     "Maine Coon Polydactyl"
+    ],
+    [
+     2,
+     "Non Pedigree Cat"
+    ]
+   ]
+  },
+  {
+   "change": "Drug sensitivity (ABCB1)",
+   "site": [
+    "A2",
+    91572902,
+    "GAT",
+    "G",
+    "ABCB1"
+   ],
+   "breed": [
+    "Balinese"
+   ],
+   "changed": 2,
+   "copies": 152,
+   "others_changed": 127,
+   "others_copies": 21920,
+   "p": 0.2229917545037123,
+   "rank": 3,
+   "breeds": 77,
+   "holds": false,
+   "top": [
+    [
+     0.03333333333333333,
+     "Maine Coon Polydactyl"
+    ],
+    [
+     0.027904616945712835,
+     "Maine Coon"
+    ],
+    [
+     0.013157894736842105,
+     "Balinese"
+    ]
+   ],
+   "most_carriers": [
+    [
+     107,
+     "Maine Coon"
+    ],
+    [
+     10,
+     "Maine Coon Polydactyl"
+    ],
+    [
+     5,
+     "Non Pedigree Cat"
+    ]
+   ]
+  },
+  {
+   "change": "Drug sensitivity (ABCB1)",
+   "site": [
+    "A2",
+    91572902,
+    "GAT",
+    "G",
+    "ABCB1"
+   ],
+   "breed": [
+    "Siamese"
+   ],
+   "changed": 1,
+   "copies": 292,
+   "others_changed": 128,
+   "others_copies": 21780,
+   "p": 0.8214738655554091,
+   "rank": 6,
+   "breeds": 77,
+   "holds": false,
+   "top": [
+    [
+     0.03333333333333333,
+     "Maine Coon Polydactyl"
+    ],
+    [
+     0.027904616945712835,
+     "Maine Coon"
+    ],
+    [
+     0.013157894736842105,
+     "Balinese"
+    ]
+   ],
+   "most_carriers": [
+    [
+     107,
+     "Maine Coon"
+    ],
+    [
+     10,
+     "Maine Coon Polydactyl"
+    ],
+    [
+     5,
+     "Non Pedigree Cat"
+    ]
+   ]
+  },
+  {
+   "change": "Kidney cysts (PKD1)",
+   "site": [
+    "E3",
+    39431089,
+    "C",
+    "A",
+    "PKD1"
+   ],
+   "breed": [
+    "Persian"
+   ],
+   "changed": 0,
+   "copies": 236,
+   "others_changed": 11,
+   "others_copies": 21716,
+   "p": 1.0,
+   "rank": 29,
+   "breeds": 76,
+   "holds": false,
+   "top": [
+    [
+     0.013157894736842105,
+     "Scottish Fold Shorthair"
+    ],
+    [
+     0.00819672131147541,
+     "Scottish Straight"
+    ],
+    [
+     0.007352941176470588,
+     "Exotic Shorthair"
+    ]
+   ],
+   "most_carriers": [
+    [
+     5,
+     "Maine Coon"
+    ],
+    [
+     2,
+     "Scottish Fold Shorthair"
+    ],
+    [
+     1,
+     "Siberian"
+    ]
+   ]
+  }
+ ],
+ "cats_n": 11036,
+ "calls_same": 55116,
+ "calls": 55116,
+ "blank": 64,
+ "german_rex": []
+}
