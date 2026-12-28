@@ -7,24 +7,26 @@ loaded; this version refuses to report anything once the page has not loaded.
 
 ## Two ways to run it
 
-Starting `serve` from a worktree, opening a sample and its Polygenic scores tab, then stopping it. This is the
-run of 2026-12-19, on Anton Kulaga's public genome, normalized and analysed in an earlier stack run whose data
-folder and Dagster home it reuses (ready after 10 s, every step shown, the slowest ping 0.6 s on opening the sample):
+Against a server already running. These steps were run on 2026-12-28, on a server holding Anton Kulaga's and Livia
+Zaharia's public genomes:
 
 ```bash
-uv run python scripts/ui_bench/bench.py run .worktrees/NAME --name prs \
-  --data OUT --dagster-home OUT/dagster \
-  --ready "completed" \
-  --step "click:2026-12-19 06:28" --step "until:Normalized VCF Preview:60" \
-  --step "click:Polygenic scores" --step "wait:60" \
-  --shot prs.png --json prs.json
+uv run python scripts/ui_bench/bench.py drive http://127.0.0.1:3007/ \
+  --ready "2 samples on this machine" \
+  --step "until:Anton & Livia:60" --step "click:Anton & Livia" --step "until:About cohort:60" \
+  --step "click:Polygenic scores" --step "until:An example is read-only:60" \
+  --max-ping 8 --shot scores.png --json scores.json
 ```
 
-`completed` is the sample's status, read from Dagster after the page loads; the click names the sample by the time
-the list shows (local time). The same steps against a server already running:
+The sample count is written once the samples are read, and the example cohorts come a moment later, so wait for a
+card with `until:` before clicking it.
+
+The other way starts `serve` from a worktree, runs the steps and stops it. The options `--ready`, `--step`, `--shot`,
+`--json` and `--max-ping` are the same:
 
 ```bash
-uv run python scripts/ui_bench/bench.py drive http://127.0.0.1:PORT/ --ready "completed" --step ...
+uv run python scripts/ui_bench/bench.py run .worktrees/NAME --name scores \
+  --data OUT --dagster-home OUT/dagster --ready "2 samples on this machine" --step ...
 ```
 
 `run` gives `serve` its own Dagster UI port, never 3005, which the person's own app may hold. It takes a worktree
@@ -65,9 +67,9 @@ saves a screenshot of the whole page.
 
 On exit 4 no step runs and no timing is printed. Judge a freeze fix on the rendered page, not on `/api/status` alone: a
 build that shows nothing also answers pings quickly. That is why `--ready` is required, and why it must be text the
-app's state writes: the web UI's pages are prerendered, so their static text ("Try a public genome") is in the HTML
-before any script runs and shows on a dead app too. The bench reads the page's HTML first and refuses such a
-`--ready` text (exit 4). A sample's status ("completed") or a count works.
+app's state writes: text that is already in the page's HTML
+(its title) is there before any script runs and shows on a dead app too. The bench reads the page's HTML first and refuses such a
+`--ready` text (exit 4). The count of samples on this machine works.
 
 Tests: `tests/test_ui_bench.py`, against a small local page (one that loads, one that never does). The browser
 tests skip where no Chromium is installed.
