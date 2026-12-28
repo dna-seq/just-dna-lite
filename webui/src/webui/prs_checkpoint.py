@@ -57,9 +57,14 @@ READABLE_FORMATS = frozenset({
 #: changed on purpose: every figure the old pair gave there was measured against a study's share of cases, and the new
 #: pair gives none (GitHub issue 56). Rows saved earlier lose the same figures as they are read
 #: (`prs_files.withhold_study_share_risk`), so the row format stays 1.
+#: 0.12.8 / 0.5.6 against 0.12.7 / 0.5.6, library against library, the second run on a copy of the first one's cache: 131
+#: scores on each of the two public genomes. Dominant and recessive rows are now computed as PLINK2 does, which moved
+#: PGS000802 on both genomes and PGS000318 and PGS000319 on Anton's (83.8 to 81.3 at most); two more scores differ by one in
+#: the sixth decimal. Those three are the only GRCh38 files of our mirror (5,337) with such rows, so the row format stays 1
+#: and only their older saved rows are set aside. The published curves of PGS000318 and PGS000319 still add the rows up.
 REVIEWED_LIBRARIES = frozenset({
     ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"), ("0.5.4", "0.12.6"),
-    ("0.5.6", "0.12.7"),
+    ("0.5.6", "0.12.7"), ("0.5.6", "0.12.8"),
 })
 
 
