@@ -29,6 +29,7 @@ from just_dna_pipelines.runtime import environ_guard, load_env
 
 with environ_guard():
     from just_dna_registry.client import RegistryClient, RegistryError, VersionMismatchError
+    from just_dna_registry.version import VersionInfo
 
 
 # The pauses, in seconds, before each new try of a default module the store did not serve (issue 66).
@@ -174,26 +175,30 @@ def _behind_path(modules_dir: Path) -> Path:
 def _record_passed_over(modules_dir: Path, key: str, version: str, passed_over: Optional[str]) -> None:
     """Keep, per installed module, the newest version an install passed over, so the store's listing can say that
     its newest needs a newer app instead of offering an update that would install the same version again. A
-    file beside the modules, never inside one: the module's files are checked against its manifest."""
+    file beside the modules, never inside one: the module's files are checked against its manifest. It
+    names the format that could not read the version, since an app on another one may (#71)."""
     path = _behind_path(modules_dir)
     known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     if passed_over is None:
         if known.pop(key, None) is None:
             return
     else:
-        known[key] = {"installed": version, "passed_over": passed_over}
+        known[key] = {"installed": version, "passed_over": passed_over, "format": VersionInfo.local().format}
     path.write_text(json.dumps(known, indent=1), encoding="utf-8")
 
 
 def newer_needs_newer_app(namespace: str, name: str, store_latest: Optional[str],
                           modules_dir: Optional[Path] = None) -> Optional[str]:
     """The store's newest version when an install here passed it over as unreadable, else None: what a listing
-    says in place of an update. A newer version published since is offered again (it may be readable)."""
+    says in place of an update. A newer version published since is offered again (it may be readable),
+    and so is any version noted by an app on another format version, or by 0.3.28, which noted none (#71)."""
     path = _behind_path(modules_dir or CUSTOM_MODULES_DIR)
     if not store_latest or not path.exists():
         return None
     entry = json.loads(path.read_text(encoding="utf-8")).get(local_key(namespace, name))
-    return store_latest if entry and entry.get("passed_over") == store_latest else None
+    if not entry or entry.get("format") != VersionInfo.local().format:
+        return None
+    return store_latest if entry.get("passed_over") == store_latest else None
 
 
 def parse_default(entry: str) -> tuple[str, str, Optional[str]]:
