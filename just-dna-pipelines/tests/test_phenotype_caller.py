@@ -1850,6 +1850,23 @@ class TestOpenPositionRows:
             phenotype_caller._apply_open_positions("m", "G", rows, haplotypes, site_meta)
 
 
+@pytest.mark.parametrize("asking_line", ["first", "last"])
+def test_one_line_that_asks_for_a_reading_is_enough_wherever_it_stands(asking_line: str, tmp_path: Path) -> None:
+    """The first line of a site alone decided whether it must be read, so the answer followed row order (2026-12-28,
+    CYP2C19 rs12769205: open for *2, required for *35)."""
+    module_dir = compile_fixture("abo_phenotype", tmp_path / "abo")
+    table = pl.read_parquet(module_dir / "haplotypes.parquet").with_columns(pl.lit(None, dtype=pl.Boolean).alias("requires_callable"))
+    shared = table.group_by("chrom", "start").len().filter(pl.col("len") > 1).sort("start")
+    assert shared.height, "the fixture no longer has a position two versions state"
+    here = (pl.col("chrom") == shared["chrom"][0]) & (pl.col("start") == shared["start"][0])
+    lines = table.filter(here)
+    asks = pl.Series("requires_callable", [n == (0 if asking_line == "first" else lines.height - 1) or None for n in range(lines.height)])
+    pl.concat([lines.with_columns(asks), table.filter(~here)]).write_parquet(module_dir / "haplotypes.parquet")
+    gene = load_phenotype_definition("abo_phenotype", probe_local(module_dir, "abo_phenotype")).genes["ABO"]
+    assert {key for key, meta in gene.site_meta.items() if meta["requires_callable"]} == {
+        f"{shared['chrom'][0]}:{shared['start'][0]}"}
+
+
 class TestAHaplotypeLineWithoutAReferenceLetter:
     """Issue 61: a `haplotypes` line may leave `ref` empty (the compiler warns `haplotype_site_without_ref`), and
     `len(None)` failed the whole module. A haplotype not listed at a position carries the reference letter, so a
