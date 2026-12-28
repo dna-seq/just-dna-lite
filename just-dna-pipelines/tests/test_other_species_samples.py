@@ -791,6 +791,8 @@ def test_a_comparison_of_animals_speaks_of_animals_and_names_the_assembly_they_w
     # What a reader meets: the text and the hover texts, without class names and other attributes.
     hovers = " ".join(re.findall(r'(?:title|aria-label|data-facts-hover)="([^"]*)"', body))
     read = " ".join((re.sub(r"<[^>]+>", " ", body) + " " + hovers).split())
+    # "Nothing is sent until you click" and "the assistant you pick" speak to whoever has the page open.
+    read = re.sub(r"\b(until|assistant) you (click|pick)\b", " ", read)
     about_people = re.findall(r"\b(?:persons?|people|everyone|anyone|no one|your?|ancestry match|healthcare|doctor)\b", read, re.IGNORECASE)
     # "for people who check or reuse the module" is about the page's readers.
     assert [w.lower() for w in about_people] == ["people"] * len(re.findall("people who check or reuse", read))
