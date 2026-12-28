@@ -89,6 +89,14 @@
         missing all or part of one copy, which could change the result.</p>
 {% endmacro %}
 
+{#- A version outside the module's list goes unseen and reads as a listed one: CYP2C19 *8/*17 came out as *1/*17, Rapid
+    Metabolizer, for two of 101 reference people (docs/validation/gene_pairs_getrm_2026-12-28.md). Beside every medicine
+    result, not in a fold. -#}
+{% macro versions_limit(gene) %}
+        <p class="trait-text versions-limit">This test knows {% if gene.versions_known|length > 12 %}{{ gene.versions_known|length }} versions of {{ gene.gene }}, listed under More details{% else %}only these versions of {{ gene.gene }}: {{ gene.versions_known|join(", ") }}{% endif %}.
+        Any other version goes unseen and can be read as one of them, so the true result may differ. A laboratory test that covers more versions can tell.</p>
+{% endmacro %}
+
 {% macro more_details(gene, who=YOU) %}
 <details class="trait-details">
     <summary>More details</summary>
@@ -132,7 +140,7 @@
         {% endif %}
 
         <p>
-            Gene versions this module knows for {{ gene_link(gene.gene) }}: {{ gene.alleles_considered|join(", ") }}.
+            Gene versions this module knows for {{ gene_link(gene.gene) }}: {{ (gene.versions_known or gene.alleles_considered)|join(", ") }}.
             {% if gene.alleles_not_assessable %}
             Of these, {{ gene.alleles_not_assessable|join(", ") }} {% if gene.alleles_not_assessable|length == 1 %}is{% else %}are{% endif %} a missing or duplicated stretch of DNA, which a file of small differences cannot show.
             {% endif %}
@@ -262,10 +270,10 @@
     {% elif gene.status == "called" %}
         {% if gene.tested_change_found is sameas false %}
         <p class="trait-text">None of the changes this test uses to tell {{ gene.gene }} versions apart is in {{ who.file }}. It
-            reads {{ sites|length }} position{% if sites|length != 1 %}s{% endif %} and knows {{ gene.alleles_considered|length }} versions of the gene;
-            others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
-            this result is <em>{{ gene.phenotype }}</em>.</p>
+            reads {{ sites|length }} position{% if sites|length != 1 %}s{% endif %}, so this does not prove the gene is fully normal. The
+            guideline's term for this result is <em>{{ gene.phenotype }}</em>.</p>
         {% endif %}
+        {% if gene.drug_rows and gene.versions_known %}{{ versions_limit(gene) }}{% endif %}
         {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
         {% if all_assumed %}{{ assumed_note(gene, assumed, who) }}{% endif %}
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
@@ -293,6 +301,7 @@
             {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
         </ul>
         {% if gene.shared_explanation %}<p class="trait-text">{{ gene.shared_explanation|join(" ") }}</p>{% endif %}
+        {% if gene.drug_rows and gene.versions_known %}{{ versions_limit(gene) }}{% endif %}
         {% if gene.drug_rows and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
     {% elif gene.status == "not_assessable" %}
         <p class="trait-text">
