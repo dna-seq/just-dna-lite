@@ -285,6 +285,12 @@ def _sample_files(user: Optional[str] = None) -> list[tuple[str, Path]]:
     return [(user_name, vcf) for user_name in users for vcf in _vcf_files(input_root / user_name)]
 
 
+def count_samples() -> int:
+    """How many samples `list_samples` lists, from the file system alone. The listing also reads every sample's
+    details from Dagster, whose database took 11 to 16 s an answer on a loaded shared disk."""
+    return len(_sample_files())
+
+
 def _species_candidates(requested: str, default_user: str, files: dict[str, Path]) -> tuple[list[str], str]:
     """Where the species of what `start_annotation` was asked for is stated: the partitions to read, first
     first, and the configured species to fall back on. In the worker's own order (`worker.resolve_sample`): a
