@@ -1,9 +1,18 @@
 import { createEffect, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { getLocalModelSettings, getPrsQuestion, streamLocalAnswer, type CohortPrsScore } from "../api/client";
 
-/** Explain one person's result for one score with the model the user runs (the old PRS tab's *Explain*): the question
- * is just-prs's own, shown whole before or after it is sent, and goes to the saved address only. The answer is shown
- * as plain text. Nothing is drawn on a public demo, where the settings are hidden. */
+/** The assistants a report's rows offer too (`report_logic.AI_EXPLAIN_ASSISTANTS`): each opens with the question filled in. */
+const ASSISTANTS = [
+  ["ChatGPT", "https://chatgpt.com/?q="],
+  ["Claude", "https://claude.ai/new?q="],
+  ["Perplexity", "https://www.perplexity.ai/search?q="],
+  ["Grok", "https://grok.com/?q="],
+] as const;
+
+/** Explain one person's result for one score (the old PRS tab's *Explain*): by an assistant on the web, which opens in
+ * a new tab with the question filled in and gets nothing until its link is clicked, or by the model the user runs,
+ * whose answer is shown here as plain text. The question is just-prs's own and can be read whole first. The local
+ * model is not offered on a public demo, where its settings are hidden. */
 export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[]; label: (id: string) => string }) {
   const [settings] = createResource(getLocalModelSettings);
   const model = () => (settings.error ? undefined : settings());
@@ -33,6 +42,11 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
   createEffect(on(() => `${person()}|${score()}`, reset, { defer: true }));
   onCleanup(() => running?.abort());
 
+  // Read for the person and score chosen, so a link carries it before the click: a tab opened after a wait is blocked.
+  const [linked] = createResource(() => (person() && score() ? { person: person(), score: score() } : null),
+                                  (of) => getPrsQuestion(of.person, of.score));
+  const linkText = () => (linked.error || linked.loading ? null : (linked()?.question ?? null));
+
   const showQuestion = async () => {
     if (question() !== null) { setQuestion(null); return; }
     const about = `${person()}|${score()}`;
@@ -61,12 +75,10 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
   };
   const stop = () => { running?.abort(); running = null; setState("stopped"); };
   return (
-    <Show when={model()?.available && people().length > 0}>
+    <Show when={people().length > 0}>
       <div class="explain-score">
-        <Show when={model()?.configured} fallback={
-          <small class="muted">To have a result explained in words by a model you run yourself, set its address under <b>Local model</b> on the Reports tab.</small>
-        }>
           <div class="explain-score-controls">
+            <b>Explain this result</b>
             <Show when={people().length > 1}>
               <select class="ui dropdown" aria-label="Whose result to explain" value={person()} onChange={(event) => setPerson(event.currentTarget.value)}>
                 <For each={people()}>{(m) => <option value={m}>{props.label(m)}</option>}</For>
@@ -77,19 +89,34 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
                 <For each={scoresOf(person())}>{(s) => <option value={s.pgs_id}>{s.pgs_id} {s.trait}</option>}</For>
               </select>
             </Show>
+            <Show when={linkText()}>
+              {(text) => (
+                <For each={ASSISTANTS}>
+                  {([name, address]) => (
+                    <a class="ui small basic violet button" href={address + encodeURIComponent(text())} target="_blank" rel="noopener noreferrer"
+                       title={`Opens ${name} in a new tab with the question filled in. Nothing is sent until you click.`}>{name}</a>
+                  )}
+                </For>
+              )}
+            </Show>
+            <Show when={model()?.available && model()?.configured}>
             <Show when={state() !== "asking"} fallback={
               <button type="button" class="ui small button" onClick={stop}><i class="stop icon" aria-hidden="true" />Stop</button>
             }>
               <button type="button" class="ui small violet button" onClick={() => void ask()}>
-                <i class="microchip icon" aria-hidden="true" />{state() === "idle" ? "Explain with the local model" : "Explain again"}
+                <i class="microchip icon" aria-hidden="true" />{state() === "idle" ? "Local model" : "Ask the local model again"}
               </button>
+            </Show>
             </Show>
             <button type="button" class="link-button" aria-expanded={question() !== null} onClick={() => void showQuestion()}>
               {question() === null ? "Show the question" : "Hide the question"}
             </button>
           </div>
           <small class="muted">
-            Explains {props.label(person())}'s result for {score()}. The question holds the result, no DNA letters and no name, and goes to {model()?.base_url}.
+            About {props.label(person())}'s result for {score()}. The question holds the result, no DNA letters and no name.
+            <Show when={model()?.available}>
+              {" "}<Show when={model()?.configured} fallback={<>To ask a model you run yourself, set its address under <b>Local model</b> on the Reports tab.</>}>The local model is at {model()?.base_url}.</Show>
+            </Show>
           </small>
           <Show when={question()}>{(text) => <pre class="explain-score-question">{text()}</pre>}</Show>
           <Show when={problem()}><div class="ui negative message visible" role="alert">{problem()}</div></Show>
@@ -102,7 +129,6 @@ export function ExplainScore(props: { scores: CohortPrsScore[]; members: string[
               {state() === "stopped" ? "Stopped, so the answer is not complete. " : ""}Written by {writer() || "the local model"}, not by just-dna-lite. A model can be wrong: check it against the numbers here.
             </small>
           </Show>
-        </Show>
       </div>
     </Show>
   );

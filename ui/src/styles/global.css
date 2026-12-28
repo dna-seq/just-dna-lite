@@ -596,6 +596,14 @@ body:has(.faq-page) { background: #f9fafb; }
 .store-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .store-card-foot .spacer { flex: 1; }
 .store-card-foot .ui.button, .store-card-foot .ui.label { margin: 0; }
+/* An open list lengthens its own card only: the grid would stretch the card beside it to the same height. */
+.store-cards:has(.store-versions ul) { align-items: start; }
+.store-versions ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
+.store-versions li { padding: 6px 0; border-top: 1px solid #eee; }
+.store-version-line { display: flex; align-items: center; gap: 8px; }
+.store-version-line .spacer { flex: 1; }
+.store-versions summary { cursor: pointer; color: #555; font-size: 0.88rem; }
+.store-versions details p { margin: 4px 0 0; font-size: 0.88rem; overflow-wrap: anywhere; }
 .catalog-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 14px 0; }
 .catalog-body .list-heading { margin-top: 18px; }
 

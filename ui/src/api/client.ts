@@ -327,6 +327,9 @@ export interface StoreModule {
   assembly?: string;
   /** The store's newest version when an install here passed it over because this app cannot read it (#68). */
   newer_needs_newer_app?: string | null;
+  variant_count?: number | null;
+  gene_count?: number | null;
+  downloads?: number | null;
 }
 
 export interface StorePage {
@@ -402,6 +405,13 @@ export const testLocalModelConnection = (form: Omit<LocalModelForm, "clear_api_k
 
 const storeModulePath = (m: { namespace: string; name: string }): string =>
   `/api/store/modules/${encodeURIComponent(m.namespace)}/${encodeURIComponent(m.name)}`;
+
+/** One published version of a store module (`GET .../versions`), newest first. */
+export interface StoreVersion { version: string; released: string | null; notes: string | null; installed: boolean }
+export const listStoreVersions = (m: { namespace: string; name: string }, store: string | null): Promise<StoreVersion[]> =>
+  get(`${storeModulePath(m)}/versions${store ? `?${new URLSearchParams({ store })}` : ""}`);
+/** A module of this machine as a zip of its folder. */
+export const moduleDownloadUrl = (name: string): string => `/api/modules/${encodeURIComponent(name)}/download`;
 
 /** Install a store module here (its latest version unless one is named). */
 /** A default module this installation should have and does not: its start could not reach the store. */

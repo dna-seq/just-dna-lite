@@ -2,6 +2,7 @@ import { batch, createEffect, createResource, createSignal, For, Match, onMount,
 import { MissingModules } from "./MissingModules";
 import { OwnModule } from "./OwnModule";
 import { StorePublish } from "./StorePublish";
+import { StoreVersions } from "./StoreVersions";
 import { ModuleFor, SpeciesIcon } from "./SpeciesIcon";
 import {
   ApiError,
@@ -11,6 +12,7 @@ import {
   listSpecies,
   listStoreModules,
   listStores,
+  moduleDownloadUrl,
   removeOwnModule,
   removeStoreModule,
   STORE_GROUPS,
@@ -45,6 +47,15 @@ const KIND_WORDS: Record<string, string> = {
   diplotypes: "gene pairs",
   pgs: "polygenic scores",
 };
+
+const counted = (n: number, one: string): string => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
+/** Who made the module where that is not the namespace itself, its size, and how often it was downloaded: only what the store states. */
+const facts = (m: StoreModule): string => [
+  m.owner && m.owner !== m.namespace ? `by ${m.owner}` : "",
+  m.variant_count ? counted(m.variant_count, "variant") : "",
+  m.gene_count ? counted(m.gene_count, "gene") : "",
+  m.downloads ? counted(m.downloads, "download") : "",
+].filter(Boolean).join(" · ");
 
 const PER_PAGE = 50;
 const HUMAN = "homo_sapiens";
@@ -125,6 +136,8 @@ export default function ModuleCatalog() {
       setBusy(null);
     }
   };
+  /** The module whose versions are open under its card. */
+  const [versionsOf, setVersionsOf] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal<string | null>(null);
   // Modules whose logo did not load: they show their icon instead of a broken picture.
   const [noLogo, setNoLogo] = createSignal<ReadonlySet<string>>(new Set());
@@ -138,7 +151,7 @@ export default function ModuleCatalog() {
   const pages = () => Math.max(1, Math.ceil((storePage()?.total ?? 0) / PER_PAGE));
   /** Counts the installs and removals made on the cards, so the notice of missing modules is read again after each. */
   const [changes, setChanges] = createSignal(0);
-  const act = async (m: StoreModule, what: "install" | "update" | "remove") => {
+  const act = async (m: StoreModule, what: "install" | "update" | "remove", version?: string) => {
     if (what === "remove" && !window.confirm(`Remove ${label(m)} from this machine? Reports written with it stay.${m.is_default ? " It is a default module: it will not be installed again by itself." : ""}`)) return;
     setBusy(m.local_key);
     setNote(null);
@@ -147,7 +160,7 @@ export default function ModuleCatalog() {
         await removeStoreModule(m);
         setNote({ kind: "positive", text: `Removed ${label(m)}.` });
       } else {
-        const done = await installStoreModule(m, store());
+        const done = await installStoreModule(m, store(), version);
         setNote({ kind: "positive", text: done.passed_over
           ? `This app is older than the module store: ${label(m)} ${done.version} installed, ${done.passed_over} needs a newer version of just-dna-lite.`
           : `${what === "update" ? "Updated" : "Installed"} ${label(m)} ${done.version}.` });
@@ -243,6 +256,7 @@ export default function ModuleCatalog() {
                       <span class="installed-name"><i class={`${m.icon ?? "dna"} icon`} style={{ color: m.color ?? undefined }} aria-hidden="true" />{m.title ?? m.name}</span>
                       <small class="muted">{m.version ?? "version not stated"} · {KIND_WORDS[m.lead_table] ?? m.lead_table}</small>
                       <ModuleFor species={m.species} assembly={m.assembly} />
+                      <a href={moduleDownloadUrl(m.name)} download="" aria-label={`Download ${m.title ?? m.name} as a zip`}>Download</a>
                       <Show when={m.trial_install && !readOnly()}>
                         <button type="button" class="link-button" disabled={busy() !== null} aria-label={`Remove ${m.title ?? m.name}`} onClick={() => void removeOwn(m)}>Remove</button>
                       </Show>
@@ -316,6 +330,7 @@ export default function ModuleCatalog() {
                               <Show when={m.license}> · {m.license}</Show>
                             </small>
                           </Show>
+                          <Show when={facts(m)}>{(text) => <small class="muted store-card-facts">{text()}</small>}</Show>
                           <div class="store-card-foot">
                             <span class="ui mini basic label">latest {m.latest_version ?? "not stated"}</span>
                             <Show when={m.installed_version}>
@@ -348,6 +363,14 @@ export default function ModuleCatalog() {
                               </Show>
                             </Show>
                           </div>
+                          <button type="button" class="link-button store-card-more" aria-expanded={versionsOf() === m.local_key}
+                                  onClick={() => setVersionsOf(versionsOf() === m.local_key ? null : m.local_key)}>
+                            {versionsOf() === m.local_key ? "Hide versions" : "All versions"}
+                          </button>
+                          <Show when={versionsOf() === m.local_key}>
+                            <StoreVersions module={m} store={store()} busy={busy() !== null} readOnly={readOnly()}
+                                           onInstall={(version) => void act(m, "install", version)} />
+                          </Show>
                         </div>
                       );
                     }}

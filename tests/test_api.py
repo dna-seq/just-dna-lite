@@ -107,12 +107,14 @@ EXPECTED_ROUTES = {
     ("GET", "/api/modules"),
     ("POST", "/api/modules/install"),
     ("DELETE", "/api/modules/{name}"),
+    ("GET", "/api/modules/{name}/download"),
     ("GET", "/api/prs/traits"),
     ("GET", "/api/users/{user}/cohorts/{cohort_id}/prs/summary"),
     ("GET", "/api/samples/{user}/{sample}/prs/summary"),
     ("GET", "/api/store/stores"),
     ("GET", "/api/store/missing-defaults"),
     ("GET", "/api/store/modules"),
+    ("GET", "/api/store/modules/{namespace}/{name}/versions"),
     ("POST", "/api/store/modules/{namespace}/{name}/install"),
     ("DELETE", "/api/store/modules/{namespace}/{name}"),
     ("POST", "/api/annotations"),
@@ -2394,7 +2396,7 @@ class FakeRegistry:
         from_card = [c for c in STORE_CARDS if (c["namespace"], c["name"]) == (namespace, name)]
         if not from_card:
             raise store_api.RegistryError(404, "no such module")
-        return {"latest_version": from_card[0]["latest_version"]}
+        return {"latest_version": from_card[0]["latest_version"], "versions": from_card[0].get("versions", [])}
 
 
 @pytest.fixture
@@ -2502,6 +2504,46 @@ def test_an_install_across_a_format_step_says_what_it_passed_over_and_the_card_o
     assert (card["installed_version"], card["latest_version"], card["newer_needs_newer_app"]) == ("2.0.1", "2.0.2", "2.0.2")
     refused = client.post("/api/store/modules/just-dna-seq/lactose_tolerance/install", json={"version": "2.0.2"})
     assert refused.status_code == 409 and "cannot be read" in refused.json()["detail"]
+
+
+def test_the_store_lists_a_module_s_versions_newest_first_and_an_older_one_is_installed(
+        client: TestClient, store_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The old Catalog's version choice. 1.10.0 is newer than 1.9.0; a withdrawn version and one the store wants
+    rebuilt are not offered; the installed one is marked, and follows an install of an older one."""
+    versions = [{"version": "1.9.0", "created_at": "2026-10-01T00:00:00Z", "changelog": "Première"},
+                {"version": "1.10.0", "created_at": "2026-11-01T00:00:00Z", "changelog": ""},
+                {"version": "1.11.0", "yanked": True}, {"version": "1.0.0", "needs_upgrade": True}]
+    card = {**STORE_CARDS[0], "versions": versions, "latest_version": "1.10.0", "downloads": 7,
+            "stats": {"variant_count": 0, "gene_count": 3}}
+    monkeypatch.setitem(sys.modules[__name__].__dict__, "STORE_CARDS", [card])
+    url = "/api/store/modules/just-dna-seq/lactose_tolerance"
+
+    def listed() -> list[tuple[str, bool]]:
+        return [(v["version"], v["installed"]) for v in client.get(f"{url}/versions").json()]
+    assert listed() == [("1.10.0", False), ("1.9.0", False)]
+    assert [v["notes"] for v in client.get(f"{url}/versions").json()] == [None, "Première"]
+    assert client.post(f"{url}/install", json={"version": "1.9.0"}).json()["version"] == "1.9.0"
+    assert listed() == [("1.10.0", False), ("1.9.0", True)]
+    shown = client.get("/api/store/modules").json()["items"][0]
+    assert (shown["variant_count"], shown["gene_count"], shown["downloads"]) == (None, 3, 7)   # 0 is no variant list
+    assert client.get("/api/store/modules/nobody/nothing/versions").status_code == 404
+
+
+def test_a_module_of_this_machine_downloads_as_a_zip_of_its_folder(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = home / "ünï module"
+    (folder / "sub").mkdir(parents=True)
+    held = {"manifest.json": b"{}", "weights.parquet": bytes(range(256)), "sub/notes.txt": "é".encode()}
+    for name, content in held.items():
+        (folder / name).write_bytes(content)
+    here = catalog.ModuleSummary(name="mine", lead_table="weights", source="x", local_dir=str(folder))
+    remote = catalog.ModuleSummary(name="remote", lead_table="weights", source="x")
+    monkeypatch.setattr(server, "list_modules", lambda **_: [here, remote])
+    answer = client.get("/api/modules/mine/download")
+    assert answer.status_code == 200 and 'filename="mine.zip"' in answer.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as packed:
+        assert {n: packed.read(n) for n in packed.namelist()} == held
+    assert [client.get(f"/api/modules/{n}/download").status_code for n in ("remote", "absent", "..hidden")] == [404, 404, 400]
 
 
 def test_store_install_and_removal_refuse_what_they_cannot_do(

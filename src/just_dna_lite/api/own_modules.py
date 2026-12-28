@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import shutil
 import stat
+import tempfile
 import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -155,6 +156,16 @@ def module_root(extracted: Path) -> tuple[Literal["spec", "compiled"], Path]:
     raise UploadRefused(
         f"Neither a module spec ({SPEC_FILE} and a lead table such as variants.csv) nor a compiled module "
         "(a lead parquet such as weights.parquet) was found at the archive's top or in its one folder")
+
+
+def pack_module(folder: Path) -> Path:
+    """A zip of every file in a module's folder, its tables included, so `POST /api/modules/uploads` can install it
+    elsewhere. Written to a temporary file, which the caller removes: a ClinVar module holds tens of megabytes."""
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as out:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as packed:
+            for file in sorted(p for p in folder.rglob("*") if p.is_file()):
+                packed.write(file, file.relative_to(folder).as_posix())
+    return Path(out.name)
 
 
 def refuse_taken_name(name: str, replace: bool) -> None:

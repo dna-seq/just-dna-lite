@@ -31,7 +31,7 @@ from just_dna_pipelines.module_config import (
 )
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
 from just_dna_pipelines.module_store import (Installed, UnreadableVersion, decline_if_default, install_registry_module, local_key,
-                                             missing_defaults, newer_needs_newer_app, parse_default)
+                                             missing_defaults, newer_needs_newer_app, parse_default, version_order)
 from just_dna_pipelines.runtime import environ_guard
 from just_dna_pipelines.species import RequirementSource, module_requirement, our_assembly, resolve_species
 from webui.registry_errors import describe_contract_mismatch
@@ -73,6 +73,9 @@ class StoreModule(BaseModel):
     species: str = Field(description="The species the module is for: a vocabulary id (GET /api/species), or the stated text when it names no known species")
     assembly: str = Field(description="The reference assembly the module's positions are on. An installed module runs only on a sample analysed on it")
     species_source: RequirementSource = Field(description="Where that was stated: the store's card (manifest), modules.yaml under the module's `local_key` (config), or the default, human on GRCh38")
+    variant_count: Optional[int] = Field(None, description="Distinct variants of its variant list; null when the store states none or the module has no such list (a medicine or gene-type module), never 0")
+    gene_count: Optional[int] = Field(None, description="Genes any of its tables name; null when none is stated")
+    downloads: Optional[int] = Field(None, description="Times the store served it, all versions together")
     newer_needs_newer_app: Optional[str] = Field(None, description="The store's newest version when an install here passed it over because this app's format cannot read it (#68): no update is offered for it, a newer app is needed")
 
 
@@ -84,6 +87,15 @@ class StorePage(BaseModel):
     per_page: int
     items: list[StoreModule]
     filtered_out: int = Field(0, description="Modules of this page left out here by the species or assembly filter; `total` is the store's count for what it was asked, which holds the species")
+
+
+class StoreVersion(BaseModel):
+    """One published version of a store module."""
+
+    version: str
+    released: Optional[str] = Field(description="When the store published it")
+    notes: Optional[str] = Field(description="What its maker wrote about it")
+    installed: bool
 
 
 class StoreInstall(BaseModel):
@@ -218,6 +230,9 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
             first_released=card.get("created_at"), last_updated=card.get("updated_at"),
             license=card.get("license"), owner=card.get("owner"),
             installed_version=installed_version(ns, name, modules_dir),
+            variant_count=(card.get("stats") or {}).get("variant_count") or None,
+            gene_count=(card.get("stats") or {}).get("gene_count") or None,
+            downloads=card.get("downloads"),
             newer_needs_newer_app=newer_needs_newer_app(ns, name, card.get("latest_version"), modules_dir),
             is_default=f"{ns}/{name}" in defaults, local_key=local_key(ns, name),
             species=requirement.species, assembly=requirement.assembly, species_source=requirement.source,
@@ -225,6 +240,24 @@ def browse(store_key: Optional[str], q: Optional[str], page: int, per_page: int,
     return StorePage(store=store.key, url=store.base_url, total=int(found.get("total", len(items))),
                      page=int(found.get("page", page)), per_page=int(found.get("per_page", per_page)), items=items,
                      filtered_out=filtered_out)
+
+
+def versions(namespace: str, name: str, store_key: Optional[str], client: Optional[ClientFactory] = None,
+             modules_dir: Optional[Path] = None) -> list[StoreVersion]:
+    """The module's versions a person may install, newest first: withdrawn ones, and those the store marks as needing
+    a rebuild for its present format, are left out, as the old Catalog left them out. Whether this app reads one is
+    settled by its install, which refuses with the reason."""
+    store = resolve_store(store_key)
+    client = client or RegistryClient
+    try:
+        with client(store.base_url, _token(store)) as c:
+            listed = {v["version"]: v for v in c.get_module(namespace, name).get("versions") or []}
+    except (RegistryError, httpx.HTTPError) as exc:
+        raise _registry_failure(store, exc) from exc
+    here = installed_version(namespace, name, modules_dir)
+    usable = [v for v, entry in listed.items() if not entry.get("yanked") and not entry.get("needs_upgrade")]
+    return [StoreVersion(version=v, released=listed[v].get("created_at"), notes=listed[v].get("changelog") or None,
+                         installed=v == here) for v in sorted(usable, key=version_order, reverse=True)]
 
 
 def install(namespace: str, name: str, body: StoreInstall, client: Optional[ClientFactory] = None,

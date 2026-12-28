@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
 from eliot import log_message
-from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -591,6 +591,17 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         except ToolError as exc:
             raise _bad_request(exc) from exc
 
+    @app.get("/api/modules/{name}/download", tags=["modules"], operation_id="downloadModule")
+    def download_module(name: str, background: BackgroundTasks) -> FileResponse:
+        """A module of this machine as a zip of every file in its folder, which *Add your own module* takes back."""
+        safe_component(name, "module name")
+        info = next((m for m in server.list_modules() if m.name == name), None)
+        if info is None or info.local_dir is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No module named {name!r} is on this machine")
+        packed = own_modules.pack_module(Path(info.local_dir))
+        background.add_task(packed.unlink, missing_ok=True)
+        return FileResponse(packed, media_type="application/zip", filename=f"{name}.zip", background=background)
+
     @app.get("/api/store/stores", tags=["store"], operation_id="listStores")
     def list_stores() -> list[store_api.StoreInfo]:
         """The module stores (registries) this installation knows, the default one marked."""
@@ -619,6 +630,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         reach leaves some out, and a report made then looks complete. Read from disk, never from the store. Empty in a
         public demo, whose visitors can install nothing."""
         return [] if is_immutable_mode() else store_api.missing()
+
+    @app.get("/api/store/modules/{namespace}/{name}/versions", tags=["store"], operation_id="listStoreModuleVersions")
+    def list_store_module_versions(
+        namespace: str, name: str,
+        store: Annotated[Optional[str], Query(description="A store key from /api/store/stores; the default if absent")] = None,
+    ) -> list[store_api.StoreVersion]:
+        """The versions of a store module that may be installed, newest first, each with its date and notes."""
+        return store_api.versions(safe_component(namespace, "namespace"), safe_component(name, "module name"), store)
 
     @app.post(
         "/api/store/modules/{namespace}/{name}/install",

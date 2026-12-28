@@ -82,7 +82,7 @@ def _readable(client: RegistryClient, namespace: str, name: str, version: str) -
     return True
 
 
-def _version_order(version: str) -> tuple:
+def version_order(version: str) -> tuple:
     """Newest first by SemVer; a version string the format cannot parse goes after every one it can."""
     try:
         return (1, parse_version(version))
@@ -101,7 +101,7 @@ def published_versions(client: RegistryClient, namespace: str, name: str) -> lis
         if not items or page * int(listing.get("per_page", 100)) >= int(listing.get("total", 0)):
             break
         page += 1
-    return sorted(found, key=_version_order, reverse=True)
+    return sorted(found, key=version_order, reverse=True)
 
 
 def newest_readable(client: RegistryClient, namespace: str, name: str) -> tuple[str, Optional[str]]:
