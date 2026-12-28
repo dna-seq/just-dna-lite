@@ -77,7 +77,7 @@ is written *into* the override.
 | `report_title` | `module:` block | Report `<h1>` and each module `<h2>`; the two-word filename stem | Same copy-at-register; titlecase for anything remote | `report_logic.py:54,76` | none |
 | `icon` + `icon_set` | `module:` block | Module glyph | `icon` copied at register; **`icon_set` dropped on every path** — `ModuleMetadata` has no such field | `module_config.py:123` | none |
 | `color` | `module:` block | Card/section accent | Same copy-at-register; `#6435c9` for anything remote | `module_config.py:123` | none |
-| `acmg_sf` | `VariantRow` (`spec.py:577`) | Whether a finding is an ACMG secondary-finding gene | **Renders nowhere.** Zero hits across `just-dna-pipelines/src`, `webui/src`, `tests` | `report_logic.py:619` (`_AUTHORED_AXES`) | none |
+| `acmg_sf` | `VariantRow` (`spec.py:577`) | Whether a finding is an ACMG secondary-finding gene | **Renders nowhere.** Zero hits across `just-dna-pipelines/src`, `tests` | `report_logic.py:619` (`_AUTHORED_AXES`) | none |
 | `actionability` | `VariantRow` (`spec.py:580`) | Whether a finding is clinically actionable | **Renders nowhere**, same grep | `report_logic.py:619` | none |
 | `priority` | `VariantRow` | An inert detail row (`Priority`) | Rendered as text; governs no ordering, no preview inclusion | template:654 | none |
 | `flags` | `VariantRow` | An inert detail row (`Flags`) | Same | template:670 | none |

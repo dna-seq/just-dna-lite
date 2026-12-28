@@ -2,7 +2,7 @@
 
 2026-12-23: `score_chart` imported `vl_convert`, which only the pipelines' dev group installed, so on a user's install
 (no dev group) `compare_report`, the MCP server and the API could not be imported. The closure is read from `uv.lock`:
-the packages reachable from the three workspace members' runtime dependencies (optional extras excluded, since an
+the packages reachable from the two workspace members' runtime dependencies (optional extras excluded, since an
 import guarded by `try/except ImportError` is the one allowed exception and is skipped below).
 """
 
@@ -15,8 +15,8 @@ from importlib.metadata import packages_distributions
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MEMBERS = ("just-dna-lite", "just-dna-pipelines", "webui")
-SOURCES = (ROOT / "src", ROOT / "just-dna-pipelines" / "src", ROOT / "webui" / "src")
+MEMBERS = ("just-dna-lite", "just-dna-pipelines")
+SOURCES = (ROOT / "src", ROOT / "just-dna-pipelines" / "src")
 
 
 def _canonical(name: str) -> str:
@@ -67,7 +67,7 @@ def top_level_imports(path: Path) -> set[str]:
 def test_every_module_level_import_is_a_runtime_dependency() -> None:
     closure = runtime_closure()
     providers = packages_distributions()
-    own = {"just_dna_lite", "just_dna_pipelines", "webui"}
+    own = {"just_dna_lite", "just_dna_pipelines"}
     missing: dict[str, set[str]] = {}
     for source in SOURCES:
         for path in source.rglob("*.py"):

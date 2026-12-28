@@ -40,7 +40,7 @@ jobs:
 
             echo "--- import checks ---"
             uv run python -c "import just_dna_pipelines; print(\"just_dna_pipelines OK\")"
-            uv run python -c "import webui; print(\"webui OK\")"
+            uv run python -c "import just_dna_lite.api.app; print(\"API OK\")"
 
             echo "--- CLI check ---"
             uv run pipelines --help

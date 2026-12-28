@@ -1,16 +1,16 @@
-"""The module store account and publishing over HTTP (the Reflex Catalog's account and *Publish* panes).
+"""The module store account and publishing over HTTP.
 
 Stores come from ``get_registry_stores()``; the one opened by default is ``default_registry_store()``. Selection is
-the caller's, per request: nothing here persists a choice, as the Reflex page never did.
+the caller's, per request: nothing here persists a choice.
 
 **Tokens are per store and one-way.** A token is kept in that store's slot of ``registry_identity.json`` (the slot
-the Reflex page reads) and mirrored into that store's own ``token_env`` through ``set_env_var``, never into another
+every route here reads) and mirrored into that store's own ``token_env`` through ``set_env_var``, never into another
 store's variable; the environment is never read back as a token. No answer carries a token, only whether one is
 set, and nothing logs one.
 
 A publish uploads a locally installed module's spec (its ``module_spec.yaml`` and tables, from the registered
 modules folder) to the store, which recompiles it; it runs in this request's worker thread and can take minutes
-for a large module. Failures are worded as the Reflex page words them: a contract mismatch through
+for a large module. Failures are worded in plain words: a contract mismatch through
 ``describe_contract_mismatch`` (which side is behind), an unreachable server through ``report_registry_failure``
 (naming the server).
 """

@@ -5,7 +5,7 @@ Before desk #59 the web UI set every sample to GRCh38, so a GRCh37 or T2T file w
 position-joined against GRCh38 coordinates with no warning (docs/INVESTIGATE_GRCH37_UI.md). Since RM15
 normalization lifts a GRCh37 file to GRCh38 and records it beside the parquet (`restoration.VCF_FACET_NAME`),
 so the verdict (`builds.build_refusal`) reads that record first and the declared build only where the
-record cannot say. The builds come from the upload's own list (`species_choices.reference_genome_options`) and from `builds`'
+record cannot say. The builds come from the one vocabulary (`species.SPECIES`) and from `builds`'
 constants, not restated here; records are written as JSON files, as normalization writes them.
 """
 
@@ -30,12 +30,10 @@ from just_dna_pipelines.annotation.builds import (
     require_analysable,
 )
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
-from just_dna_pipelines.species import resolve_species
-from webui.pages.annotate import new_analysis_section
-from webui.species_choices import reference_genome_options, species_options
+from just_dna_pipelines.species import SPECIES, resolve_species
 
-SPECIES_OPTIONS = species_options()
-REFERENCE_GENOMES = {s: reference_genome_options(s) for s in SPECIES_OPTIONS}
+REFERENCE_GENOMES = {s.scientific_name: list(s.assemblies) for s in SPECIES}
+SPECIES_OPTIONS = [*REFERENCE_GENOMES, "Other"]
 
 OTHER_HUMAN_BUILDS = [b for b in REFERENCE_GENOMES[HUMAN] if b != TARGET_BUILD]
 LIFTABLE = sorted(LIFTABLE_BUILDS)
@@ -204,10 +202,3 @@ def test_the_engines_gate_raises_with_the_same_reason(tmp_path: Path) -> None:
     source = LIFTABLE[0]
     _record(tmp_path, assembly_label=TARGET_BUILD, lifted_from=source)
     assert require_analysable(HUMAN, source, tmp_path) == _lifted(source)
-
-
-def test_the_new_analysis_section_with_the_refusal_banner_builds() -> None:
-    # The banner went in as a fourth positional child of rx.cond, which takes two or three, so the
-    # whole annotate page failed to compile (TypeError in rx.cond) until the banner and the Start
-    # Analysis button were wrapped in one element.
-    assert new_analysis_section() is not None

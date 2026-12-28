@@ -296,6 +296,4 @@ Reports for just-vcf, written as what was run and what came of it. None is worke
 - **A man's X on a 23andMe file**, and one-copy calls in general: no module row is matched to one letter.
 - **The mixture model reads only the chip's variant-carrying markers** (the truncated likelihood, as for an
   exome). A chip also states its reference genotypes, which the model could read.
-- **The Reflex PRS tab** scores a chip through prs-ui's own view: it is never restored there, and the 90 % rule
-  above is not applied in that tab.
-- **The new UI's screens.**
+- **The app's screens.**

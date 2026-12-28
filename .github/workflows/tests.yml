@@ -30,7 +30,7 @@ jobs:
       - name: Check imports
         run: |
           uv run python -c "import just_dna_pipelines; print('✅ just_dna_pipelines imports successfully')"
-          uv run python -c "import webui; print('✅ webui imports successfully')"
+          uv run python -c "import just_dna_lite.api.app; print('✅ the API imports successfully')"
 
       - name: Check CLI
         run: |

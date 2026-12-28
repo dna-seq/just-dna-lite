@@ -17,10 +17,8 @@ from fastapi.testclient import TestClient
 
 from fake_openai import FakeUpstream, env, free_port, upstream  # noqa: F401 - fixtures by name
 from just_dna_lite import local_llm
-from webui.app import api
+from just_dna_lite.api.app import create_app
 from just_dna_lite.local_llm import MAX_PROMPT_CHARS, LocalLlmConfig, report_injection
-from webui.pages.annotate import _local_model_settings
-from webui.state import LocalModelState
 
 REPORT_HTML = (
     "<!DOCTYPE html><html><head><title>Genomic Annotation Report</title>\n</head>"
@@ -30,24 +28,24 @@ REPORT_HTML = (
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(api)
+def client(tmp_path: Path) -> TestClient:
+    return TestClient(create_app(ui_dist=tmp_path / "no-ui"))
 
 
 @pytest.fixture
 def report_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    report_dir = tmp_path / "anonymous" / "sample1" / "reports"
+    report_dir = tmp_path / "users" / "public" / "sample1" / "reports"
     report_dir.mkdir(parents=True)
     path = report_dir / "report.html"
     path.write_text(REPORT_HTML, encoding="utf-8")
-    monkeypatch.setattr("webui.app.get_user_output_dir", lambda: tmp_path)
-    # Analytics would change the served bytes on its own; these tests are about the button.
-    monkeypatch.setattr("webui.app.inject_umami_tracker", lambda html: html)
+    monkeypatch.setenv("JUST_DNA_PIPELINES_OUTPUT_DIR", str(tmp_path))
+    for name in ("DEPLOY_URL", "PUBLIC_APP_URL"):       # a public site counts visits, which changes the bytes too
+        monkeypatch.delenv(name, raising=False)
     return path
 
 
-VIEW = "/api/report/anonymous/sample1/report.html"
-DOWNLOAD = "/api/download-report/anonymous/sample1/report.html"
+VIEW = "/api/reports/public/sample1/report.html"
+DOWNLOAD = f"{VIEW}/download"
 
 
 # --------------------------------------------------------------------------- injection at serve time
@@ -267,7 +265,7 @@ def test_a_prompt_at_the_limit_is_accepted(
     assert response.text == FakeUpstream.answer_for(upstream.models[0], prompt)
 
 
-# --------------------------------------------------------------------------- the settings form
+# --------------------------------------------------------------------------- testing the connection
 
 @pytest.fixture
 def anyio_backend() -> str:
@@ -299,79 +297,3 @@ async def test_test_connection_names_a_dead_server(env: pytest.MonkeyPatch) -> N
     ok, message = await local_llm.check_connection(LocalLlmConfig(base_url=dead))
     assert ok is False
     assert dead in message and "Could not connect" in message
-
-
-@pytest.fixture
-def saved_env(env: pytest.MonkeyPatch) -> dict[str, str]:
-    """`set_env_var` without touching the checkout's `.env`: records the write, sets os.environ."""
-    written: dict[str, str] = {}
-
-    def record(name: str, value: str) -> None:
-        written[name] = value
-        env.setenv(name, value)
-
-    env.setattr("webui.state.set_env_var", record)
-    return written
-
-
-def test_saving_the_form_configures_the_report_button(saved_env: dict[str, str]) -> None:
-    state = LocalModelState()
-    state.local_model_base_url = " http://127.0.0.1:11434/v1/ "
-    state.local_model_name = "llama3.2"
-    state.set_local_model_key("  secret  ")
-    previous_key = state.local_model_form_key
-
-    state.save_local_model()
-
-    assert saved_env == {
-        local_llm.BASE_URL_ENV: "http://127.0.0.1:11434/v1",
-        local_llm.MODEL_ENV: "llama3.2",
-        local_llm.API_KEY_ENV: "secret",
-    }
-    assert local_llm.local_llm_config() == LocalLlmConfig(
-        base_url="http://127.0.0.1:11434/v1", model="llama3.2", api_key="secret"
-    )
-    assert state.local_model_configured and state.local_model_key_set
-    assert state.local_model_form_key == previous_key + 1
-    assert state.local_model_key_placeholder == "Already set, type to replace"
-
-
-def test_an_empty_key_keeps_the_saved_one_and_an_empty_address_turns_it_off(
-    saved_env: dict[str, str], env: pytest.MonkeyPatch
-) -> None:
-    env.setenv(local_llm.BASE_URL_ENV, "http://127.0.0.1:11434/v1")
-    env.setenv(local_llm.API_KEY_ENV, "kept")
-    state = LocalModelState()
-    state.load_local_model_settings()
-    assert state.local_model_configured
-    state.local_model_base_url = ""
-
-    state.save_local_model()
-
-    assert local_llm.API_KEY_ENV not in saved_env
-    assert saved_env[local_llm.BASE_URL_ENV] == ""
-    assert local_llm.local_llm_config() is None
-    assert state.local_model_configured is False
-
-
-@pytest.mark.parametrize("immutable,address", [("false", "127.0.0.1:11434"), ("true", "http://127.0.0.1:11434/v1")])
-def test_the_form_refuses_a_non_url_and_the_public_demo(
-    saved_env: dict[str, str], env: pytest.MonkeyPatch, immutable: str, address: str
-) -> None:
-    env.setenv("JUST_DNA_IMMUTABLE_MODE", immutable)
-    state = LocalModelState()
-    state.local_model_base_url = address
-    state.save_local_model()
-    assert saved_env == {}
-
-
-def test_the_api_key_never_reaches_the_client() -> None:
-    assert "_local_model_key_input" not in LocalModelState.base_vars
-    assert "local_model_form_key" in LocalModelState.base_vars
-
-
-def test_the_settings_form_builds_and_hides_in_immutable_mode() -> None:
-    rendered = str(_local_model_settings().render())
-    assert "local-model-settings" in rendered
-    assert "is_immutable_mode" in rendered
-    assert "toggle_local_model" in rendered

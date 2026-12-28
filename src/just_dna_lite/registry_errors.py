@@ -1,7 +1,7 @@
 """Why a registry call never got an answer, in words the reader can act on.
 
 Every Catalog call is wrapped in ``except Exception`` so an unreachable server cannot blank the
-page (see ``webui.state.RegistryState``). That leaves the exception's own text as the entire
+page. That leaves the exception's own text as the entire
 report, and for a transport failure that text is something like ``[Errno 101] Network is
 unreachable`` — which names neither the host that was tried nor whose side the fault is on. A
 user hit exactly that on a fresh install and had nothing on screen, and nothing on disk, saying

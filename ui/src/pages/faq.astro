@@ -3,7 +3,7 @@
 import AppHeader from "../components/AppHeader";
 import { Content, getHeadings } from "../../../docs/FAQ.md";
 
-// The contents, as the old app's FAQ has them (webui/pages/faq.py): one link per section, a second-level heading.
+// The contents: one link per section, a second-level heading.
 const sections = getHeadings().filter((h) => h.depth === 2);
 import "../styles/global.css";
 ---

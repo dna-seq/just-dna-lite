@@ -1,4 +1,4 @@
-// The suggestions the Reflex sample form offers (webui/src/webui/state.py: SPECIES_OPTIONS, REFERENCE_GENOMES,
+// The suggestions the sample form offers (SPECIES_OPTIONS, REFERENCE_GENOMES,
 // SEX_OPTIONS, TISSUE_OPTIONS). Each field stays free text, as the API stores it; these only fill the input's list.
 // The species and its builds come from the server's own list (`GET /api/species`) when it has one; these are the fallback.
 export const SPECIES = ["Homo sapiens", "Mus musculus", "Rattus norvegicus", "Canis lupus familiaris", "Felis catus", "Danio rerio", "Other"];

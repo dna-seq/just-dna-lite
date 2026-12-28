@@ -1,13 +1,12 @@
-"""A user's samples over HTTP: upload and delete, as the Reflex UI does them (`UploadState.handle_upload`,
-`delete_file`), so both UIs see the same samples (Anton, 2026-12-21: "a sample management part").
+"""A user's samples over HTTP: upload and delete, one place for the API and the MCP server (Anton, 2026-12-21: "a sample management part").
 
 An upload is written under ``<input>/<user>/<file name>`` through a temp name in the same folder and renamed once
 complete, so a listing never shows half a file, and registered as a ``user_vcf_source`` materialization of its
-partition ``<user>/<sample>``, the record the Reflex UI writes and reads. The file is a VCF or a genotyping-chip
+partition ``<user>/<sample>``, the record a sample's details are read from. The file is a VCF or a genotyping-chip
 export (`input_formats`): a name the app does not look at is refused, and a chip-named file (``.txt``,
 ``.txt.gz``, ``.zip``) is read for what it holds before it is placed, so a text file that is no genotype file is
-never listed as a genome (`NotASample`, whose message is the sentence to show). A delete removes the VCF only, as the
-Reflex UI does: the sample's outputs and reports stay, and a cohort that lists it says so (``Cohort.missing``).
+never listed as a genome (`NotASample`, whose message is the sentence to show). A delete removes the VCF only, never
+its results: the sample's outputs and reports stay, and a cohort that lists it says so (``Cohort.missing``).
 """
 
 from __future__ import annotations
@@ -48,7 +47,7 @@ from just_dna_pipelines.module_config import get_immutable_config
 DETAIL_TEXT_MAX = 200
 NOTES_MAX = 4000
 
-#: The details a person edits, under the keys the Reflex UI writes to ``user_vcf_source`` (`_build_dagster_metadata`;
+#: The details a person edits, under their keys in ``user_vcf_source`` (the ones every saved sample has;
 #: ``notes`` is stored as ``description``, custom fields as ``custom_metadata`` plus one ``custom/<key>`` each).
 BIRTH_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "birth_date", "tissue", "study_name", "vcf_sample")
@@ -57,7 +56,7 @@ SAMPLE_LINK_PATTERN = r"^$|^[^/\\]+/[^/\\]+$"
 
 
 class SampleDetails(BaseModel):
-    """What the Reflex UI's sample form edits; an empty string is a field not given."""
+    """What a person says about a sample; an empty string is a field not given."""
 
     species: str = Field("", max_length=DETAIL_TEXT_MAX)
     reference_genome: str = Field("", max_length=DETAIL_TEXT_MAX)
@@ -194,8 +193,8 @@ def store_upload(user: str, filename: str, source: BinaryIO, replace: bool = Fal
 
 def register_source(user: str, path: Path, uploaded_via: str = "api",
                     extra: Optional[Mapping[str, str]] = None) -> str:
-    """Record the upload as the Reflex UI does: the partition, and a ``user_vcf_source`` materialization. *extra*
-    adds metadata under the Reflex UI's own keys (a Zenodo import's ``source``, ``zenodo_url``, ...)."""
+    """Record the upload: the partition, and a ``user_vcf_source`` materialization. *extra*
+    adds metadata under its own keys (a Zenodo import's ``source``, ``zenodo_url``, ...)."""
     ensure_dagster_home()
     partition_key = f"{user}/{sample_name_from_vcf(path)}"
     with DagsterInstance.get() as instance:
@@ -221,7 +220,7 @@ class ZenodoSizeMismatch(ValueError):
 
 def import_zenodo_record(user: str, record_url: str) -> str:
     """Fetch the VCF of the Zenodo record at *record_url* into *user*'s folder under the record's own file name and
-    register it as the Reflex UI's Zenodo import does (``UploadState.handle_zenodo_import``: source, record address,
+    register it with where it came from (source, record address,
     DOI, licence, creator, title). The record must be open access under a permissive licence and hold a VCF
     (``validate_zenodo_record``). Returns the sample id. ``SampleExists`` when the folder has a file of that name:
     it is never replaced. The download is cached per record and checked against the size the record states."""
@@ -253,7 +252,7 @@ def import_zenodo_record(user: str, record_url: str) -> str:
 
 
 def delete_vcf(path: Path) -> None:
-    """Remove the sample's VCF; its outputs stay, as in the Reflex UI."""
+    """Remove the sample's VCF; its outputs stay."""
     path.unlink()
 
 
@@ -369,8 +368,8 @@ def vcf_species(path: Path, default_user: str) -> Optional[str]:
 
 
 def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDetails:
-    """Save a change as the Reflex UI saves its form: a new ``user_vcf_source`` materialization holding the last
-    one's metadata with the changed fields replaced, so neither UI loses what the other wrote."""
+    """Save a change: a new ``user_vcf_source`` materialization holding the last
+    one's metadata with the changed fields replaced, so nothing saved earlier is lost."""
     ensure_dagster_home()
     # One at a time, over processes too: each save reads the last record and writes it back whole, so of two started
     # together one was lost.

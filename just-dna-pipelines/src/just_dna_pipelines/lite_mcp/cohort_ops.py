@@ -271,7 +271,7 @@ def start_download(user: str, sample_ids: list[str]) -> JobRecord:
 
 
 def start_zenodo_import(user: str, record: str, species: str = "") -> JobRecord:
-    """A job importing the VCF of one Zenodo record into *user*'s folder (the Reflex UI's *Import from Zenodo*).
+    """A job importing the VCF of one Zenodo record into *user*'s folder.
     *record* is the record's address, its DOI or its number; anything else is `Invalid` before a job exists. Whether
     the record is open, permissively licensed and holds a VCF is read by the worker, since that asks Zenodo."""
     plain_component(user, "user")

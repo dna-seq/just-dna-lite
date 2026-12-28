@@ -23,6 +23,8 @@ dependencies = [
   # The HTTP API (`just_dna_lite.api`, `pipelines api`). It serves the interface too.
   "fastapi>=0.141.1",
   "uvicorn>=0.38.0",
+  "httpx>=0.28.0",
+  "httpx2>=2.0.0",  # the client the openai library uses (`local_llm`)
   "python-multipart>=0.0.34",
 ]
 

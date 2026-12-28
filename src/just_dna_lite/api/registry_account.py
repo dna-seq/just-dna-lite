@@ -1,4 +1,4 @@
-"""A module store account made here, its namespaces, and what it has published (the Reflex Catalog's account pane).
+"""A module store account made here, its namespaces, and what it has published.
 
 Beside ``api.registry`` (sign in, check, publish), whose token rules hold here too: a key the store mints goes to that
 store's slot and its own variable and is never in an answer. Everything here changes something at the store that others

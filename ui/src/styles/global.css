@@ -12,7 +12,7 @@ body {
   color: #767676;
 }
 
-/* The top bar (webui layout.topbar): logo and labels left, the page menu centred. */
+/* The top bar: logo and labels left, the page menu centred. */
 .topbar {
   position: sticky;
   top: 0;
@@ -120,7 +120,7 @@ a.nav-tab:hover { background: #f0f0f0; color: #333; }
 .link-button { border: none; background: none; padding: 0; color: #4183c4; text-decoration: underline; cursor: pointer; font: inherit; }
 .previous { margin: 0.6rem 0 0; }
 
-/* Samples: grouped by folder, each a card, the selected one teal and open (webui annotate.file_item). */
+/* Samples: grouped by folder, each a card, the selected one teal and open. */
 .search.ui.input { margin-bottom: 0.6rem; }
 .sample-folder { border-top: 1px solid #e0e0e0; padding: 0.5rem 0; }
 .sample-folder > summary { font-weight: 700; cursor: pointer; padding: 0.2rem 0; }
@@ -491,7 +491,7 @@ body { background: var(--tint); }
 .report-viewer-title { flex: 1 1 auto; min-width: 0; font-weight: 700; color: #243b53; overflow-wrap: anywhere; }
 .report-frame { width: 100%; height: calc(100vh - 140px); min-height: 480px; border: 1px solid #d4d4d5; border-radius: 6px; background: white; }
 
-/* The start page, as the old app draws it (webui pages/annotate.py): title, disclaimer, where a VCF comes from, and
+/* The start page: title, disclaimer, where a VCF comes from, and
    the steps inside the app in a dashed box. */
 .start-body { max-width: 1180px; margin: 0 auto; padding: 18px 8px 40px; text-align: center; }
 .start-title { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 8px 0 4px; font-size: 2rem; }
@@ -512,7 +512,7 @@ body { background: var(--tint); }
 .catalog-body { padding: 4px 18px 18px; background: #fff; border-radius: 0 0 10px 10px; }
 .catalog-note { margin: 12px 0; color: #555; }
 .catalog-table td, .catalog-table th { vertical-align: top; }
-/* The FAQ, laid out as the old app's (webui/pages/faq.py, its own values): one centred column, the title under its
+/* The FAQ: one centred column, the title under its
    icon, a Contents box of section links, sections underlined in blue. The file's own first heading is the title. */
 .faq-page { max-width: 860px; margin: 0 auto; padding: 40px 20px; }
 .faq-head { margin-bottom: 20px; text-align: center; }

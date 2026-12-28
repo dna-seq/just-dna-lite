@@ -1,4 +1,4 @@
-"""A sample's files for the HTTP API: the run's data files (what the Reflex UI's Files tab lists), their table
+"""A sample's files for the HTTP API: the run's data files, their table
 preview, their download, export to VCF, and the input preview of the normalized genome.
 
 Every path here is built from a user and a sample that `app.safe_component` already checked, and a file is
@@ -152,7 +152,7 @@ def _modified_at(stat: os.stat_result) -> str:
 
 
 def _module_parquet_kind(name: str) -> tuple[OutputKind, str]:
-    """The Reflex UI's reading of a ``modules/`` file name (`UploadState._apply_output_files`)."""
+    """What a ``modules/`` file name says: its kind and its module."""
     stem = name.removesuffix(".parquet")
     for suffix in ("weights", "phenotypes", "annotations", "studies"):
         if f"_{suffix}" in stem:
@@ -190,7 +190,7 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 def list_outputs(user: str, sample: str) -> list[OutputFile]:
-    """A sample's data files, newest first (ties by name), as the Reflex UI's Files tab lists them."""
+    """A sample's data files, newest first (ties by name)."""
     folder = sample_dir(user, sample)
     base = f"/api/samples/{user}/{sample}/outputs"
     listed = [(path, path.stat(), kind, module, place) for path, kind, module, place in _candidates(folder)

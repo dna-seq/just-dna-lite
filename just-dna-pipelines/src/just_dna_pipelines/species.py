@@ -6,7 +6,7 @@ restoration reads and the Ensembl snapshot are all human, and the packaged predi
 weights know other species). What a species lacks is off for its samples, each step saying so (`steps_off`), never run with the human data.
 
 A sample's species is free text (the sample form's `species`, stored on its `user_vcf_source` materialization as the
-Reflex UI writes it, e.g. "Homo sapiens"). `resolve_species` maps that text to the vocabulary tolerantly, label
+sample form writes it, e.g. "Homo sapiens"). `resolve_species` maps that text to the vocabulary tolerantly, label
 forms included ("Human (Homo sapiens)", "NCBITaxon:9606"). Text that names no known species stays as it is and is
 `unrecognised`, never read as human; the form's own "Other" is `other`, a choice made on purpose and refused in its
 own words; no text at all (or "N/A", "unknown") is `not_given` and read as human, the upload form's default.

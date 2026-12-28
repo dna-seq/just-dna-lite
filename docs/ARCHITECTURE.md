@@ -39,8 +39,6 @@ graph TD
     subgraph "Local Client (User's Machine)"
         JDL[just-dna-lite\nDagster + Web UI]
         JPRS[just-prs\nCore Library]
-        PRSUI[prs-ui\nReflex Components]
-        RMDG[reflex-mui-datagrid\nUI Components]
         
         AIAgent[AI Module Manager\nAgno Solo or Team]
         
@@ -55,24 +53,20 @@ graph TD
         HF_Perc -- Downloads via fsspec --> JPRS
         
         JPRS --> JDL
-        PRSUI --> JDL
-        RMDG --> JDL
-        RMDG --> PRSUI
         
         JDL -- Polars / DuckDB Join --> Annotated[(Annotated Local Parquet)]
         JDL -- Generates --> Report[Interactive Web / PDF Report]
-        PRSUI -- Computes --> PRSResults[PRS Scores & Percentiles]
+        JPRS -- Computes --> PRSResults[PRS Scores & Percentiles]
         
         PRSResults -. Displayed In .-> JDL
     end
 ```
 
-The ecosystem consists of four main projects:
+The ecosystem consists of these parts:
 1. **`just-dna-lite`**: The main user-facing application (pipelines + web UI) with AI module creation.
-2. **`just-prs`**: The engine and UI components for Polygenic Risk Scores.
+2. **`just-prs`**: The engine for Polygenic Risk Scores.
 3. **`prepare-annotations`**: The upstream data preparation pipelines.
-4. **`reflex-mui-datagrid`**: The core UI component library for rendering large genomic datasets.
-5. **AI Module Manager (Agno Agents)**: An agentic pipeline that turns arbitrary input (articles, CSVs) into compiled modules.
+4. **AI Module Manager (Agno Agents)**: An agentic pipeline that turns arbitrary input (articles, CSVs) into compiled modules.
 
 ---
 
@@ -82,7 +76,7 @@ The ecosystem consists of four main projects:
 This is the primary workspace and the entry point for end users. It acts as the orchestrator that brings all other components together.
 
 - **`just-dna-pipelines`**: A Dagster-based pipeline library. It handles VCF ingestion, normalization (stripping `chr` prefixes, quality filtering), and the actual annotation. It downloads reference datasets from Hugging Face and performs fast, memory-efficient joins (using Polars or DuckDB) against the user's normalized VCF. The final outputs of these pipelines are **annotated Parquet files** and rich, structured **HTML/PDF reports**.
-- **`webui`**: A [Reflex](https://reflex.dev/)-based web frontend. It provides the interface for users to upload VCF files, select annotation modules, trigger Dagster jobs, and view the resulting **annotated data** and **visual reports**. It also houses the **AI Module Manager** (see [AI Module Creation](AI_MODULE_CREATION.md)), an agentic chat interface to create custom annotation modules from research papers.
+- **`ui`**: the browser app ([Astro](https://astro.build/) and [Solid](https://www.solidjs.com/)), served by the app's own HTTP API (`src/just_dna_lite/api`). People upload genome files there, choose annotation modules, start analyses and read the **annotated data** and **reports**.
 
 **Role in Ecosystem:** 
 - The central orchestrator that users interact with.
@@ -96,12 +90,10 @@ This is the primary workspace and the entry point for end users. It acts as the 
 A dedicated suite for computing Polygenic Risk Scores from the [PGS Catalog](https://www.pgscatalog.org/). It acts as a pure Python alternative to tools like PLINK2.
 
 - **`just_prs` (Core Library)**: Parses scoring files, normalizes variants, and computes scores using `pgenlib`, Polars, and NumPy.
-- **`prs-ui`**: Reusable Reflex components (`PRSComputeStateMixin`, `prs_workbench_mode_panel()`) that provide the UI for browsing the PGS Catalog and computing scores. `just-dna-lite` embeds By Trait / By PRS panels in the PRS tab and drives them from the selected left-panel genome instead of a second upload. **Compare** scores additional left-panel samples that share species and reference genome.
 - **`prs-pipeline`**: A Dagster pipeline that computes reference distributions (percentiles) by scoring thousands of PGS IDs against population panels (like 1000 Genomes).
 
 **Role in Ecosystem:**
 - Provides the heavy-lifting logic for calculating Polygenic Risk Scores locally.
-- Provides embeddable UI components for interacting with the PGS Catalog.
 - Computes and surfaces **PRS results and population percentiles** alongside traditional annotations in the `just-dna-lite` UI.
 
 ---
@@ -123,22 +115,7 @@ It converts various knowledge sources into three standard tables:
 
 ---
 
-## 4. `reflex-mui-datagrid` (UI Component Library)
-*Repository: `reflex-mui-datagrid`*
-
-A standalone Reflex wrapper for the MUI X DataGrid React component.
-
-- It is heavily optimized for rendering genomic data.
-- It natively supports Polars `LazyFrame` and integrates with `polars-bio` to render VCFs directly without fully loading them into memory.
-- It provides server-side pagination, sorting, and filtering via the `LazyFrameGridMixin`.
-
-**Role in Ecosystem:**
-- Handles the UI challenge of visualizing multi-million row Parquet/VCF files smoothly in the browser.
-- Used across the web apps (`just-dna-lite` and `prs-ui`) to display data grids.
-
----
-
-## 5. AI Module Manager (Agentic Architecture)
+## 4. AI Module Manager (Agentic Architecture)
 *Location: `just-dna-pipelines/src/just_dna_pipelines/agents` within `just-dna-lite`*
 
 See [AI Module Creation](AI_MODULE_CREATION.md) for full documentation of the DSL and agent prompts.
@@ -225,7 +202,7 @@ The system is designed to gracefully handle updates at various levels—whether 
 
 ### 3. Updating Polygenic Risk Scores (PRS)
 
-For deep details on PRS, see the `just-prs` documentation or the [Architecture Overview](ARCHITECTURE.md#3-just-prs-polygenic-risk-scores).
+For deep details on PRS, see the `just-prs` documentation or the [Architecture Overview](ARCHITECTURE.md#2-just-prs-polygenic-risk-scores).
 
 **What it means:** The PGS Catalog has published new scoring files, or the underlying reference panels (1000G, HGDP) used to calculate percentiles need to be refreshed.
 
@@ -240,4 +217,4 @@ For deep details on PRS, see the `just-prs` documentation or the [Architecture O
    - The engine uses DuckDB and Polars to score all ~5,000+ PGS IDs against the reference panel (`.pgen` files).
    - This computes the mean, standard deviation, and full distribution metrics for every score across different ancestries, producing `{panel}_distributions.parquet`.
    - The resulting percentiles data is pushed to the `just-dna-seq/prs-percentiles` Hugging Face repository.
-4. When users launch the `prs-ui` or run `just-dna-lite`, the `PRSCatalog` class will automatically pull the updated metadata and percentile Parquets from Hugging Face into their local cache.
+4. When users run `just-dna-lite`, the `PRSCatalog` class will automatically pull the updated metadata and percentile Parquets from Hugging Face into their local cache.

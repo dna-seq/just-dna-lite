@@ -150,8 +150,7 @@ Example: `data/output/users/anonymous/other_livia/user_vcf_normalized.parquet`
 - `annotate_ensembl_only_job`: Ensembl only (normalize → Ensembl DuckDB, no HF modules or report)
 
 **When normalize runs:**
-- On upload: the Reflex web UI runs `normalize_vcf_job` in a **compute child** (see below) after each VCF upload. The new
-  UI's API starts a job of kind `normalize` for every file that arrives (upload, public genome, Zenodo import), a run
+- On upload: the API starts a job of kind `normalize` for every file that arrives (upload, public genome, Zenodo import), a run
   per sample in the queue of heavy jobs, and `POST /api/users/{user}/readings` does it for files that were here before.
 - Before an analysis: scores, ancestry and relatedness started from the app read an unread file first, in a run of its
   own that the job's sample entry links while it goes.
@@ -159,14 +158,15 @@ Example: `data/output/users/anonymous/other_livia/user_vcf_normalized.parquet`
 
 **If normalized parquet is missing:**
 - `user_hf_module_annotations` will fail with `FileNotFoundError` when loading via IO manager (no silent fallback in the pipeline).
-- Web UI preview: Should show an error or explicit fallback notice — **never silently display raw VCF as if it were normalized**. See "Avoid silent fallbacks" in AGENTS.md.
+- The app says the file is not read yet; it never shows the raw VCF as if it were normalized.
 
 **Running normalize manually (CLI):**
 ```bash
 # From workspace root, with DAGSTER_HOME set
 uv run dg asset materialize --select user_vcf_normalized --partition "user_id/sample_name"
 ```
-Or use a small script that calls `job_def.execute_in_process()` with the correct run config and partition tag — see `webui/src/webui/compute/jobs.py` (`_child_execute`) for the pattern. Note that in the Web UI that call always happens in a **spawned child process**, never in the web process; see below.
+Or use a small script that calls `job_def.execute_in_process()` with the correct run config and partition tag, as
+`just_dna_pipelines.lite_mcp.dagster_run.execute_run` does; in the app that call always happens in a job's own process.
 
 **Known quirk (polars-bio) — FIXED:** The `ALLELE_ID` INFO field (Number=R, common in DRAGEN VCFs) triggers a Rust panic in `OptionalField::append_array_string_iter` when REF has value `.` (e.g. `ALLELE_ID=.,NM_000157.4:c.1604G>A`). We exclude `ALLELE_ID` from auto-detected INFO fields in `io.get_info_fields()` via `_VCF_INFO_BLOCKLIST`. If you see similar panics with other fields, add them to the blocklist in `just_dna_pipelines/io.py`.
 
@@ -240,56 +240,22 @@ data/output/users/{user}/{sample}/reports/krongenome_variant_effects_{timestamp}
 **CLI:** `uv run pipelines predict run --user U --sample S [--region chrom:start-end] [--max-variants N]`,
 plus `predict models`, `predict fetch-model` and `predict fetch-reference`.
 
-### How the Web UI executes jobs (compute children, not in-process)
+### How the app executes jobs
 
-The Web UI **never** calls `job_def.execute_in_process()` in its own process. Every run is
-handed to `webui.compute.jobs.submit_job()`, which starts one **spawn-context**
-`multiprocessing.Process` per run. The child builds its own `DagsterInstance` from the
-inherited `DAGSTER_HOME` (`webui.dagster_env.get_dagster_instance`), runs the job, and
-reports `(success, run_id, error)` back over a pipe.
+The API and the MCP server **never** run a job in their own process. Every analysis is a job on disk
+(`data/interim/lite_mcp/jobs/<id>/job.json`) whose worker is a new `python -m` process
+(`lite_mcp.jobs._spawn_worker`), which waits for its turn in the queue of heavy jobs and then executes the Dagster job
+under the run id the job's card links. So a long pipeline never holds a request, and nothing forks a process that has
+used Polars or DuckDB ([GRANIAN_POLARS_FORK_DEADLOCK.md](GRANIAN_POLARS_FORK_DEADLOCK.md)).
 
-Two reasons, both load-bearing:
-
-1. **Fork safety.** Polars' Rayon pool and polars-bio's Tokio runtime do not survive
-   `fork()`; a forked child parks forever on its first parallel call, ignores SIGTERM, and
-   produces no traceback. A *spawned* child builds its own pools. See
-   [GRANIAN_POLARS_FORK_DEADLOCK.md](GRANIAN_POLARS_FORK_DEADLOCK.md).
-2. **Liveness.** Production runs a single ASGI worker (`_get_backend_workers()` returns 1
-   without Redis), so a minutes-long pipeline on the event loop stops every request,
-   WebSocket event and health probe in the process.
-
-State-side, the pattern is a background event that polls the handle:
-
-```python
-@rx.event(background=True)
-async def execute_job_in_compute(self, job_name, run_config, partition_key, ...):
-    handle = submit_job(token, job_name, run_config, partition_key, user_vcf_partitions.name)
-    result = await await_job(handle)      # asyncio.sleep loop; never blocks the loop
-    async with self:                      # brief lock, only to publish
-        ...
-```
-
-`await_job` polls a non-blocking `handle.poll()`, so the worker keeps serving throughout.
-A child that dies without reporting (OOM kill, SIGKILL) yields a failure result instead of
-hanging the caller. `cancel_job(token)` SIGKILLs the child — SIGTERM is useless against a
-thread parked in a native pool — and the app lifespan kills every surviving child on
-shutdown.
-
-**What this replaced.** The old path tried `instance.submit_run(run_id, workspace=None)`
-first and fell back to `execute_in_process` inside a `run_in_executor` thread. That
-fallback ran the whole pipeline in the web process *and* wrote Reflex state from a bare
-thread with no state lock (its own docstring warned that concurrent events could see torn
-state). The daemon-submission attempt and the placeholder-run-id reconciliation remain, so
-runs still appear in the Dagster UI as before.
-
-**Still true:** runs created this way are `execute_in_process` runs, so re-executing them
-from the Dagster UI is not supported (no `remote_job_origin`).
+Runs created this way are `execute_in_process` runs, so re-executing them from the Dagster UI is not supported (no
+`remote_job_origin`). *Run again* in the app starts the same request as a new job.
 
 ### Runs whose process was killed
 
 A run whose process is killed or crashes stays `STARTED` in Dagster, because nobody is left to end it. The app ends such
-runs by itself: a job's run as soon as its worker is found dead, any other one at the next start of the API, the MCP
-server or the web UI. It goes by the process ids on the run's events, so a run still at work is never ended, whoever
+runs by itself: a job's run as soon as its worker is found dead, any other one at the next start of the API, or the MCP
+server. It goes by the process ids on the run's events, so a run still at work is never ended, whoever
 started it.
 
 `uv run pipelines cleanup-runs` does the same by hand, at any time, and `--dry-run` only says what each run's process is
@@ -301,8 +267,7 @@ doing. `--never-started` also cancels runs that were created or queued and never
 runs would have reclaimed 7 MB of it. All the rest sat in two SQLite files that no
 run owns.
 
-The web UI checkpoints PRS results with `instance.report_runless_asset_event`
-(`webui/src/webui/state.py`, `checkpoint_prs_results`). Those rows carry an empty
+The previous web UI (removed) checkpointed PRS results with `instance.report_runless_asset_event`. Those rows carry an empty
 `run_id`, which has two consequences: `instance.delete_run` never reaches them, and
 Dagster's `SqliteEventLogStorage` opens a per-run database named after the empty id,
 so a second file called `.db` mirrors `index.db` byte for byte. Until issue #35 each

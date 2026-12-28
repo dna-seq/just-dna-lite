@@ -152,11 +152,9 @@ loading with its build unknown and never guessed. So naming the build and the ch
 - **A file of several samples** is refused with the samples' names unless one is named: `pipelines annotate
   --vcf-sample NAME`, `vcf_samples` in the MCP's `start_annotation` and in `POST /api/annotations`, or
   `vcf_sample` in the sample's details. The name is saved in the details, so later runs read the same column.
-  None is taken by its position. Neither UI has a field for the name yet.
-- **An assembly counts as declared only when a person chose it.** The Reflex form's species picker used to
-  fill in the species' first assembly; it now states none for a species other than human, and offers the
-  vocabulary's species and assemblies. The new UI's details form offers assemblies without filling one in
-  (read in its source, not changed).
+  None is taken by its position. The app has no field for the name yet.
+- **An assembly counts as declared only when a person chose it.** A species picker once
+  filled in the species' first assembly; the details form offers assemblies and fills none in.
 - A sample whose species changes after it was prepared is prepared again
   (`normalized_parquet_is_current` compares the species the parquet was read as).
 - A human file is written exactly as before: same parquet, same facet record (measured on a synthetic GRCh38
@@ -186,8 +184,8 @@ manifest. The report ("This is a dog genome") only names the steps not available
 |---|---|---|---|
 | Reference-genotype restoration | Off | The mask is GIAB's for human GRCh38. The whole-genome thresholds (1,000,000 sites, 0.75 breadth, a 10 kb flank) and the primary-contig pattern were measured on human callsets only. The documented "mask unavailable" rule is the human rule without its mask; it was not used, because no callset of another species has been measured against it, and without a mask nothing withholds low-mappability and duplicated regions | Measured: nothing restored, the mask never asked for, on the synthetic dog and the five real files |
 | Ancestry inference | Off | The reference panels are human (1000 Genomes, HGDP) | Measured: the report does not call it |
-| Polygenic scores | Off | The PGS Catalog is human. The report's PRS section, a module's own scores and requested scores are skipped; the Reflex PRS set-up is not started | Report: measured. Reflex set-up: assumed (code read, not run in a browser) |
-| Ensembl variation annotation | Off | The snapshot is the human one. Both Ensembl functions refuse with the reason; the Reflex Start Analysis leaves Ensembl out for such a sample | Function: measured. Reflex: assumed |
+| Polygenic scores | Off | The PGS Catalog is human. The report's PRS section, a module's own scores and requested scores are skipped | Report: measured |
+| Ensembl variation annotation | Off | The snapshot is the human one. Both Ensembl functions refuse with the reason | Function: measured |
 | Variant-biology badges | Off | Same snapshot | Measured |
 | Prediction models | Off | KronGenome's weights cover other species (its `channels.json` lists dog and cat genomes), but the packaged ONNX graph fixes the species context to human nuclear DNA, so it cannot be told the species yet. An ONNX graph that takes the context would lift this (`builds.prediction_refusal`) | Existing tests |
 | Links to dbSNP, HGNC, Ensembl | None built | They name human records; an rsID of the same spelling there is another variant | Measured |
@@ -268,7 +266,7 @@ every human module matches and needs the regression run.
 ## Not turned on
 
 `annotation_modules` stays off for every species but human. No released module of another species exists, and
-the Reflex and new UI paths were not run in a browser. Turning a species on is one line in `species.SPECIES`;
+the app was not run in a browser with one. Turning a species on is one line in `species.SPECIES`;
 the tests run with it on.
 
 ## What we would report to just-vcf
@@ -329,7 +327,7 @@ not requests.
   GRCm38): NCBI's API returned their lengths without the name, and UCSC's `chrom.sizes` (canFam3, felCat9,
   bosTau6, mm10) or a real file ties the name to the lengths.
 - Rat and zebrafish have no table: a sample of either stays without an assembly and is refused.
-- The Reflex UI and the new UI with a species turned on.
+- The app with a species turned on.
 
 ## Where the code is
 
@@ -337,7 +335,7 @@ not requests.
 |---|---|
 | Assembly table, accessions, contig rules, the copy for bare names, the analysis build | `annotation/species_assemblies.py` |
 | A species' lift to its analysis build, and preparing its inputs | `annotation/species_liftover.py`, `pipelines prepare-liftover --species` |
-| The form's species and assembly choices | `webui/src/webui/species_choices.py` |
+| The form's species and assembly choices | `ui/src/components/SampleDetailsForm.tsx`, from `GET /api/species` |
 | Build decision at normalization, several samples | `annotation/normalization.py` (`_species_build`, `_refuse_unreadable_contigs`, `_refuse_another_species_file`, `_load`) |
 | The sample's saved species for the asset; staleness on a species change | `annotation/assets.py`, `annotation/annotation_runner.py` |
 | Verdicts | `annotation/builds.py` (`_species_refusal`, `module_assembly_refusal`) |

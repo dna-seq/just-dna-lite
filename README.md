@@ -44,8 +44,6 @@ uv run start
 
 Open the address the terminal prints, usually `http://localhost:3007`. The first start writes its own settings and folders automatically; there is nothing to configure. It also builds the interface, which takes about a minute the first time.
 
-`uv run start-old` opens the previous interface, at `http://localhost:3000`. It will be removed soon; the in-app module creator is still only there.
-
 ## What you see
 
 **A cohort is a named group of samples.** The left side lists your cohorts and an example one, Anton & Livia, made of the two public genomes above; if they are not on your machine yet, the card offers to download them. The first picture on this page is a cohort open on **About cohort**: who is in it, where each file is, which modules ran on everyone, and the sequencing quality of each file. **New analysis** opens the **Analysis runs** tab with what you can start: choose modules and run them on everyone, compute polygenic scores, and compare everyone when you want one report side by side. The runs are listed below it, each saying how far it is and, once done, what it found and how long it took.
@@ -190,7 +188,7 @@ Combination topics (a blood group, an APOE type) are a different shape from a li
 <details>
 <summary><strong>Layout, tests, and the neighbouring projects</strong></summary>
 
-The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/workspaces/). `just-dna-pipelines` is the annotation pipeline and the command line. `ui` is the browser app; `webui` is the previous one, about to be removed. Tests:
+The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/workspaces/). `just-dna-pipelines` is the annotation pipeline and the command line. `ui` is the browser app. Tests:
 
 ```bash
 uv run pytest

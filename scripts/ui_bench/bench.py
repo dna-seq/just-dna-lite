@@ -5,7 +5,7 @@ slowly `/ping` answered meanwhile, and what the page showed. A page that never l
     uv run python scripts/ui_bench/bench.py run TREE --ready TEXT [--step STEP]... [--cpus N] [--data DIR]
 
 `drive` measures a server already running at URL. `run` starts `serve` from TREE (a worktree with its own `.venv`,
-never the shared checkout, whose `.web` serve deletes and whose app the person runs) on a free port, with its
+never the shared checkout, whose app the person runs) on a free port, with its
 Dagster home and work files under `<cache>/ui-bench/<name>`, drives it, then stops the whole process group.
 
 A STEP is one of:
@@ -342,7 +342,7 @@ def serve_env(port: int, workdir: Path, data: Optional[Path] = None,
     for sub in ("output", "input/users", "interim"):
         (data / sub).mkdir(parents=True, exist_ok=True)
     return dict(os.environ, APP_PORT=str(port), DAGSTER_HOME=str(dagster_home), DAGSTER_PORT=str(free_port()),
-                PYTHONUNBUFFERED="1", DAGSTER_DISABLE_TELEMETRY="1", REFLEX_TELEMETRY_ENABLED="false",
+                PYTHONUNBUFFERED="1", DAGSTER_DISABLE_TELEMETRY="1",
                 JUST_DNA_PIPELINES_OUTPUT_DIR=str(data / "output"),
                 JUST_DNA_PIPELINES_INPUT_DIR=str(data / "input" / "users"),
                 JUST_DNA_PIPELINES_INTERIM_DIR=str(data / "interim"))
@@ -353,14 +353,14 @@ def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[P
     """Start `serve` from TREE's own venv in a process group of its own (environment: `serve_env`)."""
     tree = tree.resolve()
     if (tree / ".git").is_dir():
-        raise typer.BadParameter(f"{tree} is a main checkout: serve deletes its webui/.web and may meet the app "
-                                 "running there. Give a worktree (git worktree add).")
+        raise typer.BadParameter(f"{tree} is a main checkout, where the app may be running. "
+                                 "Give a worktree (git worktree add).")
     python = tree / ".venv" / "bin" / "python"
     if not python.exists():
         raise typer.BadParameter(f"{python} is missing: run `uv sync` in {tree} first")
     env = serve_env(port, workdir, data, dagster_home)
     with log.open("ab") as out:
-        proc = subprocess.Popen([str(python), "-c", "from webui.run import serve; serve()"], cwd=tree, env=env,
+        proc = subprocess.Popen([str(python), "-c", "from just_dna_lite.cli import _serve_cli; _serve_cli()"], cwd=tree, env=env,
                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     if cpus is not None and hasattr(os, "sched_setaffinity"):
         os.sched_setaffinity(proc.pid, set(range(cpus)))

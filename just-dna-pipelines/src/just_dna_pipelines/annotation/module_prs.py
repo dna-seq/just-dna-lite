@@ -421,7 +421,7 @@ PARTIAL_SCORE_KEY = "partial_score"
 def variants_share(row: dict) -> Optional[float]:
     """The share (0 to 1) of a score's variants found in the file, from a scored row of either writer: the
     counts where the row has them, else its `match_rate`, which this module writes as a share and the web UI's
-    PRS tab as a percentage (prs-ui's row, `prs_results.json`)."""
+    PRS tab as a percentage (a row the previous interface saved, `prs_results.json`)."""
     matched, total = row.get("variants_matched"), row.get("variants_total")
     if isinstance(matched, int) and isinstance(total, int) and not isinstance(matched, bool) and total > 0:
         return matched / total

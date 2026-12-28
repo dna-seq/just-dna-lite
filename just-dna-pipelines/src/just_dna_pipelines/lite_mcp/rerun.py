@@ -1,4 +1,4 @@
-"""A finished job started again with what it was asked for (the Reflex UI's *re-run*, for every kind an analysis has).
+"""A finished job started again with what it was asked for (every kind an analysis has).
 
 Each kind goes through the function that started it, so every check is made again on the samples as they are now: a
 sample deleted since, or given another species, is refused in the same words as a first run. Nothing is copied from the

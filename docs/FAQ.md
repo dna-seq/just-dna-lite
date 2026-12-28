@@ -233,36 +233,15 @@ The honest lesson of these stories is *not* "you can cure yourself at home." It 
 
 ---
 
-## AI Module Creator
+## Writing your own module
 
-### What is the AI Module Creator?
+### Can AI help me write a module?
 
-*The in-app creator described here is part of the previous interface, opened with `uv run start-old`; the pictures below show that interface. The cohort interface (`uv run start`) does not carry it. For writing a module with your own assistant, use [just-module-creator](https://github.com/dna-seq/just-module-creator).*
+Yes, in your own assistant. [just-module-creator](https://github.com/dna-seq/just-module-creator) gives an assistant such as Claude Code the tools to turn a paper or a table into an annotation module: it looks variants and papers up, checks every row and compiles the result. Add the finished module on the Module Catalog page, under *Add your own module*.
 
-An agentic pipeline that turns a research paper (PDF, CSV, or text description) into a validated annotation module. You upload a paper, describe what you want, and the AI reads it, queries biomedical databases (EuropePMC, Open Targets, BioRxiv), extracts variants, and produces a ready-to-use module.
+### How reliable are modules written with AI?
 
-![AI Module Creator — upload a paper and describe the module](/images/just_dna_lite_AI_module_builder_step_I.jpg)
-
-![Generated module ready for review and registration](/images/just_dna_lite_AI_module_builder_step_II.jpg)
-
-### How reliable are AI-generated modules?
-
-They are automated first drafts, not expert-curated databases. They will contain mistakes. The research team mode mitigates this by running multiple language models independently and only keeping variants confirmed by at least two, but errors still happen. Every AI-generated module is labeled as such (the `curator` field says "ai-generated"). Review the output before relying on it.
-
-### What is the difference between simple mode and research team mode?
-
-- **Simple mode:** One AI agent handles everything. Faster (~2 minutes), good for a single well-defined paper.
-- **Research team mode:** A Principal Investigator dispatches up to three Researcher agents (different language models) in parallel, then a Reviewer fact-checks via web search. Takes ~7–8 minutes, but cross-model agreement reduces hallucination.
-
-### Do I need API keys for the AI Module Creator?
-
-You need at least one LLM API key. Any powerful model works — including local ones via an OpenAI-compatible API (e.g. Ollama, vLLM). We have mostly tested with Gemini because free API keys are easy to get at [Google AI Studio](https://aistudio.google.com/apikey) ([short video on how](https://www.youtube.com/watch?v=SbT6WbISBow)), but GPT, Claude, and other models work too — some better, some worse, since prompts behave differently across models. In research team mode, having keys for multiple providers (Gemini + OpenAI + Anthropic) lets the system run different models as independent researchers in parallel, which improves quality through cross-model agreement.
-
-Everything else in just-dna-lite (annotation, PRS, self-exploration) works without any API keys.
-
-### Can I create a module by hand without AI?
-
-Yes. A module is just a directory with two files: `module_spec.yaml` (metadata) and `variants.csv` (variant table with rsID, genotype, weight, state, conclusion, gene). No programming required. See the [README](https://github.com/dna-seq/just-dna-lite#writing-a-module-by-hand) for the format.
+They are first drafts and will contain mistakes. Read every variant and its paper before you trust a result, and test the module on a genome you know.
 
 ---
 
@@ -332,7 +311,7 @@ Your operating system and browser need their own share, so on an 8 GB computer c
 
 ### What technologies does it use?
 
-[Dagster](https://dagster.io/) (pipeline orchestration), [Polars](https://pola.rs/) (data processing), [DuckDB](https://duckdb.org/) (out-of-core SQL joins), [polars-bio](https://github.com/polars-contrib/polars-bio) (VCF reading), [Reflex](https://reflex.dev/) (web UI, pure Python), and [just-prs](https://pypi.org/project/just-prs/) (PRS computation).
+[Dagster](https://dagster.io/) (pipeline orchestration), [Polars](https://pola.rs/) (data processing), [DuckDB](https://duckdb.org/) (out-of-core SQL joins), [polars-bio](https://github.com/polars-contrib/polars-bio) (VCF reading), [FastAPI](https://fastapi.tiangolo.com/), [Astro](https://astro.build/) and [Solid](https://www.solidjs.com/) (web app), and [just-prs](https://pypi.org/project/just-prs/) (PRS computation).
 
 ### What output formats are available?
 

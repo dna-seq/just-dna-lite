@@ -1,9 +1,9 @@
-"""The PGS Catalog's scores to choose from, searched as the Reflex PRS tab searches (Anton, 2026-12-21: the cohort's
+"""The PGS Catalog's scores to choose from, searched by name, trait and curated concept (Anton, 2026-12-21: the cohort's
 Polygenic scores tab "similar to current UI ... datagrid with selection").
 
 One just-prs `PRSCatalog` per process, built on the first request (about 2 s) and reused: its search matches a
 score's id, names, reported trait and EFO terms, plus every word of the query among the labels and aliases of its
-curated concept ("night owl" finds chronotype), as the Reflex trait search does. Scores just-prs quarantines are left
+curated concept ("night owl" finds chronotype). Scores just-prs quarantines are left
 out, as there. Each row says whether a percentile can be given (``percentile_available``: the score has a reference
 distribution), since a score without one is scored with a match rate and a caveat only (PGS000018, 2026-12-22).
 """
@@ -59,8 +59,8 @@ def catalog() -> tuple[PRSCatalog, frozenset[str]]:
 
 
 def distributions() -> pl.DataFrame:
-    """The reference panel's distribution per score and superpopulation, what a chart draws its curves from (the
-    PRS tab reads the same frame, `prs_ui.mixin._chart_distributions`); collected once per process."""
+    """The reference panel's distribution per score and superpopulation, what a chart draws its curves from;
+    collected once per process."""
     global _DISTRIBUTIONS
     prs, _ = catalog()
     with _LOCK:
@@ -172,7 +172,7 @@ class PrsTraitPage(BaseModel):
 
 
 def _trait_label(group_by: TraitGroupBy) -> pl.Expr:
-    """The PRS tab's group label (`prs_ui.mixin.trait_group_label_expr`), rebuilt here so the API needs no Reflex."""
+    """The PRS tab's group label (the curated concept, else the EFO term, else the reported trait)."""
     reported = pl.col("trait_reported").fill_null("").cast(pl.String)
     efo = pl.col("trait_efo").fill_null("").cast(pl.String)
     if group_by == "reported":

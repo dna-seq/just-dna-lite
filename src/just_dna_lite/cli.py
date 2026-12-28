@@ -281,12 +281,6 @@ def _kill_port_owner(port: int) -> None:
     terminate_pids(pids)
 
 
-def _env_flag_enabled(name: str) -> bool:
-    """Return true when an env flag is explicitly enabled."""
-
-    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
-
-
 @app.command("dagster")
 def start_dagster(
     file: Annotated[
@@ -1119,5 +1113,3 @@ def _start_dagster_cli() -> None:
 
 if __name__ == "__main__":
     app()
-
-

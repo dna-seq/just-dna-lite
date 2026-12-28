@@ -10,7 +10,7 @@
 # quarantine flag. Exit 0 when every check passed; each failure is printed with the start's log tail.
 #
 # Environment: TRY_APPS_DIR (default /Applications), TRY_START_TIMEOUT seconds per start (default 1800).
-# Ports 3000, 3001, 3005 to 3007 and 8000-8010 are cleared after each stop only when CI=true.
+# Ports 3005 to 3007 are cleared after each stop only when CI=true.
 
 set -euo pipefail
 
@@ -104,7 +104,7 @@ stop_app() {
     done
     kill -KILL "$PID" 2>/dev/null || true
     if [ "${CI:-}" = true ]; then
-        for port in 3000 3001 3005 3006 3007 8000 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010; do
+        for port in 3005 3006 3007; do
             lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
         done
     fi
@@ -159,18 +159,5 @@ grep -qx "JUST_DNA_TRY_INSTALLER_MARKER=$MARK" "$APP_SRC/.env" 2>/dev/null || fa
 for aside in "$SUPPORT"/*.from-app-* "$SUPPORT"/.*.from-app-*; do
     [ -e "$aside" ] && fail "a copy was set aside as $(basename "$aside"): the new bundle came with data of its own"
 done
-
-say "7. the previous interface, by the command the release notes give"
-(cd "$APP_SRC" && exec ../uv run --frozen python -m just_dna_lite.cli start-old) >"$LOGS/start-old.log" 2>&1 &
-PID=$!
-waited=0
-until curl -s --max-time 10 http://localhost:3000/ | grep -qi '<html'; do
-    kill -0 "$PID" 2>/dev/null || { tail -n 80 "$LOGS/start-old.log"; fail "start-old exited before its page answered"; }
-    [ "$waited" -lt "$TIMEOUT" ] || { tail -n 80 "$LOGS/start-old.log"; fail "start-old: no page on port 3000 after ${TIMEOUT}s"; }
-    sleep 10
-    waited=$((waited + 10))
-done
-echo "start-old: the page answered on port 3000 after ${waited}s"
-stop_app
 
 say "passed: installed, started, updated over itself, started again; data and settings kept"

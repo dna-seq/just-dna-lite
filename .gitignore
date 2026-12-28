@@ -214,9 +214,6 @@ marimo/_lsp/
 __marimo__/
 .just_dna_pipelines.code-workspace
 
-# Reflex static frontend export (build artifact from `reflex export`)
-webui/frontend.zip
-
 # Repo-local runtime state / caches
 data/interim/
 data/input/
@@ -224,7 +221,8 @@ data/output/
 data/module_specs/
 data/modules/generated/
 
-# Reflex runtime artifacts (should only exist under webui/, but guard globally)
+# What the previous interface (Reflex, removed) leaves in a checkout that ran it
+webui/
 .web/
 .states/
 uploaded_files/

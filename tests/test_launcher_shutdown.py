@@ -189,12 +189,12 @@ def test_every_blocking_wait_claims_the_signals_first():
     """Whoever blocks on a child must install the handlers rather than trust KeyboardInterrupt.
 
     A bare ``proc.wait()`` in this process is uninterruptible (see the tests above), so
-    dropping this call would silently restore the original bug. ``start_all`` waits
-    inline, as does ``start_old``; ``start_dagster`` waits through ``_run_managed_foreground``.
+    dropping this call would silently restore the original bug. ``start`` and
+    ``serve`` wait in ``_run_app``; ``start_dagster`` waits through ``_run_managed_foreground``.
     """
     from just_dna_lite import cli
 
-    for waiter in ("start_all", "start_old", "_run_managed_foreground"):
+    for waiter in ("_run_app", "_run_managed_foreground"):
         names = getattr(cli, waiter).__code__.co_names
         assert "install_launcher_signal_handlers" in names, (
             f"{waiter} must claim SIGINT/SIGTERM before it blocks on a child"

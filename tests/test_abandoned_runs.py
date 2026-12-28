@@ -25,7 +25,6 @@ from just_dna_lite.cli import app
 from just_dna_pipelines.annotation import abandoned_runs
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.lite_mcp import server
-from webui import dagster_reads
 
 ENDLESS_RUN = """
 import sys, time
@@ -87,8 +86,8 @@ def _command_line() -> None:
     assert "Ended 1 run(s)" in result.output and "still running, left alone" in result.output
 
 
-@pytest.mark.parametrize("starts", [server.settle_dead_jobs, dagster_reads.end_runs_of_dead_processes, _command_line],
-                         ids=["api-or-mcp-server", "web-ui", "cleanup-runs"])
+@pytest.mark.parametrize("starts", [server.settle_dead_jobs, _command_line],
+                         ids=["api-or-mcp-server", "cleanup-runs"])
 def test_only_the_run_of_the_killed_process_is_ended(two_runs: tuple[str, int, str], starts: Callable[[], object]) -> None:
     dead, pid, alive = two_runs
     with DagsterInstance.get() as instance:

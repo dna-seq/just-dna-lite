@@ -3,7 +3,7 @@ its polygenic scores among them).
 
 Scores come from two places beside each person's sample folder: the ones a PRS job scored for a cohort
 (``module_prs.score_ids_cached``, one file per score id under ``prs_scores/``, each against the person's own
-inferred superpopulation) and, for an id none of those holds, the row the Reflex UI's PRS tab saved
+inferred superpopulation) and, for an id none of those holds, the row the previous interface saved
 (``prs_results.json``). Each cell says which, so a reader never mixes a cohort scoring with an older one unawares.
 Reading scores nothing: a missing cell stays empty until a job scores it.
 
@@ -257,7 +257,7 @@ def member_labels(members: list[str]) -> dict[str, str]:
 
 
 def _container_width(spec: dict[str, Any]) -> dict[str, Any]:
-    """Let the chart take its container's width, as the PRS tab does (`prs_ui.mixin._set_container_width`)."""
+    """Let the chart take its container's width."""
     spec["width"] = "container"
     for key in ("vconcat", "hconcat"):
         for sub in spec.get(key, []):

@@ -366,7 +366,7 @@ def finish(job_id: str, status: str = "succeeded") -> None:
 @pytest.mark.usefixtures("no_spawn")
 def test_a_finished_run_starts_again_with_exactly_what_it_was_asked(client: TestClient, home: Path,
                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Reflex UI's re-run, for every kind: a new job, the same request, the old job's record untouched."""
+    """Run again, for every kind: a new job, the same request, the old job's record untouched."""
     monkeypatch.setattr(jobs, "create_comparison_job", jobs.new_comparison_job)
     monkeypatch.setattr(jobs, "create_prs_job", jobs.new_prs_job)
     for sample in ("s1", "s2"):

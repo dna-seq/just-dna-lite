@@ -28,15 +28,13 @@ uv run python scripts/ui_bench/bench.py drive http://127.0.0.1:PORT/ --ready "co
 ```
 
 `run` gives `serve` its own Dagster UI port, never 3005, which the person's own app may hold. It takes a worktree
-with its own `.venv` (`uv sync` there first), never the shared checkout: `serve` deletes
-the checkout's `webui/.web`, and the person's own app may run there. Its Dagster home and log go under
+with its own `.venv` (`uv sync` there first), never the shared checkout: the person's own
+app may run there. Its Dagster home and log go under
 `<cache>/ui-bench/<name>/`. Without `--data` it serves an empty data folder there, never the checkout's own data
 folders, which may hold a private genome the page and its screenshot would show. `--data DIR` takes a folder
 holding `output/`, `input/users/` and `interim/`, and `--dagster-home` the Dagster home that goes with it (its runs say
-which samples are normalized and analysed). The first start builds the frontend, which can take about ten
-minutes; `--boot-timeout` (default 900 s) bounds it. On a busy machine that build's prerender can time out
-("Prerender: Request failed for /: The operation was aborted due to timeout"), and `serve` exits: the bench says so
-(exit 4, with the log's path), and a second run usually builds.
+which samples are normalized and analysed). The first start builds the interface, about a
+minute; `--boot-timeout` (default 900 s) bounds it.
 
 ## Steps
 
@@ -76,45 +74,7 @@ tests skip where no Chromium is installed.
 
 ## Before a commit is named for the live site
 
-`scripts/ui_bench/live_check.py` runs before any commit is named for the public demo (desk #881): f3d8eed was named
-on unit tests alone and made the freeze worse, and after the next restart a version gate hid the 354 saved scores
-for about 20 minutes. It checks the commit against one sample's saved scores from the site.
-
-```bash
-JUST_DNA_PIPELINES_CACHE_DIR=/just-dna-cache \
-uv run python scripts/ui_bench/live_check.py .worktrees/NAME --running SITE_COMMIT \
-  --scores SITE_ROWS/SIMHIFQTILQ.hard-filtered/prs_results.json --stored-tag "TAG" \
-  --base OUT --sample anonymous/antonkulaga --open completed
-```
-
-- **The gates**, in the tree's own interpreter: is TAG, the `format_version` of the sample's newest `prs_results`
-  event on the site, in the tree's `READABLE_FORMATS`, and are its installed prs-ui and just-prs a pair in
-  `REVIEWED_LIBRARIES`? Without `--stored-tag` it takes the tag the running commit writes (its `PRS_ROW_FORMAT`, or
-  before that its locked library versions) and says the gates were not assessed: rows written before that commit
-  may carry another tag.
-- **The page**: a fresh copy of the base's sample folder, the sample's own input file (`input/users/USER/` or
-  `input/USER/`, named after the sample; never another person's) and the Dagster home under
-  `<cache>/ui-bench/live-check/`, with the site's rows as the sample's `prs_results.json`, indexed by a
-  `prs_results` event carrying TAG and read back by the tree's own checkpoint code. Then `serve` from the tree on its
-  first `--cpus` cores (4, as the site has; the cores of every server process are read back while it runs, and a
-  server not held to them is not assessed) and the steps: open the sample, wait for its preview, open Polygenic Risk
-  Scores, wait for "Restored N PRS result(s)" (N the rows the site's file shows), then for text only the built results
-  grid shows (`--expect`, default "Higher percentile means" and "Higher = ": the restore message is set before the
-  grid and the summary are built, so on its own it passes a build whose views never come), wait until "Preparing the
-  summary" is gone, and watch 60 s more.
-- **A step fails over `--max-ping`**, default 8 s. Good builds read 0.5 to 0.6 s on 4 cores on a quiet machine, and
-  1.85 s (134 rows) and 2.73 s (220 rows) at load averages of 55 to 65 on 16 cores; the bad one paused 25 to 85 s.
-  A critic pass proposed 3 s before the loaded readings were taken. The load average is printed beside the readings,
-  never used to decide.
-- **Which sample**: the larger, Livia Zaharia's 220 saved scores (the 39 s pause was measured with 220). The app
-  lists samples under the user `anonymous`; the only base here that holds one is a stack run of Anton Kulaga's
-  genome, so her rows go on his sample. The restore does not check whose rows they are, and the page's cost is the
-  rows'.
-
-Exit 0 both halves passed, 1 either failed, 4 not assessed (a half could not run, or `--gates-only`, which never
-clears a commit). Only a 0 clears a commit for the site. A worktree has no `.env`, so name the cache folder as above;
-`~/.cache/just-dna-pipelines` is a file on this machine that keeps caches off the home disk. A start on a busy machine
-can be killed by `serve`'s own watchdog (six failed `/ping` probes) or time out in its prerender: exit 4, run again.
-
-Tests: `tests/test_live_check.py` (the tag a commit writes, each gate, the saved scores read back by the real
-checkpoint code, the data copy, the exit codes) and the `--max-ping` case in `tests/test_ui_bench.py`.
+Unit tests alone do not clear a commit for the public demo (desk #881: one named so made its freeze worse). Run the bench
+on it first, on a copy of the site's data and as many processors as the site has, with the steps a visitor takes: open a
+sample, its *Polygenic scores* tab, a report. Use `--max-ping 8`, so that a long pause which ends in an answer fails too.
+Only exit 0 clears it.

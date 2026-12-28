@@ -57,7 +57,6 @@ Source: "..\.env.template"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\dagster.yaml.template"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\src\*"; DestDir: "{app}\app\src"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\just-dna-pipelines\*"; DestDir: "{app}\app\just-dna-pipelines"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "__pycache__,*.pyc,.ruff_cache,.venv"
-Source: "..\webui\*"; DestDir: "{app}\app\webui"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "__pycache__,*.pyc,.web,.ruff_cache,.states,.venv"
 ; The interface, built before the installer is made (src/just_dna_lite/ui_build.py): a person's computer builds nothing
 Source: "..\ui\*"; DestDir: "{app}\app\ui"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "\node_modules,\.bun,\.astro"
 Source: "..\images\*"; DestDir: "{app}\app\images"; Flags: ignoreversion recursesubdirs createallsubdirs

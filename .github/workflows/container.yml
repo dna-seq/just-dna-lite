@@ -61,7 +61,7 @@ jobs:
       - name: Smoke test
         run: |
           IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          docker run --rm "$IMAGE" python -c "import just_dna_pipelines; import webui; print('imports OK')"
+          docker run --rm "$IMAGE" python -c "import just_dna_pipelines; import just_dna_lite.api.app; print('imports OK')"
           docker run --rm "$IMAGE" pipelines --help
           docker run --rm "$IMAGE" pipelines module --help
 

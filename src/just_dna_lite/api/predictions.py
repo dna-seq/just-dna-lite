@@ -1,6 +1,6 @@
 """Prediction runs over HTTP: the models, and a run for one sample as a job of kind ``prediction``.
 
-The checks are ``lite_mcp.prediction_ops``'s (the Reflex *Run a prediction* panel's); the run is its worker's
+The checks are ``lite_mcp.prediction_ops``'s; the run is its worker's
 (``lite_mcp.predict_worker``), never this process. The report it writes is listed with the sample's reports,
 marked ``kind: prediction``.
 """

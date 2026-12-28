@@ -35,7 +35,7 @@ export function draftAfterSave(draft: DetailsDraft, sent: DetailsDraft): Details
   return left;
 }
 
-/** A sample's details, the record the Reflex sample form edits (`GET`/`PATCH .../details`): read when opened, and
+/** A sample's details, (`GET`/`PATCH .../details`): read when opened, and
  * saved by Save, which sends only the fields that changed, so a field the other UI wrote meanwhile stays. */
 export function SampleDetailsForm(props: {
   sample: SampleInfo; readOnly: boolean; justSaved?: boolean; onSaved?: () => void;

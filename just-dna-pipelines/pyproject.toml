@@ -44,7 +44,7 @@ dependencies = [
     # agno 3.x imports the mcp 2.x names (`MCPError`, `streamable_http_client`) and `fastmcp`,
     # all declared only under its `[mcp]` extra. Depend on the extra rather than re-listing its
     # members: the 2026-09 relock floated agno to 3.0.10 against a bare `mcp<2.0` cap here, and
-    # `from agno.tools.mcp import MCPTools` died at import, taking the webui and the `pipelines`
+    # `from agno.tools.mcp import MCPTools` died at import, taking the app and the `pipelines`
     # CLI with it. agno 2.x wanted the opposite cap (`McpError`, mcp<2); do not float back.
     "agno[mcp]>=3.0.10",
     "numpy>=2.5.2",

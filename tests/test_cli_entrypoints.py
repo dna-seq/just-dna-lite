@@ -22,9 +22,8 @@ from typer.testing import CliRunner
 
 import just_dna_lite.cli
 import just_dna_lite.process
-import webui.run
 from just_dna_lite.cli import app as pipelines_app
-from just_dna_lite.process import api_argv, dg_dev_argv, lite_mcp_http_argv, webui_dev_argv
+from just_dna_lite.process import api_argv, dg_dev_argv, lite_mcp_http_argv
 from just_dna_pipelines.cli import app as library_app
 
 
@@ -86,7 +85,6 @@ def test_launcher_children_never_start_through_a_console_script_wrapper() -> Non
     exactly that for `start.exe`; `run.exe` and `dg.exe` sat behind it on the same path.
     """
     for argv in (
-        webui_dev_argv(),
         dg_dev_argv(Path("definitions.py"), 3005, "127.0.0.1"),
         lite_mcp_http_argv("127.0.0.1", 3006),
         api_argv("127.0.0.1", 3007),
@@ -100,11 +98,11 @@ def test_launcher_children_never_start_through_a_console_script_wrapper() -> Non
     [
         ["just_dna_lite.dg", "dev", "--help"],
         ["just_dna_lite.cli", "start", "--help"],
-        ["just_dna_lite.cli", "start-old", "--help"],
+        ["just_dna_lite.cli", "serve", "--help"],
         ["just_dna_pipelines.lite_mcp", "--help"],
         ["just_dna_lite.api", "--help"],
     ],
-    ids=["dg-shim", "start-without-wrapper", "start-old-without-wrapper", "mcp-server", "api-server"],
+    ids=["dg-shim", "start-without-wrapper", "serve-without-wrapper", "mcp-server", "api-server"],
 )
 def test_the_wrapperless_entry_modules_answer_help(module_args: list[str]) -> None:
     """The `python -m` forms the launchers and the Windows `.bat` rely on really run."""
@@ -141,7 +139,7 @@ def wrapper_launches(source: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "module", [just_dna_lite.cli, just_dna_lite.process, webui.run], ids=lambda m: m.__name__
+    "module", [just_dna_lite.cli, just_dna_lite.process], ids=lambda m: m.__name__
 )
 def test_no_launcher_module_starts_a_wrapper(module: object) -> None:
     """The helpers are fenced above; this fences their callers, which is where a regression lands."""
@@ -159,12 +157,3 @@ dg_path = Path(sys.executable).parent / "dg"
         "line 2: argv starting 'uv'",
         "line 3: path ending 'dg'",
     ]
-
-
-def test_start_opens_the_cohort_interface_and_the_previous_one_is_start_old() -> None:
-    """Anton, 2026-12-28 (D21): the cohort interface runs on `uv run start`. `start-next` is the same command."""
-    scripts = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
-    assert scripts["start"] == scripts["start-next"] == "just_dna_lite.cli:_start_all_cli"
-    assert scripts["start-old"] == "just_dna_lite.cli:_start_old_cli"
-    commands = {command.name: command.callback.__name__ for command in pipelines_app.registered_commands if command.name}
-    assert (commands["start"], commands["start-next"], commands["start-old"]) == ("start_all", "start_all", "start_old")

@@ -300,5 +300,5 @@ with `coverage_status`.
 
 If HuggingFace is slow, the server can take 20 s or more to start (module discovery reads every configured source at startup); raise the client's startup timeout (`MCP_TIMEOUT` in Claude Code) if the connection is dropped. A source that could not be reached at startup is skipped until `list_modules(refresh=true)`.
 
-Polygenic scores run as `prs` jobs (`score_cohort`, `lite_mcp/prs_worker.py`). The Reflex UI's PRS tab still scores
-in its own process; its saved rows show in `get_cohort_scores` with `source: prs_tab`.
+Polygenic scores run as `prs` jobs (`score_cohort`, `lite_mcp/prs_worker.py`). Scores the previous interface
+saved show in `get_cohort_scores` with `source: prs_tab`.

@@ -68,7 +68,7 @@ def _load_env_file(override: bool = False) -> Optional[str]:
     """Load this checkout's ``.env``, never one that lives above it.
 
     Searches from the working directory up to the workspace root and stops there, so running from
-    ``just-dna-pipelines/`` or ``webui/`` still finds the root ``.env``. python-dotenv's own
+    ``just-dna-pipelines/`` or ``ui/`` still finds the root ``.env``. python-dotenv's own
     ``find_dotenv`` keeps climbing: a checkout with no ``.env`` then read ``~/sources/.env`` (another
     project's) and built every report link on its ``DEPLOY_URL``. With no ``.env``, the root's
     ``.env.template`` supplies the defaults.

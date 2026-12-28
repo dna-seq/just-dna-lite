@@ -508,7 +508,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     @app.get("/api/samples/{user}/{sample}/outputs", tags=["files"], operation_id="listOutputFiles")
     def list_output_files(user: str, sample: str) -> list[OutputFile]:
         """A sample's data files, newest first: each module's parquets (``modules/``, without the run's
-        ``*_unread_sites.parquet``), the Ensembl annotation and the VCF exports, as the Reflex UI's Files tab
+        ``*_unread_sites.parquet``), the Ensembl annotation and the VCF exports, as a sample's Files tab
         lists them."""
         return sample_files.list_outputs(*sample_parts(user, sample))
 
@@ -546,7 +546,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         dependencies=[refuse_when_immutable("Exporting to VCF")],
     )
     def export_vcf(user: str, sample: str, body: VcfExportRequest, response: Response) -> JobView:
-        """Start writing the sample's annotations as VCFs into its ``vcf_exports/`` (the Reflex UI's export, the
+        """Start writing the sample's annotations as VCFs into its ``vcf_exports/`` (the
         ``user_vcf_exports`` asset's files): ``{module}_annotated``, ``ensembl_annotated`` when there is an Ensembl
         annotation, and ``all_annotations``. A job of kind ``vcf_export`` in its own worker, never in the API (the
         combined export of a genome held 48 GB here); its ``output_path`` is the folder once written. 409 while
@@ -833,7 +833,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
                       species: str = Form("", max_length=samples.DETAIL_TEXT_MAX,
                                           description="The sample's species, saved before its file is read; human when empty"),
                       replace: bool = Query(False, description="Overwrite a sample of the same file name")) -> SampleInfo:
-        """Add a genotype file to *user*'s samples, registered as the Reflex UI registers an upload: a VCF
+        """Add a genotype file to *user*'s samples, and register it: a VCF
         (``.vcf``, ``.vcf.gz``) or a genotyping-chip export of ``GET /api/samples/formats`` (``.txt``, ``.txt.gz``
         or the ``.zip`` as downloaded). A chip-named file is read for what it holds before it is kept: one that
         is no genotype file in an accepted format is a 400 whose ``detail`` is the sentence to show, and nothing
@@ -903,7 +903,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         dependencies=[refuse_when_immutable("Deleting a genome")],
     )
     def delete_sample(user: str, sample: str) -> Response:
-        """Remove a sample's VCF, as the Reflex UI does; its outputs and reports stay, and a cohort that lists it
+        """Remove a sample's VCF; its outputs and reports stay, and a cohort that lists it
         names it under ``missing``."""
         sample_id = f"{safe_component(user, 'user')}/{safe_component(sample, 'sample')}"
         found = next((s for s in catalog.list_samples(user).samples if s.sample_id == sample_id), None)
@@ -949,7 +949,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         dependencies=[refuse_when_immutable("Changing a sample's details")],
     )
     def change_sample_details(user: str, sample: str, body: samples.SampleDetailsChange) -> samples.SampleDetails:
-        """Change some of a sample's details; what the body leaves out stays, including what the Reflex UI wrote."""
+        """Change some of a sample's details; what the body leaves out stays."""
         with ops_errors():
             return cohort_ops.change_sample_details(safe_component(user, "user"), sample, body)
 
@@ -1081,8 +1081,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         descending: bool = Query(False),
         filters: PageFilters = None,
     ) -> prs_catalog.PrsScorePage:
-        """PGS Catalog scores to choose from (GRCh38, quarantined ones left out), searched as the Reflex PRS tab
-        searches: curated ones first, each saying whether it gives a percentile."""
+        """PGS Catalog scores to choose from (GRCh38, quarantined ones left out): curated ones first, each saying whether it gives a percentile."""
         with filter_errors():
             return prs_catalog.search_scores(query, limit, offset, sort, descending,
                                              lambda schema: filter_expr(filters or [], schema))
@@ -1097,7 +1096,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         descending: bool = Query(False),
         filters: PageFilters = None,
     ) -> prs_catalog.PrsTraitPage:
-        """The catalog's traits, each with its scores, as the Reflex PRS tab's By trait table groups them, largest
+        """The catalog's traits, each with its scores, grouped by trait, largest
         first; a trait is kept whole when its label or any of its scores matches."""
         with filter_errors():
             return prs_catalog.search_traits(query, group_by, limit, offset, sort, descending,

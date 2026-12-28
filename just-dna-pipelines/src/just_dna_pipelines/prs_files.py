@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-#: The PRS checkpoint beside each sample's normalized parquet (`webui.prs_checkpoint` writes it).
+#: The PRS checkpoint beside each sample's normalized parquet (the previous interface wrote it; nothing does now).
 PRS_CHECKPOINT_FILENAME = "prs_results.json"
 
 #: A PGS Catalog score id, as a run asks for one (`annotate --pgs`, the MCP's `start_annotation`).

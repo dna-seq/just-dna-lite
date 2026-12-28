@@ -995,7 +995,7 @@ def build_module_metadata_dict(module_names: list[str]) -> dict[str, dict[str, s
     """
     Build a MODULE_METADATA-style dict for a list of discovered module names.
 
-    Returns a dict compatible with the format used by webui state.py:
+    Returns a dict of this shape:
         {name: {"title": ..., "description": ..., "icon": ..., "color": ...}}
     """
     result: dict[str, dict[str, str]] = {}

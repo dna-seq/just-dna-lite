@@ -14,11 +14,7 @@ Processing personal genomic data on a shared server triggers GDPR, HIPAA, and ot
 uv run start --immutable
 ```
 
-This starts the full stack (the interface, its API and Dagster) in immutable mode. The flag sets `JUST_DNA_IMMUTABLE_MODE=true` for the session. You can also use it with the standalone UI command:
-
-```bash
-uv run --package webui run --immutable
-```
+This starts the full stack (the interface, its API and Dagster) in immutable mode. The flag sets `JUST_DNA_IMMUTABLE_MODE=true` for the session. `uv run serve --immutable` does the same with a watchdog, for a server that runs unattended.
 
 ### Enable via environment variable
 

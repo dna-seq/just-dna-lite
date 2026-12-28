@@ -6,7 +6,6 @@ requires-python = "==3.13.*"
 members = [
     "just-dna-lite",
     "just-dna-pipelines",
-    "webui",
 ]
 
 [[package]]
@@ -390,15 +389,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz", hash = "sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7", size = 632571, upload-time = "2026-06-07T16:44:20.453Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl", hash = "sha256:d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9", size = 109924, upload-time = "2026-06-07T16:44:21.566Z" },
-]
-
-[[package]]
-name = "bidict"
-version = "0.24.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a8/f2/8d2dd8276ca05e1f5157b6a0d34efb2f585f47a0fbed61e8aad04b221f0b/bidict-0.24.1.tar.gz", hash = "sha256:4dca6c17f0b01700e9f24359daa5ebabf7be022d99f4cb2a257b6af2a5076c88", size = 30818, upload-time = "2026-08-25T23:45:52.214Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/97/53/2a3c7d562271ec6b6e38e7216b3104899f8aa4180c0713cb8aaf69e29cd5/bidict-0.24.1-py3-none-any.whl", hash = "sha256:fd3eaa737917d8a14f4baa391670c433c4e3f6f5fd2cd99d4bf436437f432364", size = 36175, upload-time = "2026-08-25T23:45:51.096Z" },
 ]
 
 [[package]]
@@ -1472,32 +1462,6 @@ requests = [
 ]
 
 [[package]]
-name = "granian"
-version = "2.8.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "click" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e2/63/c2548102956296ee0f8671291dd5a6f3f3dc2fc7c4e62e0b86e3be6de571/granian-2.8.5.tar.gz", hash = "sha256:032588689e2d524d633fcb088ee54fad4c5655d0af1a75058d5b4240be4f6864", size = 130933, upload-time = "2026-10-20T11:43:38.079Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/9e/c831afbdc6306b4c05ea89619b3e51d3350d499ab3a3078f42b3e1481a6f/granian-2.8.5-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:c30bf8ad2a9547b8efe4cffa67adef5d3f065cac7b37ff7ca6f7df12ed07bfe8", size = 4600095, upload-time = "2026-10-20T11:42:15.316Z" },
-    { url = "https://files.pythonhosted.org/packages/29/d0/66c795135b0dc79f0a1e14fdbfc9c1d01d88ef7ceafa651185ef6f9d3e87/granian-2.8.5-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:4ea263ab8c64434080269a49dc706a1841f7939ceaf1ddec0f204edbab2d83fc", size = 4305333, upload-time = "2026-10-20T11:42:16.815Z" },
-    { url = "https://files.pythonhosted.org/packages/1f/3d/1b32e5d497d413903c5c58dded3751b8588ea8282d4c61ca57d694408fb9/granian-2.8.5-cp313-cp313-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:048feae9762a044357ed7e31b9117f646ca985b5cd57383120f93b2d3da5bb63", size = 5114313, upload-time = "2026-10-20T11:42:18.291Z" },
-    { url = "https://files.pythonhosted.org/packages/0d/94/063998b729003dab2a7a793a3deb4fec23581aa0a51f4a5e492a5fab194b/granian-2.8.5-cp313-cp313-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:87eca4dbf606eb4a91f1c01f7cf7517c8290343cc083274a9e6d24d7b20577c1", size = 4599262, upload-time = "2026-10-20T11:42:19.529Z" },
-    { url = "https://files.pythonhosted.org/packages/2c/00/c3db2af29473d37252a1629f9512c45479da3f4efe542a8ec07ebed24108/granian-2.8.5-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:bf44d5c35995f6009307d43c6b7c8310299f07f415d6cbecbacc5fdf8508c73f", size = 5065166, upload-time = "2026-10-20T11:42:20.995Z" },
-    { url = "https://files.pythonhosted.org/packages/64/26/05d2bb66e8a6c07568a6ae334b7a5e9c674462ddc88cdcb9fc5a14e2b5cf/granian-2.8.5-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:30c85664d3a51397c97413f5c341e7031ea08614c016d9bfb2ee82bbd6029c12", size = 5114096, upload-time = "2026-10-20T11:42:22.261Z" },
-    { url = "https://files.pythonhosted.org/packages/9a/ca/41e56be77bcd77b4bab356302dc6b7755227ab33645185131ae3a40b1331/granian-2.8.5-cp313-cp313-musllinux_1_1_aarch64.whl", hash = "sha256:1be90ad793a14e367c3cc8a21aa82078b4a6e84df95700e3fd76f4207e558b3f", size = 5141240, upload-time = "2026-10-20T11:42:23.492Z" },
-    { url = "https://files.pythonhosted.org/packages/ab/a8/cd89ab5a87ff71a3f6867fa9ec931a27810bb8e7da6b24d41288476a8f70/granian-2.8.5-cp313-cp313-musllinux_1_1_armv7l.whl", hash = "sha256:9c84d73e53c774d8600d95c9eda1904ac72c3ce761407f4b41af20ce9a0b2859", size = 5172814, upload-time = "2026-10-20T11:42:24.719Z" },
-    { url = "https://files.pythonhosted.org/packages/26/56/baf53317b674e5a8b8aeb1d188be42dae67982301da140b6214b448d2f7d/granian-2.8.5-cp313-cp313-musllinux_1_1_x86_64.whl", hash = "sha256:f66fd2c88fc3f9bed832df754dc4c05d685d5254fec54f77abd813ac28433b2e", size = 5155624, upload-time = "2026-10-20T11:42:26.048Z" },
-    { url = "https://files.pythonhosted.org/packages/9b/4b/d3fab8903e19053a1a877d12f61c9574f4eb22657ca8d16fa8dc8d66621f/granian-2.8.5-cp313-cp313-win_amd64.whl", hash = "sha256:34f5eba9ee539a45f83cfeeda5d21b84da165db1482c7be2525bca689eb37871", size = 3240628, upload-time = "2026-10-20T11:42:27.321Z" },
-]
-
-[package.optional-dependencies]
-reload = [
-    { name = "watchfiles" },
-]
-
-[[package]]
 name = "graphene"
 version = "3.4.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1586,15 +1550,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/a6/b5/8ef4263496faf6a046425324d019ff53ff637b0b99bbf20882bb5b3d826b/gtars-0.12.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:9404a96d7b27cc62b9153990a59adfa81c1a213caf471d52b9b1010637ded3c4", size = 5613480, upload-time = "2026-12-16T18:29:34.421Z" },
     { url = "https://files.pythonhosted.org/packages/1e/be/9730ccc5be0fb51bbb7901cf12390dd2e17ab0c294a46ffa0877c254b238/gtars-0.12.1-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:9763a317bd5ac270f2db0764502da756af5687a30735be5ba06130dc83847ad5", size = 8392752, upload-time = "2026-12-16T18:29:17.628Z" },
     { url = "https://files.pythonhosted.org/packages/7f/52/44d9d0d99b190b36581f69b6fb1911f4d39a9a1e6cc92a69b353c89253cb/gtars-0.12.1-cp313-cp313-win_amd64.whl", hash = "sha256:e0824d1cd3287df2165f94a13a14eb2c82731c72dafb68c3368fb93e157b2953", size = 5129749, upload-time = "2026-12-16T18:29:58.605Z" },
-]
-
-[[package]]
-name = "gunicorn"
-version = "27.0.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0e/fc/7fd4bbebc1d17394a5c98f0ef565da3341dbb664748d1bebedefead356ee/gunicorn-27.0.1.tar.gz", hash = "sha256:b1514965361c8b7e8107a80aa2a92636878df1ccfac6dd204a676426e04d9e3e", size = 876901, upload-time = "2026-11-12T22:41:11.334Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/46/19ce73424bc4bcac3f0c104950fa776abdfa4515f25104916a62b63b672a/gunicorn-27.0.1-py3-none-any.whl", hash = "sha256:378b26b9a38adcf4592f28828233c1716acc55e833ea06bf48719782efaa0d10", size = 263696, upload-time = "2026-11-12T22:41:09.798Z" },
 ]
 
 [[package]]
@@ -2286,6 +2241,8 @@ source = { editable = "." }
 dependencies = [
     { name = "dagster-dg-cli" },
     { name = "fastapi" },
+    { name = "httpx" },
+    { name = "httpx2" },
     { name = "just-dna-pipelines" },
     { name = "just-dna-registry" },
     { name = "just-prs" },
@@ -2294,7 +2251,6 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typer" },
     { name = "uvicorn" },
-    { name = "webui" },
 ]
 
 [package.optional-dependencies]
@@ -2318,6 +2274,8 @@ dev = [
 requires-dist = [
     { name = "dagster-dg-cli", specifier = ">=1.13.28" },
     { name = "fastapi", specifier = ">=0.141.1" },
+    { name = "httpx", specifier = ">=0.28.0" },
+    { name = "httpx2", specifier = ">=2.0.0" },
     { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
     { name = "just-dna-pipelines", extras = ["compat"], marker = "extra == 'compat'", editable = "just-dna-pipelines" },
     { name = "just-dna-registry", specifier = ">=0.45.1" },
@@ -2327,7 +2285,6 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "typer", specifier = ">=0.27.1" },
     { name = "uvicorn", specifier = ">=0.38.0" },
-    { name = "webui", editable = "webui" },
 ]
 provides-extras = ["compat"]
 
@@ -3245,23 +3202,6 @@ wheels = [
 ]
 
 [[package]]
-name = "prs-ui"
-version = "0.5.6"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "just-prs" },
-    { name = "reflex" },
-    { name = "reflex-components-code" },
-    { name = "reflex-components-core" },
-    { name = "reflex-components-radix" },
-    { name = "reflex-mui-datagrid" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/77/dc/96cf57bc920d60fbd12be3b3054c53d6c0bbf46cb9a2d7c40a5bd7989dbb/prs_ui-0.5.6.tar.gz", hash = "sha256:72df510fb1126568b0e85ec7b4ab147b537f5a2a25b9f8cb8c6f21311f36d755", size = 198079, upload-time = "2026-12-26T02:03:07.232Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b1/51/fd753ff71b3180c21bd08f6f17cbd65c9002cab9cce9414ce23a1c82038c/prs_ui-0.5.6-py3-none-any.whl", hash = "sha256:09e7cbd1ff9068ff7d43c363ab238621ff8cbc5d1db320d27357b668b6c754a5", size = 121160, upload-time = "2026-12-26T02:03:05.903Z" },
-]
-
-[[package]]
 name = "psutil"
 version = "7.2.2"
 source = { registry = "https://pypi.org/simple" }
@@ -3670,18 +3610,6 @@ wheels = [
 ]
 
 [[package]]
-name = "python-engineio"
-version = "4.16.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "simple-websocket" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/da/f3/b149c67672ae4297bb48a4c54040f84fc90654eee842ad52d86ec1a73ee1/python_engineio-4.16.0.tar.gz", hash = "sha256:5a05a74e30a2d62a5c0a6cf95a94561c3729c788593f02b193da49ea839a0a00", size = 84446, upload-time = "2026-12-24T15:13:44.188Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/78/d4/4a6f3c0360087356d649af33d5dbc58c699632107355368ff73c1f8dfb16/python_engineio-4.16.0-py3-none-any.whl", hash = "sha256:1004c7ad660c211b60ab63cb97e2eed74b6b0344eff5a90d1c9ee64212430499", size = 61170, upload-time = "2026-12-24T15:13:43.025Z" },
-]
-
-[[package]]
 name = "python-json-logger"
 version = "4.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3740,19 +3668,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/fa/17/7e96d50b03f937bdd5702269da3c680d4fcd483f29d7caa6a38696332743/python_multipart-0.0.37.tar.gz", hash = "sha256:fb853e2f2e160cd6139a296c638bb656ab78c5fd37ae07b73e50801b7d936808", size = 57044, upload-time = "2026-12-18T14:58:26.201Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/0c/7cac656d268ae5b1c7626759d5481e1235656c6dfd21db32d0c8cdd9f066/python_multipart-0.0.37-py3-none-any.whl", hash = "sha256:d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd", size = 33830, upload-time = "2026-12-18T14:58:25Z" },
-]
-
-[[package]]
-name = "python-socketio"
-version = "5.20.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "bidict" },
-    { name = "python-engineio" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/76/32/d21f690e28c97805b2aff6696793487640b63d20170b927558cf8908dc08/python_socketio-5.20.0.tar.gz", hash = "sha256:095733dc7d6812ca26befdcaba3972c54c882675fd2bfc428cc6e66bbbe38194", size = 134993, upload-time = "2026-12-14T12:08:10.198Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/02/c94d4e98410f548120c5a02f92e5a2833adaf582de73b887b8cb7c50567b/python_socketio-5.20.0-py3-none-any.whl", hash = "sha256:e4237184d9c0b528583f78efac9192c4597b9e8aba9c516a546635241dc4e73c", size = 83996, upload-time = "2026-12-14T12:08:09.012Z" },
 ]
 
 [[package]]
@@ -3870,15 +3785,6 @@ wheels = [
 ]
 
 [[package]]
-name = "redis"
-version = "8.2.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/82/98/b959e0b1c336b3057d1e7b647dc4a11915be1b52314ee00ca85bde731f33/redis-8.2.1.tar.gz", hash = "sha256:5006c60d5f9d2e907cd8e6c6c86353cac4e98373a3325f12bbfca8d160c5f9c7", size = 5927942, upload-time = "2026-12-14T14:36:38.114Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/ac/32e3a507056214c5432fd1912784d1ba69330b0eef434873531c5b467994/redis-8.2.1-py3-none-any.whl", hash = "sha256:950fa56fe0e16d12f82ab793875f7516dcb3d0d42151accbdfed5a8775c971b1", size = 752147, upload-time = "2026-12-14T14:36:36.881Z" },
-]
-
-[[package]]
 name = "referencing"
 version = "0.37.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3906,268 +3812,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/e1/39/f1f6cc3dcbb6f6595a1de447741a385e192ae69629074ae9d94dea94ca1c/refget-0.14.0.tar.gz", hash = "sha256:af1669c4b5d27d7e68fe0f7e87256ec45da45f3dc5d1353a9374ef575cdcd5c7", size = 782967, upload-time = "2026-11-21T02:51:26.271Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e9/b5/8217cec1be64b17778e8b244c54d3703cdaa9a6cf0461fba534f0e107d76/refget-0.14.0-py3-none-any.whl", hash = "sha256:326627aa7d4bdb799df07c9d28abb568e8024d4dd3ad04b445711a6071d36d87", size = 154018, upload-time = "2026-11-21T02:51:24.851Z" },
-]
-
-[[package]]
-name = "reflex"
-version = "0.12.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "click" },
-    { name = "granian", extra = ["reload"] },
-    { name = "httpx2" },
-    { name = "packaging" },
-    { name = "psutil", marker = "sys_platform == 'win32'" },
-    { name = "python-engineio" },
-    { name = "python-multipart" },
-    { name = "python-socketio" },
-    { name = "redis" },
-    { name = "reflex-base" },
-    { name = "reflex-components-code" },
-    { name = "reflex-components-core" },
-    { name = "reflex-components-dataeditor" },
-    { name = "reflex-components-gridjs" },
-    { name = "reflex-components-lucide" },
-    { name = "reflex-components-markdown" },
-    { name = "reflex-components-moment" },
-    { name = "reflex-components-plotly" },
-    { name = "reflex-components-radix" },
-    { name = "reflex-components-react-player" },
-    { name = "reflex-components-recharts" },
-    { name = "reflex-components-sonner" },
-    { name = "reflex-hosting-cli" },
-    { name = "rich" },
-    { name = "starlette" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/bd/bc/e61878b2a1a2c6ae9fab45db460c0fcee7392254cbd5fa533ae20527d5ae/reflex-0.12.0.tar.gz", hash = "sha256:e53baeeae129518f21f6ad2a872954ec773ea86bc15623e21d496122eb1cc4e9", size = 298447, upload-time = "2026-12-10T16:06:47.509Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/20/e29dcef763875932cbae4b91a6e3d247294831e3a7eb47c45ebcb881bbcd/reflex-0.12.0-py3-none-any.whl", hash = "sha256:00b0600dc38a156d261d4861c736642b9095eb7c37132689bd2ce7be0b616c8d", size = 341304, upload-time = "2026-12-10T16:06:46.065Z" },
-]
-
-[[package]]
-name = "reflex-base"
-version = "0.12.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "packaging" },
-    { name = "platformdirs" },
-    { name = "rich" },
-    { name = "typing-extensions" },
-    { name = "wrapt" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/3f/68/ff9c9aa13a6bf89c37de4a82a49506db226bcddaec225661ac807d2e4b8d/reflex_base-0.12.0.tar.gz", hash = "sha256:a1b0b998d61695874171e520dfbebf56fe2e50f93b1934ec646c0cc7c3130758", size = 522585, upload-time = "2026-12-10T15:38:49.555Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/d3/18e155ae8e84b7b8a6c1f014206e2fecc5f431ae6fa7ad8d229804ecbd4d/reflex_base-0.12.0-py3-none-any.whl", hash = "sha256:ee62d6a22a77d171b8b8505098af9e386463ca853956f0a4f19018dd444ea286", size = 550674, upload-time = "2026-12-10T15:38:48.139Z" },
-]
-
-[[package]]
-name = "reflex-build-sdk"
-version = "0.1.9"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d1/2b/20dfc927198edf52d0e4331ab10f46a77646942ca88dfe496fdeddacd097/reflex_build_sdk-0.1.9.tar.gz", hash = "sha256:863f3e2013b71e6c20176593dd36ee7399d1e18e411f8cc519ad9610980ad00f", size = 105591, upload-time = "2026-12-17T05:11:36.468Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/96/10/3eed6d2936c8bebe81eaa644f533cffad792ccce2fd444d981f4f1e3b4c8/reflex_build_sdk-0.1.9-py3-none-any.whl", hash = "sha256:0780e4b5cf5988a697e8aaf13ca73f292ab21be81bc0c82b4fe5a193a687ef5a", size = 131369, upload-time = "2026-12-17T05:11:35.476Z" },
-]
-
-[package.optional-dependencies]
-httpx2 = [
-    { name = "httpx2" },
-]
-
-[[package]]
-name = "reflex-components-code"
-version = "0.11.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-core" },
-    { name = "reflex-components-lucide" },
-    { name = "reflex-components-radix" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/24/cd/03fc91fc162a144c4180903614bb3656fd5f7dfc3e1dce373c2764020245/reflex_components_code-0.11.1.tar.gz", hash = "sha256:b04e2d2ebe1f2c9175653235f520268ae39370bc411c6b021cbc9206194f7e71", size = 21286, upload-time = "2026-12-10T15:38:52.481Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/60/195ea9b26f6cfb2690fcdd9042d9fc0e82f1f3702654025ff977ea6cbdd0/reflex_components_code-0.11.1-py3-none-any.whl", hash = "sha256:c6a76516074361536f7f530e4800ac5a1cddf564f8278a4e30b8701ab59daa2f", size = 24780, upload-time = "2026-12-10T15:38:51.505Z" },
-]
-
-[[package]]
-name = "reflex-components-core"
-version = "0.12.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "python-multipart" },
-    { name = "reflex-base" },
-    { name = "reflex-components-lucide" },
-    { name = "reflex-components-sonner" },
-    { name = "starlette" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/01/1b0047eb6871bd1d4d86fab02c9e757a175ac07eaf7fd13c93570ab81a2a/reflex_components_core-0.12.0.tar.gz", hash = "sha256:8e5e37074569acd92fc5d7692211a4138877a34b4daaf830e21d58d6c050940a", size = 121764, upload-time = "2026-12-10T15:57:49.848Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/77/e4/4db4c414be6b5dee03326144d3d1ab4f646ad81f5e8f864389da7ac759ef/reflex_components_core-0.12.0-py3-none-any.whl", hash = "sha256:399bba4768862890428fe668a732ca01607fa73201d3fbb8a0d85234971ab6aa", size = 186843, upload-time = "2026-12-10T15:57:48.15Z" },
-]
-
-[[package]]
-name = "reflex-components-dataeditor"
-version = "0.10.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/91/71/b7cf45b709bd175fc196924d26b8b0502c84013c17e7f22fbba417894e96/reflex_components_dataeditor-0.10.3.tar.gz", hash = "sha256:2367155c4138b4e239c3301fa46dbc875f252972e0c516bf120199b9680909ed", size = 11668, upload-time = "2026-12-17T20:49:40.207Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/40/87f6559edb818235197e33b86ce057caeb3c6419439c2219862428587089/reflex_components_dataeditor-0.10.3-py3-none-any.whl", hash = "sha256:326fe4542fceed5c395c266ac0e4c54cb7733daf502987e6202fb7fac2aa172e", size = 13446, upload-time = "2026-12-17T20:49:39.421Z" },
-]
-
-[[package]]
-name = "reflex-components-gridjs"
-version = "0.10.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/c5/ba/3c73bad6995a78de3bae29ff1d36f810bf63acdbfd5d159067d4912838c5/reflex_components_gridjs-0.10.1.tar.gz", hash = "sha256:2a2901aad9a9f4beb731dd4819ff7495ad9f19e21558f65b1df378e203a03939", size = 5913, upload-time = "2026-12-10T15:38:49.919Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/77/09/b81bb86211edd8f7ec09088e8d3a14c7e23313cae410a03c7e513b4a1ce2/reflex_components_gridjs-0.10.1-py3-none-any.whl", hash = "sha256:96dcd428ab80093a0b59ac3e4b9f9cad136a6fdb7fbade73db5a05ae05a969fd", size = 6657, upload-time = "2026-12-10T15:38:48.993Z" },
-]
-
-[[package]]
-name = "reflex-components-lucide"
-version = "1.1.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/22/e9/7a7565ded070a0d234e781a120f2646a18e4e3627a6edc3ff9089219d982/reflex_components_lucide-1.1.3.tar.gz", hash = "sha256:71ecc542d3a75a4da7f6a23922fcb110bb4937cc03b464740b1dab9e4c391582", size = 21523, upload-time = "2026-12-10T15:38:50.224Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/d9/79eb80c5d3099fb858e7272a5d3e5a324092fdbb12ae060c5e20a181e7f0/reflex_components_lucide-1.1.3-py3-none-any.whl", hash = "sha256:b77b4781215b245190bd4d4818528ba859119703d2b2f20d84a1ec3a35516e43", size = 21120, upload-time = "2026-12-10T15:38:49.408Z" },
-]
-
-[[package]]
-name = "reflex-components-markdown"
-version = "0.12.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-code" },
-    { name = "reflex-components-core" },
-    { name = "reflex-components-radix" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/f3/0a/6203645923ff1a726f2bc254e408d16fec42301816d4cbba953ca6605c4f/reflex_components_markdown-0.12.0.tar.gz", hash = "sha256:9bbe30b76413021109eb107f137bab1a771da4059bfdf9b63fa2cf40b5908d4f", size = 9886, upload-time = "2026-12-10T15:38:51.475Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/3a/4c985d42e7ff53621cd366805b691dababf505beefd75f2a42b3268b90fd/reflex_components_markdown-0.12.0-py3-none-any.whl", hash = "sha256:bf10efb9584a0793ecebc361dcffa35b183cd4ee8dfe75d4783bf0c63f9cf283", size = 11279, upload-time = "2026-12-10T15:38:50.459Z" },
-]
-
-[[package]]
-name = "reflex-components-moment"
-version = "0.10.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/c5/63/83bf0c492581eaa25dd4d9d0f4bd024b4223aa8ad6fcd18d450f5c86fb62/reflex_components_moment-0.10.2.tar.gz", hash = "sha256:f7334f441e2cdd82f5bc0abfa2ef2af7f5540aa7d35a1e2e588701854d4eadfd", size = 6628, upload-time = "2026-12-10T15:38:48.889Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/64/00/1bcba671917dca1d55f359586fd82930da3599b11c6fd408b5e01f729f12/reflex_components_moment-0.10.2-py3-none-any.whl", hash = "sha256:f546c93358b746b2a01cc12bdaf0b600e6040f03f80c68017174ba071efb2f2e", size = 7460, upload-time = "2026-12-10T15:38:48.224Z" },
-]
-
-[[package]]
-name = "reflex-components-plotly"
-version = "0.11.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/6d/ae/2bd80f4d3add1b036859ab2a575330278c3d3580fdc05cac198542c0d0c3/reflex_components_plotly-0.11.1.tar.gz", hash = "sha256:372c82b14c62a55712210761d6d40c74e9e0983b4c5b468d274fc75be4925016", size = 10749, upload-time = "2026-12-17T20:49:44.927Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/fa/b9c34f912419d49e0f2491532f71105d9302e04784afea972650dac59403/reflex_components_plotly-0.11.1-py3-none-any.whl", hash = "sha256:dedab8c393c6280494d1e7c3583cccfb37c2ae400cad3f2b829ba9dd44e4a1ff", size = 11224, upload-time = "2026-12-17T20:49:44.029Z" },
-]
-
-[[package]]
-name = "reflex-components-radix"
-version = "0.12.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-core" },
-    { name = "reflex-components-lucide" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/4a/30/dd33dc2e48a2f4e7fcf10b5839fe77b39fa656cefa0cfad8a7c4f4efb0fb/reflex_components_radix-0.12.1.tar.gz", hash = "sha256:652789c9da1fca7027c348b3a535ada8926e390cafc2400c74c82fe8c92bfc64", size = 121998, upload-time = "2026-12-17T20:49:45.224Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/a4/21700516932c3e2a6f12623ef4e0ee7dab22bab5205287c660e6ae112b0a/reflex_components_radix-0.12.1-py3-none-any.whl", hash = "sha256:cb45b68ca14f5425856e23458d9a426a2c7ae6658d021b332d1cb9a8965ff7fa", size = 278166, upload-time = "2026-12-17T20:49:44.183Z" },
-]
-
-[[package]]
-name = "reflex-components-react-player"
-version = "0.10.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/80/75/e1910dffb8f19790e71cbbd104b9c7b6e080f19c73b5b8bf5b40640ec484/reflex_components_react_player-0.10.1.tar.gz", hash = "sha256:409713a676dbce014c73bc33b029ab8ab5cf69f63adc539ddb35911e124b6979", size = 5880, upload-time = "2026-12-10T15:38:50.185Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f2/b3/555614bc839f29d4db366ff25ca9cb4499ca68f95dfd99b58e2cf9aeaa35/reflex_components_react_player-0.10.1-py3-none-any.whl", hash = "sha256:9b2e9b2ed971d2245a9c18a66afb1646ca7cd36109a4a8fb6cce939e7b7b8adb", size = 11590, upload-time = "2026-12-10T15:38:49.474Z" },
-]
-
-[[package]]
-name = "reflex-components-recharts"
-version = "0.10.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d5/f8/b91235f69bd853dda047967d3f9ec2dfa43b6f06722f3e90918121a0faea/reflex_components_recharts-0.10.1.tar.gz", hash = "sha256:07dee3e9f9a9ba682caf17336d1c6cc7122566aba70081497bb7264be5e102e6", size = 38203, upload-time = "2026-12-10T15:38:50.584Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/3f/0e80f62819b21e4ca94eaecf98c7faf3ed9745cf046f338358e640761ef2/reflex_components_recharts-0.10.1-py3-none-any.whl", hash = "sha256:7338167726c4531d14c222e692d51895d5aa380b51006c7c2ada71c4789bd61e", size = 48487, upload-time = "2026-12-10T15:38:49.725Z" },
-]
-
-[[package]]
-name = "reflex-components-sonner"
-version = "0.10.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "reflex-base" },
-    { name = "reflex-components-lucide" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/5b/a0/432e4c2fd5c424fd723d8c144d739a359becdde91312ded6f8d518f37d7a/reflex_components_sonner-0.10.2.tar.gz", hash = "sha256:9a81ae81aee2c576b058252b41c734ffb28bc8cd3cf2efbe293d072bc192a4dd", size = 9083, upload-time = "2026-12-17T20:49:41.308Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/79/80/3cf1043f1ebbcc41a52c252a2d83081388fafdcc484910387cfedbf6b910/reflex_components_sonner-0.10.2-py3-none-any.whl", hash = "sha256:5d2d9bbed724fd303d9b3ccf2e67a3e99bc91944370b30afef104a6b894d4dc8", size = 10242, upload-time = "2026-12-17T20:49:40.535Z" },
-]
-
-[[package]]
-name = "reflex-hosting-cli"
-version = "0.2.10"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "click" },
-    { name = "httpx2" },
-    { name = "packaging" },
-    { name = "platformdirs" },
-    { name = "reflex-build-sdk", extra = ["httpx2"] },
-    { name = "rich" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/9a/0a/a185f778fe37b62fffa944270748e9f559cf9c9c688a487b307a6979f88d/reflex_hosting_cli-0.2.10.tar.gz", hash = "sha256:42b516956c653ce524cc68c6d4a4076d788b51cf45e2f87a8930c7ddbba9be8b", size = 85743, upload-time = "2026-12-17T18:43:08.133Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c3/e1/245e0bfb05d7887105085da074084ed18f458e9a94650b77cd7377c9d78d/reflex_hosting_cli-0.2.10-py3-none-any.whl", hash = "sha256:b4cfc91ba12805c84b64e6d75fddb9e3978a931d56e9af8a44be515781e0946e", size = 94592, upload-time = "2026-12-17T18:43:07.077Z" },
-]
-
-[[package]]
-name = "reflex-mui-datagrid"
-version = "0.3.14"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "polars" },
-    { name = "pydantic" },
-    { name = "reflex" },
-    { name = "reflex-components-core" },
-    { name = "typer" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/20/01/4bb430c7a7f412a1b3c4cfd039d4afd92a73ff382a663210c0c44c37476f/reflex_mui_datagrid-0.3.14.tar.gz", hash = "sha256:d28224bfbbd9c6f444d39649838d98474e5a9c48911c553010d0342277022ff2", size = 69886, upload-time = "2026-09-02T13:18:52.113Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/25/27/388a796fbaf15dfc52982190e6811bf5e522e0cc5d25feac866e667c9ef6/reflex_mui_datagrid-0.3.14-py3-none-any.whl", hash = "sha256:2785380e6fa83e12395a9bdaf2dde8845fdca2159f670032cefcad3804a28eee", size = 74927, upload-time = "2026-09-02T13:18:53.409Z" },
 ]
 
 [[package]]
@@ -4343,18 +3987,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/58/15/8b3609fd3830ef7b27b655beb4b4e9c62313a4e8da8c676e142cc210d58e/shellingham-1.5.4.tar.gz", hash = "sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de", size = 10310, upload-time = "2023-10-24T04:13:40.426Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl", hash = "sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686", size = 9755, upload-time = "2023-10-24T04:13:38.866Z" },
-]
-
-[[package]]
-name = "simple-websocket"
-version = "1.2.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "wsproto" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/aa/f7/7d61a1cdd0ac8de968d79aacdc1957b0cf5d4d6f8537654409d7c178ccb4/simple_websocket-1.2.2.tar.gz", hash = "sha256:740d281a7463ffdcb924b4ac8e02b08a2b117fcee4379f7dfc465939a2cb72a4", size = 23482, upload-time = "2026-12-22T20:29:40.719Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/63/18/39905e4fe02ad94018537dffc0c9a4ec5dabf12e33625d7ecacf4e00f4c4/simple_websocket-1.2.2-py3-none-any.whl", hash = "sha256:65067de39736424528ed91ec68406cea5c02502ebc3123726169715a2ddea45e", size = 15778, upload-time = "2026-12-22T20:29:39.616Z" },
 ]
 
 [[package]]
@@ -4994,41 +4626,6 @@ wheels = [
 ]
 
 [[package]]
-name = "webui"
-version = "0.2.13"
-source = { editable = "webui" }
-dependencies = [
-    { name = "fastapi" },
-    { name = "google-genai" },
-    { name = "granian" },
-    { name = "gunicorn" },
-    { name = "just-dna-pipelines" },
-    { name = "prs-ui" },
-    { name = "reflex" },
-    { name = "reflex-mui-datagrid" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastapi", specifier = ">=0.141.1" },
-    { name = "google-genai", specifier = ">=1.75.0,<2.0" },
-    { name = "granian", specifier = ">=2.8.1,<2.8.6" },
-    { name = "gunicorn", specifier = ">=26.0.0" },
-    { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
-    { name = "prs-ui", specifier = ">=0.5.6" },
-    { name = "reflex", specifier = "==0.12.0" },
-    { name = "reflex-mui-datagrid", specifier = ">=0.3.14" },
-]
-
-[package.metadata.requires-dev]
-dev = [{ name = "ruff", specifier = ">=0.16.3" }]
-
-[[package]]
 name = "whatthepatch"
 version = "1.0.7"
 source = { registry = "https://pypi.org/simple" }
@@ -5061,18 +4658,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/56/7c732aed39116853d74485b4431a0ea37b05bd2bf250bdddc55ceb64f8c0/wrapt-2.5.2-cp313-cp313-win_amd64.whl", hash = "sha256:5726faa7342ba473041bc1a276486d232b42e3927d35427729b266b1b5ecaa42", size = 106044, upload-time = "2026-10-29T23:05:14.372Z" },
     { url = "https://files.pythonhosted.org/packages/0c/a7/c4f7ae891bbfef566aa63effe846f6804dac4c0461601993f4c59deaf955/wrapt-2.5.2-cp313-cp313-win_arm64.whl", hash = "sha256:e1fb4af8aac3573770ed3e64efc39d953342b12bcb6e6479512a945eb5557523", size = 103077, upload-time = "2026-10-29T23:05:15.718Z" },
     { url = "https://files.pythonhosted.org/packages/77/8b/1ea57b936b70f98e8e7620a352578096d778dbee95b262f73c066d210ffb/wrapt-2.5.2-py3-none-any.whl", hash = "sha256:61eb54e9540ea522c2c4752a57549a83d3c67e6704ed708403d28e067aaf90f0", size = 82025, upload-time = "2026-10-29T23:06:38.56Z" },
-]
-
-[[package]]
-name = "wsproto"
-version = "1.3.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "h11" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/79/12135bdf8b9c9367b8701c2c19a14c913c120b882d50b014ca0d38083c2c/wsproto-1.3.2.tar.gz", hash = "sha256:b86885dcf294e15204919950f666e06ffc6c7c114ca900b060d6e16293528294", size = 50116, upload-time = "2025-11-20T18:18:01.871Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a4/f5/10b68b7b1544245097b2a1b8238f66f2fc6dcaeb24ba5d917f52bd2eed4f/wsproto-1.3.2-py3-none-any.whl", hash = "sha256:61eea322cdf56e8cc904bd3ad7573359a242ba65688716b0710a5eb12beab584", size = 24405, upload-time = "2025-11-20T18:18:00.454Z" },
 ]
 
 [[package]]

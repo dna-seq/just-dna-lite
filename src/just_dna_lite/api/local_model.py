@@ -1,6 +1,6 @@
 """The *Local model* settings over HTTP: where a report's fifth button sends its question.
 
-The same store as the Reflex Reports tab's form (``LocalModelState``): ``LOCAL_LLM_BASE_URL``, ``LOCAL_LLM_MODEL``
+Where they are kept: ``LOCAL_LLM_BASE_URL``, ``LOCAL_LLM_MODEL``
 and ``LOCAL_LLM_API_KEY`` in ``os.environ`` and the checkout's ``.env``, written through ``set_env_var``, read by
 ``just_dna_lite.local_llm`` on every request, so a save reaches the next report served without a restart. The API key
 goes in and never comes out: every answer says only whether one is set, and nothing about it is logged. On a
@@ -109,7 +109,7 @@ def get_local_model_settings() -> LocalModelSettings:
     dependencies=[refuse_when_immutable("Setting up a local model")],
 )
 def save_local_model_settings(body: LocalModelChange) -> LocalModelSettings:
-    """Save to ``os.environ`` and ``.env``, as the Reflex form does; an empty address turns the button off."""
+    """Save to ``os.environ`` and ``.env``; an empty address turns the button off."""
     base_url = body.base_url.strip()
     if base_url and not is_valid_base_url(base_url):
         raise _not_a_url(base_url)
@@ -165,7 +165,7 @@ class ExplainRequest(BaseModel):
 async def explain_with_local_model(body: ExplainRequest) -> Response:
     """Stream the configured local model's answer to one report question, as plain text.
 
-    The Reflex app's route of the same path. The question goes to the saved address only (``LOCAL_LLM_BASE_URL``):
+    The question goes to the saved address only (``LOCAL_LLM_BASE_URL``):
     nothing in the request chooses it. Refused on a public demo, where visitors' genotypes would go to the
     operator's model. A failure to start is a 502 whose text names the address; a failure halfway ends the
     streamed text with the reason. The question is never logged.

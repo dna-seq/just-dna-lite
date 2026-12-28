@@ -78,9 +78,7 @@ from just_dna_pipelines.annotation import annotation_runner, cli_annotate
 from just_dna_pipelines.annotation.annotation_runner import AnnotationRequest, run_annotation
 from just_dna_pipelines.lite_mcp import worker as annotation_worker
 from just_dna_lite.api import store as store_api
-from webui.dagster_reads import file_info_from_metadata
 from just_dna_lite.local_llm import MAX_PROMPT_CHARS
-from webui.species_choices import species_options
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = "hfe_compound_het"
@@ -1003,7 +1001,7 @@ def test_a_zenodo_import_starts_a_job_for_the_record_s_canonical_address(client:
         jobs.DownloadRequest(user="alice")
 
 
-def test_a_zenodo_import_places_the_record_s_vcf_and_registers_it_as_the_reflex_ui_does(
+def test_a_zenodo_import_places_the_record_s_vcf_and_registers_it(
         client: TestClient, home: Path, zenodo: FakeZenodo) -> None:
     zenodo.add("77", {"README.md": b"notes", "child.vcf.gz": VCF_BYTES})
     done = _import("alice", "77")
@@ -1067,7 +1065,7 @@ def test_a_zenodo_import_fails_with_the_reason_and_changes_nothing(home: Path, z
 VCF_BYTES = b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n1\t100\trs1\tA\tG\t50\tPASS\t.\n"
 
 
-def test_an_uploaded_vcf_becomes_a_listed_sample_registered_as_the_reflex_ui_registers_it(client: TestClient,
+def test_an_uploaded_vcf_becomes_a_listed_sample_registered(client: TestClient,
                                                                                        home: Path) -> None:
     """Anton, 2026-12-21: the cohort UI needs sample management. The bytes land whole, under the file's own name."""
     sent = client.post("/api/users/alice/samples", files={"file": ("../child.vcf", VCF_BYTES, "text/plain")})
@@ -1078,7 +1076,7 @@ def test_an_uploaded_vcf_becomes_a_listed_sample_registered_as_the_reflex_ui_reg
     assert not list((home / "input" / "alice").glob(".*"))           # no temp file left
     assert "alice/child" in {s["sample_id"] for s in client.get("/api/samples").json()["samples"]}
 
-    with DagsterInstance.get() as instance:                          # the record the Reflex UI reads
+    with DagsterInstance.get() as instance:                          # the record the details are read from
         assert "alice/child" in instance.get_dynamic_partitions(user_vcf_partitions.name)
         events = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=10).records
         assert [e.asset_materialization.partition for e in events] == ["alice/child"]
@@ -1246,7 +1244,7 @@ def test_a_deleted_sample_leaves_its_outputs_and_shows_as_missing_in_its_cohorts
 
     assert client.delete("/api/samples/alice/s1").status_code == 204
     assert not (home / "input" / "alice" / "s1.vcf").exists()
-    assert (reports / "r.html").exists()                             # outputs stay, as in the Reflex UI
+    assert (reports / "r.html").exists()                             # outputs stay
     after = client.get(f"/api/users/alice/cohorts/{cohort['cohort_id']}").json()
     assert (after["members"], after["missing"], after["not_downloaded"]) == (["alice/s1", "alice/s2"], ["alice/s1"], [])
     stored = json.loads(cohorts.cohorts_path("alice").read_text(encoding="utf-8"))
@@ -1493,17 +1491,17 @@ def test_two_details_saved_at_the_same_time_are_both_kept(client: TestClient, ho
     assert {k: saved[k] for k in changes} == changes
 
 
-def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_reads_them_back(
+def test_sample_details_changed_over_http_keep_what_was_saved_before(
         client: TestClient, home: Path) -> None:
     """Both UIs share one record (`user_vcf_source`): a change to some fields must keep the rest, either side's."""
     client.post("/api/users/alice/samples", files={"file": ("s1.vcf", VCF_BYTES, "text/plain")})
-    with DagsterInstance.get() as instance:                          # a save from the Reflex form, as it writes one
+    with DagsterInstance.get() as instance:                          # a save the previous interface made
         uploaded = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=1).records[0]
         kept_path = uploaded.asset_materialization.metadata["path"].value
         instance.report_runless_asset_event(AssetMaterialization(asset_key="user_vcf_source", partition="alice/s1",
             metadata={"path": MetadataValue.path(kept_path), "sex": MetadataValue.text("Female"),
                       "tissue": MetadataValue.text("Blood"), "custom_metadata": MetadataValue.json({"cohort": "A"}),
-                      "custom/cohort": MetadataValue.text("A"), "saved_from": MetadataValue.text("webui")}))
+                      "custom/cohort": MetadataValue.text("A"), "saved_from": MetadataValue.text("previous interface")}))
     assert client.get("/api/samples/alice/s1/details").json() == {
         "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "birth_date": "", "tissue": "Blood",
         "study_name": "", "vcf_sample": "",
@@ -1516,19 +1514,18 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     assert client.patch("/api/samples/alice/s1/details", json={"birth_date": "04.03.1990"}).status_code == 422
     assert (changed["sex"], changed["tissue"], changed["notes"], changed["custom_fields"]) == (
         "Female", "Saliva", "Twin of s2", {"cohort": "A"})
-    with DagsterInstance.get() as instance:                          # what the Reflex UI reads on its next load
+    with DagsterInstance.get() as instance:                          # what is on record
         latest = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=1).records[0].asset_materialization
-    seen = file_info_from_metadata(latest.metadata)
-    assert (seen["sex"], seen["tissue"], seen["notes"], seen["path"], seen["custom_fields"]) == (
-        "Female", "Saliva", "Twin of s2", kept_path, {"cohort": "A"})
+    seen = {key: value.value for key, value in latest.metadata.items()}
+    assert (seen["sex"], seen["tissue"], seen["description"], seen["path"]) == ("Female", "Saliva", "Twin of s2", kept_path)
     assert changed["birth_date"] == seen["birth_date"] == "1990-03-04"
 
-    # The form sends its own fields whole: one added is there, one left out is gone, for the Reflex UI too.
+    # The form sends its own fields whole: one added is there, one left out is gone.
     own = {"Sequenced by": "Lab ü", "empty": ""}
     assert client.patch("/api/samples/alice/s1/details", json={"custom_fields": own}).json()["custom_fields"] == own
+    assert client.get("/api/samples/alice/s1/details").json()["custom_fields"] == own
     with DagsterInstance.get() as instance:
         latest = instance.fetch_materializations(AssetKey("user_vcf_source"), limit=1).records[0].asset_materialization
-    assert file_info_from_metadata(latest.metadata)["custom_fields"] == own
     assert "custom/cohort" not in latest.metadata
 
     assert client.patch("/api/samples/alice/s1/details", json={"sex": "x" * 201}).status_code == 422
@@ -2611,7 +2608,7 @@ def test_the_public_demo_browses_the_store_but_never_installs_or_removes(
 
 # --- A sample's files: outputs, table pages, VCF export, the input preview ---------------------------------
 
-# Each listed file and its kind and module, as the Reflex UI's Files tab reads its name.
+# Each listed file and its kind and module.
 LISTED_OUTPUTS = {
     "modules/m_weights.parquet": ("weights", "m"),
     "modules/m_annotations.parquet": ("annotations", "m"),
@@ -3309,10 +3306,10 @@ def test_a_species_written_as_not_known_reads_as_not_given(client: TestClient, h
 def test_every_species_the_sample_form_offers_is_answered_in_its_own_words() -> None:
     """The review of RM22: rat, zebrafish and "Other" come from our own dropdown, and were told to "set the
     species in the sample's details"."""
-    offered = [s for s in species_options() if s != "Other"]
+    offered = [s.scientific_name for s in species_vocab.SPECIES]
     assert {species_vocab.resolve_species(s).status for s in offered} == {"recognised"}
     assert len({species_vocab.resolve_species(s).species_id for s in offered}) == len(offered)
-    for text in species_options():
+    for text in (*offered, "Other"):
         match = species_vocab.resolve_species(text)
         for refusal in (species_vocab.no_modules_refusal(text), species_vocab.capability_refusal(text, "prs"),
                         species_vocab.annotation_refusal(text, {})):

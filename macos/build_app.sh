@@ -53,9 +53,6 @@ rsync -a --exclude='__pycache__' --exclude='*.pyc' \
 rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' \
     "$REPO_ROOT/just-dna-pipelines/" "$APP_DEST/just-dna-pipelines/"
 
-rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.web' --exclude='.ruff_cache' \
-    "$REPO_ROOT/webui/" "$APP_DEST/webui/"
-
 # The interface, built before the bundle (src/just_dna_lite/ui_build.py): a person's Mac builds nothing.
 rsync -a --exclude='/node_modules' --exclude='/.bun' --exclude='/.astro' "$REPO_ROOT/ui/" "$APP_DEST/ui/"
 

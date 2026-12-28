@@ -18,7 +18,7 @@ const currentPage = (): string => {
   return PAGES.find((page) => page.href !== "/" && path.startsWith(page.href))?.href ?? "/";
 };
 
-/** The top bar, as the current app draws it (webui `layout.topbar`): logo and name, the research-use label, the demo
+/** The top bar, logo and name, the research-use label, the demo
  * label on a public demo, and the page menu centred: the current page is a tab that opens into the tinted workspace
  * below it (docs/ui_mockups/old_ui_tabs.html, Anton 2026-12-21). */
 /** The app's address with the folder kept (`?user=`), so the logo never throws a person back to the first folder. */

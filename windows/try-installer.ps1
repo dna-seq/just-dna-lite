@@ -8,7 +8,7 @@
 # again and checks both markers are still there. It does not show what a person sees (SmartScreen, the wizard).
 # Exit 0 when every check passed; each failure is printed with the start's log tail.
 #
-# TRY_START_TIMEOUT: seconds per start (default 1800). Listeners on 3000, 3001, 3005 to 3007 and 8000-8010 are
+# TRY_START_TIMEOUT: seconds per start (default 1800). Listeners on 3005 to 3007 are
 # stopped after each start only when CI=true.
 
 param(
@@ -103,7 +103,7 @@ function Start-App([string]$App, [int]$N) {
 function Stop-App($Proc, [string]$App) {
     & taskkill.exe /PID $Proc.Id /T /F 2>&1 | Out-Null
     if ($env:CI -eq 'true') {
-        $ports = @(3000, 3001, 3005, 3006, 3007) + (8000..8010)
+        $ports = @(3005, 3006, 3007)
         Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
             Where-Object { $ports -contains $_.LocalPort } |
             ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
@@ -151,27 +151,6 @@ Say "6. what the person had is still there"
 $marker = Join-Path $Src 'data\try-installer-marker.txt'
 if (-not (Test-Path $marker) -or ((Get-Content $marker -TotalCount 1).Trim() -ne $Mark)) { Fail "the data marker is gone" }
 if (-not (Select-String -Path $envFile -SimpleMatch "JUST_DNA_TRY_INSTALLER_MARKER=$Mark" -Quiet)) { Fail "the setting is gone" }
-
-Say "7. the previous interface, by the command the release notes give"
-$oldLog = Join-Path $LogDir 'start-old.log'
-$oldArgs = "/c `"cd /d `"$Src`" && set PYTHONUTF8=1&& ..\uv.exe run --frozen python -m just_dna_lite.cli start-old < NUL > `"$oldLog`" 2>&1`""
-$proc = Start-Process -FilePath 'cmd.exe' -PassThru -WindowStyle Hidden -ArgumentList $oldArgs
-$waited = 0
-$up = $false
-while (-not $up) {
-    if ($proc.HasExited) { Get-Content $oldLog -Tail 80; Fail "start-old exited with $($proc.ExitCode) before its page answered" }
-    try {
-        $r = Invoke-WebRequest -Uri 'http://localhost:3000/' -UseBasicParsing -TimeoutSec 10
-        $up = $r.StatusCode -eq 200 -and $r.Content -match '(?i)<html'
-    } catch { }
-    if (-not $up) {
-        if ($waited -ge $Timeout) { Get-Content $oldLog -Tail 80; Fail "start-old: no page on port 3000 after ${Timeout}s" }
-        Start-Sleep -Seconds 10
-        $waited += 10
-    }
-}
-Write-Host "start-old: the page answered on port 3000 after ${waited}s"
-Stop-App $proc $App
 
 Say "passed: installed, started, installed again over itself, started again; data and settings kept"
 exit 0

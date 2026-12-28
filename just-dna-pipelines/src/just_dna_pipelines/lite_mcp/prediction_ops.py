@@ -1,6 +1,6 @@
 """Prediction runs (KronGenome and any later model in ``predictions.models``) for one sample, behind the HTTP API.
 
-The same checks the Reflex *Run a prediction* panel makes (``webui.predictions_state``), in the same order: the
+The checks, in this order: the
 sample's normalized parquet is on GRCh38 (`builds.prediction_refusal`, read from the parquet's own record), it is
 prepared, the analysis matches exist when they are the variant set, the region parses and spans at most
 ``MAX_REGION_BP``, and no other prediction of the sample is queued or running. The run itself is a job of kind

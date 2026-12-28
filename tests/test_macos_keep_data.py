@@ -81,7 +81,7 @@ def test_nothing_writes_env_by_replacing_the_file() -> None:
     `set_key`, a temp file renamed over it) turns the link into a plain file inside the app, and the next app
     replacement loses that setting (the pm, 2026-12-25, reading b88e53d). Settings are written through the link."""
     root = Path(__file__).resolve().parents[1]
-    sources = [p for d in ("src", "webui/src", "just-dna-pipelines/src") for p in (root / d).rglob("*.py")]
+    sources = [p for d in ("src", "just-dna-pipelines/src") for p in (root / d).rglob("*.py")]
     assert sources
     offenders = [str(p.relative_to(root)) for p in sources if "set_key(" in p.read_text(encoding="utf-8")]
     assert offenders == []

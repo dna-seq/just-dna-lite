@@ -31,7 +31,7 @@ def umami_config() -> tuple[str, str, str, str]:
 
 
 def umami_script_tag() -> str:
-    """Build the static Umami script tag for non-Reflex HTML pages."""
+    """Build the static Umami script tag for an HTML page."""
 
     script_url, website_id, domains, host_url = umami_config()
     if not script_url or not website_id:

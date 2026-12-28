@@ -132,11 +132,10 @@ just-dna-lite/            <- .env goes HERE
 ├── modules.yaml
 ├── pyproject.toml
 ├── just-dna-pipelines/   <- not here
-├── webui/                <- not here
 └── data/
 ```
 
-- Not in `webui/` or `just-dna-pipelines/`. Both the app and the command line read the file
+- Not in `just-dna-pipelines/`. Both the app and the command line read the file
   from the root folder.
 - Not in any other repository (`just-prs`, `just-dna-format`, the marketplace repo and so on).
   They do not read this file.
@@ -166,14 +165,10 @@ the install-id into a module, a commit, an issue, a chat or a screenshot.
 > (`JMC_INSTALL_ID`, `JMC_API_KEY` for production, `JMC_TEST_API_KEY` for the test server) and
 > has its own setup. This guide covers just-dna-lite only.
 
-## There is no account form in the app
+## Create the account in the app
 
-Do not look for an Account pane in Module Creator or on the Module Catalog page. The Publication
-tab that contains that pane is switched off (`REGISTRY_PUBLICATION_ENABLED` is `False` in
-`webui/src/webui/features.py`). Browsing and installing modules still work. Creating an account
-from the screen does not, until that flag is turned back on.
-
-Use the command at the top of this page.
+Open *Module Catalog*, choose the store on the left, and open *Publish a module*: the app can make an account for this
+installation there, or take a token you already have. The command line below does the same.
 
 ## Create the account from the command line
 

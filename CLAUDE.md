@@ -2,38 +2,34 @@
 
 ## Repository layout
 
-A **uv workspace** with two members: `just-dna-pipelines/` (pipeline + CLI library) and `webui/`
-(Reflex UI). Shared folders at the root: `data/`, `docs/`, `logs/`, `notebooks/`. `prepare-annotations`
+A **uv workspace** with one member, `just-dna-pipelines/` (pipeline + CLI library), beside the app itself (`src/just_dna_lite`: the
+launchers and the HTTP API) and the interface it serves (`ui/`, Astro + Solid, built with bun). The Reflex interface (`webui/`) and
+prs-ui are gone (docs/DECISIONS.md, D21). Shared folders at the root: `data/`, `docs/`, `logs/`, `notebooks/`. `prepare-annotations`
 and `just-prs` are sometimes added to the workspace; both are **read-only**. Check
 `prepare-annotations/AGENTS.md` for shared Dagster patterns and adopt better ones here.
 
 ### Running
 
 - `uv run start` from the repo root starts everything (`uv run dagster` for pipelines only): Dagster, the MCP server and
-  the API (3007, `--port`), which serves the cohort interface (`ui/`; docs/DECISIONS.md, D21, 2026-12-28; `start-next` is
-  the same command). `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
+  the API (3007, `--port`), which serves the cohort interface (`ui/`; docs/DECISIONS.md, D21, 2026-12-28). `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
   than `ui/dist`; without bun it fetches the pinned one into `ui/.bun`, held to its published SHA-256 (`BUN_DOWNLOADS`;
   raise version and checksums together). `ui_build.py` is standard library only: the installers' workflow and the
   Containerfile run it as a script before anything is installed, so a person's computer builds nothing. A server this
   checkout left on the port is replaced (`process.reap_api_leftover`); any other program there is refused by name of the
-  port. **`uv run start-old`** (`start_old`) is the previous Reflex interface on 3000, until it is deleted. Tests:
+  port. Tests:
   `tests/test_ui_build.py`, `tests/test_cli_entrypoints.py`, `tests/test_process_shutdown.py`.
-  `uv run serve` is the single-process server (demos, workshops, no hot reload); it owns the Granian
-  workers and the compute pool, so it never `waitpid(-1)`s.
+  `uv run serve` is the same start with a watchdog (`serve_watchdog`), for a demo or a workshop; `--port`, else `APP_PORT`.
+  `just_dna_lite.api.site` makes a server with a public address (`DEPLOY_URL`, else `PUBLIC_APP_URL`) a public site: link previews,
+  `robots.txt`, `sitemap.xml`, `llms.txt`, the visit counter. Without one the built files are served as they are and nobody is
+  counted. Tests: `tests/test_public_site.py`.
 - **Launchers never exec a uv console-script wrapper.** Locked-down Windows (AppLocker, Smart App
   Control) blocks the unsigned `.venv\Scripts\*.exe`. Every hop is `sys.executable -m <module>`:
-  `just_dna_lite.cli start`, `webui.run`, `just_dna_lite.dg dev` (a shim; `dagster_dg_cli` has no
+  `just_dna_lite.cli start`, `just_dna_lite.api`, `just_dna_lite.dg dev` (a shim; `dagster_dg_cli` has no
   `__main__`, and `python -m dagster dev` is deprecated). Build argv with `process.dg_dev_argv` /
-  `webui_dev_argv`. Fenced by `tests/test_cli_entrypoints.py`.
+  `api_argv`. Fenced by `tests/test_cli_entrypoints.py`.
 - **Ctrl+C must kill the whole Dagster daemon tree.** `dg` is detached (`start_new_session` on POSIX,
   `CREATE_NEW_PROCESS_GROUP` on Windows); `just_dna_lite.process` sends SIGINT then SIGKILL (POSIX) or
-  `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). `start-old` reaps stale Reflex processes holding
-  port 3000. A second `uv run start` is last-writer-wins. See `tests/test_process_shutdown.py`.
-- **Preflight before anything spawns** (`start_old`, and `webui.run` unless `JUST_DNA_INOTIFY_CHECKED` says the
-  launcher already did): an outdated Node (`frontend_runtime`) and, on Linux, too few free inotify instances
-  (`just_dna_lite.inotify`: refuse below 4 free, warn below 32, naming the holders and the `sysctl` fix).
-  Out of instances the stack died in watchfiles with "Too many open files (os error 24)".
-  Tests: `tests/test_node_preflight.py`, `tests/test_inotify_preflight.py`.
+  `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). A second `uv run start` is last-writer-wins. See `tests/test_process_shutdown.py`.
 - **Dagster's SQLite files are created once, by one process** (`annotation_runner.create_dagster_storage_once`, called by
   `ensure_dagster_home`, which the API, the MCP server and every worker run first): Dagster makes and migrates its
   databases at first open, and several processes doing that at once on an empty home failed with "database is locked"
@@ -41,7 +37,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   writer, 2026-12-25, with the API polled on a fresh home; measured 5 of 6 processes failing). The first caller does it
   under a file lock and leaves `.storage_ready`. A home already broken that way is deleted, not repaired: it holds no
   sample data. **The launchers make it first** (`process.create_dagster_storage_first`, a child running
-  `ensure_dagster_home`, in `start`, `start-old`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
+  `ensure_dagster_home`, in `start`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
   child): `dg dev` opens the home outside that lock, its webserver and daemon together, and on an empty home it and the
   web UI left two heads; the Windows installer trial died so (issue 67). Tests:
   `just-dna-pipelines/tests/test_dagster_first_run.py`, `tests/test_dagster_storage_first.py`.
@@ -54,25 +50,20 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   it, 0 of 199 with it. The held connection has no transaction, so writers and checkpoints are never blocked.
   Tests: `tests/test_dagster_sqlite_keepalive.py`.
 - Port cleanup (`_kill_port_owner`, `uv run kill-ports`) goes through `process.find_port_listeners`,
-  **listeners only** (a bare `lsof -ti :port` also matches a browser connected to 3000).
-  `JUST_DNA_START_KILL_PORTS` stays off by default: 8000/8001 may belong to unrelated tools.
-- If `uv run start` resolves to a dependency's `start` (e.g. `prs-ui`'s), uv kept stale wrappers: bump
+  **listeners only** (a bare `lsof -ti :port` also matches a browser connected to the port).
+- If `uv run start` resolves to a dependency's `start`, uv kept stale wrappers: bump
   the root `just-dna-lite` version and `uv sync`. Never rename the command or duplicate entries.
 
 ## Dependency pins
 
-- The **only** `==` pin in the workspace (including sibling repos) is `reflex==0.12.0` in
-  `webui/pyproject.toml`. Everything else floats on `>=`. No `constraint-dependencies` exist.
+- No `==` pins and no `constraint-dependencies`: everything floats on `>=`.
 - **No overrides.** Enricher 0.8.1–0.8.4 floored `tenacity>=9.2.1` while every google-genai caps it
   below 9.2.0, so the 0.8 trio needed a temporary `override-dependencies`; 0.8.5 (RM436, our S149) accepts
   `tenacity>=9.0` again and the override is gone. A plain `uv lock --upgrade` under the conflict silently
   kept enricher 0.7.3 beside format 0.8.4: after a relock, check the three format libs share one version.
   An override for a workspace goes in the root `pyproject.toml` `[tool.uv]`; uv ignores it in a `uv.toml`.
 - One platform marker: `onnxruntime` is left out on Intel Macs (no wheel since 1.24; see "Predictions").
-- Deliberate ceilings: `google-genai<2.0`; `requires-python >=3.13,<3.14`; `granian<2.8.6` (webui): on
-  2.8.6 to 2.8.8 a Granian worker deadlocks in its own signal handler (`granian/_signals.py`
-  `signal_event.set()` while the Rust `serve` runs), so `uv run serve` ignores SIGINT and SIGTERM until the
-  worker is killed; on 2.8.5 it stops in 5 s. Measured 2026-11-12 with a faulthandler dump. The old `grpcio<1.82` cap is
+- Deliberate ceilings: `google-genai<2.0`; `requires-python >=3.13,<3.14`. The old `grpcio<1.82` cap is
   gone: dagster 1.13.28 allows `protobuf<8` (it excludes only grpcio-health-checking 1.82.0), so grpcio
   1.85 and protobuf 7 resolve and dagster imports. Keep the dagster floors at `>=1.13.28` for that.
 - `agno[mcp]>=3.0.10`: agno 3 imports the mcp 2.x names, so depend on its extra; never re-add a bare
@@ -101,12 +92,6 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   pin**: `contract_compatible` treats a `0.x` format minor as breaking on either side, so a mismatched
   pair refuses to publish with no obvious cause; both registries serve format 0.13.0 with registry 0.42.0 (2026-12-23). Registry client
   changes since 0.27 are additive. Check a server with `curl -s $REGISTRY_URL/api/v1/version`.
-- **Upgrading reflex does not upgrade `reflex-components-*`.** Upgrade them explicitly, then compare
-  `uv pip list | grep reflex` with the release notes:
-  `uv lock --upgrade-package reflex-components-core --upgrade-package reflex-components-radix && uv sync`.
-  Transitive caps shift between reflex releases (e.g. `wrapt`); either direction is expected.
-- `webui/reflex.lock/package.json` and `bun.lock` are generated; never hand-edit, regenerate both
-  together (`frozen_lockfile` fails fast on drift).
 
 ## Coding standards
 
@@ -186,7 +171,7 @@ Tests: `tests/test_api.py`.
 **Scores by trait** (Anton, 2026-12-22: the old PRS tab let him pick scores by trait with a chart and summary cards):
 `GET /api/prs/traits?query=&group_by=concept|ontology|reported&limit=&offset=` groups the catalog as the PRS tab's By trait
 table does (`prs_catalog.search_traits`: the curated concept, else the EFO term, else the reported trait; rebuilt from
-`prs_ui.mixin.trait_group_label_expr` so the API loads no Reflex; aliases from `just_prs.trait_search.group_aliases`; a
+prs-ui's own rule; aliases from `just_prs.trait_search.group_aliases`; a
 group kept whole when its label or any of its scores matches), largest first, each with `n_with_percentile`.
 `GET .../prs/summary?pgs_ids=` (a sample's or a cohort's) gives each person's cards from
 `just_prs.trait_summary.summarize_trait_rows` over the High and Moderate models: median percentile, spread, most reliable
@@ -222,7 +207,7 @@ listed genome is still running** (`server.list_jobs`, one instance shared): open
 of 17 finished jobs took 9 s while the UI polled it. Tests: `tests/test_api.py` (a fake registry client).
 
 **Cohorts** (the plan's "Cohorts in the sample panel", Anton 2026-12-21): a user's cohort is saved as
-`<user output dir>/<user>/cohorts.json` (`just_dna_pipelines.lite_mcp.cohorts`), so both UIs can read it: a list of cohorts, newest
+`<user output dir>/<user>/cohorts.json` (`just_dna_pipelines.lite_mcp.cohorts`): a list of cohorts, newest
 first, each with an id (`c-` and 8 hex digits), a name, a description (*About cohort*'s text, at most 4000 characters)
 and members (sample ids `user/sample`, in order). `POST /api/users/{user}/cohorts` (201, `Location`), `GET`, `PATCH`
 (what the body leaves out stays) and `DELETE` (204) on `.../cohorts/{cohort_id}`; an id of another shape is a 404 (the
@@ -244,14 +229,13 @@ one alias per genome, `examples.alias_of`, the shortest alias resolving to that 
 `python -m just_dna_pipelines.lite_mcp.download_worker` through `resources.resolve_default_sample` (Zenodo, cached,
 placed under its own name), one entry per genome, so one that fails names its reason and the job is `partial`.
 Tests: `tests/test_api.py` (the worker in process with the fetch patched). **Import from Zenodo** (the old app's form, in the new one's Sample editor): `POST /api/users/{user}/zenodo-imports` {record: an address, a DOI `10.5281/zenodo.N` or the number} answers 202 with a `download` job whose `DownloadRequest` carries `zenodo_url` (the canonical `https://zenodo.org/records/N`, `resources.zenodo_record_url`; any other text is a 400 before a job, ASCII digits only) instead of `aliases`; the worker runs `samples.import_zenodo_record`: the record must be open, permissively licensed and hold a VCF (`validate_zenodo_record`), its file keeps its name and is never written over a file of that name (the job fails saying so), the download is cached per record (`download_vcf_from_zenodo(..., per_record=True)`: two records may both hold `genome.vcf`) and checked against the size the record states, and it is registered with the Reflex import's metadata (`source`, `zenodo_url`, DOI, licence, creator, title; the title as `study_name`). A refusal reads as a sentence, never an exception's name. Tests: `tests/test_api.py` (a fake zenodo.org over `requests.get`). **Samples over HTTP**
-(`just_dna_pipelines.lite_mcp.samples`, as the Reflex UI does them): `POST /api/users/{user}/samples` (multipart `file`, 201 with
+(`just_dna_pipelines.lite_mcp.samples`): `POST /api/users/{user}/samples` (multipart `file`, 201 with
 the listed sample) writes `<input>/<user>/<name>` through a hidden temp name renamed when complete, takes the file
 name's last component only, refuses a name the app does not look at (400: a VCF's `.vcf`/`.vcf.gz`, or a chip
 export's `.txt`/`.txt.gz`/`.zip`, see "Genotyping-chip files") or one already there (409 unless
 `replace=true`), reads a chip-named file's content before keeping it (400 with the sentence when it is no genotype
 file in an accepted format; nothing is kept), refuses a second file for a sample the folder already has (`a.txt`
-beside `a.vcf`: 409 whatever `replace` says), and registers the partition and a `user_vcf_source` materialization as `UploadState.handle_upload`
-does; `GET /api/samples/formats` lists what is accepted; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
+beside `a.vcf`: 409 whatever `replace` says), and registers the partition and a `user_vcf_source` materialization; `GET /api/samples/formats` lists what is accepted; `DELETE /api/samples/{user}/{sample}` (204) removes the VCF only, outputs and reports staying, and a cohort
 listing it names it under `missing` (served, never stored). `python-multipart` is declared for the form. The listing
 (`catalog.SampleInfo`; Anton, 2026-12-22: a lifted file must show as lifted) gives each file `analysed_build` and
 `lifted_from` from the facet record beside its parquet (`builds.read_parquet_build`, null before normalization),
@@ -259,10 +243,9 @@ listing it names it under `missing` (served, never stored). `python-multipart` i
 null); `reference_genome` is the analysed build, else the declared one, else GRCh38. The details of every sample are read
 through one Dagster instance (`samples.read_details_many`). `GET` and
 `PATCH /api/samples/{user}/{sample}/details` (`samples.SampleDetails`: species, build, subject, sex, tissue, study,
-notes, custom fields) read and write the Reflex form's record, the latest `user_vcf_source` materialization: a change
+notes, custom fields) read and write the sample's record, the latest `user_vcf_source` materialization: a change
 writes a new one holding the last one's metadata with only the given fields replaced (`notes` stored as
-`description`), so neither UI loses what the other wrote; the test reads it back through
-`webui.dagster_reads.file_info_from_metadata`. **A cohort's
+`description`), so nothing saved earlier is lost. **A cohort's
 polygenic scores** (`just_dna_pipelines.lite_mcp.cohort_prs`): `POST .../cohorts/{cohort_id}/prs` {pgs_ids} answers 202 with a job
 of kind `prs` (`lite_mcp.prs_worker`, a Dagster run per member), reading first a file nothing has read yet and refusing only a member whose file is not on this machine;
 each person is scored against their own inferred superpopulation (`sample_ancestry`, EUR when inconclusive) through
@@ -287,7 +270,7 @@ routes, `POST /api/annotations`, the MCP tools and `annotate --pgs` alike (`chec
 carry `progress` (`{done, total, unit: "scores"}`: ids settled, cached, scored or found unscorable, moving once a
 chunk) and the job view sums them. Tests: `tests/test_job_queue.py`, `just-dna-pipelines/tests/test_module_prs.py`. `GET
 .../cohorts/{cohort_id}/prs` lays every score any member has side by side, a cell from a cohort job first, else from
-the Reflex PRS tab's `prs_results.json`, each cell naming its `source`; reading scores nothing. **Distribution charts** (Anton, 2026-12-22: "proper
+the previous interface's saved `prs_results.json`, each cell naming its `source`; reading scores nothing. **Distribution charts** (Anton, 2026-12-22: "proper
 distribution charts like it did with just prs ui and vega, with by trait distribution by default"): each cell carries
 `score`, `z_score` and `quality_label` (`MODULE_PRS_VERSION` 3 keeps them, so older caches are scored again), the
 answer's `traits` group the score ids by curated concept, else reported trait, and `GET .../prs/chart?pgs_ids=A,B`
@@ -296,7 +279,7 @@ series per member named by sample, the reference curves from `prs_catalog.distri
 of the ids scored against a reference distribution. A sample has the same as a cohort of one (`GET` and `POST /api/samples/{user}/{sample}/prs`, `.../prs/chart`). A chart takes `names`, repeated, one per member in order, to name its series as the UI does. **Sequencing quality** (`just_dna_pipelines.lite_mcp.sample_qc`; Anton, 2026-12-22: "technical info on sample: depth, number of variants and so on"): `GET /api/samples/{user}/{sample}/qc` reads the normalized parquet once (about 10 s for a genome) and caches `sample_qc.json` beside it, keyed on its size, mtime and `QC_VERSION`: records before and after the quality filter and normalization's version (its materialization), SNVs, indels, multi-allelic sites, het and hom-alt counts, Ti/Tv over biallelic SNVs, phased share, FORMAT/DP and GQ median with p10/p90, callset scope by the restoration gate's own `detect_callset_scope`, calls per chromosome, chrX het share, chrY and MT calls, build and lift from the facet record, `input_format`, `input_kind` and a chip's own counts (`chip`), rows with no alternate allele as `reference_calls` (a chip's reference genotypes, never among the variants; `callset_scope` is then `chip`), and the cached ancestry when it is for this file; `status: not_normalized` before normalization, null for what the file does not state. **`sex` and `species` are what the file itself shows** (`annotation/sample_sex.py`, `species_shown`; Anton, 2026-12-26: "can we not detect male female from genomes if they are not manually set?"): the sex from the copies of chromosome X alone, by just-vcf's `karyotype.measure` / `estimate` on the normalized parquet (about 1 s), never from Y, which the quality filter makes read "XXY" on a two-X genome; None with `sex_basis` where the file does not settle it (an exome, a thin genome whose caller wrote one X). The table shows them where the details say nothing, marked *from the genome* / *from the file*; they are never saved and no analysis reads them. **A file whose header names a dog's assembly (or another species' of `species_assemblies`) and has no species saved gets that species saved before it is read** (`dagster_run.read_file`, `species_in_file`), instead of the refusal. Tests: `just-dna-pipelines/tests/test_sample_sex.py`, `tests/test_reading_new_files.py`. Not served: just-prs's `pct_<population>`, which skips the
 coverage adjustment of the headline percentile (Anton's PGS000004: 8.15 against EUR, `pct_EUR` 0.5). `GET /api/prs/scores`
 (`query`, `limit`, `offset`; `just_dna_pipelines.lite_mcp.prs_catalog`) is the score picker: one `PRSCatalog` per process (about
-2 s to build, then milliseconds), searched as the Reflex trait search does (names, trait, EFO, concept labels and
+2 s to build, then milliseconds), searched (names, trait, EFO, concept labels and
 aliases), quarantined scores left out, those whose trait or concept names the query first, then curated ones, each row's `percentile_available` saying whether the score
 has a reference distribution (PGS000018 has none today). Older routes:
 `PUT .../cohorts/current` (the
@@ -392,7 +375,7 @@ each file is; Add samples, whose list also offers each public genome no folder h
 these people, then each person's own reports; a comparison opens inside the view, in a frame a window high with *All reports* and *Full screen*, a Ctrl or middle click still opening a new tab: Anton, 2026-12-22, "fine to use the panel", desk #236's default) and Polygenic scores. A sample and a cohort also have **Annotated tables** (`AnnotatedTables.tsx`; Anton, 2026-12-25: "modules produce annotated parquets but I do not see a tab for it"): the person, then the module, its table from `.../outputs`, opened on about twenty main columns with *Show all N columns* and Download. Each *New analysis* item names the tab it fills; while
 its run goes that tab carries a running badge and pulses, and the run opens it; a comparison started there heads each column
 with the person's name (`ui/src/components/CohortPanel.tsx`: `CohortCard`, `CohortView`; `SampleView.tsx`: `SampleView`,
-`NewAnalysisPanel`, `NewAnalysisButton`, `TabButton`; `SampleBrowser.tsx`: the shell, `SampleEditor` with Upload and remove on the sample routes, and each row's *Details* (`SampleDetailsForm.tsx` on `.../details`: the Reflex form's fields as free text with its choices as suggestions, a field of the person's own added or removed there, kept by Save (one typed but not added is saved too), Save sending only the fields that changed, *Saved* kept across the list refresh it causes)). **New files come in by two equal paths** (`SampleSources.tsx`; Anton, 2026-12-25: "There must be two alternative paths: through cohorts and form sample editor"): the Sample editor and a cohort's Add samples, open by itself in an empty cohort, show the same upload (several files at once), Zenodo import and species choice, saved on each new sample before anything reads it; in a cohort the new samples also join it, by the cohort's id (`SampleBrowser.join`), so one finished after another cohort was opened still reaches its own. **Polygenic scores** (`CohortPrs.tsx`, on `.../cohorts/{id}/prs`, and the sample's tab on `/api/samples/{user}/{sample}/prs`, scoring through its POST as a cohort of one): it opens **By trait** (`PrsByTrait.tsx`): a row per `traits` entry with each person's middle percentile over its scores, the open row (the first at first) drawing `.../prs/chart`'s Vega-Lite spec (given the report's look by `prsChartLook.reportLook`: legend labels whole, the reference percentiles' labels at the top edge, on a phone the legend below; Anton, 2026-12-24) (its series named as the UI labels people, `names`; `seriesNames` keeps them distinct) with vega 6, vega-lite 6 and vega-embed 7 loaded from jsdelivr (just-prs's own versions; no npm dependency), a trait with no reference saying so in words; **By score** is the table (over 600 px `PrsScoreGrid.tsx`, Tabulator in local mode: the trait frozen, a click on a person sorts by their percentile, one without a percentile last, the ticks the tab's own selection, kept for scores a search hides; a click on a row opens that score's distribution chart under it, a second click closes it; on a phone the plain table, each result under the person's name). Scores added by PGS Catalog id (or New analysis → Polygenic scores for everyone) are computed for every member, each against their own inferred ancestry; one row per score, a column per sample with its percentile bar, or "No population percentile yet" with the reason on hover, never an empty or zero bar; ticked rows are scored again; a finished job that left an id unscored for someone (the worker's per-sample `error`) says so instead of *Scored*; the tab badges and pulses while a run goes. **Ancestry** (`AncestryTab.tsx`, a sample's tab where its species allows `ancestry`, and a cohort's; Anton, 2026-12-24: "ancestry tab in results with possible models"): built against the lead's contract (`GET /api/ancestry/models`, `GET`/`POST .../ancestry` for a sample or a cohort, a job of kind `ancestry`) before its backend lands; a block per model with its description, reference and caveats shown, never in a tooltip; a population model finer than continents leads with the broad group alone ("Broad group: European") for everyone, its nearest populations folded under *Technical details*, here and in the HTML report, and a genome not close to the panel is not on the map (Anton, 2026-12-25, a Ukrainian shown as "North-western European 92 %" and a Romanian as "Tuscan 89 %": "going to granular shows users some shit"); the tab and the report's section open on what this is good for (`Scope`: the continental group polygenic scores need) and what it is not (commercial services' countries and regions; Anton, 2026-12-25); a mixture share reads "like <reference>'s group X"; `not_installed` says the files are not on this machine and offers no Run; uncertainty ranges are a box, off by default (minutes per genome). Each group has a colour of its own, the same for every person within a model (assigned in the order the answers rank them; Anton, 2026-12-24, of commercial pages: "more colorful"), a population list is headed by region (each served group's `region`: a fine population's broad group, a continental group its own, none for gnomAD's), a mixture opens on a stacked bar with gnomAD's three European groups as one share and the three folded (`ancestry_report.merged_shares` and the tab's `mergedShares`, one rule; a Ukrainian read 17 % "Finnish", a Romanian 24 % "Ashkenazi"), and a muted answer keeps its colours faded. **The map** (`AncestryMap.tsx`; Anton, 2026-12-24: "a nice interactive map like ancestry"): a population model whose groups carry `lat`/`lon` gets one, plain SVG over `ui/public/world-land.svg` (Natural Earth 1:110m, public domain; no map library): a dot is where the panel's people were sampled, said under it as not where the person's ancestors lived, one person's nearest in the lists' colours (only people close to the panel have one), a dot clicked giving each person's number, a group without a place named under the map. A model runs when `installed` or `downloadable` (its first run fetches the files, the cell saying their size). **Relatedness** (`KinshipTab.tsx`; Anton, 2026-12-24: "relatedness feature and labels for it in samples"): built against the lead's contract before its backend (branch `exomes-kinship`) lands, every word from `GET /api/kinship/vocabulary`: the Details form's *Family* fields (family name, role, father and mother picked from this machine's samples, note; shown only when the server's details carry `family_role`), a role label on each sample card and cohort chip (`FamilyLabel`, from the listing's `family_role`/`family_id`), and a cohort's *Family* tab (neither it nor the form asks for the vocabulary unless the server's samples carry `family_role`: a refused request is a console error, which fails the browser test): a map of everyone against everyone (`KinshipMap`; Anton, 2026-12-26: "a heatmap with relatedness in cell and colors"; the kinship coefficient in every cell, unrelated people's near 0 too, one hue darker the closer the relation, red kept for a disagreement with the labels, a hatched cell where there is no answer), a click on a cell opening its pair under the map, and under a fold every pair as a list: the DNA's relation (kinship and IBS0 on hover), the labels' relation and from where, the server's `agreement_words` as given, disagreements first and red, an estimate that can only understate (`lower_bound`) as "at least …" with the server's reason and never red by itself, a refused parent link (422) said beside the two parent fields, a Run control (a `kinship` job, followed like ancestry). **Sequencing quality** (`SampleQuality.tsx`, `SampleQualityTable`, on `.../qc`): a row per measure, a column per
+`NewAnalysisPanel`, `NewAnalysisButton`, `TabButton`; `SampleBrowser.tsx`: the shell, `SampleEditor` with Upload and remove on the sample routes, and each row's *Details* (`SampleDetailsForm.tsx` on `.../details`: the sample's fields as free text with its choices as suggestions, a field of the person's own added or removed there, kept by Save (one typed but not added is saved too), Save sending only the fields that changed, *Saved* kept across the list refresh it causes)). **New files come in by two equal paths** (`SampleSources.tsx`; Anton, 2026-12-25: "There must be two alternative paths: through cohorts and form sample editor"): the Sample editor and a cohort's Add samples, open by itself in an empty cohort, show the same upload (several files at once), Zenodo import and species choice, saved on each new sample before anything reads it; in a cohort the new samples also join it, by the cohort's id (`SampleBrowser.join`), so one finished after another cohort was opened still reaches its own. **Polygenic scores** (`CohortPrs.tsx`, on `.../cohorts/{id}/prs`, and the sample's tab on `/api/samples/{user}/{sample}/prs`, scoring through its POST as a cohort of one): it opens **By trait** (`PrsByTrait.tsx`): a row per `traits` entry with each person's middle percentile over its scores, the open row (the first at first) drawing `.../prs/chart`'s Vega-Lite spec (given the report's look by `prsChartLook.reportLook`: legend labels whole, the reference percentiles' labels at the top edge, on a phone the legend below; Anton, 2026-12-24) (its series named as the UI labels people, `names`; `seriesNames` keeps them distinct) with vega 6, vega-lite 6 and vega-embed 7 loaded from jsdelivr (just-prs's own versions; no npm dependency), a trait with no reference saying so in words; **By score** is the table (over 600 px `PrsScoreGrid.tsx`, Tabulator in local mode: the trait frozen, a click on a person sorts by their percentile, one without a percentile last, the ticks the tab's own selection, kept for scores a search hides; a click on a row opens that score's distribution chart under it, a second click closes it; on a phone the plain table, each result under the person's name). Scores added by PGS Catalog id (or New analysis → Polygenic scores for everyone) are computed for every member, each against their own inferred ancestry; one row per score, a column per sample with its percentile bar, or "No population percentile yet" with the reason on hover, never an empty or zero bar; ticked rows are scored again; a finished job that left an id unscored for someone (the worker's per-sample `error`) says so instead of *Scored*; the tab badges and pulses while a run goes. **Ancestry** (`AncestryTab.tsx`, a sample's tab where its species allows `ancestry`, and a cohort's; Anton, 2026-12-24: "ancestry tab in results with possible models"): built against the lead's contract (`GET /api/ancestry/models`, `GET`/`POST .../ancestry` for a sample or a cohort, a job of kind `ancestry`) before its backend lands; a block per model with its description, reference and caveats shown, never in a tooltip; a population model finer than continents leads with the broad group alone ("Broad group: European") for everyone, its nearest populations folded under *Technical details*, here and in the HTML report, and a genome not close to the panel is not on the map (Anton, 2026-12-25, a Ukrainian shown as "North-western European 92 %" and a Romanian as "Tuscan 89 %": "going to granular shows users some shit"); the tab and the report's section open on what this is good for (`Scope`: the continental group polygenic scores need) and what it is not (commercial services' countries and regions; Anton, 2026-12-25); a mixture share reads "like <reference>'s group X"; `not_installed` says the files are not on this machine and offers no Run; uncertainty ranges are a box, off by default (minutes per genome). Each group has a colour of its own, the same for every person within a model (assigned in the order the answers rank them; Anton, 2026-12-24, of commercial pages: "more colorful"), a population list is headed by region (each served group's `region`: a fine population's broad group, a continental group its own, none for gnomAD's), a mixture opens on a stacked bar with gnomAD's three European groups as one share and the three folded (`ancestry_report.merged_shares` and the tab's `mergedShares`, one rule; a Ukrainian read 17 % "Finnish", a Romanian 24 % "Ashkenazi"), and a muted answer keeps its colours faded. **The map** (`AncestryMap.tsx`; Anton, 2026-12-24: "a nice interactive map like ancestry"): a population model whose groups carry `lat`/`lon` gets one, plain SVG over `ui/public/world-land.svg` (Natural Earth 1:110m, public domain; no map library): a dot is where the panel's people were sampled, said under it as not where the person's ancestors lived, one person's nearest in the lists' colours (only people close to the panel have one), a dot clicked giving each person's number, a group without a place named under the map. A model runs when `installed` or `downloadable` (its first run fetches the files, the cell saying their size). **Relatedness** (`KinshipTab.tsx`; Anton, 2026-12-24: "relatedness feature and labels for it in samples"): built against the lead's contract before its backend (branch `exomes-kinship`) lands, every word from `GET /api/kinship/vocabulary`: the Details form's *Family* fields (family name, role, father and mother picked from this machine's samples, note; shown only when the server's details carry `family_role`), a role label on each sample card and cohort chip (`FamilyLabel`, from the listing's `family_role`/`family_id`), and a cohort's *Family* tab (neither it nor the form asks for the vocabulary unless the server's samples carry `family_role`: a refused request is a console error, which fails the browser test): a map of everyone against everyone (`KinshipMap`; Anton, 2026-12-26: "a heatmap with relatedness in cell and colors"; the kinship coefficient in every cell, unrelated people's near 0 too, one hue darker the closer the relation, red kept for a disagreement with the labels, a hatched cell where there is no answer), a click on a cell opening its pair under the map, and under a fold every pair as a list: the DNA's relation (kinship and IBS0 on hover), the labels' relation and from where, the server's `agreement_words` as given, disagreements first and red, an estimate that can only understate (`lower_bound`) as "at least …" with the server's reason and never red by itself, a refused parent link (422) said beside the two parent fields, a Run control (a `kinship` job, followed like ancestry). **Sequencing quality** (`SampleQuality.tsx`, `SampleQualityTable`, on `.../qc`): a row per measure, a column per
 person, each measure in plain words with its term beneath and what it means and what is usual on hover; a value the file does
 not state reads "not recorded". Above them the progress of a new sample and its editable fields ("A new sample shows in
 the table of samples at once"). On the sample's Files tab and at the foot of About cohort for the members on this machine. *Choose from the catalog* (`ScorePicker`, on `GET /api/prs/scores`; over 600 px its list is `ScorePickerGrid.tsx`, Tabulator loading 200 rows at a time as it scrolls, in the catalog's own order, a click on a row ticking it; its *By trait* list is `TraitPickerGrid.tsx`, the same in `GET /api/prs/traits`' order, as tall as its rows up to 440 px; both pickers sort the whole list on the server, `sort` and `descending` on the two routes, empty cells last, and every grid's sortable head shows one arrow, `gridSort.ts`: strong and pointing the way the list is sorted, pale otherwise, never the double icon; **a funnel in every head opens a filter form** (`gridFilter.tsx`, `GridFilters`, `FilterBar`: words, bounds, choices, filled or empty; applied by Apply, Enter or a click elsewhere, never while typing, dropped by Escape), sent as `filter=column:op:value` to the table routes and to both picker routes (`search_scores` / `search_traits`' `where`, over the cells as shown, `prs_catalog._shown_scores`), never held for the loaded rows alone; only the computed-scores grid, whose rows are all in the page, filters there: Anton, 2026-12-25) searches names, traits and curated concepts, ticks rows (curated first, *Show 50 more*), marks a score already scored and one that gives no percentile today, and scores the chosen for everyone. **Missing default modules are said on
@@ -417,8 +400,8 @@ the parquet: given the parquet, just-prs looks for a column `pos`, which ours ca
 A sample's *New analysis* menu also opens **Run a prediction** (`PredictionPanel.tsx`): the model cards of `GET /api/predictions/models`, the variant set, the cap, Run; every refusal is the API's own words, and the started job opens Analysis runs. **What the old app had and this one now has too** (Anton, 2026-12-22, after cloning main: dead top-bar tabs, an empty
 start page, no runs, no module choice): the top bar's three pages are links (`AppHeader.tsx`: `/`, `/catalog/` listing
 `GET /api/modules` in `ModuleCatalog.tsx`, `/faq/` being `docs/FAQ.md` written in at build, `pages/faq.astro`); with
-nothing open the main area is the old start page (`StartView.tsx`, its two diagrams in `journey.ts`, extracted from
-`webui/pages/annotate.py`; the pills of step 1 open the Sample editor and the example cohort); a sample and a cohort
+nothing open the main area is the old start page (`StartView.tsx`, its two diagrams in `journey.ts`, taken from
+the first interface's page; the pills of step 1 open the Sample editor and the example cohort); a sample and a cohort
 have an **Analysis runs** tab (`Runs.tsx` on `GET /api/jobs`: a sample lists every run touching it, a cohort the runs of
 its own people; kind, status, times, samples, modules, error, log tail, each annotation sample's run at
 `${dagster_ui}/runs/${run_id}`; read again every 3 s while a run is active, never two reads at once; a run still going has *Stop*, which asks once more in place and then posts `/api/jobs/{id}/cancel`, and an annotation, comparison, scoring, ancestry run or prediction that ended has *Run again*: `POST /api/jobs/{id}/again` (`lite_mcp.rerun.run_again`), which starts the same request through the function that first started it, so every check is made again; an annotation also has *Run again from the file*, `read_file_again`); and *New analysis
@@ -427,7 +410,7 @@ sample or every member; the run shows below it). The Module Catalog page takes t
 rule the same day): scripts beside the seat's notes click the top bar, the start page, the runs tab and the picker. Tests: `tests/test_api.py` (the worker's `run_comparison` in
 process with `build_report_context` patched, and the spawn path on two samples with empty `modules/`).
 
-**A sample's files** (`just_dna_lite.api.sample_files`; the Reflex Files tab's features for the new UI, 2026-12-22):
+**A sample's files** (`just_dna_lite.api.sample_files`):
 `GET /api/samples/{user}/{sample}/outputs` lists what the old tab lists (each module's parquets in `modules/` without
 `*_unread_sites.parquet`, the `*_ensembl_annotated.parquet`, `vcf_exports/`; a dot name is an export being written),
 newest first, each with kind, module, size, download and table URLs; `.../outputs/{name}` downloads one (attachment) and
@@ -456,7 +439,7 @@ demo takes them (sort stays refused there). `POST
 (`lite_mcp.vcf_export_worker`, 202; `output_path` is the folder), never in the API: the combined export of Anton's genome
 held 48 GB and three minutes there (2026-12-22). The combined file is written one chromosome at a time
 (`_write_by_chromosome`, one header kept; `.bgz` by a zlib BGZF writer, there being no htslib here), so memory holds one
-chromosome. One export per sample (409 for a second while one is active); the job is a run of `export_vcf_job`, the one the Reflex UI starts. `GET .../input` pages
+chromosome. One export per sample (409 for a second while one is active); the job is a run of `export_vcf_job`. `GET .../input` pages
 `user_vcf_normalized.parquet` with normalization's counts (`sample_qc.normalization_record`) and how many positions the
 filter dropped, `.../input/filtered-out` pages them; `GET /api/reports/{user}/{sample}/{name}/download` is a report as
 an attachment. Reads are the public user's alone in immutable mode; an export is refused there. Tests: `tests/test_api.py`.
@@ -486,7 +469,7 @@ compile never run in the API; the API sees it after `GET /api/modules?refresh=tr
 modules, what a species lacks not shown). `just_dna_pipelines.species` is the one vocabulary (`SPECIES`: id such as
 `canis_lupus_familiaris`, common and scientific name, NCBI taxon id, assemblies, `SpeciesCapabilities`:
 `annotation_modules`, `prs`, `ancestry`, `restoration`, `predictions`, `liftover`, `ensembl`; only human has any). It holds eight:
-the six named, and rat and zebrafish because the Reflex sample form offers them (no capability, no plan). A sample's
+the six named, and rat and zebrafish because the sample form offers them (no capability, no plan). A sample's
 species stays the free text of its details; `resolve_species` maps it, label forms included (`Human (Homo sapiens)`,
 `Homo sapiens (human)`, `NCBITaxon:9606`; a label whose two names disagree names nothing): `recognised`; `not_given`,
 read as human (nothing saved, `N/A`, `unknown`); `other`, the form's own "Other", refused with "No analysis exists for
@@ -522,7 +505,7 @@ worker's `resolve_sample` and `annotate PATH` (a path read as "none stated" anno
 modules). **Reads**: a request asks Dagster about the samples it names only, through one instance
 (`samples.species_by_partition`, `member_species`; `catalog.get_sample` for one sample's routes), never through
 `list_samples()`, which reads every sample. Predictions ask `builds.prediction_refusal` (the species in words about
-prediction models, then the build; the Reflex panel's `selected_prediction_refusal`). Routes: `GET /api/species`;
+prediction models, then the build). Routes: `GET /api/species`;
 `GET /api/samples/{user}/{sample}/species` and each listed sample's `species_id`, `species_status`, `capabilities`;
 `?species=` on `GET /api/modules` and `GET /api/store/modules` (422 for an unknown one; the store page counts what it
 left out in `filtered_out`). **Polygenic scores**: a sample without `prs` answers 409 on every PRS route, and so does
@@ -552,10 +535,10 @@ named the assembly; UCSC's names, `canFam3`, `mm10`, are read as ours), else `de
 (the sample's details; the only source for a header without lengths). Lengths that fit no assembly are refused
 whatever is stated, a statement the lengths overrule is named in the recorded reason, and one or two unmatched
 lengths are "too few to tell", never "fit none"; ARS-UCD1.2 and ARS-UCD2.0 share every length but the Y, so a cow's
-header without one needs a statement. **An assembly is declared only when a person chose it**: the Reflex form's
-species picker filled in the species' first assembly, and a CanFam3.1 dog file without lengths was read on
+header without one needs a statement. **An assembly is declared only when a person chose it**: a form's
+species picker once filled in the species' first assembly, and a CanFam3.1 dog file without lengths was read on
 ROS_Cfam_1.0 "as declared" (the review, 2026-12-24). Picking a species other than human now states none
-(`webui.species_choices`, which also gives the form its species and assemblies from the one vocabulary); never
+(the Details form does this); never
 default-fill an assembly for another species anywhere. **The asset reads species, assembly and sample column from the
 sample's saved details and nothing from its run config** (`assets.saved_sample_statement`, the one source its
 staleness test reads too): no caller passes them in the run config, and a value only the config carried made the
@@ -601,7 +584,7 @@ steps are off in their own code path**, each with its reason in `species.steps_o
 `steps_off`, the run's metadata, the report's run manifest and its "This is a dog genome" section): restoration
 (`RestorationContext.species_refused`; the human mask is never loaded, and the "mask unavailable" rule is not used,
 since it is the human rule and no other species' callset was measured against it), ancestry, polygenic scores (the
-report's three sources, and the Reflex PRS set-up), the Ensembl annotation and the variant-biology badges (the new
+report's three sources), the Ensembl annotation and the variant-biology badges (the new
 `ensembl` capability; both Ensembl functions raise), predictions (the packaged ONNX graph fixes the species context to
 human DNA; KronGenome's weights know other species, so never call the model human-only). A report about another species builds no
 link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`), asks assistants about the animal (`_ask_about_animal`:
@@ -701,10 +684,10 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   - A dead worker whose job was being stopped (the `cancel` file is there) is `canceled`, job and run, not failed: a
     stop kills the worker before it writes the record, and another process may look in between.
   - **A run of anyone else whose process is gone is ended at the next start** (`annotation/abandoned_runs.py`: `uv run
-    annotate`, the web UI's child, a job that died before the rule above). Dagster keeps a process id on a run's events;
+    annotate`, a job that died before the rule above). Dagster keeps a process id on a run's events;
     the run is ended only when its events name a process and none of them still runs (a process younger than the event
     is another program with the same id), so a live run is never touched and one naming no process is left alone. The
-    API and the MCP server (`settle_dead_jobs`), the web UI and `pipelines cleanup-runs` all ask `end_abandoned_runs`;
+    API and the MCP server (`settle_dead_jobs`) and `pipelines cleanup-runs` ask `end_abandoned_runs`;
     a server first asks the run table directly (`none_in_progress`), so a start with nothing in progress opens no
     Dagster. Tests: `tests/test_abandoned_runs.py` (real processes, one killed with SIGKILL beside a live one).
   - **`pipelines ancestry run` and `pipelines kinship pairs` execute the same jobs** (`dagster_run.run_for_command`, tag
@@ -721,11 +704,9 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   `normalized_parquet_is_current` says the parquet matches the quality-filter hash in force, else
   `annotate_and_report_job`. A run holds its sample's lock (`sample_run_lock`, a file lock in the sample's output
   folder) from choosing the job to the report: two runs of one sample started together wrote one `modules/` folder and
-  a report showed the other run's module (2026-12-23; `just-dna-pipelines/tests/test_sample_run_lock.py`). The lock covers `run_annotation` only (`uv run annotate`, the MCP and API workers): the Reflex Start Analysis path, the comparison worker and the prediction job do not take it yet, so a web UI run beside a CLI run of one sample is still unguarded. A run's own start time is taken inside the lock, and each module's stale `_phenotypes.parquet` / `_model.parquet` is removed before the module is processed, so a run that waited and then failed never reports the other run's report or an earlier run's predictions. Config for a job must only name assets in its selection;
+  a report showed the other run's module (2026-12-23; `just-dna-pipelines/tests/test_sample_run_lock.py`). The lock covers `run_annotation` only (`uv run annotate`, the MCP and API workers): the comparison worker and the prediction job do not take it yet, so one of those beside an annotation of the same sample is still unguarded. A run's own start time is taken inside the lock, and each module's stale `_phenotypes.parquet` / `_model.parquet` is removed before the module is processed, so a run that waited and then failed never reports the other run's report or an earlier run's predictions. Config for a job must only name assets in its selection;
   `test_the_runner_config_validates_against_the_job_it_is_for` fences that for all three jobs.
-  The web UI asks the same `normalized_parquet_is_current`, both at select time
-  (`_normalize_run_config_if_stale`) and on Start Analysis (`_analysis_job_name`, which picks the
-  reuse job and drops `user_vcf_normalized` from the config). Tests:
+  Tests:
   `tests/test_analysis_reuses_normalized.py`. `user_vcf_normalized` writes a per-run temp file
   (`…<run_id>.tmp.parquet`) because two runs of one sample can still overlap while the first
   normalization is in flight; a shared name made one read the other's half-written file (`must end
@@ -742,7 +723,7 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   `validate_module` refuses it with the reason, because every check there is about per-variant weights.
 - **When the stack is up, give the live UI URLs.** A reply that uses the MCP while `uv run start` is up
   includes the web UI and Dagster addresses, read from the launcher banner or the listening ports, never
-  assumed: Reflex prints another port when 3000 is taken (a leftover `prs-ui` often holds it); Dagster
+  assumed: the app is on 3007 unless `--port` or `JUST_DNA_API_PORT` moved it; Dagster
   is `http://127.0.0.1:3005` unless `DAGSTER_PORT` / `--dagster-port` moved it. `:3006/mcp` is the
   protocol endpoint, not a page.
 - **Seeing the tools means the MCP Inspector**: `npx @modelcontextprotocol/inspector
@@ -1093,7 +1074,7 @@ path for a model beside another lead table), and `model_terms` without the `meta
   `get_results` returns `model_status` and `model_predictions` (`model_caller.prediction_summaries`; a model-only
   module is `annotated`, not `no_output`), and a sample's `annotated_modules` counts a module by any of its outputs
   (`catalog.annotated_module_names`), so a model-only or pairs-only module is listed.
-- Not built: the comparison report, *At a glance* and the web UI's own views do not show predictions;
+- Not built: the comparison report, *At a glance* and the app's own views do not show predictions;
   `validate_module` refuses a model module with the reason.
 
 Tests: `just-dna-pipelines/tests/test_model_caller.py`, on two synthetic specs compiled at test time
@@ -1356,7 +1337,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   numbered its own from 1); Evidence names whose ancestry the studies include, once when it is everyone's; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
   equal effects across people. A position read for some people only names why each other person has no row there, from
   their run's `{module}_unread_sites.parquet` (`restoration.site_coverage(..., reasons_path=)`, written by the engine beside
-  each output; the web UI's output list skips it); a run from before it says "not recorded why". A position no
+  each output; the app's output list skips it); a run from before it says "not recorded why". A position no
   person has a row at stands under its trait's table in a fold, *Positions no one's file gave a result for (N)*
   (`unread_for_everyone`, from the module's lead table through `report_logic.module_places`): gene, rsID, tier, phenotype and
   each person's reason; the heading and the trait index count it apart. At most `UNREAD_LISTED` (300) are listed, strongest
@@ -1441,7 +1422,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   fuck PRSs are done separately from modules in a separate tab"): `report_logic.place_requested_scores` gives it to the
   module whose lead table has the most positions on a PGS Catalog trait id of the score (the module's own table, so
   everyone in a comparison agrees), marked `requested`, with the module's distribution charts in a comparison. The
-  *Polygenic scores* tab keeps what no module covers and the web UI's checkpoint. A section with scores links to them
+  *Polygenic scores* tab keeps what no module covers and the scores the previous interface saved. A section with scores links to them
   under its heading. `plain_module_title` keeps "Your genes and ..." out of tabs and headings.
 - **Several scores for one trait open with one line per person across them** (`report_logic.score_summaries`, the
   `score_summary_views` macro; Anton, 2026-12-25, who read the first of five intelligence charts as the answer): lowest
@@ -1809,14 +1790,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   table does name there, never matched to the nearest one. Generic module sections only.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
 - **Polygenic scores have a section of their own** (`prs_section.html.j2`, RM16), after *Combined results*,
-  one table per trait, never mixed into the variant tables: `report_logic.load_prs_results` reads the web UI's
-  checkpoint beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`, the one name both sides
-  import; `report_logic` itself runs discovery on import, so the web UI never imports it for that), and
+  one table per trait, never mixed into the variant tables: `report_logic.load_prs_results` reads the previous
+  interface's saved scores beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`), and
   `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
   the scores computed before it was generated. Tests: `tests/test_report_logic.py`. **A run may ask for scores by id** (a comparison too: `compare-report --pgs ID`)
   (`annotate --pgs PGS000018`, the MCP's `start_annotation(pgs_ids=...)`, `AnnotationRequest.pgs_ids` → `ReportConfig.pgs_ids`):
   the report scores them as it scores a module's own (`module_prs.requested_prs_rows`, cached in `requested_prs.json`
-  beside the sample, never in the web UI's checkpoint, which the web UI rewrites from its own rows) and
+  beside the sample, never in that file) and
   `merge_prs_rows` shows them with the checkpoint's, a requested score replacing the checkpoint's row for its id.
   An id that could not be scored keeps a row saying why. Ids are checked by `prs_files.normalize_pgs_ids` (`PGS`
   and six digits) before any job starts.
@@ -1834,8 +1814,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   whole genome; `restores_reference` is its negation, and one rule judges every partial file's rows,
   `chip_percentile` with `CHIP_PERCENTILE_MIN_MATCH` (90 %), worded per kind (`PARTIAL_FILE_WORDS`): under it no
   percentile, z-score, per-population percentile or chart value
-  (`partial_score` keeps the sum for the record). `MODULE_PRS_VERSION` 4. The Reflex PRS tab has its own path and is
-  not changed. **Each score is joined to its trait's section** (`link_scores_to_sections`; the module seat's review of the lipid
+  (`partial_score` keeps the sum for the record). `MODULE_PRS_VERSION` 4. **Each score is joined to its trait's section** (`link_scores_to_sections`; the module seat's review of the lipid
   page, 2026-12-25): the one section whose rows state only traits the score declares gives it its name and a link both
   ways, a mixed section or two candidates leave the catalogue's name; the trait index lists the scores; each says who it
   was tested in (the module's `PgsRow.note`) and just-prs's rating in a sentence (`quality_text`); ancestry codes read as
@@ -1873,10 +1852,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   inferred or partly inferred; the privacy note lives in
   each button's tooltip and `aria-label`, and in full under *How to read this report*.
 - **The fifth button, "Local model", is added while the backend serves a report, never by the
-  generator.** `GET /api/report/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
+  generator.** `GET /api/reports/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
   base URL) and `templates/local_model_explain.html` before `</head>` when `LOCAL_LLM_BASE_URL` is set
   and the app is not in immutable mode (`just_dna_lite.local_llm.inject_local_model_button`), so reports written
-  earlier gain it and `/api/download-report/...` stays byte-identical (a downloaded copy has no backend).
+  earlier gain it and `/api/reports/.../download` stays byte-identical (a downloaded copy has no backend).
   The button reads the container's `data-q`, else (reports written before it) a sibling link's `q`
   parameter, so every `AI_EXPLAIN_ASSISTANTS` base URL must end in `?q=`
   (`test_every_assistant_link_carries_the_whole_question_in_q`); keep one copy of the prompt per row. It POSTs to `/api/explain-local`, which streams plain text from the
@@ -1885,24 +1864,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   Refusals: 403 in immutable mode, 503 unconfigured, 413 over `MAX_PROMPT_CHARS`; a failure to start is a
   502 whose text names the endpoint, a failure halfway ends the text with the reason. The answer shows
   in one fixed panel as `textContent`, never in the table (the detail-row sibling rule). Prompts are
-  never logged, only their length. Settings: the Reports tab's *Local model* form (`LocalModelState`,
-  hidden in immutable mode) saves through `set_env_var`; its Test connection is a background event
-  (`local_llm.check_connection`). Tests: `tests/test_local_model_explain.py` (a real fake upstream
-  under uvicorn).
-- **The new app serves the same button** (`just_dna_lite.api.local_model`): `GET /api/reports/...` and
+  never logged, only their length. Tests: `tests/test_local_model_explain.py` (a real fake upstream under uvicorn, `tests/fake_openai.py`).
+- **Where it is served** (`just_dna_lite.api.local_model`): `GET /api/reports/...` and
   `GET /api/users/{user}/comparisons/{name}` go through `serve_report` (the button added while a model is set up, else
   the file byte for byte; the download route never), `POST /api/explain-local` is the same route with the same
   refusals, and `ui/src/components/LocalModelSettings.tsx` is the folded *Local model* form under a sample's and a
   cohort's Reports tab (address, model, API key, Save, Test connection, Remove the saved key; not drawn on a public
   demo). Tests: `tests/test_api_settings_and_runs.py`.
-- **Results in the web UI use the same local model through `webui.local_explain.LocalModelExplainMixin`**: a
-  state mixes it in and overrides `_local_explain_request` (subject + prompt); the answer streams into
-  state (`stream_explanation`, pushed every 0.25 s) and `webui.components.local_explain.local_explain_panel`
-  shows it as plain text, never Markdown/HTML. `PRSState` asks prs-ui's own prompt for the selected (or
-  first) score or trait: the copy-only entry of the row's `ai_ask` payload, the uncut one
-  (`_prs_local_explain_request`). Same rules as the report button: config only, nothing in immutable mode,
-  `MAX_PROMPT_CHARS`, a token drops a stale answer, a genome switch clears it. Tests:
-  `tests/test_prs_local_explain.py`; the fake OpenAI server is `tests/fake_openai.py`.
 - **A combined result's drug table shows only under a decided result, and only the columns some row fills** (the
   module seat, statin 0.3.0, 2026-12-23): with several pairs fitting, the caller's `drug_rows` pool every pair's, so
   "strong" stood under a possibility with no advice. Each possibility is headed by the pair that gives it; the
@@ -2015,8 +1983,8 @@ The Catalog talks to one server at a time, chosen in the store selector.
   moves the walk on; any answer of the store's own (`409 client_format_too_old`, a 404, an outage) is raised as it is.
   `version=None` means the newest; a version named (a pinned default, an older pick) is installed only if readable,
   else `UnreadableVersion` (a 409 in the API), never another version in its place. The result (`Installed`) names the
-  newest version passed over: `note()` ("this app is older than the module store ...") in the API's answer, the Reflex
-  message, the new Catalog's card (`newer_needs_newer_app`, read from `.newer_needs_newer_app.json` beside the modules,
+  newest version passed over: `note()` ("this app is older than the module store ...") in the API's answer,
+  the Catalog's card (`newer_needs_newer_app`, read from `.newer_needs_newer_app.json` beside the modules,
   so no update to the same version is offered; the note names the format it was written on, and one from another format is
   not believed, #71) and the defaults report's `behind`; `count_line` is unchanged. Another
   API version, publishing and checking keep the refusal. Tests: `just-dna-pipelines/tests/test_store_across_formats.py`
@@ -2053,8 +2021,7 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
 
 - **Never bypass**: every annotation path reads the normalized parquet, never the raw VCF. The HF engine
   (`annotate_vcf_with_all_modules`) and both Ensembl functions raise `FileNotFoundError` without it; the
-  op jobs (`annotate_vcf_job`, `annotate_vcf_duckdb_job`) pass the sample's; the web UI preview shows an
-  error instead of reading the VCF (RM15 removed `io.py` and every raw-VCF fallback).
+  op jobs (`annotate_vcf_job`, `annotate_vcf_duckdb_job`) pass the sample's; the app says the file is not read yet (RM15 removed `io.py` and every raw-VCF fallback).
 - `RefCall` reference blocks are dropped on purpose.
 - `build_quality_filter_expr()` matches column names case-insensitively and casts DP/QUAL to numeric.
 - **The caller's verdict first; thresholds judge only what a record states** (`unstated_metrics`,
@@ -2150,7 +2117,7 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   (`sample_stem`: the name without the suffix it was taken by; `annotation_runner.sample_name_from_vcf` is this). A
   VCF-named file is a sample on its name, as ever; a chip-named one only when its content is an accepted format
   (`is_sample_file`), so a `notes.txt` in an input folder is not listed as a genome. **Never write a second
-  suffix list or a `.replace(".vcf", "")`**: every path asks `input_formats` (the API upload and the Reflex upload
+  suffix list or a `.replace(".vcf", "")`**: every path asks `input_formats` (the API upload
   through `samples.store_upload`, `annotate PATH`, the MCP worker, both Zenodo imports through
   `resources.pick_record_file`, which takes a record's VCF first, else its largest chip-named file, and the Dagster
   discovery in `annotation/utils.py`, `sensors.py` and `assets.py`).
@@ -2190,8 +2157,7 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   reference letter, or over `MAX_HOM_NON_REFERENCE_SHARE` (50 %) of rows two copies of another letter; the two real
   exports read 0 % and 18 %, a file shifted by one base about 70 % and more. Under 10 heterozygous rows or 20 rows
   nothing is judged. just-vcf's own strand check needs 200 heterozygous rows.
-- **A chip-named upload is capped** (`samples.MAX_CHIP_UPLOAD_BYTES`, 200 MB; a VCF is not), and the Reflex handlers
-  place an upload and list a folder in a thread, since a chip-named file's content is read there.
+- **A chip-named upload is capped** (`samples.MAX_CHIP_UPLOAD_BYTES`, 200 MB; a VCF is not).
 - **One letter where a file has one copy** (X and Y of a male file on 23andMe; AncestryDNA writes the same letter twice) stays one letter, as a VCF's
   haploid call does, and matches no module row, which authors two. Not solved; said in docs/CHIP_FILES.md.
 - **Restoration is off** (`restoration.chip_refusal`, see "Reference-genotype restoration"), and coverage has two
@@ -2211,9 +2177,7 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   the caveat as its reason; from the bound up it is marked approximate. just-prs alone marked a chip's percentile
   reliable from a third of a score's variants, and it was then as far as 79 points from the genome's. just-prs has an
   array path of its own (`just_prs.array_scoring.compute_array_prs`: LD proxies, MAF fill); it is not wired.
-  The Reflex PRS tab reads the record too (`_parquet_is_chip`): a chip is never restored there whatever the
-  WGS/array toggle says, and each of its rows passes the same rule (`state._chip_tab_row`) when computed and when a
-  saved one is restored. **The report applies the rule where it reads the tab's checkpoint**
+  **The report applies the rule where it reads the tab's checkpoint**
   (`report_logic.load_prs_results` through `module_prs.chip_rows`), so rows saved before the rule are covered;
   `variants_share` reads either writer's row (the tab's `match_rate` is a percentage, the report's a share).
 - **A gene pair read from a chip keeps its call and ends with what a chip is** (`phenotype_section.html.j2`
@@ -2247,7 +2211,7 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
 Architecture and troubleshooting: [docs/DAGSTER_GUIDE.md](docs/DAGSTER_GUIDE.md); first-run config:
 [docs/CLEAN_SETUP.md](docs/CLEAN_SETUP.md).
 
-Jobs: `normalize_vcf_job` (auto on upload, download and Zenodo import, in both UIs), `annotate_and_report_job` (default: normalize → HF modules
+Jobs: `normalize_vcf_job` (auto on upload, download and Zenodo import, by the app), `annotate_and_report_job` (default: normalize → HF modules
 → report), `annotate_all_job` (adds Ensembl DuckDB), `annotate_ensembl_only_job`,
 `predict_variant_effects_job` (prediction models, see "Predictions"), `compare_samples_job` (a report for several
 samples, see "Cohorts"), and `score_prs_job`, `compute_ancestry_job`, `estimate_kinship_job`, `export_vcf_job`,
@@ -2324,25 +2288,18 @@ small. Tests: `just-dna-pipelines/tests/test_resource_tracker.py`.
 - `defs.resolve_job_def(name)`, `defs.resolve_all_asset_specs()`. The `dagster job execute` CLI is out.
 - Same `DAGSTER_HOME` for UI and execution.
 
-### Running jobs from the web UI
+### Runs and the event log
 
-1. Create the run, then try the daemon, both in a compute worker: `await run_in_compute(create_webui_run, …)`
-   then `submit_or_discard_run(run_id)` (`webui.dagster_runs`), which returns `(ok, error)` and deletes the
-   placeholder run when the daemon refuses.
-2. On failure (usually "External pipeline origin must be set"), run the job in a **spawned child** via
-   `webui.compute.jobs` (`submit_job` / `await_job`, see `execute_job_with_run_discovery`). Never run
-   `execute_in_process` in the ASGI process or its threads.
-3. Track in-flight runs in `UploadState._active_inproc_runs` so shutdown can cancel them; server start
-   deletes orphaned `NOT_STARTED` runs once, in a compute worker (`app._delete_orphaned_runs`; it used to run
-   on every page load, where it could delete a run another tab had just created). The same worker ends the runs whose process is gone (`end_runs_of_dead_processes`). By hand:
-   `uv run pipelines cleanup-runs [--dry-run]`, safe while runs are going on; `--never-started` also cancels
-   `NOT_STARTED` and `QUEUED` ones, after asking. Fallback runs cannot be re-executed from the Dagster UI.
-   **Event-log size is bounded by `uv run pipelines prune-dagster-history`, not by `cleanup-runs`.**
+- Every analysis is a job in a process of its own (`lite_mcp.jobs`, "MCP server" above), never in the API's process or its threads.
+  Runs whose process is gone are ended at the next start; by hand `uv run pipelines cleanup-runs [--dry-run]`, safe while runs are
+  going on; `--never-started` also cancels `NOT_STARTED` and `QUEUED` ones, after asking. Those runs cannot be re-executed from
+  the Dagster UI.
+- **Event-log size is bounded by `uv run pipelines prune-dagster-history`, not by `cleanup-runs`.**
    `report_runless_asset_event` writes rows with an empty `run_id`, so `delete_run` never reaches them
    and `SqliteEventLogStorage` also mirrors them into a stray `history/runs/.db`. Before #35 the PRS
    checkpoint put the whole results table in each one (~10 MB per compute, 30 GB in total); the rows
    are a file now, but the events still accumulate. The prune keeps the newest runless materialization
-   per `(asset_key, partition)` (the one the restore path reads), drops the rest and vacuums. It keeps
+   per `(asset_key, partition)` (the one a reader takes), drops the rest and vacuums. It keeps
    every run unless given `--max-age-days`: a deleted run takes its materializations, so the sample
    reads as only uploaded (status, `normalized_parquet_is_current`) and is normalized again. With
    Dagster running (port listener or `find_dagster_instance_pids`) it prunes rows anyway but defers file
@@ -2350,7 +2307,6 @@ small. Tests: `just-dna-pipelines/tests/test_resource_tracker.py`.
    databases are judged by `get_run_by_id`, never by membership of one page of `get_run_records`. It
    opens the instance from its directory and never sets `DAGSTER_HOME`. Weekly cron wrapper:
    `scripts/prune_dagster_history.sh`. Tests: `tests/test_dagster_maintenance.py`.
-4. Button state is **per file** (`selected_file_is_running`), never a global `self.running`.
 
 CLI tools may call `job_def.execute_in_process(run_config=..., instance=..., tags=...)` directly, after
 adding the dynamic partition if missing.
@@ -2366,18 +2322,13 @@ file locks; hardcoded asset names (use `defs.resolve_all_asset_specs()`).
 pool's latches without its threads and the next parallel op hangs forever, GIL released, SIGKILL only.
 Write-up: [docs/GRANIAN_POLARS_FORK_DEADLOCK.md](docs/GRANIAN_POLARS_FORK_DEADLOCK.md).
 
-- `serve()` calls `webui.forksafety.apply_process_model_guards()` **before importing reflex** (pins
-  Granian, forces `spawn`, unmutes the fork warning, installs a fork tripwire). Do not remove or reorder.
 - All `multiprocessing` passes `multiprocessing.get_context("spawn")` explicitly. Every entry point is
   `__main__`-guarded.
 - `POLARS_MAX_THREADS=1` does not help. `run_in_executor` does not make native work safe (pools are
   process-global); use it for blocking I/O only.
-- All Polars / DuckDB / polars-bio / Dagster work goes through `webui.compute` (`pool` for short queries,
-  `jobs` for runs). The ASGI process only marshals.
-- **Grid pages must be O(page)**: sort once to a temp parquet, then slice (a multi-key
-  `sort().slice()` re-sorts the whole frame per click). The sort artifact's name includes the source
-  path, not just the state class.
-- **The serve watchdog** (`webui.serve_watchdog`, a child of `serve`) kills the whole tree when `/ping` stops
+- The API runs in one uvicorn process that is never forked; heavy work is a job's, short reads run in its thread pool.
+- **Table pages must be O(page)**: sort once to a temp parquet, then slice (`api/sample_files`).
+- **The serve watchdog** (`just_dna_lite.serve_watchdog`, a child of `serve`) kills the whole tree when `/api/status` stops
   answering, skipping its own pid, and only after `SERVE_HEALTH_FAIL_LIMIT` (6) probes of `SERVE_HEALTH_TIMEOUT`
   (10 s): with 2 of 5 s, a 15 s stall killed a working demo server, and killing itself first left Dagster's code
   server without its parent, so its location stayed dead (whale, 2026-12-15). Tests: `tests/test_serve_watchdog.py`.
@@ -2386,118 +2337,17 @@ Write-up: [docs/GRANIAN_POLARS_FORK_DEADLOCK.md](docs/GRANIAN_POLARS_FORK_DEADLO
   any wait on a child (first signal interrupts, second force-kills; SIGTERM and Ctrl+Z share the path).
   Tests: `tests/test_launcher_shutdown.py`, `tests/test_process_shutdown.py`.
 
-## Reflex UI
+## The interface (`ui/`)
 
-Visual design: [docs/DESIGN.md](docs/DESIGN.md) ("chunky and tactile", Fomantic classes, flexbox
-layouts, icons ≥2rem, semantic colours `success`/`error`/`info` for benign/pathogenic/VUS).
+What each page does is under "HTTP API" above; the look is [docs/DESIGN.md](docs/DESIGN.md) (Fomantic classes, flexbox layouts,
+icons ≥2rem, semantic colours).
 
-**Verify UI changes**: watch the running app's terminal for `ImportError`, `AttributeError`,
-`Invalid icon tag` or tracebacks during compile, wait for "Compiling: 100%", then check
-http://localhost:3000 renders and responds. `Killing worker-0 after it refused to gracefully stop`
-during hot reload is harmless. After PRS/Compare changes, restart: hot reload can pair old
-`annotate.py` with new state.
-
-### Rules
-
-- **Anything over ~1 s is `@rx.event(background=True)`** with brief `async with self:` blocks and the
-  work in a pure function off the state lock; snapshot the inputs into locals in the first block. A
-  `yield` generator holds the lock for its whole run and freezes the UI. `@rx.background` does not exist.
-  **`background=True` releases the state lock, not the event loop:** a blocking call written between its
-  awaits still freezes every client. `compute_selected_prs` was background yet held the loop 9.4 s on
-  just-prs downloads, because steps added after the per-score executor ran inline; its setup now goes
-  through `_prepare_prs_compute` in the executor and its checkpoint through the compute pool. **No
-  Dagster call runs in the ASGI process**: reads are `webui.dagster_reads` (page load, sample state,
-  output staleness, run polls and logs, which job an analysis needs), writes `webui.dagster_runs`
-  (register a sample, create a run, submit or discard it) and `webui.prs_checkpoint.*_in_worker`, all
-  through `await run_in_compute(...)` with plain values in and out. A non-background handler may await
-  it too: the loop is free while only its own session waits. A sync handler that needs Dagster returns
-  an event that does (`refresh_output_files`, `save_metadata_to_dagster(False)`). Tests:
-  `tests/test_dagster_off_loop.py`, `tests/test_dagster_runs_off_loop.py` (a loop ticker must not stall
-  0.2 s while the worker runs).
-  **A page load sends the sample list before it reads Dagster**: `on_load` lists the files and returns
-  `load_dashboard_snapshot`, which reads run history, statuses and builds in a worker and applies them after.
-  Awaited inline, the list came ~6 s late after a server start, and "Try a public genome" offered an imported
-  genome again. Tests: `tests/test_dashboard_list_first.py`.
-- **A long loop never rebuilds a growing table on every step.** `compute_selected_prs` republishes its results
-  table and trait summary through `prs_publish_due` (at least 3 s apart, and four times the last republish's
-  cost): both run on the event loop with the state locked, and one trait summary costs 0.4 s at 61 results, 1.35 s
-  at 632. The larger stalls were the same summary rebuilt when a genome opened or the tab changed (next item).
-  Tests: `tests/test_prs_publish_pace.py`.
-- **PRS results views are built in worker processes** (`PRSState._publish_prs_views` → `webui.compute.prs_views`,
-  two workers started with the server because importing `webui.state` takes ~8 s): prs-ui's `_build_prs_results_grid`
-  and `build_trait_summary` run on a fresh, unregistered `PRSState` given the live one's plain fields
-  (`_prs_view_values`), and the reassigned fields are applied under the lock only if `_prs_view_generation` still
-  matches, each only if the visitor did not change it meanwhile. The table first, the summary after, with a notice
-  (`prs_summary_building`); finished builds are remembered by their inputs, so the next visitor gets them at once.
-  Restoring a checkpoint, a run's republish, the tab switch and an all-computed run go through it; prs-ui's own
-  setting handlers (grouping, quality, population) still build on the loop. **Never in a thread of the web process**:
-  that version (f3d8eed) hung whale for 85 s until the watchdog killed it (cause unproven: GIL contention or Polars in
-  a new thread). Measured on 4 cores with 220 saved scores: the longest pause 39 s before, 0.5 s now; on just-prs
-  0.11 the summary itself takes ~25 s (0.12 makes it ~1 s). **Judge a freeze fix on the rendered page, not on /ping
-  alone**: a build that shows nothing also pings well. The page bench does both (`scripts/ui_bench/bench.py`,
-  [docs/UI_BENCH.md](docs/UI_BENCH.md): steps in headless Chromium, the slowest `/ping` per step, exit 4 when the page
-  never showed its `--ready` text, `--max-ping` failing a pause that ends in an answer; `tests/test_ui_bench.py`).
-  **No commit is named for the live demo before `scripts/ui_bench/live_check.py` exits 0** on it (desk #881): the
-  site's saved scores and their tag against the tree's `READABLE_FORMATS` and `REVIEWED_LIBRARIES`, read back by its
-  own code, then the PRS tab on 4 cores until its built grid shows and its summary notice is gone, under an 8 s ping
-  limit (`docs/UI_BENCH.md`; `tests/test_live_check.py`).
-  Ancestry detection sets `selected_ancestry` itself, never through
-  prs-ui's `set_selected_ancestry`, which rebuilds the summary on the loop even for the same ancestry. The catalog's
-  caches are warmed at server start (`state.warm_prs_catalog`) in the web process and in each worker. Tests:
-  `tests/test_prs_views_off_loop.py`.
-- **Upload / select-file handlers return `list[EventSpec]`, never `yield` them.** Reflex 0.9 marks the
-  generator's `EventFuture` done when it exhausts, and a yielded EventSpec re-dispatched after that
-  raises `Cannot add a child to an EventFuture that is already done`. Same rule as `poll_run_status`.
-- **Icons**: use `fomantic_icon()` from `webui.components.layout`, not `rx.icon()`. Names must be static
-  strings (switch with `rx.match`). Fomantic names are space-separated (`arrow up`); the helper maps
-  common hyphenated Lucide names, in the order `circle-check`, `heart-pulse` (never underscores).
-- Reactive styling via `rx.cond`, never a Python `if`. `class_name`, never `class`.
-- `rx.foreach` dict values are `Any`: cast with `.to(int)` / `.to(bool)`.
-- Per-row UI state (e.g. a busy button) is a bool stamped on the row (`item["busy"].to(bool)`), not a
-  comparison of a global var to the item. Don't blanket `disabled=` primary buttons (looks pressed).
-- `_underscore` vars never reach the client: a remount `key=` must be public (`form_key`,
-  `agent_input_key`). Reset uploads with `rx.clear_selected_files(...)` and don't debounce those
-  setters.
-- **Reflex 0.10 state classes**: `State._var` read on the class returns its `Field`, so passing it to
-  a component raises `TypeError … Field … LiteralVar` at compile, and `State._var[k] = v` breaks. A
-  process-wide value shared by every session (`UploadState._active_inproc_runs`) is a `ClassVar`.
-  Assigning a var through the class (`State.x = …`, `monkeypatch.setattr(State, "x", …)`) raises:
-  use `State.__fields__["x"].set_default(…)`. `backend_vars` and
-  `reflex_base.utils.types.is_backend_base_variable` are gone: `get_fields()` lists every var,
-  `base_vars` only the ones that reach the client.
-- **Reflex 0.11**: `deploy_url` defaults to `None`, and in prod mode the backend then sends no CORS
-  headers and Socket.IO accepts only its own origin. `serve` exports `REFLEX_DEPLOY_URL` from
-  `DEPLOY_URL`/`PUBLIC_APP_URL` (an explicit one wins), because behind a TLS-terminating proxy the backend
-  sees `http://` while the browser sends `https://`. Read `config.frontend_url`, never `deploy_url`.
-  `@rx.event` returns an `EventHandler`: stack other decorators *below* it. A `set[T]` state var is a
-  `SetVar` (call `.to_array()` to index it). In dev, a handler blocking the loop over 0.2 s is named in a
-  warning; treat it as the "anything over ~1 s is background" rule firing early. That warning is one line
-  (handler and our `file:line`): `webui.log_filters` cuts the stack Reflex appends, since a warning never
-  prints a traceback (`tests/test_log_filters.py` runs the real monitor). `rx.foreach` warns on an
-  index-keyed item with `on_mount`/hooks: give it `key=`.
-- **Reflex 0.12** (taken 2026-12-11): a background task gets the state itself, and writes outside
-  `async with self` raise `ImmutableStateError` (no `StateProxy`); two mixins declaring a var of one name
-  raise `MixinVarNameConflictError` at class creation (declare it on the combining state); form data comes
-  from each control's `name` only; Reflex uses `httpx2` (`local_llm` already does); the client token travels
-  in the Socket.IO auth payload, with an HttpOnly session cookie from `POST /_reflex/session`, so a reverse
-  proxy forwards all of `/_reflex/`. The blocked-loop warning's stack now starts at "Stack when the threshold
-  was reached" (`log_filters.STACK_MARKER`).
-- Fomantic: segments, buttons, labels, dividers, messages and `top attached tabular menu` +
-  `bottom attached segment` tabs (state-toggled `active item`, content via `rx.match`) work. `ui grid`,
-  `ui fixed menu` and accordions don't: use flexbox. Checkboxes need the Fomantic
-  `div.ui.checkbox > input + label` structure, not `rx.checkbox`.
-- **Prerendering must work under Node**: prod runs Node and needs the HTML for crawlers and link
-  previews, so turning SSR off is not a fix. `@mui/x-data-grid` imports its own `.css`; Vite leaves
-  `node_modules` external in the SSR bundle, and Node's ESM loader refuses the import
-  (`ERR_UNKNOWN_FILE_EXTENSION`), so the server bundle fails and every route prerenders as a 500
-  ("Prerender: Request failed for /"). `webui.vite_ssr.SsrBundleMuiPlugin` (in `rxconfig.plugins`) patches
-  the generated `vite.config.js` with `ssr.noExternal: [/^@mui\//]`, so Vite bundles MUI and its CSS
-  import at build time. Reproduce with a user-local Node from the `nodejs-wheel-binaries` wheel on PATH
-  and `REFLEX_SSR=true uv run reflex export --frontend-only --no-zip --ssr`. The old bun-only gate is gone.
-- Custom routes: pass a FastAPI app as `rx.App(api_transformer=api)`. They are served by the **backend**
-  only. Never hardcode port 8000: `webui.run` picks a free port into `API_URL` / `REFLEX_BACKEND_PORT`;
-  `webui/deployment_urls.py` builds the browser URL (`PUBLIC_BACKEND_URL` overrides `API_URL`);
-  `backend_api_url` never returns `""`.
+- **Verify a UI change on the rendered page**: `bun run check` and `bun run build` clean, then every control it touches clicked in a
+  browser, at 1500 and 390 px (`scripts/ui_click`, `tests/test_ui_click_through.py`).
+- **Judge a freeze fix on the rendered page, not on ping alone**: a page that shows nothing also answers. The page bench does both
+  (`scripts/ui_bench/bench.py`, [docs/UI_BENCH.md](docs/UI_BENCH.md); `tests/test_ui_bench.py`), and **no commit is named for the
+  live demo before it exits 0** on a copy of the site's data (desk #881).
+- A handler that does Polars work is a sync route (FastAPI's thread pool) or a job, never an `async def` that blocks the loop.
 
 ## Predictions (`just_dna_pipelines.predictions`)
 
@@ -2535,7 +2385,7 @@ the new model goes into its card, summary or report until the maintainer approve
   or `x_spl216` are not the heads), and a declared head the graph lacks stops the run naming both lists. The
   parquet's columns are `scoring.result_schema(model.heads)`: without `ntv3` there is no `top_tracks` column,
   never an empty or zero one. The report's track column, its legend and its technical line (`show_tracks`),
-  the Reflex panel's opening sentence (`predictions_state.what_it_estimates`) and both UIs' time per variant
+  the interface's opening sentence and its time per variant
   (`cost_text`, the API's `seconds_per_variant`) follow the chosen model. Splice and DNase are required of
   every model (`REQUIRED_HEADS`: the ranking reads them). Text about how well a model's scores hold is its own
   `evidence_note` (F's ClinVar AUROC; 64bp's "trained on 1 Mb of context, run here on 131,072 bases, so its
@@ -2581,12 +2431,8 @@ the new model goes into its card, summary or report until the maintainer approve
   40 cores it started 40 threads on the 4, printed `pthread_setaffinity_np failed` for each, and the same SNV
   took 207 to 230 s instead of 43. An unrestricted machine is left to ONNX Runtime. Tests: `just-dna-pipelines/tests/test_predictions.py` (the real-model test is
   `slow` and skips without the cached model).
-- **Web UI**: the **Run a prediction** panel, opened from the banner's *New analysis* menu (`state.RUN_PANELS`), never a tab (`webui/pages/predictions.py`, `webui/predictions_state.py`):
-  model cards from the registry, variant set (analysis matches or a region), cap, Run. The run goes through
-  Start Analysis's path (`create_webui_run` and `submit_or_discard_run` in a worker, then `execute_job_with_run_discovery`) and `UploadState`'s
-  run list, so `selected_file_is_running` blocks a second run on the file either way. A sample whose parquet
-  is not on GRCh38 is refused (`selected_build_unsupported`, `builds.build_refusal`); in immutable mode the Run control is hidden (a run holds a CPU for
-  many minutes). Its reports are linked in the panel and listed in the Reports tab under *Prediction reports* (`state.is_prediction_report`).
+- **In the app**: *New analysis* → *Run a prediction* (`PredictionPanel.tsx`, `api/predictions.py`); its reports are listed under
+  *Prediction reports*. Immutable mode refuses it (a run holds a CPU for many minutes).
 - Research model, not a clinical tool: the report says so, and that its scores are predictions.
 
 ## Ancestry models (`just_dna_pipelines.ancestry`)
@@ -2820,9 +2666,8 @@ to be and an estimate of relatedness, never a paternity test, and every place th
   `PATCH /api/samples/{user}/{sample}/details`): `family_id`, `family_role` (`family.FAMILY_ROLE_LABELS`; a stored
   role outside it reads as not given), `family_note`, `father` and `mother` (sample ids `user/sample`). A record
   written before them reads as empty. The listing (`catalog.SampleInfo`) carries `family_id` and `family_role`,
-  which the new UI reads there. The Reflex form does not edit them and must carry them through its save
-  (`dagster_reads._PLAIN_METADATA_KEYS`, `UploadState._build_dagster_metadata`): the newest record is the one every
-  reader takes, and a save once erased them. A parent link is checked at the change (`family.link_problem`,
+  which the new UI reads there. The newest record is the one
+  every reader takes, so a save that does not name them must keep them: one once erased them. A parent link is checked at the change (`family.link_problem`,
   `cohort_ops.Unprocessable`, HTTP 422): a self-link, one sample as both parents, a parent that is no sample here,
   a cycle.
 - **A disagreement shown in red must be one a correct family cannot produce.** `family.expected_relation`: links
@@ -2853,108 +2698,46 @@ to be and an estimate of relatedness, never a paternity test, and every place th
 - Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
   crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
 
-## PRS (`just-prs>=0.12.7`, `prs-ui>=0.5.6`)
+## PRS (`just-prs>=0.12.7`)
 
-`PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
-mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
-itself. Genome build: `GRCh38`/`T2T-CHM13v2.0` → `GRCh38`; `GRCh37`/`hg19` → `GRCh37`. Only GRCh38 is
-fully supported. The **library** scores a GRCh37 sample against the PGS Catalog's **harmonized** scoring
-files for that build. **The web UI does not reach that path**: it analyses human samples on GRCh38
+Only GRCh38 is fully supported. The **library** scores a GRCh37 sample against the PGS Catalog's **harmonized** scoring
+files for that build. **The app does not reach that path**: it analyses human samples on GRCh38
 only, which since RM15 includes a GRCh37 file normalization lifted to GRCh38. The build a sample is
 analysed on is **its parquet's** (`annotation.builds`: `read_parquet_build` reads the facet record's
 `assembly_label` / `lifted_from`), and the declared build (VCF header, else the upload form) speaks only
 before normalization, which then tells the build from the header and the rows or refuses the file. `builds.build_refusal` is the one verdict:
-the web UI keeps each file's record in `UploadState.parquet_builds` (read in a compute worker on page load
-and after each normalization, never written back as the declared build) and asks it for Start Analysis,
-both run handlers, the PRS set-up, the comparison peers (`analysed_build`) and the Predictions panel; every
+the routes ask it before a job exists; every
 engine (`annotate_vcf_with_all_modules`, both Ensembl functions) calls `builds.require_analysable` before
 reading the parquet, so the CLI and the MCP worker refuse the same samples, and records the analysed build
 (plus `lifted_from`) as `reference_genome`. A declared GRCh37 file waits for normalization, named as the
 step; a prepared copy whose record names no build (written before normalization version 10, when such a file
 was read as GRCh38 on trust: desk #59's silent misread, GitHub issue 57) is refused whatever is declared, until
 it is prepared again. Desk #59, 2026-11-19, `docs/INVESTIGATE_GRCH37_UI.md`. Tests:
-`tests/test_reference_build_refusal.py`. `initialize_prs_for_file` sets GRCh38: correct, since only a
-GRCh38 parquet passes the gate. `just_prs.liftover` is not a VCF liftover and cannot be reused for
+`tests/test_reference_build_refusal.py`. `just_prs.liftover` is not a VCF liftover and cannot be reused for
 annotation.
 
-- **Genotypes**: `initialize_prs_for_file(parquet_path, genome_build)` calls
-  `set_prs_genotypes_lf(pl.scan_parquet(path))`. Normalized parquets keep polars-bio `start`; just-prs wants `pos`. Always go through
-  `_get_genotypes_lf()` / `_scan_prs_genotypes()`; never feed a raw `scan_parquet` to
-  `infer_sample_ancestry` or `compute_prs`. Never pass a LazyFrame between states; rescan the path.
-- **Everything PRS is per genome.** `UploadState.select_file()` resets Output/PRS/trait grid views
-  (`SafeGridMixin.reset_grid_view_state`) **before** changing `selected_file`, then calls
-  `PRSState.reset_for_genome_switch`, even while the new parquet is still normalizing. Clear
-  `prs_results`, the chart spec and `prs_results_source_file`; compute snapshots `prs_compute_token` and
-  discards stale writes. After updating `prs_results`, rebuild `prs_results_rows` / `_columns` /
-  `_column_groups`. Switching the file also clears the comparison.
-- **The PRS checkpoint is a file, the Dagster event is its index** (#35). `webui.prs_checkpoint` holds it
-  (no Reflex import, so a compute worker loads it); `checkpoint_prs_results`
-  writes `prs_results.json` beside the sample (temp name + `os.replace`) and reports a runless
-  `prs_results` materialization carrying only `path` and small fields; `restore_prs_checkpoint` reads
-  the newest one, gated on the row's own format (`PRS_ROW_FORMAT`, `READABLE_FORMATS`), **never on package
-  versions**: that gate hid 354 valid scores on the live demo when the libraries moved (2026-12-16). On a prs-ui or
-  just-prs bump a test fails until the pair is in `REVIEWED_LIBRARIES`: `uv run python -m webui.prs_review SAMPLE_DIR`
-  recomputes the stored scores and names every field that changed (two public genomes, 354 scores, about an hour), then add
-  the pair or raise the format. `--over-covered --write` repairs the rows just-prs before 0.12.2 stored as "Very Low" because
-  a full coverage summed to 1.0000000000000002 and was read as 1 %; it saves nothing when a score or percentile moved
-  (`tests/test_prs_review.py`). Rows in a format no longer shown are set aside, not overwritten.
-  A machine without stored rows (`prs_results.json`) cannot run that review; 0.12.5 / 0.5.4 was instead compared with
-  0.12.2 / 0.5.2 library against library, the same ids through `prs_review._recompute` on copies of one cache.
+- **Genotypes**: normalized parquets keep polars-bio `start`; just-prs wants `pos`. Every scoring goes through
+  `module_prs.score_ids_cached`; never feed a raw `scan_parquet` to `infer_sample_ancestry` or `compute_prs`.
+- **Scores the previous interface saved** (`prs_results.json` beside the sample) are still read (`prs_files.readable_rows`), by the
+  report and the score tables; nothing writes that file any more. Rows are judged by their own format, **never by package
+  versions**: that gate once hid 354 valid scores on the live demo. **Never put bulk data in materialization metadata**: runless
+  events have no run, so nothing deletes them, and rows there grew the event log to 30 GB (#35).
 - **An absolute risk needs a population prevalence** (GitHub issue 56). just-prs up to 0.12.6 measured it against a
   study's share of cases, which follows recruitment; 0.12.7 withholds it and keeps the odds against the average
   person. Rows saved earlier are corrected as they are read, never rescored: every reader of `prs_results.json`
-  (`load_prs_results`, `restore_prs_checkpoint`, the cohort view's `_checkpoint_rows`) passes each row through
+  (`load_prs_results`, the cohort view's `_checkpoint_rows`) passes each row through
   `prs_files.withhold_study_share_risk`, which knows such a row by the prevalence source in its own detail text. A new
-  reader must do the same. The new UI shows no line where there is no figure. Tests: `test_prs_saved_risk.py`.
+  reader must do the same. The interface shows no line where there is no figure. Tests: `test_prs_saved_risk.py`.
 - **Since just-prs 0.12.4 the catalog's score list refreshes itself**: at load, and from 0.12.5 in a running catalog
   from a background thread, at most once per `PRS_CATALOG_MAX_AGE_HOURS` (default 24), it asks Hugging Face whether the
   published list is newer than the local one and swaps it in. `0` asks at every load and starts no thread. **`runtime.load_env` sets it to `0` unless the environment or `.env` names an age**: a thread doing Polars work inside the web process is what hung the demo (below), and the 0.12.5 thread was not tested under the server. A list that
   changes under a running server changes which scores the selectors offer; stored rows are not touched.
-  **Never put bulk data in materialization metadata**:
-  runless events have no run, so nothing deletes them, and rows there grew the event log to 30 GB.
-  JSON, not parquet: `risk_estimates_by_method` is keyed by method name, and a struct column adds
-  every key seen in any row. Tests: `tests/test_prs_checkpoint.py`.
-- **Annotations and reports are per sample** (`data/output/users/{user}/{sample}/`). `select_file`
-  clears `output_files` / `report_files` at once; the background loader publishes only when
-  `outputs_loaded_for_file == selected_file`, and tab badges and empty states read those gated lists.
-  Both lists sort through `webui.list_sorting.sort_files` by the session's `output_files_sort` /
-  `report_files_sort` (first option = the old order); every order ends on the name. The PRS grid's
-  "Computed" column is ours, added after prs-ui builds the grid (`PRSState._build_prs_results_grid`) from
-  each row's `computed_at`; rows from older checkpoints show it empty. Tests: `tests/test_list_sorting.py`.
-- The right-panel workspace is keyed on `UploadState.selected_file`: remount the whole sample tree, never
-  keep per-genome widgets.
-- Use the prs-ui workbench (`prs_workbench_mode_panel`, `trait_selector`, `prs_scores_selector`), with
-  ancestry on the current-sample row. No second upload, no toolbar population selector. **Add for
-  comparison** adds a left-panel peer (same species, build, ready parquet) in one click, labelled
-  `Sample Name (filename)`. Compute stays on `PRSState`; `PRSTraitState` only selects traits and syncs
-  PGS IDs. Comparisons are not checkpointed to Dagster.
+- **Annotations and reports are per sample** (`data/output/users/{user}/{sample}/`).
 - **Curated score directions come from just-prs, never from here.** `PRSCatalog` pulls the published
   curation (`just-dna-seq/pgs-catalog` `data/metadata/`, re-pulled after `PRS_CURATION_MAX_AGE_HOURS`)
   and every result row carries `higher_percentile_means`, `curation_status`, concept, axis, valence and
-  polarity. The prs-ui mixin renders them ("Higher score means" column, Direction badge, green
-  favourable / red only alarming, in-review rows uncoloured) and `build_trait_summary` aggregates on the
-  curated concept axis, listing in-review and uncurated models without counting them. Policy: just-prs
-  AGENTS.md, "Consuming curated directions". Do not recolour or re-derive directions in webui.
-- **Every visitor's table has a slot of its own** (`SafeGridMixin.set_lazyframe`). reflex-mui-datagrid files a table under its state
-  class's name, one slot for all visitors, so an in-process scroll or sort showed the rows of whoever opened a table last. Any grid
-  state mixes in `SafeGridMixin` *before* `LazyFrameGridMixin`; `clear_grid_source` forgets the table, since the browser can repeat a
-  sort after the table is gone. At most 128 tables a grid are kept. Tests: `tests/test_grid_visitors_apart.py`.
-- **A grid with checkboxes places its ticks again after every page** (`SafeGridMixin._after_grid_page_published`, called by both
-  paths of `_publish_page`): `__row_id__` is a position in the filtered, sorted view, so after a search or a sort the old ids name
-  other rows. The in-memory path skipped it until 2026-12-16: the tick moved to a trait nobody chose, and the next click scored it.
-  The chosen names (`selected_traits`, `selected_pgs_ids`) are the truth, never the grid's ids; a click changes the loaded rows only
-  (`merge_loaded_grid_selection`), and *Select Filtered* and the header checkbox add every match of `_effective_trait_filter`, not
-  the loaded page. A search counts once applied (`_applied_trait_query`). Tests: `tests/test_prs_grid_selection.py`.
-- By Trait groups with prs-ui's `trait_group_by`, default `concept` (curated concept, falling back to the
-  mapped term; `PRSTraitState` and `PRSState` must default alike). Search and a contains-filter on any
-  trait column match **every** name of the group's scores (`trait_search`: mapped and reported names
-  plus `PRSCatalog.search_terms()`, i.e. curated concept labels and aliases, so "night owl" finds
-  chronotype); `also_known_as` shows a short selection. Longevity / lifespan / life span rows also match
-  age, aging and ageing (`_AGING_SEARCH_TOKEN`, whole words, so "imaging" stays out). The page renders
-  its own search box, so it passes `trait_selector(..., show_search=False)`.
-  `PRSTraitState.load_traits` passes `eager_value_options_row_limit=0`, like prs-ui.
-- Pass `normalizing=False` to the workbench, **never** `UploadState.vcf_preview_loading` (it locks the
-  grids while the Files tab's input preview pages). The By PRS extract comes from the mixin; don't reimplement it.
+  polarity. The interface shows them as served. Policy: just-prs
+  AGENTS.md, "Consuming curated directions". Do not re-derive directions here.
 
 ## Tests
 
@@ -2990,7 +2773,7 @@ annotation.
 - Workshop proposals: written for organizers; "instructor", not "facilitator"; no manifesto tone; no
   "neat"/"slippery"/"primer"; separate "will get" from "will not get"; Roman numerals for generations.
 - Update related docs (this file, `docs/DAGSTER_GUIDE.md`) in the same change as the code.
-- For upstream bugs (e.g. `prs-ui`), prefer a copy-paste upstream prompt over a local patch.
+- For upstream bugs, prefer a copy-paste upstream prompt over a local patch.
 - When given a minimal working example, wire it in directly.
 - Output filenames describe content (`_ensembl_annotated.parquet`); reports are timestamped.
 - CLI commands are uv workspace `[project.scripts]`, not `subprocess` wrappers. Data access goes through
@@ -3031,19 +2814,19 @@ annotation.
 
 ## Workspace facts
 
-- Related repos: `just-prs` (read-only here), `reflex-mui-datagrid`, `just-biomarkers`, `dna-seq`,
+- Related repos: `just-prs` (read-only here), `just-biomarkers`, `dna-seq`,
   `prepare-annotations`.
 - Runs on Linux, macOS (incl. Apple Silicon) and native Windows (`windows/` scripts). Nix:
   `nix develop`, `uv sync`, `uv run start`.
 - **Installers** (`release.yml`: Inno Setup `.exe`, two `.dmg`): the Mac app keeps `data/` and `.env` in
   `~/Library/Application Support/JustDNALite`, linked back into the bundle at each launch (`macos/keep_data.sh`, #53);
   Windows keeps them in the install folder, which a reinstall leaves and an uninstall deletes (`[UninstallDelete]`).
-  After each build, `try-*` jobs install it, start it until port 3000 answers, write a data and a settings marker,
+  After each build, `try-*` jobs install it, start it until port 3007 answers, write a data and a settings marker,
   install the same build over it, start again and check both markers (`macos/try_installer.sh`,
   `windows/try-installer.ps1`; outside CI both refuse to run over an existing install). They report and do not gate
   the release job. No Gatekeeper or SmartScreen dialog appears there: a person still tries the first launch.
-- The in-app AI Module Creator (Agno; OpenAI-compatible local models such as Ollama, vLLM) is latent
-  code with technical debt: it lags the module-library spec. AI-assisted authoring now goes through
+- The AI Module Creator (Agno; OpenAI-compatible local models such as Ollama, vLLM) is a command only since its page
+  went with the previous interface (`just_dna_pipelines/agents`): latent code that lags the module-library spec. AI-assisted authoring now goes through
   the just-module-creator plugin in the user's own assistant plus our MCP server, and the paper no
   longer presents the in-app creator.
 - README images live in `images/`; use `<img>` inside HTML `<div>` blocks.

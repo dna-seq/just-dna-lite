@@ -48,12 +48,10 @@ WORKDIR /app
 # Copy only files needed for dependency resolution
 COPY pyproject.toml uv.lock ./
 COPY just-dna-pipelines/pyproject.toml just-dna-pipelines/pyproject.toml
-COPY webui/pyproject.toml webui/pyproject.toml
 
 # Minimal package stubs so uv can resolve the workspace
 RUN mkdir -p src/just_dna_lite && touch src/just_dna_lite/__init__.py \
-    && mkdir -p just-dna-pipelines/src/just_dna_pipelines && touch just-dna-pipelines/src/just_dna_pipelines/__init__.py \
-    && mkdir -p webui/src/webui && touch webui/src/webui/__init__.py
+    && mkdir -p just-dna-pipelines/src/just_dna_pipelines && touch just-dna-pipelines/src/just_dna_pipelines/__init__.py
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-workspace
@@ -71,7 +69,7 @@ RUN mkdir -p data/input data/interim data/output /tmp/uv-cache
 
 # Run as root inside the container. In Podman rootless, UID 0 maps to the
 # unprivileged host user, so this carries no security risk while avoiding
-# all the UID-remapping permission issues with .venv, .web, .local, etc.
+# all the UID-remapping permission issues with .venv, .local, etc.
 USER 0
 ENV HOME=/root
 
@@ -94,8 +92,6 @@ ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
 # Prevent uv run from re-syncing (env is already built)
 ENV UV_FROZEN=1
-# Login mode (default: no auth required)
-ENV JUST_DNA_PIPELINES_LOGIN=none
 # Pipelines cache inside the data volume (Ensembl, Zenodo, etc.)
 ENV JUST_DNA_PIPELINES_CACHE_DIR=/app/data/cache
 # PRS cache inside the data volume (PGS Catalog scores, percentiles)

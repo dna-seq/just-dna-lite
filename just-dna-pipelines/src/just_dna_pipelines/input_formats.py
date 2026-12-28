@@ -1,7 +1,7 @@
 """The genotype files the app takes as a sample: which formats, under which file names, recognised how.
 
 One place for every path a file enters by (the API upload, the MCP, `annotate PATH`, the Zenodo import, the
-Reflex upload, discovery of the input folder). just-vcf reads the files and owns the registry of formats
+discovery of the input folder). just-vcf reads the files and owns the registry of formats
 (`just_vcf.formats`); this module lists the ones the app accepts, each described by just-vcf's own spec:
 
 - every VCF layout just-vcf loads (`just_vcf.loaders.vcf.FORMATS`), kind ``sequencing``, as before;

@@ -35,12 +35,6 @@ from just_dna_pipelines.annotation.annotation_runner import (
 )
 from just_dna_pipelines.annotation.assets import NORMALIZATION_VERSION
 from just_dna_pipelines.module_config import _load_config
-from webui.prs_checkpoint import (
-    _prs_partition_key,
-    checkpoint_prs_results,
-    restore_prs_checkpoint,
-)
-
 from just_dna_lite.dagster_maintenance import (
     INDEX_DB,
     STRAY_INDEX_DB,
@@ -281,31 +275,6 @@ def test_a_run_outside_the_queried_page_keeps_its_event_log(
 
     assert run_id not in report.orphan_run_dbs
     assert per_run.exists()
-
-
-def test_the_ui_restore_survives_a_prune(instance_home: Path, tmp_path: Path) -> None:
-    """The real checkpoint writer and restore path, with a prune between them."""
-    sample_dir = tmp_path / "users" / "public" / "sampleA"
-    sample_dir.mkdir(parents=True)
-    parquet_path = str(sample_dir / "user_vcf_normalized.parquet")
-    with DagsterInstance.local_temp(str(instance_home)) as instance:
-        for score in (1.0, 2.0, 3.0):
-            checkpoint_prs_results(
-                instance,
-                parquet_path,
-                [{"pgs_id": "PGS000001", "score": score}],
-                genome_build="GRCh38",
-                ancestry="EUR",
-                sample_type="wgs",
-            )
-
-    report = prune_history(instance_home, dagster_running=False)
-
-    assert report.runless_rows_deleted == 2
-    with DagsterInstance.from_ref(DagsterInstance.local_temp(str(instance_home)).get_ref()) as instance:
-        restored = restore_prs_checkpoint(instance, _prs_partition_key(parquet_path))
-    assert restored.status == "restored"
-    assert restored.rows == [{"pgs_id": "PGS000001", "score": 3.0}]
 
 
 def test_prune_does_not_set_dagster_home(instance_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

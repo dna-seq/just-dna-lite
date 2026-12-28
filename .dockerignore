@@ -16,7 +16,8 @@ ui/dist/
 ui/.bun/
 ui/.astro/
 
-# Reflex build artifacts (rebuilt inside container)
+# What the previous interface (Reflex, removed) leaves in a checkout that ran it
+webui/
 .web/
 .states/
 uploaded_files/
