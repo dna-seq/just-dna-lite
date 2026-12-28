@@ -17,6 +17,7 @@ from just_dna_pipelines.annotation.restoration import (
     EVIDENCE_RESTORED,
     CallsetScope,
     RestorationContext,
+    build_restoration_context,
     site_coverage,
 )
 
@@ -183,3 +184,31 @@ def test_only_the_set_aside_positions_of_the_module_are_read_from_the_dropped_re
     assert sorted(found["start"].to_list()) == [3000, 4000]
     assert found.columns == ["chrom", "start", "dropped_qual"]
     assert _dropped_call_columns(many, _sites([])).height == 0
+
+
+def _one_place(records: list[tuple[str, list[str]]]) -> dict[str, int]:
+    """Coverage of one module position (1:100 A>G) in a file holding ``records`` (GT text, genotype) there."""
+    vcf = pl.DataFrame(
+        {"chrom": ["1"] * len(records), "start": [100] * len(records), "ref": ["A"] * len(records),
+         "alt": ["G|T"] * len(records), "GT": [g for g, _ in records], "genotype": [a for _, a in records]},
+        schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String, "GT": pl.String,
+                "genotype": pl.List(pl.String)}).lazy()
+    lead = _lead().filter(pl.col("start") == 1000).with_columns(pl.lit(100, dtype=pl.UInt32).alias("start"))
+    output = vcf.with_columns(pl.lit(None, dtype=pl.String).alias("module"))
+    coverage = site_coverage(lead, output, build_restoration_context(vcf, 10_000))
+    assert coverage is not None
+    return coverage
+
+
+@pytest.mark.parametrize("records, reason, called", [
+    ([("./.", [])], "no_reading", 0),
+    ([(".", [])], "no_reading", 0),
+    ([(".|1", ["G"])], "no_reading", 0),
+    ([("1/2", ["G", "T"])], "other_genotype", 1),
+    ([("2", ["T"])], "other_genotype", 1),                       # one copy, as on a man's X: complete
+    ([("./.", []), ("1/2", ["G", "T"])], "other_genotype", 1),   # another record there does read it
+])
+def test_an_empty_or_half_empty_genotype_is_no_reading(records, reason, called) -> None:
+    coverage = _one_place(records)
+    assert {k: v for k in COVERAGE_REASONS if (v := coverage[k])} == {reason: 1}
+    assert coverage["called"] == called

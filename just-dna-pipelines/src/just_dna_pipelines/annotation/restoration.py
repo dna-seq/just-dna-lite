@@ -204,6 +204,10 @@ class RestorationContext:
     # the reference genotype there has nothing to say, which coverage counts as `reference_genotype`, apart
     # from a genotype the module does not know (`other_genotype`). None when the frame cannot say (no `ref`).
     reference_sites: Optional[pl.DataFrame] = None
+    # Positions where the file has a record and no complete reading in any of them (`./.`, `./1`): coverage counts
+    # them as `no_reading`, never as a genotype the module does not know. They stay in ``called_sites``, so
+    # nothing is ever inferred there. None when the frame carries no genotype.
+    no_reading_sites: Optional[pl.DataFrame] = None
 
     @property
     def enabled(self) -> bool:
@@ -342,6 +346,28 @@ def reference_genotype_expr() -> pl.Expr:
     ).fill_null(False)
 
 
+def no_complete_genotype_expr(schema: pl.Schema) -> pl.Expr:
+    """True for a record that gives no complete genotype: `./.`, or one copy missing (`./1`, whose `genotype` holds
+    the one letter read and looks like a single-copy call, so the file's own `GT` text decides where there is one)."""
+    empty = pl.col("genotype").list.len().fill_null(0) == 0
+    if schema.get("GT") == pl.String:
+        empty = empty | pl.col("GT").str.contains(r"(^|[/|])\.([/|]|$)").fill_null(False)
+    return empty
+
+
+def _no_reading_sites(vcf_lf: pl.LazyFrame) -> Optional[pl.DataFrame]:
+    """Positions with a record of which none gives a complete genotype: `./.`, or one copy missing (`./1`)."""
+    schema = vcf_lf.collect_schema()
+    if schema.get("genotype") != pl.List(pl.String):
+        return None
+    empty = no_complete_genotype_expr(schema)
+    without = vcf_lf.filter(empty).select("chrom", "start").unique().collect()
+    if not without.height:
+        return without
+    read = vcf_lf.filter(~empty).select("chrom", "start").join(without.lazy(), on=["chrom", "start"], how="semi")
+    return without.join(read.unique().collect(), on=["chrom", "start"], how="anti")
+
+
 def build_restoration_context(
     vcf_lf: pl.LazyFrame,
     max_flank_bp: int,
@@ -375,6 +401,7 @@ def build_restoration_context(
     reference_sites: Optional[pl.DataFrame] = None
     if {"ref", "genotype"} <= set(vcf_lf.collect_schema().names()):
         reference_sites = vcf_lf.filter(reference_genotype_expr()).select("chrom", "start").unique().collect()
+    no_reading_sites = _no_reading_sites(vcf_lf)
     hard_regions: Optional[pl.DataFrame] = None
     hard_regions_reason = "not loaded: this callset does not support restoration"
     filtered_out: Optional[pl.DataFrame] = None
@@ -406,6 +433,7 @@ def build_restoration_context(
         species_refused=species_refused,
         chip_refused=chip_refused,
         reference_sites=reference_sites,
+        no_reading_sites=no_reading_sites,
     )
 
 
@@ -715,6 +743,7 @@ def restored_rows(
 #: Each key is one rule of the engine or of restoration; `report_logic.COVERAGE_REASON_TEXT` words it.
 COVERAGE_REASONS: tuple[str, ...] = (
     "reference_genotype",
+    "no_reading",
     "other_genotype",
     "nearby_indel_unresolved",
     "quality_filtered",
@@ -860,6 +889,12 @@ def site_coverage(
     called_here = context.called_sites.select("chrom", "start")
     if respelled_here is not None:
         called_here = pl.concat([called_here, respelled_here], how="vertical_relaxed")
+    if context.no_reading_sites is not None and context.no_reading_sites.height:
+        # A record with an empty genotype is no reading; not where the file spells the module's indel elsewhere.
+        empty_here = remaining.join(context.no_reading_sites, on=["chrom", "start"], how="semi")
+        if respelled_here is not None:
+            empty_here = empty_here.join(respelled_here, on=["chrom", "start"], how="anti")
+        take("no_reading", empty_here)
     take("other_genotype", remaining.join(called_here, on=["chrom", "start"], how="semi"))
     if respellings is not None and respellings.refused.height:
         take("nearby_indel_unresolved", remaining.join(

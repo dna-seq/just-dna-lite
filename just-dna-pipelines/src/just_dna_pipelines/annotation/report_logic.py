@@ -68,6 +68,7 @@ from just_dna_pipelines.annotation.restoration import (
     FLANK_COLUMN,
     VCF_FACET_NAME,
     build_unknown,
+    no_complete_genotype_expr,
     reference_genotype_expr,
     unread_sites_path,
 )
@@ -253,6 +254,9 @@ def uncovered_calls(
         # failed to cover: it is the common version, counted in the section's coverage (`reference_genotype`),
         # never listed here. Listed, a chip's report held thousands of them per module.
         calls = calls.filter(~reference_genotype_expr())
+    if calls.schema.get("genotype") == pl.List(pl.String):
+        # An empty or half-empty genotype (`./.`, `./1`) is no call; coverage counts it as `no_reading`.
+        calls = calls.filter(~no_complete_genotype_expr(calls.schema))
     if not calls.height:
         return []
     authored: dict[tuple[str, int], dict] = {}
@@ -5551,6 +5555,7 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     # No "call", "position", "quality filter" or "map".
     # A reference genotype the file states (a chip's most common row) with no module row for it.
     "reference_genotype": "your DNA was read here and shows the common version, and the module describes only other versions",
+    "no_reading": "your file has an entry here without a complete reading",
     "other_genotype": "your DNA has a version of this variant that the module has no information about",
     "nearby_indel_unresolved": "your file has a change of the same kind a few letters away, and it could not be told whether it is this one",
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",

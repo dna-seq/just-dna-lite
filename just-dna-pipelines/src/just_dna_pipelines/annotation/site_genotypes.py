@@ -6,6 +6,7 @@ position and another person has none, this reads the other person's own file the
 
 * a passing call at the position is their genotype, read directly, whatever it is (the module may simply have no
   entry for it);
+* a record with an empty or half-empty genotype (`./.`, `./1`) and no other is no reading, `no_reading`;
 * no record there, on a callset where an absence may be read as the reference (restoration's own gates:
   `restoration.restorable_sites`, so the mask, the quality-filtered sites and the flank are the engine's), is the
   reference genotype, inferred. The module's row is not needed for that: ClinVar panels author no reference rows, and
@@ -36,6 +37,7 @@ from just_dna_pipelines.annotation.restoration import (
     RestorationContext,
     absence_refusal,
     chip_refusal,
+    no_complete_genotype_expr,
     build_restoration_context,
     restorable_sites,
 )
@@ -91,9 +93,13 @@ def site_genotypes(sample_dir: Path, sites: dict[Site, str],
     schema = vcf_lf.collect_schema()
     wanted_cast = wanted.with_columns(pl.col("start").cast(schema["start"]))
     calls = (vcf_lf.join(wanted_cast.lazy(), on=["chrom", "start"], how="semi")
-             .select("chrom", "start", "ref", "genotype", "GT").collect())
+             .select("chrom", "start", "ref", "genotype", "GT", no_complete_genotype_expr(schema).alias("incomplete")).collect())
     found: dict[Site, list[tuple[str, str]]] = {}
-    for chrom, start, ref, alleles, gt in calls.iter_rows():
+    incomplete: set[Site] = set()
+    for chrom, start, ref, alleles, gt, half in calls.iter_rows():
+        if half:
+            incomplete.add((chrom, int(start)))  # `./.` or `./1`: a record, and no genotype to show
+            continue
         letters = _called_genotype(alleles, gt)
         if letters:
             found.setdefault((chrom, int(start)), []).append((str(ref or ""), letters))
@@ -103,6 +109,7 @@ def site_genotypes(sample_dir: Path, sites: dict[Site, str],
         answers = set(same_ref or [letters for _, letters in records])
         out[site] = (SiteGenotype("called", answers.pop()) if len(answers) == 1
                      else SiteGenotype("none", reason="conflicting_calls"))
+    out.update({s: SiteGenotype("none", reason="no_reading") for s in incomplete & sites.keys() if s not in out})
     absent = {s: ref for s, ref in sites.items() if s not in out}
     if not absent:
         return out

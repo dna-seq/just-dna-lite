@@ -1216,6 +1216,20 @@ def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tm
     assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.coverage_reason_text("restoration_off", person=True)}
 
 
+def test_an_empty_or_half_empty_entry_is_no_reading_in_a_comparison(tmp_path: Path) -> None:
+    """`./1` holds one letter and was shown as that person's one-letter genotype."""
+    records = [(100, "./.", []), (200, "./1", ["G"]), (300, "./1", ["G"]), (300, "0/1", ["A", "G"]), (400, "1", ["G"])]
+    pl.DataFrame({"chrom": ["1"] * len(records), "start": [r[0] for r in records], "ref": ["A"] * len(records),
+                  "alt": ["G"] * len(records), "GT": [r[1] for r in records], "genotype": [r[2] for r in records]},
+                 schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String, "GT": pl.String,
+                         "genotype": pl.List(pl.String)}).write_parquet(tmp_path / "user_vcf_normalized.parquet")
+    got = compare_report.site_genotypes(tmp_path, {("1", s): "A" for s in (100, 200, 300, 400)})
+    assert got == {("1", 100): SiteGenotype("none", reason="no_reading"),
+                   ("1", 200): SiteGenotype("none", reason="no_reading"),
+                   ("1", 300): SiteGenotype("called", "A/G"),      # another record there does read it
+                   ("1", 400): SiteGenotype("called", "G")}        # one copy, as on a man's X: complete
+
+
 @pytest.mark.parametrize("absence_means", ["blocks", "weak_reference"])
 def test_a_place_read_too_poorly_is_said_so_when_nothing_is_inferred_for_the_file(tmp_path: Path, absence_means: str) -> None:
     """The Labrador's medicine-sensitivity cell said "their test gave no result here", while the count above it said

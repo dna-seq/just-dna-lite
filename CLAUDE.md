@@ -1211,7 +1211,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`coverage_note.html.j2`, RM14 item 6; the sentence stays visible, never inside the *How to read this section*
   fold, where a curator took 23 variants for unaccounted, 2026-12-23). The engine counts distinct `(chrom, start)` with
   `restoration.site_coverage` and keeps it on `ModuleOutputMapping.coverage`; each position not read falls
-  to the first of `COVERAGE_REASONS` (a call with another genotype, an indel nearby that may be this one, a quality-filtered call, restoration off,
+  to the first of `COVERAGE_REASONS` (an entry whose genotype is empty or half-empty, `./.` or `./1`: `no_reading`, by the one rule `no_complete_genotype_expr`, which also keeps it out of the uncovered calls and of a comparison's cells; a call with another genotype, an indel nearby that may be this one, a quality-filtered call, restoration off,
   no authored hom-ref row, an expansion member, the mask or `requires_callable`, no call within the flank),
   else `unexplained`; `report_logic.COVERAGE_REASON_TEXT` words them. A module without coordinates has
   none. On Anton's genome Big Five 3.0.0 reads 1,519 of 1,569 (2, 8, 30, 10, 0 unexplained). Tests:

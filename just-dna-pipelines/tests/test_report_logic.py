@@ -2517,6 +2517,16 @@ def test_a_called_genotype_the_module_does_not_cover_is_listed_not_dropped(tmp_p
     assert "<code>G/T</code>" in html
 
 
+@pytest.mark.parametrize("gt, alleles, listed", [
+    ("./.", [], False), ("./1", ["G"], False), ("1/2", ["G", "T"], True), ("2", ["T"], True)])
+def test_an_incomplete_genotype_is_not_listed_as_a_call(gt: str, alleles: list[str], listed: bool) -> None:
+    """A half-empty `./1` holds one letter and was listed as called, not covered; an empty one as a blank."""
+    rows = pl.DataFrame({"chrom": ["1"], "start": [200], "ref": ["C"], "GT": [gt], "genotype": [alleles],
+                         "module": [None], "genotype_evidence": ["called"]},
+                        schema_overrides={"start": pl.UInt32, "module": pl.String, "genotype": pl.List(pl.String)})
+    assert bool(report_logic.uncovered_calls(rows, "m", None)) is listed
+
+
 def test_no_uncovered_list_without_coordinates(tmp_path: Path) -> None:
     sample = tmp_path / "m_weights.parquet"
     pl.DataFrame({"rsid": ["rs1"], "genotype": ["A/G"], "module": [None], "genotype_evidence": ["called"]},
