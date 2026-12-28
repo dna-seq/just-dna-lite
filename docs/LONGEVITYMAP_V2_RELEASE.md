@@ -14,10 +14,10 @@ no 2.0.0; the number was kept as rehearsed, so that what is published is the bui
 Nothing below has been run against prod or the HuggingFace collection. Steps 1 and 2 are safe to repeat; steps 4
 and 5 write in public.
 
-## 3.1.0 in this directory (2026-12-28), not published
+## 3.1.0 (2026-12-28), published on 2026-12-28
 
 `data/modules/longevitymap_v2/` now holds **3.1.0**, built by longevity-loci (its 966e0d0) on just-dna 0.15 and
-rehearsed on the polygon as `test-longevity-loci/longevitymap@3.1.0`. **What is public is 3.0.1**, published on
+rehearsed on the polygon as `test-longevity-loci/longevitymap@3.1.0`. The public version before it was 3.0.1, published on
 2026-12-16; the registry's own recompiles took 3.0.2 to 3.0.5 without changing a cell, so this is the next free number.
 
 Against 3.0.1 no genotype row changes: `variants.csv`, the haplotypes and the diplotypes are the same bytes, so no
@@ -28,7 +28,12 @@ reading, conclusion or tier moves. What is new:
 - `studies.csv` has 703 lines, six more: Deelen 2019's look-ups at rs1556516, rs10455872 and rs142158911. Four P
   values, three design words and twelve notes were brought level with the papers' own print.
 
-Publishing 3.1.0 is the maintainer's call.
+Published on the maintainer's word (Anton, 2026-12-28: "Yes, publish") to
+https://module-registry.just-dna.life/ui/#/m/just-dna-seq/longevitymap; the receipt is
+`data/modules/longevitymap_v2/published.json`. A fresh download matches its manifest
+(`sha256:96a9c3a96c4c284aed08a474277c618037d92c7e758eacd2996021f68299179e`). The published folder also carried the
+logo of 3.0.5, which this directory does not hold: copy it in again before the next publish, or the store loses it.
+On the public genome of Anton Kulaga the 163 result rows are the same as under 3.0.5.
 
 ## 3.0.1 (2026-12-14), published on 2026-12-16
 
