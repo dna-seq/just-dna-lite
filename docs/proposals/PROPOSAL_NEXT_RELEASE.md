@@ -67,11 +67,10 @@ Both leads agree to 30 December.
 2. The commit's whole Tests run is green, the browser click-through among it.
 3. **Done:** [#71](https://github.com/dna-seq/just-dna-lite/issues/71) (423155e1).
 4. Release notes say: the interface changed, and genomes and reports are still there; the in-app module creator is only in the old one; how to open the old one **from an installed app**, as whole
-   commands, since `uv` is not on such a computer's path and `uv run start-old` fails there (tried on Windows and an Intel Mac,
-   [run](https://github.com/dna-seq/just-dna-lite/actions/runs/52322018204); not yet on Apple Silicon, where GitHub had no machine free); the three scores, compute them again; installed modules are not updated by themselves, naming the two.
+   commands, since `uv` is not on such a computer's path and `uv run start-old` fails there (tried on all three systems); the three scores, compute them again; installed modules are not updated by themselves, naming the two.
 5. An owner's yes, told that the interface changes: asked on [desk #1449](https://github.com/fogbank-isles/desk/issues/1449), 2026-12-28, with the number. On silence it is prepared, not published.
 
-**Proposed cut point:** 64f25553 (Tests green, the browser click-through among them) on a branch `release/0.3.29`, later commits only as picked fixes, since main moves many times a day.
+**Cut 2026-12-28:** branch `release/0.3.29`, from 64f25553. On 6acf22aa conditions 1 to 4 are met: [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/52364904280), [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52364909553) on all three systems, Apple Silicon included, the old interface opened on each. The commit to tag is 9c19a4c5, one sentence of the notes later. Only 5 is open. It stays on format 0.15.0, registry 0.45.1 and just-prs 0.12.8: the patches published that day change nothing it needs.
 
 **If the trials do not pass by 30 December,** the cut is the commit before the switch with the later fixes picked onto it (the other side's lead). 0.3.28 works with the store, so waiting a few days
 costs little and is the better choice if only the interface holds it.

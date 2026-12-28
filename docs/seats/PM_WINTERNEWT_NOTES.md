@@ -47,7 +47,8 @@ seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; the
 ## 0.3.29, evening of 2026-12-28
 
 #70 is closed, trial 52320988304 passed on all three systems. The publish question is desk #1449 (S1, deadline 30 December; silence = not published).
-Draft notes read (`docs/release_notes/v0.3.29.md`): they hold condition 4. Left: the cut branch, its Tests and trial, `start-old` on Apple Silicon, the yes.
+Draft notes read (`docs/release_notes/v0.3.29.md`): they hold condition 4. Cut as `release/0.3.29`, tests and trial green on all
+three systems; the commit to tag is 9c19a4c5. Left: the owner's yes.
 Format libraries 0.15.2 are out; 0.3.29 does not need them.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
