@@ -50,7 +50,8 @@ rs4149056. Versions a module does not know are counted apart, with what the app 
 rules fixed beforehand, and has no command yet: [`gene_pairs_getrm_2026-12-28.md`](validation/gene_pairs_getrm_2026-12-28.md).
 
 Animal modules are tried the same way before release: are the known changes found in the breeds known for them?
-[`animals_2026-12-28.md`](validation/animals_2026-12-28.md) does it on 11,036 cats of a public survey.
+[`animals_2026-12-28.md`](validation/animals_2026-12-28.md) does it on 11,036 cats of a public survey,
+and reads 219 public dogs against their own file.
 
 ## V8: results against what people report about themselves
 
