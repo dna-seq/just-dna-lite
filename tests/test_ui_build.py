@@ -95,7 +95,9 @@ def test_the_build_runs_bun_install_then_build_and_reports_a_failure(tmp_path: P
             self.returncode = code
 
     def run(argv: list[str], cwd: Path, check: bool, env: dict[str, str]) -> Done:
-        assert env["ASTRO_TELEMETRY_DISABLED"] == "1" and env.get("PATH") == os.environ.get("PATH")
+        assert env["ASTRO_TELEMETRY_DISABLED"] == "1"
+        # package.json's script calls `bun` by name: this bun is found first, and the computer's own path is kept (#70).
+        assert env["PATH"].split(os.pathsep) == [str(fake.parent), *os.environ["PATH"].split(os.pathsep)]
         calls.append(argv[1:])
         if argv[1:] == ["run", "build"]:
             (cwd / "dist").mkdir(exist_ok=True)
