@@ -9,6 +9,14 @@ DEFAULT_UMAMI_WEBSITE_ID = "7f9afbbf-3ab8-4570-87c4-4bdf78a2ea31"
 DEFAULT_UMAMI_DOMAINS = "lite.just-dna.life"
 DEFAULT_UMAMI_HOST_URL = "https://lite.just-dna.life/stats"
 
+# The report template leaves this where its privacy paragraph would name the script; only a server that adds the script
+# fills it in, so a report file a person keeps requests nothing and says nothing about it.
+VISIT_COUNT_MARKER = "<!-- visit-count-note -->"
+VISIT_COUNT_NOTE = (
+    " On open the page does request one small visit-counting script from the project's site; it counts visits to that "
+    "site only and carries nothing from this report."
+)
+
 _HEAD_CLOSE_RE = re.compile(r"</head\s*>", flags=re.IGNORECASE)
 
 
@@ -43,12 +51,13 @@ def umami_script_tag() -> str:
 
 
 def inject_umami_tracker(html_text: str) -> str:
-    """Inject Umami into an HTML document if it is configured and not present."""
+    """Add the Umami script, and the sentence that names it, to a page a server is about to send, never to a file."""
 
     tag = umami_script_tag()
     if not tag or "data-website-id=" in html_text:
         return html_text
 
+    html_text = html_text.replace(VISIT_COUNT_MARKER, VISIT_COUNT_NOTE)
     match = _HEAD_CLOSE_RE.search(html_text)
     if not match:
         return f"{tag}\n{html_text}"

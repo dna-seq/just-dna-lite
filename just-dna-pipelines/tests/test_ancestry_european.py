@@ -749,7 +749,7 @@ def ancestry_section(view: list[dict]) -> str:
     page = report_environment().get_template("longevity_report.html.j2").render(
         report_title="R", report_description="", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], credits=[], module_provenance=[], module_exclusions=[],
-        module_display_names={}, umami_script_tag="", ancestry_models=view)
+        module_display_names={}, ancestry_models=view)
     opening = re.search(r'<section\b[^>]*\bid="ancestry"', page)
     assert opening is not None, "the page has no Ancestry section"
     depth = 0
