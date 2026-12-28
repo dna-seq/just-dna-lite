@@ -1747,6 +1747,18 @@ def apply_risk_order(variants: list[dict], directional: bool, module_name: str) 
 
 #: From this share of chromosomes in gnomAD's genomes on, a change listed only as a susceptibility is no "higher risk".
 COMMON_SUSCEPTIBILITY = 0.05
+#: A ClinVar call with this many review stars keeps its mark, however common the change (the model reviewer, 2026-12-28).
+WELL_REVIEWED_STARS = 2
+_CONCLUSION_STARS = re.compile(r"^ClinVar: [^(|]*\((\d)★\)")
+
+
+def _review_stars(variant: dict) -> int:
+    """ClinVar's review stars for a row: its assertion record's, else those its ClinVar panel wrote into the result."""
+    review = variant.get("clinvar_review")
+    if review:
+        return int(review["stars"])
+    written = _CONCLUSION_STARS.match(variant.get("conclusion") or "")
+    return int(written.group(1)) if written else 0
 
 
 def apply_common_susceptibilities(variants: list[dict], ensembl_cache: Optional[Path] = None) -> list[dict]:
@@ -1755,12 +1767,14 @@ def apply_common_susceptibilities(variants: list[dict], ensembl_cache: Optional[
     rs1800896, 40 % of chromosomes, standing in red beside disease findings).
 
     The names alone cannot decide it: ClinVar also writes "Breast-ovarian cancer, familial, susceptibility to, 1", on
-    892 variants of BRCA1 and 1,003 of BRCA2. A change with no frequency on this machine keeps its mark, and every
-    changed letter the person carries has to be common."""
+    892 variants of BRCA1 and 1,003 of BRCA2, 491 of them with one review star, as IL10 has. The mark comes from ClinVar's
+    call; a frequency can only take it away, so a change with no figure on this machine keeps it, as does one whose
+    call is well reviewed (`WELL_REVIEWED_STARS`). Every changed letter the person carries has to be common."""
     asked: list[tuple[dict, list[tuple]]] = []
     for v in variants:
         names = _conditions(v)
         if (v.get("restored") or v.get("clin_sig") not in _PATHOGENIC_CLIN_SIG or not names or not v.get("ref")
+                or _review_stars(v) >= WELL_REVIEWED_STARS
                 or not v.get("chrom") or not v.get("start") or not all("susceptibility" in n.lower() for n in names)):
             continue
         carried = sorted({a for a in re.split(r"[/|]", v["genotype_str"]) if a and a != v["ref"]})

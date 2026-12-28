@@ -1290,7 +1290,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   beside disease findings): `report_logic.apply_common_susceptibilities` gives it the neutral mark *Linked to
   susceptibility*, outside the red count, only when every condition name says "susceptibility" **and** each changed letter
   the person carries is at `COMMON_SUSCEPTIBILITY` (5 %) or more in gnomAD's genomes, matched by exact change in the local
-  Ensembl `frequency` group (`variant_biology.allele_frequencies`). Never by the names alone: ClinVar words 892 BRCA1 and
+  Ensembl `frequency` group (`variant_biology.allele_frequencies`), and ClinVar's call has fewer than two review stars
+  (`_review_stars`). Never by the names alone: ClinVar words 892 BRCA1 and
   1,003 BRCA2 variants the same way. No figure on this machine: it stays red. Tests: `tests/test_variant_biology.py`.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
   Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").

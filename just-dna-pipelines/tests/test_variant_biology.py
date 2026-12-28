@@ -191,6 +191,25 @@ def test_only_a_common_change_listed_as_a_susceptibility_alone_leaves_the_higher
         assert v["inheritance"]["label"] == "Linked to susceptibility" and "about 40 in 100" in v["susceptibility"]["hint"]
 
 
+@pytest.mark.parametrize("share, stars, neutral", [
+    (0.0499, 1, False), (0.0501, 1, True), (0.4006, 1, True), (None, 1, False),
+    # A well-reviewed call is kept, however common the change; one star or none is not that.
+    (0.4006, 2, False), (0.4006, 3, False), (0.4006, 0, True),
+])
+@pytest.mark.parametrize("written", ["conclusion", "assertion"])
+def test_the_same_record_leaves_the_higher_risk_results_by_frequency_and_review_alone(
+        tmp_path: Path, monkeypatch, share, stars, neutral, written) -> None:
+    """The model reviewer, 2026-12-28: one record, its figure missing and on both sides of the cutoff, and its review."""
+    cache = _frequencies(tmp_path, monkeypatch, [("1", 206773552, "T", "C", share)])
+    v = _build_variant({"rsid": "rs1", "gene": "IL10", "genotype": ["C", "T"], "module": "pathogenic", "weight": -1.0, "state": "risk",
+                        "genotype_evidence": "called", "chrom": "1", "start": 206773552, "ref": "T", "clin_sig": "pathogenic",
+                        "clinvar": True, "phenotype": _SUSCEPTIBLE,
+                        "conclusion": f"ClinVar: pathogenic ({stars}★) — x | genotype: one copy" if written == "conclusion" else "x"}, {})
+    if written == "assertion":
+        v["clinvar_review"] = {"stars": stars}
+    assert bool(report_logic.apply_common_susceptibilities([v], cache)) is neutral
+
+
 def test_without_frequencies_on_this_machine_a_susceptibility_stays_a_higher_risk(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(variant_biology, "ensembl_group_dirs", lambda cache, groups: ({}, {"frequency": "not pulled"}))
     assert variant_biology.allele_frequencies([("1", 206773552, "T", "C")], tmp_path) == {}
