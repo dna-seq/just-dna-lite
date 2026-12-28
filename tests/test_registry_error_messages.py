@@ -26,7 +26,7 @@ from just_dna_registry.version import VersionInfo, compatibility_error
 
 from just_dna_lite.api import store as store_api
 
-from webui.registry_errors import (
+from just_dna_lite.registry_errors import (
     _os_error_in,
     describe_contract_mismatch,
     describe_registry_failure,
@@ -129,9 +129,9 @@ def test_reporting_puts_the_traceback_on_the_log_and_the_summary_on_screen(
 ) -> None:
     """The two halves are held together so no call site can do only one of them."""
     exc = _failure(UNRESOLVABLE)
-    with caplog.at_level(logging.ERROR, logger="webui.registry_errors"):
+    with caplog.at_level(logging.ERROR, logger="just_dna_lite.registry_errors"):
         message = report_registry_failure("browse the catalog", UNRESOLVABLE, exc)
-    record = next(r for r in caplog.records if r.name == "webui.registry_errors")
+    record = next(r for r in caplog.records if r.name == "just_dna_lite.registry_errors")
     assert record.exc_info is not None, "no traceback logged — the on-screen text is all there is"
     assert UNRESOLVABLE in record.getMessage()
     assert message == describe_registry_failure("browse the catalog", UNRESOLVABLE, exc)

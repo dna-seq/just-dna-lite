@@ -46,11 +46,11 @@ from just_dna_pipelines.predictions.models import (
 from just_dna_pipelines.predictions.run_config import MAX_REGION_BP
 from just_dna_registry.client import VersionMismatchError
 from just_dna_registry.version import VersionInfo
-from webui.registry_errors import describe_contract_mismatch
+from just_dna_lite.registry_errors import describe_contract_mismatch
 
 from just_dna_lite.api import local_model, own_modules, registry, registry_account
 from just_dna_lite.api.app import create_app
-from webui import local_llm, registry_identity
+from just_dna_lite import local_llm, registry_identity
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULE = "hfe_compound_het"

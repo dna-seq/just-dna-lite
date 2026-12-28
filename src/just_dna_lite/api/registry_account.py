@@ -17,7 +17,7 @@ from eliot import log_message
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from just_dna_pipelines.module_config import RegistryStore, default_registry_store
 from pydantic import BaseModel, Field, model_validator
-from webui.registry_identity import (
+from just_dna_lite.registry_identity import (
     derive_handle,
     ensure_install_id,
     load_store_identity,

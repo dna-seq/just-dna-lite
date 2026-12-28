@@ -24,7 +24,7 @@ from just_dna_lite.process import (
     shutdown_managed_processes,
 )
 from just_dna_pipelines.runtime import load_env
-from webui import serve_watchdog
+from just_dna_lite import serve_watchdog
 from webui.forksafety import apply_process_model_guards
 
 DEFAULT_DAGSTER_FILE = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py"
@@ -159,7 +159,7 @@ def _start_serve_watchdog(port: int) -> subprocess.Popen[bytes] | None:
         "SERVE_WATCHDOG_URL": f"http://{host}:{port}{serve_watchdog.PROBE_PATH}",
     }
     process = subprocess.Popen(
-        [sys.executable, "-m", "webui.serve_watchdog"],
+        [sys.executable, "-m", "just_dna_lite.serve_watchdog"],
         env=env,
         **detached_popen_kwargs(),
     )

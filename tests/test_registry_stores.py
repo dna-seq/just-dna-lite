@@ -109,7 +109,7 @@ def test_an_unknown_key_falls_back_to_the_default_store(monkeypatch: pytest.Monk
 # --------------------------------------------------------------------------- identity
 
 def _identity_at(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    from webui import registry_identity
+    from just_dna_lite import registry_identity
 
     path = tmp_path / "registry_identity.json"
     monkeypatch.setattr(registry_identity, "identity_path", lambda: path)
@@ -120,7 +120,7 @@ def test_a_flat_pre_store_identity_migrates_into_the_default_store_slot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The stored profile predates stores, and was minted against whatever $REGISTRY_URL named."""
-    from webui import registry_identity
+    from just_dna_lite import registry_identity
 
     monkeypatch.setenv("REGISTRY_URL", "https://module-registry.just-dna.life")
     path = _identity_at(tmp_path, monkeypatch)
@@ -139,7 +139,7 @@ def test_a_flat_pre_store_identity_migrates_into_the_default_store_slot(
 def test_saving_one_store_leaves_the_other_and_the_install_id_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from webui import registry_identity
+    from just_dna_lite import registry_identity
 
     path = _identity_at(tmp_path, monkeypatch)
     path.write_text(json.dumps({
@@ -199,7 +199,7 @@ def test_a_half_migrated_file_still_moves_the_flat_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """One store already saved must not cost the pre-store profile its token."""
-    from webui import registry_identity
+    from just_dna_lite import registry_identity
 
     monkeypatch.setenv("REGISTRY_URL", "https://module-registry.just-dna.life")
     path = _identity_at(tmp_path, monkeypatch)
@@ -224,7 +224,7 @@ def test_the_ui_does_not_sign_in_with_the_cli_s_token(
     """
     import asyncio
 
-    from webui import registry_identity
+    from just_dna_lite import registry_identity
 
     monkeypatch.setenv("REGISTRY_URL", "https://module-registry.just-dna.life")
     monkeypatch.setenv("REGISTRY_TOKEN", "cli-token")

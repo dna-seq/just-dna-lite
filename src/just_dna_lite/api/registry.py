@@ -38,8 +38,8 @@ from just_dna_pipelines.module_config import (
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR
 from just_dna_pipelines.runtime import environ_guard
 from pydantic import BaseModel, Field
-from webui.registry_errors import describe_contract_mismatch, report_registry_failure
-from webui.registry_identity import (
+from just_dna_lite.registry_errors import describe_contract_mismatch, report_registry_failure
+from just_dna_lite.registry_identity import (
     load_store_identity,
     save_store_identity,
     set_env_var,

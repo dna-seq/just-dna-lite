@@ -34,7 +34,7 @@ from just_dna_pipelines.module_store import (Installed, UnreadableVersion, decli
                                              missing_defaults, newer_needs_newer_app, parse_default, version_order)
 from just_dna_pipelines.runtime import environ_guard
 from just_dna_pipelines.species import RequirementSource, module_requirement, our_assembly, resolve_species
-from webui.registry_errors import describe_contract_mismatch
+from just_dna_lite.registry_errors import describe_contract_mismatch
 
 with environ_guard():
     from just_dna_registry.client import RegistryClient, RegistryError, VersionMismatchError

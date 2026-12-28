@@ -14,10 +14,10 @@ import pytest
 from prs_ui.mixin import _build_ai_links
 
 from fake_openai import FakeUpstream, env, free_port, upstream  # noqa: F401 - fixtures by name
-from webui import local_llm
+from just_dna_lite import local_llm
 from webui.components.local_explain import local_explain_panel
 from webui.local_explain import ExplanationUpdate, LocalExplainRequest, stream_explanation
-from webui.local_llm import MAX_PROMPT_CHARS, LocalLlmConfig
+from just_dna_lite.local_llm import MAX_PROMPT_CHARS, LocalLlmConfig
 from webui.pages.annotate import _prs_tab_content
 from webui.state import PRSState, _prs_local_explain_request
 

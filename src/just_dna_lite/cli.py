@@ -25,7 +25,7 @@ from just_dna_lite.api.cli import API_HOST_ENV, API_PORT_ENV, DEFAULT_API_PORT, 
 from just_dna_lite.api.cli import serve as api_serve
 from just_dna_lite.dagster_sqlite import DagsterDatabaseKeepalive
 from just_dna_lite.dagster_maintenance import human_bytes, prune_history, resolve_dagster_home
-from just_dna_lite.frontend_runtime import node_too_old_for_dev_server
+from just_dna_lite import serve_watchdog
 from just_dna_lite.ui_build import UiBuildError, ensure_ui_build
 from just_dna_lite.inotify import CHECKED_ENV as INOTIFY_CHECKED_ENV, inotify_budget, inotify_preflight
 from just_dna_lite.process import (
@@ -36,15 +36,15 @@ from just_dna_lite.process import (
     dg_dev_argv,
     find_dagster_instance_pids,
     find_port_listeners,
+    force_kill_pids,
     install_launcher_signal_handlers,
     lite_mcp_http_argv,
     process_name,
+    python_module_argv,
     reap_api_leftover,
     reap_dagster_instance,
-    reap_webui_leftovers,
     shutdown_managed_processes,
     terminate_pids,
-    webui_dev_argv,
 )
 from just_dna_pipelines.annotation.abandoned_runs import end_abandoned_runs, runs_in_progress
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
@@ -99,6 +99,8 @@ from just_dna_lite.registry_org_cli import app as registry_org_app
 
 # Organization management (0.9.1) as a nested group: `pipelines registry org …`.
 registry_client_app.add_typer(registry_org_app, name="org")
+
+DEFAULT_DAGSTER_FILE = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py"
 
 app = typer.Typer(
     name="pipelines",
@@ -297,7 +299,7 @@ def start_dagster(
             "-f",
             help="The Dagster file to run.",
         ),
-    ] = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py",
+    ] = DEFAULT_DAGSTER_FILE,
     port: Annotated[
         Optional[int],
         typer.Option(
@@ -389,206 +391,6 @@ def _start_lite_mcp_http(child_processes: list[subprocess.Popen], root: Path) ->
     return f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/mcp"
 
 
-@app.command("start-old")
-def start_old(
-    granian: Annotated[
-        bool, typer.Option("--granian", help="Use Granian for the backend.")
-    ] = True,
-    dagster_file: Annotated[
-        str,
-        typer.Option(
-            "--dagster-file",
-            "-f",
-            help="The Dagster file to run.",
-        ),
-    ] = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py",
-    dagster_port: Annotated[
-        Optional[int], typer.Option("--dagster-port", help="Port for the Dagster UI. Defaults to DAGSTER_PORT or 3005.")
-    ] = None,
-    dagster_host: Annotated[
-        str,
-        typer.Option("--dagster-host", help="Host for the Dagster webserver. Use 0.0.0.0 in containers."),
-    ] = "",
-    immutable: Annotated[
-        bool,
-        typer.Option("--immutable", help="Start in immutable (public demo) mode. Disables file uploads and serves only pre-configured public genomes."),
-    ] = False,
-) -> None:
-    """Start the previous interface (Reflex): Dagster and its web UI on port 3000. It goes once the cohort interface
-    has everything it has (docs/DECISIONS.md, D21).
-
-    Use --immutable for public demos, workshops, or conferences.
-    Equivalent to setting JUST_DNA_IMMUTABLE_MODE=true in .env.
-    """
-    if immutable:
-        os.environ["JUST_DNA_IMMUTABLE_MODE"] = "true"
-
-    root = _find_workspace_root(Path.cwd())
-    if root is None:
-        root = Path.cwd()
-
-    resolved_dagster_host = dagster_host or os.getenv("DAGSTER_HOST", "127.0.0.1")
-    resolved_dagster_port = _resolve_dagster_port(dagster_port)
-
-    if granian:
-        os.environ["REFLEX_USE_GRANIAN"] = "true"
-
-    # Set DAGSTER_HOME
-    dagster_home = os.getenv("DAGSTER_HOME", "data/interim/dagster")
-    if not Path(dagster_home).is_absolute():
-        dagster_home = str((root / dagster_home).resolve())
-    
-    dagster_home_path = Path(dagster_home)
-    _ensure_dagster_config(dagster_home_path)
-    os.environ["DAGSTER_HOME"] = dagster_home
-
-    node_problem = node_too_old_for_dev_server()
-    if node_problem:
-        typer.secho(node_problem, fg=typer.colors.RED, err=True)
-        raise typer.Exit(1)
-
-    inotify_refusal, inotify_warning = inotify_preflight(inotify_budget())
-    if inotify_refusal:
-        typer.secho(inotify_refusal, fg=typer.colors.RED, err=True)
-        raise typer.Exit(1)
-    if inotify_warning:
-        typer.secho(inotify_warning, fg=typer.colors.YELLOW, err=True)
-    os.environ[INOTIFY_CHECKED_ENV] = "1"
-
-    typer.secho("🏗️  Starting full Just DNA Pipelines stack...", fg=typer.colors.BRIGHT_MAGENTA, bold=True)
-    # The default modules a new user gets, from the module store (RM21); nothing is fetched once they are present.
-    install_default_modules_first()
-    # Before any child opens Dagster: on an empty home they migrated it together and left two heads (#67).
-    create_dagster_storage_first()
-
-    leftover = reap_dagster_instance(dagster_home_path)
-    if leftover:
-        typer.secho(
-            f"🧹 Killed {len(leftover)} leftover Dagster process(es) from a previous session.",
-            fg=typer.colors.YELLOW,
-        )
-
-    leftover_ui = reap_webui_leftovers(root)
-    if leftover_ui:
-        typer.secho(
-            f"🧹 Killed {len(leftover_ui)} leftover Web UI process(es) from a previous session.",
-            fg=typer.colors.YELLOW,
-        )
-
-    # 0. Optionally clean up orphan processes
-    ports_to_clean = [3000, 3001, 8000, resolved_dagster_port]
-    if _env_flag_enabled("JUST_DNA_START_KILL_PORTS"):
-        typer.echo(f"🧹 Cleaning up existing processes on ports {', '.join(map(str, ports_to_clean))}...")
-        for port in ports_to_clean:
-            _kill_port_owner(port)
-        web_dir = root / "webui" / ".web"
-        if web_dir.exists():
-            shutil.rmtree(web_dir)
-            typer.echo(f"🧹 Removed stale Reflex build directory: {web_dir}")
-    else:
-        typer.echo(
-            "Port cleanup is disabled. Set JUST_DNA_START_KILL_PORTS=true to "
-            f"stop existing listeners on ports {', '.join(map(str, ports_to_clean))} before startup."
-        )
-
-    # 1. Start the UI in the background via the workspace script
-    typer.secho("🚀 Starting Reflex Web UI...", fg=typer.colors.BRIGHT_CYAN)
-    child_processes: list[subprocess.Popen] = []
-    exit_code = 0
-    # Holds Dagster's shared SQLite files open so their WAL files are not deleted and rebuilt
-    # between queries, which made every process on them fail with "database is locked".
-    keepalive = DagsterDatabaseKeepalive(dagster_home_path)
-
-    def _force(_signum: int, _frame: object) -> None:
-        shutdown_managed_processes(
-            child_processes,
-            dagster_home=dagster_home_path,
-            workspace_root=root,
-            force=True,
-        )
-        raise SystemExit(1)
-
-    def _first(_signum: int, _frame: object) -> None:
-        raise KeyboardInterrupt
-
-    install_launcher_signal_handlers(_first, _force)
-    try:
-        ui_proc = subprocess.Popen(
-            webui_dev_argv(),
-            cwd=root,
-            **detached_popen_kwargs(),
-        )
-        child_processes.append(ui_proc)
-
-        # Give it a moment to initialize
-        time.sleep(2)
-
-        mcp_url = _start_lite_mcp_http(child_processes, root)
-
-        # 2. Start Dagster as the foreground child. The root launcher owns shutdown
-        # ordering so child processes can flush and exit before the root exits.
-        typer.secho(f"🧬 Starting Dagster Pipelines for {dagster_file}...", fg=typer.colors.BRIGHT_BLUE)
-        typer.echo(f"📁 Dagster home: {dagster_home}")
-        dagster_file_path = root / dagster_file
-
-        typer.echo("\n" + "═" * 65)
-        typer.secho("🚀 Just DNA Pipelines Stack is starting!", fg=typer.colors.GREEN, bold=True)
-        if os.getenv("JUST_DNA_IMMUTABLE_MODE", "").lower() in ("true", "1", "yes"):
-            typer.secho("🔒 IMMUTABLE MODE — file uploads disabled, public genomes only", fg=typer.colors.YELLOW, bold=True)
-        typer.secho("⏳ Note: Reflex UI takes ~20s to initialize.", fg=typer.colors.YELLOW)
-        typer.echo("  • Web UI:       http://localhost:3000 (use the URL Reflex prints if 3000 is taken)")
-        typer.echo(f"  • Pipelines UI: http://localhost:{resolved_dagster_port} (Dagster Dashboard)")
-        typer.echo("  • Backend API:  http://localhost:8000+ (Reflex Internal, auto-selected)")
-        if mcp_url:
-            typer.echo(f"  • MCP server:   {mcp_url} (claude mcp add --transport http just-dna-lite {mcp_url})")
-        typer.echo("═" * 65 + "\n")
-
-        # Clean up orphaned STARTED runs from previous session
-        try:
-            from dagster import DagsterInstance, DagsterRunStatus, RunsFilter
-            instance = DagsterInstance.get()
-            started_records = instance.get_run_records(
-                filters=RunsFilter(statuses=[DagsterRunStatus.STARTED]),
-                limit=100,
-            )
-            webui_started = [r for r in started_records if r.dagster_run.tags.get("source") == "webui"]
-            if webui_started:
-                typer.echo(f"🧹 Cleaning up {len(webui_started)} orphaned webui run(s) from previous session...")
-                for record in webui_started:
-                    run = record.dagster_run
-                    instance.report_run_canceled(run, message="Orphaned run from previous session")
-                    typer.echo(f"  ✓ Canceled {run.run_id[:8]}...")
-        except Exception:
-            pass
-
-        dagster_proc = subprocess.Popen(
-            dg_dev_argv(dagster_file_path, resolved_dagster_port, resolved_dagster_host),
-            cwd=root,
-            **detached_popen_kwargs(),
-        )
-        child_processes.append(dagster_proc)
-        exit_code = dagster_proc.wait()
-    except KeyboardInterrupt:
-        typer.secho("\nShutting down...", fg=typer.colors.YELLOW)
-        shutdown_managed_processes(
-            child_processes,
-            dagster_home=dagster_home_path,
-            workspace_root=root,
-        )
-        return
-    finally:
-        shutdown_managed_processes(
-            child_processes,
-            dagster_home=dagster_home_path,
-            workspace_root=root,
-            force=True,
-        )
-        keepalive.close()
-
-    if exit_code != 0:
-        raise typer.Exit(exit_code)
-
-
 def _ensembl_lane_dir(cache_dir: Optional[str]) -> Path:
     """The Ensembl snapshot directory: ``<cache_dir>/ensembl_variations`` when given, else the lane's."""
     if cache_dir:
@@ -596,12 +398,11 @@ def _ensembl_lane_dir(cache_dir: Optional[str]) -> Path:
     return get_default_ensembl_cache_dir()
 
 
-@app.command("start-next", hidden=True)  # the name 0.3.27 and 0.3.28 announced; goes with `start-old`
 @app.command("start")
 def start_all(
     dagster_file: Annotated[
         str, typer.Option("--dagster-file", "-f", help="The Dagster file to run.")
-    ] = "just-dna-pipelines/src/just_dna_pipelines/annotation/definitions.py",
+    ] = DEFAULT_DAGSTER_FILE,
     dagster_port: Annotated[
         Optional[int], typer.Option("--dagster-port", help="Port for the Dagster UI. Defaults to DAGSTER_PORT or 3005.")
     ] = None,
@@ -616,6 +417,25 @@ def start_all(
     computer has none.
 
     Use --immutable for public demos, workshops, or conferences."""
+    _run_app(dagster_file, dagster_port, dagster_host, port, immutable, watched=False)
+
+
+@app.command("serve")
+def serve_app(
+    port: Annotated[
+        Optional[int], typer.Option("--port", help=f"Port of the interface and its API (default $APP_PORT, ${API_PORT_ENV} or {DEFAULT_API_PORT}).")
+    ] = None,
+    immutable: Annotated[bool, typer.Option("--immutable", help="Start in immutable (public demo) mode.")] = False,
+) -> None:
+    """Start the app for a server that runs unattended (a demo, a workshop): `start` with a watchdog, which ends
+    everything when the server stops answering, so that whatever keeps it running starts it again."""
+    app_port = os.getenv("APP_PORT", "").strip()
+    _run_app(DEFAULT_DAGSTER_FILE, None, "", port or (int(app_port) if app_port else None), immutable, watched=True)
+
+
+def _run_app(
+    dagster_file: str, dagster_port: Optional[int], dagster_host: str, port: Optional[int], immutable: bool, watched: bool,
+) -> None:
     if immutable:
         os.environ["JUST_DNA_IMMUTABLE_MODE"] = "true"
     root = _find_workspace_root(Path.cwd()) or Path.cwd()
@@ -668,6 +488,13 @@ def start_all(
     install_launcher_signal_handlers(_first, _force)
     try:
         child_processes.append(subprocess.Popen(api_argv(api_host, api_port), cwd=root, **detached_popen_kwargs()))
+        if watched and os.getenv("SERVE_HEALTH_WATCHDOG", "1").strip() != "0":
+            probe_host = os.getenv("SERVE_HEALTH_HOST", "127.0.0.1" if api_host == "0.0.0.0" else api_host)
+            child_processes.append(subprocess.Popen(
+                python_module_argv("just_dna_lite.serve_watchdog"),
+                env={**os.environ, "SERVE_WATCHDOG_PID": str(os.getpid()),
+                     "SERVE_WATCHDOG_URL": f"http://{probe_host}:{api_port}{serve_watchdog.PROBE_PATH}"},
+                cwd=root, **detached_popen_kwargs()))
         mcp_url = _start_lite_mcp_http(child_processes, root)
         ui_host = "localhost" if api_host in ("127.0.0.1", "0.0.0.0") else api_host
         typer.echo("\n" + "═" * 65)
@@ -679,7 +506,6 @@ def start_all(
         typer.echo(f"  • Pipelines UI: http://localhost:{resolved_dagster_port} (Dagster)")
         if mcp_url:
             typer.echo(f"  • MCP server:   {mcp_url}")
-        typer.echo("  The previous interface is `uv run start-old`.")
         typer.echo("═" * 65 + "\n")
         dagster_proc = subprocess.Popen(
             dg_dev_argv(root / dagster_file, resolved_dagster_port, resolved_dagster_host),
@@ -1261,11 +1087,30 @@ def _start_all_cli() -> None:
     _start_app()
 
 
-def _start_old_cli() -> None:
-    """Entry point for ``uv run start-old``: the previous interface."""
-    _old_app = typer.Typer(add_completion=False, invoke_without_command=True)
-    _old_app.command()(start_old)
-    _old_app()
+def _serve_cli() -> None:
+    """Entry point for ``uv run serve``."""
+    _serve_app = typer.Typer(add_completion=False, invoke_without_command=True)
+    _serve_app.command()(serve_app)
+    _serve_app()
+
+
+def kill_ports(
+    ports: Annotated[Optional[list[int]], typer.Argument(help="Ports to free (default: the app's own).")] = None,
+) -> None:
+    """Show and stop whatever listens on the app's ports: the interface, the MCP server and Dagster."""
+    chosen = ports or [resolve_api_port(None), int(os.getenv("JUST_DNA_MCP_PORT") or DEFAULT_MCP_PORT), _resolve_dagster_port(None)]
+    found = {port: pids for port in chosen if (pids := find_port_listeners(port))}
+    for port, pids in found.items():
+        for pid in pids:
+            typer.echo(f"Port {port}: stopping {process_name(pid)} (process {pid})")
+        force_kill_pids(pids)
+    if not found:
+        typer.echo(f"Nothing listens on {', '.join(map(str, chosen))}.")
+
+
+def _kill_ports_cli() -> None:
+    """Entry point for ``uv run kill-ports``."""
+    typer.run(kill_ports)
 
 
 def _start_dagster_cli() -> None:

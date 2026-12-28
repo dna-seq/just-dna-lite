@@ -24,7 +24,7 @@ PARENT = textwrap.dedent(
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
     open(pids, "w").write(str(sleeper.pid))
     killer = subprocess.Popen([sys.executable, "-c", (
-        "import os, sys; from webui.serve_watchdog import _kill_tree; "
+        "import os, sys; from just_dna_lite.serve_watchdog import _kill_tree; "
         "_kill_tree(os.getppid()); open(sys.argv[1], 'w').write('alive')"
     ), marker])
     time.sleep(120)

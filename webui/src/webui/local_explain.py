@@ -1,6 +1,6 @@
 """Explain a result in the web UI with the configured local model: a Reflex state mixin.
 
-The HTML reports get a "Local model" button from `webui.local_llm` (injected when the backend serves
+The HTML reports get a "Local model" button from `just_dna_lite.local_llm` (injected when the backend serves
 a report). Results that live in the web UI itself, PRS first, get the same model through this mixin:
 a state mixes in `LocalModelExplainMixin` and overrides `_local_explain_request` to say what the
 selected result is and which question to ask about it. The answer streams into state and
@@ -22,7 +22,7 @@ import reflex as rx
 from openai import OpenAIError
 from pydantic import BaseModel
 
-from webui.local_llm import (
+from just_dna_lite.local_llm import (
     MAX_PROMPT_CHARS,
     LocalExplanation,
     LocalLlmConfig,

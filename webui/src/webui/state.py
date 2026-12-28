@@ -120,11 +120,11 @@ from webui.list_sorting import (
     sort_files,
     with_computed_at_column,
 )
-from webui.registry_identity import (
+from just_dna_lite.registry_identity import (
     ensure_install_id, load_store_identity, save_store_identity, derive_handle, set_env_var,
 )
 from webui.local_explain import LocalExplainRequest, LocalModelExplainMixin
-from webui.local_llm import (
+from just_dna_lite.local_llm import (
     API_KEY_ENV as _LOCAL_LLM_API_KEY_ENV,
     BASE_URL_ENV as _LOCAL_LLM_BASE_URL_ENV,
     MODEL_ENV as _LOCAL_LLM_MODEL_ENV,
@@ -141,7 +141,7 @@ from reflex_mui_datagrid import LazyFrameGridMixin, scan_file
 from reflex_mui_datagrid.lazyframe_grid import _get_cache, _run_grid_query
 from reflex_mui_datagrid.polars_utils import apply_filter_model
 from webui.deployment_urls import resolve_dagster_web_public_url, resolve_public_backend_base_url
-from webui.registry_errors import describe_contract_mismatch, report_registry_failure
+from just_dna_lite.registry_errors import describe_contract_mismatch, report_registry_failure
 
 logger = logging.getLogger(__name__)
 
@@ -5668,7 +5668,7 @@ class PRSTraitState(SafeGridMixin, LazyFrameGridMixin, rx.State):
 class LocalModelState(rx.State):
     """The Reports tab's *Local model* form: where a report's fifth button sends its question.
 
-    The values live in ``os.environ`` and ``.env`` (``set_env_var``), which ``webui.local_llm`` reads
+    The values live in ``os.environ`` and ``.env`` (``set_env_var``), which ``just_dna_lite.local_llm`` reads
     on every request, so a save reaches the next report opened without a restart. The API key never
     reaches the client: its input is uncontrolled and lands in a backend-only var on blur.
     """

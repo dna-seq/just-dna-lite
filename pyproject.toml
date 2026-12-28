@@ -7,7 +7,6 @@ requires-python = ">=3.13, <3.14"
 dependencies = [
   "typer>=0.27.1",
   "just-dna-pipelines",
-  "webui",
   "pyyaml>=6.0.3",
   "pydantic>=2.13.4",
   "dagster-dg-cli>=1.13.28",
@@ -21,8 +20,7 @@ dependencies = [
   # Never point a dependency at a directory outside this repo. Verify what is deployed:
   #   curl -s $REGISTRY_URL/api/v1/version
   "just-dna-registry>=0.45.1",
-  # The HTTP API (`just_dna_lite.api`, `pipelines api`). Both already came with webui; named here
-  # because the API has to outlive it (docs/UI_REWRITE_PLAN.md, stage 5).
+  # The HTTP API (`just_dna_lite.api`, `pipelines api`). It serves the interface too.
   "fastapi>=0.141.1",
   "uvicorn>=0.38.0",
   "python-multipart>=0.0.34",
@@ -34,7 +32,6 @@ compat = ["just-dna-pipelines[compat]"]
 
 [tool.uv.sources]
 just-dna-pipelines = { workspace = true }
-webui = { workspace = true }
 # No `path =` / `editable =` sources outside this repo, ever. They make `uv sync` fail on every
 # machine that lacks the sibling checkout ("Distribution not found at: file:///..."), including CI
 # and containers. Workspace members only; everything else comes from PyPI with a version pin.
@@ -53,21 +50,18 @@ dev = [
 
 [project.scripts]
 start = "just_dna_lite.cli:_start_all_cli"
-start-next = "just_dna_lite.cli:_start_all_cli"
-start-old = "just_dna_lite.cli:_start_old_cli"
-ui = "webui.run:main"
-serve = "webui.run:serve"
+serve = "just_dna_lite.cli:_serve_cli"
 dagster-ui = "just_dna_lite.cli:_start_dagster_cli"
 pipelines = "just_dna_lite.cli:app"
 annotate = "just_dna_lite.cli:annotate_main"
-kill-ports = "webui.run:kill_ports"
+kill-ports = "just_dna_lite.cli:_kill_ports_cli"
 manuscript = "just_dna_lite.manuscript.cli:app"
 
 [tool.uv.workspace]
-members = ["just-dna-pipelines", "webui"]
+members = ["just-dna-pipelines"]
 
 [tool.uv]
-reinstall-package = ["just-dna-lite", "just-dna-pipelines", "webui"]
+reinstall-package = ["just-dna-lite", "just-dna-pipelines"]
 
 [build-system]
 requires = ["uv-build"]

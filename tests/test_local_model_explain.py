@@ -16,9 +16,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_openai import FakeUpstream, env, free_port, upstream  # noqa: F401 - fixtures by name
-from webui import local_llm
+from just_dna_lite import local_llm
 from webui.app import api
-from webui.local_llm import MAX_PROMPT_CHARS, LocalLlmConfig, report_injection
+from just_dna_lite.local_llm import MAX_PROMPT_CHARS, LocalLlmConfig, report_injection
 from webui.pages.annotate import _local_model_settings
 from webui.state import LocalModelState
 

@@ -584,7 +584,7 @@ _AWKWARD_CONCLUSION = "Carriers of A+B differ by 5% & more #1; see ?q=x"
 def test_every_assistant_link_carries_the_whole_question_in_q(provider: str, base_url: str) -> None:
     """The local-model button sends the question it reads from a sibling link's `q` parameter.
 
-    The served report gets the button from webui.local_llm, and it keeps no copy of the question of
+    The served report gets the button from just_dna_lite.local_llm, and it keeps no copy of the question of
     its own, so every base URL must end in `?q=` and the parameter must decode to the full prompt.
     """
     assert base_url.endswith("?q="), f"{provider}'s link would hide the question from the local-model button"

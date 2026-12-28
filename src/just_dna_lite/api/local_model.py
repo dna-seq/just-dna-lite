@@ -2,7 +2,7 @@
 
 The same store as the Reflex Reports tab's form (``LocalModelState``): ``LOCAL_LLM_BASE_URL``, ``LOCAL_LLM_MODEL``
 and ``LOCAL_LLM_API_KEY`` in ``os.environ`` and the checkout's ``.env``, written through ``set_env_var``, read by
-``webui.local_llm`` on every request, so a save reaches the next report served without a restart. The API key
+``just_dna_lite.local_llm`` on every request, so a save reaches the next report served without a restart. The API key
 goes in and never comes out: every answer says only whether one is set, and nothing about it is logged. On a
 public demo the settings are hidden (``available: false``) and every write and test is refused.
 """
@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from openai import OpenAIError
 from just_dna_pipelines.module_config import is_immutable_mode
 from pydantic import BaseModel, Field
-from webui.local_llm import (
+from just_dna_lite.local_llm import (
     API_KEY_ENV,
     BASE_URL_ENV,
     MAX_PROMPT_CHARS,
@@ -34,7 +34,7 @@ from webui.local_llm import (
     is_valid_base_url,
     local_llm_config,
 )
-from webui.registry_identity import set_env_var
+from just_dna_lite.registry_identity import set_env_var
 
 from just_dna_lite.api.guards import refuse_when_immutable
 

@@ -38,7 +38,7 @@ load_env()
 install_log_filters()
 
 from webui.features import module_creator_available  # noqa: E402
-from webui.local_llm import (  # noqa: E402
+from just_dna_lite.local_llm import (  # noqa: E402
     MAX_PROMPT_CHARS,
     LocalExplanation,
     LocalModelError,
@@ -349,7 +349,7 @@ async def view_report_file(request: Request, user_id: str, sample_name: str, fil
     """
     Serve an HTML report file for viewing in the browser.
 
-    Adds the analytics tag and, when a local model is configured (``webui.local_llm``), the
+    Adds the analytics tag and, when a local model is configured (``just_dna_lite.local_llm``), the
     "Local model" button. Both happen here rather than in the generator, so a report written before
     the model was set up gains the button, and the download route stays byte-identical.
 

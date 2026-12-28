@@ -1964,7 +1964,7 @@ def _local_model_field(label: str, control: rx.Component, hint: str) -> rx.Compo
 def _local_model_settings() -> rx.Component:
     """Collapsible *Local model* form under the report list (hidden in immutable mode).
 
-    Sets where a report's fifth button, "Local model", sends its question (``webui.local_llm``).
+    Sets where a report's fifth button, "Local model", sends its question (``just_dna_lite.local_llm``).
     """
     status_badge = rx.cond(
         LocalModelState.local_model_configured,

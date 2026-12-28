@@ -41,7 +41,7 @@ from just_dna_pipelines.input_formats import sample_file_for
 from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, readable_rows
 
 
-#: The question's length limit, under the local model route's own (`webui.local_llm.MAX_PROMPT_CHARS`, 16,000).
+#: The question's length limit, under the local model route's own (`just_dna_lite.local_llm.MAX_PROMPT_CHARS`, 16,000).
 QUESTION_MAX_CHARS: int = 12_000
 
 

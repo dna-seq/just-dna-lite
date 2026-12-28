@@ -1862,7 +1862,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **The fifth button, "Local model", is added while the backend serves a report, never by the
   generator.** `GET /api/report/...` inserts `window.JUST_DNA_LOCAL_LLM` (endpoint path, model,
   base URL) and `templates/local_model_explain.html` before `</head>` when `LOCAL_LLM_BASE_URL` is set
-  and the app is not in immutable mode (`webui.local_llm.inject_local_model_button`), so reports written
+  and the app is not in immutable mode (`just_dna_lite.local_llm.inject_local_model_button`), so reports written
   earlier gain it and `/api/download-report/...` stays byte-identical (a downloaded copy has no backend).
   The button reads the container's `data-q`, else (reports written before it) a sibling link's `q`
   parameter, so every `AI_EXPLAIN_ASSISTANTS` base URL must end in `?q=`
@@ -1988,7 +1988,7 @@ The Catalog talks to one server at a time, chosen in the store selector.
   `403 insufficient_capability`. `REGISTRY_TOKEN_SANDBOX` is the `sandbox` namespace on prod.
 - Installs land at `CUSTOM_MODULES_DIR/{namespace}__{name}` regardless of store (known limitation).
 - **Failures name the server**: route through
-  `webui.registry_errors.report_registry_failure(action, url, exc)`. The public registry is IPv4-only,
+  `just_dna_lite.registry_errors.report_registry_failure(action, url, exc)`. The public registry is IPv4-only,
   so an IPv6-only client gets ENETUNREACH while HuggingFace works.
 - **Contract refusals say which side is behind**: `describe_contract_mismatch(url, e.server, e.client)`
   judges by API version then format version, never the registry package version.

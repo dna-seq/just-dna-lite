@@ -79,7 +79,7 @@ from just_dna_pipelines.annotation.annotation_runner import AnnotationRequest, r
 from just_dna_pipelines.lite_mcp import worker as annotation_worker
 from just_dna_lite.api import store as store_api
 from webui.dagster_reads import file_info_from_metadata
-from webui.local_llm import MAX_PROMPT_CHARS
+from just_dna_lite.local_llm import MAX_PROMPT_CHARS
 from webui.species_choices import species_options
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

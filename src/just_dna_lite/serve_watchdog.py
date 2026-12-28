@@ -7,8 +7,8 @@ alive, keeps its listening socket, answers nothing, logs nothing, and ignores SI
 An outside observer with the ability to SIGKILL is the only thing that helps.
 
 This is a backstop, not the fix.  The fix is not forking a warm interpreter
-(``webui.forksafety``) and not running heavy work in the ASGI process
-(``webui.compute``).  This exists for the wedge we have not thought of yet.
+and not running heavy work in the server process (every
+analysis is a job in a process of its own, ``just_dna_pipelines.lite_mcp``).  This exists for the wedge we have not thought of yet.
 
 Liveness is judged by *any* HTTP response, including a 404 or a 500: producing a
 response at all proves the worker's event loop is still executing handlers, which is
@@ -38,7 +38,9 @@ import time
 import urllib.error
 import urllib.request
 
-PROBE_PATH = "/ping"
+import psutil
+
+PROBE_PATH = "/api/status"
 
 
 def _env_float(name: str, default: float) -> float:
@@ -75,8 +77,6 @@ def _kill_tree(pid: int) -> list[int]:
     partway through the list left the rest alive (whale, 2026-12-15: the serve worker kept
     running while Dagster's code server, its heartbeat source gone, shut down for good).
     """
-    import psutil
-
     killed: list[int] = []
     try:
         parent = psutil.Process(pid)
@@ -111,12 +111,10 @@ def main() -> int:
     fail_limit = _env_int("SERVE_HEALTH_FAIL_LIMIT", 6)
     startup_grace = _env_float("SERVE_HEALTH_STARTUP_GRACE", 600.0)
 
-    import psutil
-
     def server_gone() -> bool:
         return not psutil.pid_exists(serve_pid)
 
-    # Startup: a production build compiles the frontend first, which can take minutes.
+    # Startup: the server imports its libraries first, which can take minutes on a slow disk.
     deadline = time.time() + startup_grace
     while not _probe(url, timeout):
         if server_gone():

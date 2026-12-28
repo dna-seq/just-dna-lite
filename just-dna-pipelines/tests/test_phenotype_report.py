@@ -80,7 +80,7 @@ class TestPhenotypeSection:
         assert _members(html, "hfe_compound_het").count("phase set 26090951") == 2
         assert "C282Y, C282Y-H63D, H63D, wt." in card and "Gene versions this module knows for" in card
         # The served report's "Local model" button attaches to this container and sends the
-        # question the container carries once, URL-encoded, in `data-q` (webui.local_llm); each
+        # question the container carries once, URL-encoded, in `data-q` (just_dna_lite.local_llm); each
         # link's href is only its assistant's base URL, completed by JS on use (RM14 item 10).
         links = card[card.index('<span class="ai-explain-links"'):]
         assert re.match(r'<span class="ai-explain-links" data-q="[^"]*HFE[^"]*">', links)
