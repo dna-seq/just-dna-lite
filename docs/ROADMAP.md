@@ -285,7 +285,7 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 **Extension for the paper, taken 2026-12-28** (Anton, through the writer's session: "check its state and if it is not
 enough ask lead to prepare an extension"). In this order:
 
-1. V7, V6 and V5 again on all 24 published `just-dna-seq` modules at their current versions (cluster job 7058320,
+1. V7, V6 and V5 again on all 24 published `just-dna-seq` modules at their current versions (cluster job 7058334,
    folder `validation-1228`; the last committed run held the 19 defaults of 22 December).
 2. V5 in FinnGen R12 for every condition with a matching endpoint, not only insomnia and restless legs. The endpoints
    are in just-dna-curation's `scout/leads/condition-age-sex.tsv` (6e02f5936); all of them exist in R12. A row whose source study
