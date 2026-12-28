@@ -127,14 +127,14 @@ def test_the_advice_is_the_module_s_own_sentences_and_its_word_comes_from_them(t
     read = medicine_advice(text)
     assert read["advice"].startswith(starts) and read["advice"].endswith(ends) and read["consequence"].startswith(before)
     assert advice_in_a_word(read["advice"]) == word
-    assert "calls this advice" not in read["advice"] + " ".join(read["also"])
+    assert "calls this advice" not in read["advice"] + " ".join(read["also_said"])
     # A dose the text says is not justified is told as said, never as "more".
-    assert ("This result alone does not justify a higher dose." in read["also"]) is (text in (HEART, STROKE))
+    assert ("This result alone does not justify a higher dose." in read["also_said"]) is (text in (HEART, STROKE))
 
 
 @pytest.mark.parametrize("text", ["", "CYP2C19 *2/*2: Poor Metabolizer", "The guideline gives no advice for this medicine."])
 def test_a_text_without_advice_gives_none(text: str) -> None:
-    assert medicine_advice(text) == {"consequence": "", "advice": "", "also": []} and advice_in_a_word("") == ""
+    assert medicine_advice(text) == {"consequence": "", "advice": "", "also_said": []} and advice_in_a_word("") == ""
 
 
 def test_an_advice_that_says_both_less_and_more_gets_no_word() -> None:
@@ -159,7 +159,7 @@ def test_medicines_with_one_text_share_a_line_and_a_medicine_keeps_each_situatio
     assert "a dose of this medicine half again" in first["advice"][0]["text"] and "lansoprazole" not in str(first["advice"])
     assert [a["text"].split(",")[0] for a in second["advice"]] == ["For a heart attack", "After a stroke"]
     # Said in the first situation's advice already, and once however many situations repeat it.
-    assert second["also"] == ["This result alone does not justify a higher dose."]
+    assert second["also_said"] == ["This result alone does not justify a higher dose."]
 
 
 def test_people_whose_advice_differs_never_share_a_line() -> None:
@@ -289,3 +289,14 @@ def test_situations_with_different_answers_all_stay_in_sight() -> None:
     html = _card(_drug("x", HEART, "X slow", "ACS"), _drug("x", SLOW_ONE, "X slow", "other"))
     assert "<details" not in html and "Another medicine." in html and "Usual dose at first, then less." in html
     assert html.index('id="confirm-first"') < html.index("<h2>At a glance") if "<h2>At a glance" in html else True
+
+
+def test_linking_the_people_of_a_comparison_leaves_a_medicines_advice_as_written() -> None:
+    """The full seven-person page printed `{'label': 'Dad', 'row': None}` under each medicine: both used one key."""
+    from just_dna_pipelines.annotation.compare_report import link_glance_to_rows
+    people = [{"label": name, "s": {"steps": _steps(_drug("clopidogrel", HEART, "Clopidogrel switched on less than usual", "CVI ACS PCI"))}}
+              for name in ("Dad", "Son")]
+    link_glance_to_rows(people, [], [])
+    html = report_logic.report_environment().get_template("confirm_first_section.html.j2").render(confirm_first=group_steps(people))
+    assert "This result alone does not justify a higher dose." in html
+    assert "genotype_str" not in html and "label&#39;" not in html

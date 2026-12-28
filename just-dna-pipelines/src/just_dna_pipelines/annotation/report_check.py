@@ -647,6 +647,10 @@ _SHOWN_TAG = re.compile(
     re.I)
 
 
+# A program's own record printed as text, as Python writes one: {'label': 'Dad', 'row': None}.
+_SHOWN_RECORD = re.compile(r"\{'\w+': [^{}]*\}|<[\w.]+ object at 0x")
+
+
 def _visible_text(node: Node) -> list[str]:
     """Every text node a reader can see: not a script's, a style's or a template's."""
     found = []
@@ -660,8 +664,12 @@ def _visible_text(node: Node) -> list[str]:
 
 def _check_shown_markup(root: Node) -> list[Finding]:
     """No text on the page shows an HTML tag: the caller-confidence line of 332 rows read
-    `<span title="…">35 reads here</span>` on two renders before a reviewer saw it (2026-12-24)."""
+    `<span title="…">35 reads here</span>` on two renders before a reviewer saw it (2026-12-24). Nor a program's own record: a medicine's advice was followed by
+    `{'label': 'Dad', 'row': None}` on a full page this check passed (2026-12-28)."""
     hits = [m.group(0) for text in _visible_text(root) for m in _SHOWN_TAG.finditer(text)]
+    records = [m.group(0) for text in _visible_text(root) for m in _SHOWN_RECORD.finditer(text)]
+    if records:
+        return [Finding("markup", "failed", "report", f"{len(records)} program record(s) shown as text, first {records[0][:60]!r}")]
     if not hits:
         return [Finding("markup", "passed", "report", "no HTML tag is shown as text")]
     return [Finding("markup", "failed", "report", f"{len(hits)} HTML tag(s) shown as text, first {hits[0][:60]!r}")]

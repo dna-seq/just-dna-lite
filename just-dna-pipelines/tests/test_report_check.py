@@ -329,6 +329,7 @@ def test_a_tag_shown_as_text_is_a_failure_and_look_alikes_are_not() -> None:
 
     assert outcome('<td>&lt;span title="How many reads"&gt;35 reads here&lt;/span&gt;</td>')[0] == "failed"
     assert "2 HTML tag(s)" in outcome("<p>&lt;span&gt;x&lt;/span&gt;</p>")[1]
+    assert "1 program record(s)" in outcome("<p>{&#39;label&#39;: &#39;Dad&#39;, &#39;row&#39;: None}</p>")[1]
     # Rendered markup, a symbolic allele, a comparison sign and a script's own text are no finding.
     assert outcome('<td><span title="How many reads">35 reads here</span></td>')[0] == "passed"
     assert outcome("<td>&lt;DEL:1&gt; and &lt;CNV:TR:7&gt;, p &lt; 0.05 &gt; 0</td>")[0] == "passed"

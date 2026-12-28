@@ -429,7 +429,7 @@
 {% macro trait_module(mod, who) %}
     <article class="trait-module" id="{{ mod.anchor or ("module-" ~ mod.module_name) }}">
         {% if multi_section %}
-        <h3>{{ mod.display_name }}</h3>
+        <h3{% if comparison_labels and " · " in mod.display_name %} class="person-part"{% endif %}>{{ mod.display_name }}</h3>
         {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
         {% endif %}
         {#- Once per module: its own tab's heading says it, and in a comparison the first person's block. -#}
@@ -523,7 +523,7 @@
     {% if home_tabs.get(mod.module_name) %}
     {#- Its blocks sit in the module's own tab: here a line per result, each a link that opens that tab. -#}
     <article class="trait-module trait-elsewhere">
-        <h3>{{ mod.display_name }}</h3>
+        <h3{% if comparison_labels and " · " in mod.display_name %} class="person-part"{% endif %}>{{ mod.display_name }}</h3>
         <p class="trait-text">These results sit in the <a href="#{{ mod.anchor or ("module-" ~ mod.module_name) }}">{{ home_tabs[mod.module_name] }}</a> tab, beside the module's other findings:</p>
         <ul>
             {% for gene in mod.genes %}<li><a href="#phenotype-{{ gene.gene }}{{ who.id }}">{{ result_headline(gene) }}</a></li>{% endfor %}

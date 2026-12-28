@@ -1976,10 +1976,10 @@ const TOPIC_SELECTOR = "h2, h3, [data-topic]";
 const MANY_TOPICS = 12;
 let topicLinks = [];
 
-function topicTitle(el) {
+function topicTitle(el, whole) {
     // The name alone: a count and the explanation after a colon stay with the heading.
     const text = (el.getAttribute("data-topic") || el.textContent || "").replace(/\s+/g, " ").trim()
-        .replace(/ · \d.*$/, "").replace(/^(.{4,}?): .*$/, "$1");
+        .replace(/ · \d.*$/, "").replace(whole ? /$^/ : /^(.{4,}?): .*$/, "$1");
     return text.length > 44 ? text.slice(0, 41).replace(/\s+\S*$/, "") + "…" : text;
 }
 
@@ -1992,7 +1992,8 @@ function buildTabTopics(main) {
     let n = 0;
     reportTabSections(main).filter(function(s) { return !s.hidden; }).forEach(function(section) {
         section.querySelectorAll(TOPIC_SELECTOR).forEach(function(el) {
-            if (el.closest("tr.variant-detail, .tabulator, .tab-topics")) return;
+            // One person's own copy of a part ("Statins · Dad") is reached from the part, not listed once per person.
+            if (el.closest("tr.variant-detail, .tabulator, .tab-topics, .person-part")) return;
             const fold = el.closest("details");
             if (fold && !fold.open && !(el.tagName === "SUMMARY" && el.parentElement === fold)) return;
             const title = topicTitle(el);
@@ -2022,6 +2023,11 @@ function buildTabTopics(main) {
             keep(function(t) { return t.target.tagName !== "H3"; });
         } else keep(function(t) { return !t.target.closest("[data-person]"); });
     }
+    // Three parts called "Blood pressure: ..." keep their whole names.
+    const names = topicLinks.map(function(t) { return t.link.textContent; });
+    topicLinks.forEach(function(t, i) {
+        if (names.indexOf(names[i]) !== names.lastIndexOf(names[i])) t.link.textContent = topicTitle(t.target, true);
+    });
     nav.hidden = !topicLinks.length;
     measureTopics(main, nav);
     placeTabTopics();

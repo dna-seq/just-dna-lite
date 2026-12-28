@@ -1330,7 +1330,6 @@ from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.restoration import unread_sites_path
 
 
-
 def _scored(pgs_id: str, score: Optional[float], **more) -> dict:
     return {"pgs_id": pgs_id, "score": score, "reference_panel_ancestry": "EUR", "trait_reported": "Grip", **more}
 
