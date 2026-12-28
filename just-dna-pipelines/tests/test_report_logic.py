@@ -5170,6 +5170,8 @@ def test_a_findings_conditions_are_grouped_by_the_copies_each_needs_with_how_com
     v = _build_variant(_summary_row("rs1", "TTN", ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
                                     conclusion=f"ClinVar: pathogenic (2★) — {names} | genotype: heterozygous (one copy)"), {})
     assert not v["carrier"]
+    report_logic.apply_risk_order([v], True, "demo")
+    assert v["higher_risk"]
     html = _render(other_modules=[_module_data([v])])
     table = html.split('<table class="condition-table">', 1)[1].split("</table>")[0]
     order = ["One copy can be enough", "Higher risk", "Dilated cardiomyopathy 1G", "Two copies needed", "Carrier: matters for children", "type 2J", "Not stated", "TTN-related disorder"]
