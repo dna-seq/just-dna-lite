@@ -1,3 +1,4 @@
+{%- set subj = subject_words(other_species) -%}
 {#- Every module's results for one gene in one place (`compare_report.genes_across_modules`), only on a comparison of two
     or more modules that share a gene. One row per gene, its lines in the row's details, so `deferred_rows` packs them
     and the page's own table search and preview work as in every other table. The table is not `variants`: its lines
@@ -5,7 +6,7 @@
 <section class="report-section" id="by-gene" data-tab-label="By gene">
     <p class="section-kicker">Across modules</p>
     <h2>{{ module_icon_svg(section_icons.by_gene) }}By gene</h2>
-    <p class="section-intro">The {{ by_gene | length }} gene{{ "s" if by_gene | length != 1 }} that two or more modules read, each with what every module says about it. Open a gene to see each module's result for each person; the position's name leads to the full row in its module's tab.</p>
+    <p class="section-intro">The {{ by_gene | length }} gene{{ "s" if by_gene | length != 1 }} that two or more modules read, each with what every module says about it. Open a gene to see each module's result for each {{ subj.one }}; the position's name leads to the full row in its module's tab.</p>
     <p class="section-intro">Nothing here is added up. The modules were made separately, and lines of one gene can rest on the same DNA change or on neighbouring ones that are inherited together. The gene is the one each module names, often the nearest to the position, which does not show that the change acts through it.</p>
     <div class="table-shell"><div class="table-scroll">
     <table class="ui celled compact table by-gene-table">

@@ -704,9 +704,11 @@ def sample_facts(sample_dir: Path) -> dict:
     if caller:
         lines.append(f"Variant caller: {caller}")
     lifted = facet.get("lifted_from") or qc.get("lifted_from")
+    # A person's file is lifted to GRCh38, an animal's to its species' own assembly: the record names it.
+    lifted_to = facet.get("assembly_label") or "GRCh38"
     if lifted:
         short.append(f"lifted from {lifted}")
-        warn.append(f"lifted from {lifted} to GRCh38: positions the lift could not carry are missing")
+        warn.append(f"lifted from {lifted} to {lifted_to}: positions the lift could not carry are missing")
     chip = chip_refusal(facet_path)
     if chip:
         # A chip export: nothing is inferred, and a position it does not list was not tested.
@@ -935,7 +937,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     # Each person's note names them, and its reasons say "their", never "your" (the lead, 2026-12-24).
     coverage = {f"{name}@{label}": {**note, "person": label,
                                     "reasons": [{**r, "text": report_logic.about_person(r["text"])}
-                                                for r in note.get("reasons") or []]}
+                                                for r in note.get("reasons") or []],
+                                    "places": [{**p, "why": report_logic.about_person(p["why"])}
+                                               for p in note.get("places") or []]}
                 for c, label in zip(ctxs, labels)
                 for name, note in (c.get("coverage_notes") or {}).items()}
     # Each person's gene pairs speak of that person's file, and their result anchors carry the person's slot so two
@@ -965,6 +969,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                                   labels)
     by_gene = genes_across_modules(other + pgx_compare, combined, len(labels))
     who = _join_words(labels)
+    # Any member of another species makes the page one about animals, without human identifier links.
+    other_species = next((c["other_species"] for c in ctxs if c.get("other_species")), {})
+    subj = report_logic.subject_words(other_species)
     # Drug Response and the gene-pair callers are read per person, not merged: say so with the count, so "17
     # modules" beside a sample's 18 does not read as one lost (astra's round 2, 2026-12-22).
     # A module's gene pairs (Combined results) are per person too, though its variant table may be merged, so they
@@ -976,12 +983,12 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     compared = len(other) + len(pgx_compare)
     # None compared is not counted: "0 modules compared side by side" headed a page of gene types (2026-12-25).
     count = "; ".join(([f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"] if compared else [])
-                      + ([f"{_join_words(separate)} shown separately for each person"] if separate else []))
+                      + ([f"{_join_words(separate)} shown separately for each {subj['one']}"] if separate else []))
     shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare]
     # Its own gene pairs, shown per person under their own heading, are still that one module's.
     only_module = shown[0] if len(shown) == 1 and set(separate) <= {report_logic.GENE_RESULTS_TITLE} else ""
     # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
-    description = f"{count}." if compared else "Each person's results for the same genes, side by side."
+    description = f"{count}." if compared else f"Each {subj['one']}'s results for the same genes, side by side."
     if not_compared:
         description += f" Not compared here: {', '.join(not_compared)}."
     summaries = [{"label": label, "s": _with_person_anchors(c.get("opening_summary"),
@@ -1016,8 +1023,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
-               # Any member of another species makes the page one without human identifier links.
-               "other_species": next((c["other_species"] for c in ctxs if c.get("other_species")), {}),
+               "other_species": other_species,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,

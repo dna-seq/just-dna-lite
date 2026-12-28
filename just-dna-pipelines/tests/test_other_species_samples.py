@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import urllib.parse
+import shutil
 from pathlib import Path
 from typing import NamedTuple
 
@@ -26,7 +27,7 @@ from just_dna_pipelines.runtime import load_env
 load_env()
 
 from just_dna_pipelines import species as species_vocab
-from just_dna_pipelines.annotation import configs, hf_logic, hf_modules, logic, report_logic, restoration
+from just_dna_pipelines.annotation import compare_report, configs, hf_logic, hf_modules, logic, report_logic, restoration
 import typer
 from typer.testing import CliRunner
 
@@ -701,7 +702,8 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     # How to read: nothing about inferred genotypes, which this report has none of; the buttons' letters are the dog's.
     assert "the report assumes so" not in html and "your DNA letters" not in html
     assert "contains the\ndog's DNA letters" in html or "contains the dog's DNA letters" in html
-    assert "does not fill in the places the file leaves out" in html
+    assert "genome the report assumes nothing about a place the file leaves out" in " ".join(html.split())
+    assert "Words on the coloured badges" not in html and "qualified veterinarian" in html
     assert "ancestry could not be inferred" not in html
     # No row carries an ancestry mark, not even "unknown": the question is not asked of a dog.
     built = report_logic.build_report_context(out_dir, [MODULE])
@@ -763,6 +765,41 @@ def test_a_dogs_gene_result_asks_about_the_dog_on_its_own_reference() -> None:
     assert "Species: dog" in question and "the dog's DNA file" in question
     assert "GRCh38" not in question and "my DNA" not in question
     assert unknown["ai_explain_links"] == []                               # a result nobody read is not asked about
+
+
+def test_a_comparison_of_animals_speaks_of_animals_and_names_the_assembly_they_were_lifted_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dog_has_modules: None, dog: Sample
+) -> None:
+    """The first page of six dogs (the lead, 2026-12-27) spoke of persons, people and their ancestry, said each file
+    was lifted "to GRCh38", explained badges it never shows and sent the reader to a healthcare professional."""
+    unlisted = [{"module": MODULE, "rsid": None, "gene": "SLC2A9", "chrom": dog.calls[0].chrom,
+                 "start": dog.calls[0].pos + 200, "ref": "A", "alts": ["G"], "genotype": ["A", "G"], "weight": 0.0,
+                 "state": "neutral", "conclusion": "Synthetic."}]
+    _, _, out_dir, authored, _ = _annotate(tmp_path, monkeypatch, dog, extra=unlisted)
+    facet = {**json.loads((dog.parquet.parent / VCF_FACET_NAME).read_text(encoding="utf-8")), "lifted_from": "CanFam3.1"}
+    dirs = []
+    for name in ("rex", "fido"):
+        folder = tmp_path / name
+        shutil.copytree(out_dir, folder / "modules")
+        shutil.copy(dog.parquet, folder / dog.parquet.name)
+        (folder / VCF_FACET_NAME).write_text(json.dumps(facet), encoding="utf-8")
+        dirs.append(folder)
+    built = compare_report.build_comparison(dirs, ["Rex", "Fido"])
+    environment = report_logic.report_environment(human_links=False)
+    html = environment.get_template("longevity_report.html.j2").render(**built["context"])
+    body = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.DOTALL)
+    # What a reader meets: the text and the hover texts, without class names and other attributes.
+    hovers = " ".join(re.findall(r'(?:title|aria-label|data-facts-hover)="([^"]*)"', body))
+    read = " ".join((re.sub(r"<[^>]+>", " ", body) + " " + hovers).split())
+    about_people = re.findall(r"\b(?:persons?|people|everyone|anyone|no one|your?|ancestry match|healthcare|doctor)\b", read, re.IGNORECASE)
+    # "for people who check or reuse the module" is about the page's readers.
+    assert [w.lower() for w in about_people] == ["people"] * len(re.findall("people who check or reuse", read))
+    assert "sets the DNA files of 2 animals side by side" in read and "one column per animal" in read
+    assert "Positions no animal's file gave a result for (1)" in read
+    assert f"lifted from CanFam3.1 to {DOG_BUILD}: positions" in read.lower().replace(DOG_BUILD.lower(), DOG_BUILD).replace("canfam", "CanFam")
+    assert "Converting between assemblies is not available" not in read      # these files were converted
+    assert "Words on the coloured badges" not in read and "qualified veterinarian" in read
+    assert "lists only" not in read
 
 
 def _lookup_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gene: str) -> str:
@@ -888,7 +925,7 @@ def test_a_place_the_dogs_file_does_not_list_is_said_so_place_by_place_never_as_
     assert "None of this module's places was read from this file. That is not a result" in text
     for offset in (200, 900):
         assert f"Chromosome {near.chrom}, position {near.pos + offset:,}: the file does not list this place." in text
-    assert text.count("for a dog (Canis lupus familiaris) genome nothing is inferred at a place it leaves out, so this is not a result") == 3
+    assert text.count("For a dog (Canis lupus familiaris) genome nothing is inferred at a place the file leaves out, so this is not a result") == 3
     assert "says nothing about this animal" in text and "your test gave no result here" not in text
 
 

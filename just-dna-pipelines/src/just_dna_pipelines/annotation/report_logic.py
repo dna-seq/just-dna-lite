@@ -4511,6 +4511,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["ensembl_gene_url"] = ensembl_gene_url if human_links else _no_link
     env.filters["ensembl_variant_url"] = ensembl_variant_url if human_links else _no_link
     env.globals["badge_glossary"] = BADGE_GLOSSARY
+    env.globals["subject_words"] = subject_words
     return env
 
 
@@ -5352,6 +5353,19 @@ def coverage_reason_text(reason: Optional[str], person: bool = False) -> str:
     return about_person(text) if person else text
 
 
+#: Whom a report speaks of: a person, or an animal in a report on another species (the lead, 2026-12-27, of six dogs
+#: compared in words about people). Used by the templates and by the comparison's own texts.
+_PERSON_WORDS = {"one": "person", "many": "people", "many_own": "people's", "a_one": "a person", "everyone": "everyone", "anyone": "anyone",
+                 "no_one": "no one", "doctor": "doctor"}
+_ANIMAL_WORDS = {"one": "animal", "many": "animals", "many_own": "animals'", "a_one": "an animal", "everyone": "every animal",
+                 "anyone": "any animal", "no_one": "no animal", "doctor": "vet"}
+
+
+def subject_words(other_species: Optional[dict]) -> dict[str, str]:
+    """The words a report uses for whom it is about; ``other_species`` is `species_report_notes`' answer."""
+    return _ANIMAL_WORDS if other_species else _PERSON_WORDS
+
+
 def about_person(text: str) -> str:
     """A reason worded for the reader, reworded about a person named just before it: "your" becomes "their"."""
     return re.sub(r"\b([Yy])our\b", lambda m: "Their" if m.group(1) == "Y" else "their", text)
@@ -5415,8 +5429,8 @@ def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, spec
     `{module}_unread_sites.parquet`, the first `UNLISTED_PLACES_SHOWN`). Changes `coverage_notes` in place.
     """
     unlisted = (
-        f"the file does not list this place. It lists only where the DNA differs from the reference, and for a "
-        f"{species_label} genome nothing is inferred at a place it leaves out, so this is not a result"
+        f"the file does not list this place. For a {species_label} genome nothing is inferred at a place the "
+        f"file leaves out, so this is not a result"
     )
     for module, note in coverage_notes.items():
         for reason in note["reasons"]:
@@ -6164,6 +6178,10 @@ def build_report_context(
         # dog's file with a human answer. The species is the run's own, from its manifest.
         other_species = species_report_notes(manifest.species if manifest else None)
         off = other_species.get("notes", {})
+        # "Converting between assemblies is not available" stood on the page of dogs whose files had been converted.
+        facet_path = modules_dir.parent / VCF_FACET_NAME
+        if other_species and facet_path.exists() and json.loads(facet_path.read_text(encoding="utf-8")).get("lifted_from"):
+            off.pop("liftover", None)
         ancestry_record = None if "ancestry" in off else sample_ancestry(modules_dir.parent)
         superpopulation = usable_superpopulation(ancestry_record)
         expression_rows = 0

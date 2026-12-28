@@ -122,12 +122,14 @@ def _absent_genotypes(absent: dict[Site, str], start_type: pl.DataType,
     """Sites the file emitted no passing call at: the reference, inferred, where restoration's gates allow it."""
     frame = pl.DataFrame({"chrom": [c for c, _ in absent], "start": [s for _, s in absent]},
                          schema={"chrom": pl.String, "start": pl.Int64}).with_columns(pl.col("start").cast(start_type))
-    if not context.enabled and not context.chip_refused:
-        return {s: SiteGenotype("none", reason="restoration_off") for s in absent}
     filtered = set()
     if context.filtered_out_sites is not None and context.filtered_out_sites.height:
         filtered = {(c, int(s)) for c, s in frame.join(context.filtered_out_sites.select("chrom", "start"),
                                                        on=["chrom", "start"], how="semi").iter_rows()}
+    if not context.enabled and not context.chip_refused:
+        # A record the quality filter dropped was read, whether or not anything is inferred for this file: the run's
+        # own count (`restoration.site_coverage`) says so, and the comparison's cell said "gave no result here".
+        return {s: SiteGenotype("none", reason="quality_filtered" if s in filtered else "restoration_off") for s in absent}
     if context.chip_refused:
         # A chip export: a position it set aside (probes that disagree) was read, any other was not tested.
         return {s: SiteGenotype("none", reason="quality_filtered" if s in filtered else "not_on_chip") for s in absent}

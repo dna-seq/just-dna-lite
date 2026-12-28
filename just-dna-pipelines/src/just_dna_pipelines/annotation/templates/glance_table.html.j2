@@ -1,7 +1,8 @@
+{%- set subj = subject_words(other_species) -%}
 {# A comparison's At a glance as one data table (`glance_table`): a row per finding, a column of normal width per person.
    It scrolls sideways; the finding stays at the left and the people's names stay on top (Anton, 2026-12-27). #}
 {% set kinds = {
-    "variants": ("Variants listed as disease-causing", "Most come from ClinVar, where laboratories report which DNA changes they have seen cause a condition. Carrying one is not a diagnosis, and one listed for several conditions does not mean having them all. Red marks the people whose number of copies can be enough for a condition."),
+    "variants": ("Variants listed as disease-causing", "Most come from ClinVar, where laboratories report which DNA changes they have seen cause a condition. Carrying one is not a diagnosis, and one listed for several conditions does not mean having them all. Red marks the " ~ subj.many ~ " whose number of copies can be enough for a condition."),
     "strong": ("Results in a module's top evidence tier", "Links to a trait that the module's authors grade as their best supported. Well supported does not mean a large effect."),
     "genes": (gene_results_title, "Several positions of one gene read together, such as a blood group. Where a result is not decided, the file cannot say whether a prescribing guideline applies."),
     "medicines": ("Medicines with a prescribing guideline", "A published guideline (ClinPGx level 1A or 1B) exists for the medicine and the gene. Any change to a medicine is the prescriber's decision.")} %}
@@ -11,7 +12,7 @@
 <p class="grid-wide" hidden></p>
 <div class="gt-frame">
 <div class="gt-head" hidden></div>
-<div class="gt-scroll" tabindex="0" role="region" aria-label="At a glance, a column per person">
+<div class="gt-scroll" tabindex="0" role="region" aria-label="At a glance, a column per {{ subj.one }}">
 <table class="glance-frame" style="--people: {{ gf.labels | length }}">
     <colgroup><col class="gt-c-name"><col class="gt-c-what"><col class="gt-c-source">{% for label in gf.labels %}<col class="gt-c-person">{% endfor %}</colgroup>
     <thead><tr><th class="gt-name"><button type="button" onclick="sortGlance(this, 0)">Finding</button></th><th class="gt-what">What it is</th><th class="gt-source">Source</th>{% for label in gf.labels %}<th class="gt-person"><button type="button" onclick="sortGlance(this, {{ loop.index + 2 }})" title="{{ label }}'s findings first">{{ label }}</button></th>{% endfor %}</tr></thead>

@@ -1,3 +1,4 @@
+{%- set subj = subject_words(other_species) -%}
 {# The few results that would call for a specific step (`action_steps`): for a medicine, what happens to it in the body
    and what the guideline tells the prescriber, in the module's own sentences. One line of warning comes first and is
    never folded or left out (Anton, 2026-12-26: "they have to first revalidate the results"; 2026-12-28, of the red box
@@ -12,8 +13,8 @@
 {% set positions = confirm_first.steps | rejectattr("drugs", "defined") | list %}
 <section class="report-section" id="confirm-first" data-tab="overview">
     <p class="section-kicker">Summary</p>
-    <h2>Worth confirming with a doctor</h2>
-    <p class="confirm-warning" role="note">Confirm with a medical lab or a doctor first. Never start, stop or change a medicine because of this page.</p>
+    <h2>Worth confirming with a {{ subj.doctor }}</h2>
+    <p class="confirm-warning" role="note">Confirm with {% if other_species %}a laboratory or a vet{% else %}a medical lab or a doctor{% endif %} first. Never start, stop or change a medicine because of this page.</p>
     {% if medicines %}
     <div class="table-shell"><div class="table-scroll">
     <table class="ui confirm-table confirm-medicines">

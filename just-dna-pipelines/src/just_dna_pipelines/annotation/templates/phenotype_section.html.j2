@@ -1,3 +1,4 @@
+{%- set subj = subject_words(other_species) -%}
 {#-
     Phenotype modules: results produced by a RULE over several DNA positions (a blood group, APOE
     type), not a list of independent variant findings. They share one "Combined results" section with
@@ -486,9 +487,9 @@
     {% endif %}
     <p class="section-intro">
         Each result here is one gene read from several of its positions together; nothing is combined across this report's other sections.
-        Some traits are not read from one place in {% if comparison_labels %}a person's{% else %}your{% endif %} DNA but from several read together. A blood
-        group is the familiar case: {% if comparison_labels %}everyone carries{% else %}you carry{% endif %} two versions of the gene, one from each parent, and the
-        pair decides the result. For each trait below, we name a result only when {% if comparison_labels %}a person's{% else %}your{% endif %} DNA points to one
+        Some traits are not read from one place in {% if comparison_labels %}{{ subj.a_one }}'s{% else %}your{% endif %} DNA but from several read together. A blood
+        group is the familiar case: {% if comparison_labels %}{{ subj.everyone }} carries{% else %}you carry{% endif %} two versions of the gene, one from each parent, and the
+        pair decides the result. For each trait below, we name a result only when {% if comparison_labels %}{{ subj.a_one }}'s{% else %}your{% endif %} DNA points to one
         answer. When it fits more than one, we list them all, and when {% if comparison_labels %}their{% else %}your{% endif %} file cannot tell, we say so
         instead of guessing. Each trait ends with a table of the DNA positions it reads.
     </p>
@@ -524,7 +525,7 @@
     </table>
     </div></div>
     {% endif %}{% endfor %}
-    <h3 class="module-group">Each person's result in full</h3>
+    <h3 class="module-group">Each {{ subj.one }}'s result in full</h3>
     {% endif %}
 
     {% for mod in phenotype_modules %}{% set pl = mod.person_label %}

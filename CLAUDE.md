@@ -1345,7 +1345,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   decodes a table's block when one of its rows is opened, *Open all* or a search is used, or a link points into it
   (`withTableLoaded`; a table without a block runs as before). 367 MB became 29 MB, Anton and Livia's 113 MB 12 MB (opened
   in 0.8 s instead of 7.2 s in headless Chromium). `restore_rows` puts the page back byte for byte: check-report and tests
-  read comparisons through it. Tests: `tests/test_compare_report.py`. **A comparison's table is a grid on screens over 600 px** (Anton, 2026-12-22: "datagrids with details in the cells";
+  read comparisons through it. **A page about animals speaks of animals**: a template or a
+  comparison text takes its "person", "people", "everyone" and "doctor" from `report_logic.subject_words` (`subj` in the
+  templates), never written out, and `sample_facts` names the assembly the facet record says a file was lifted to. Tests: `tests/test_compare_report.py`. **A comparison's table is a grid on screens over 600 px** (Anton, 2026-12-22: "datagrids with details in the cells";
   Tabulator 6.7.1, MIT, first in his list of 2026-12-23; `annotation/grid_library.py` writes
   `templates/vendor/tabulator-6.7.1/` into two empty elements of a comparison's `<head>` after `strip_indentation`, and
   `without_grid_library` empties them for check-report and tests; a single report gets none). The template still renders

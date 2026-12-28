@@ -1147,6 +1147,20 @@ def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tm
     assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.coverage_reason_text("restoration_off", person=True)}
 
 
+@pytest.mark.parametrize("absence_means", ["blocks", "weak_reference"])
+def test_a_place_read_too_poorly_is_said_so_when_nothing_is_inferred_for_the_file(tmp_path: Path, absence_means: str) -> None:
+    """The Labrador's medicine-sensitivity cell said "their test gave no result here", while the count above it said
+    the DNA was read there and not clearly enough: with inference off the cell never asked what the filter dropped."""
+    sample = tmp_path / "sample"
+    _calls_at_one_site(sample, [("A", "T", ["A", "T"])])
+    pl.DataFrame({"chrom": ["1"], "start": [500]}, schema={"chrom": pl.String, "start": pl.UInt32}).write_parquet(
+        sample / restoration.FILTERED_OUT_SITES_NAME)
+    (sample / compare_report.VCF_FACET_NAME).write_text(json.dumps({**_WGS_FACET, "absence_means": absence_means}), encoding="utf-8")
+    got = compare_report.site_genotypes(sample, {("1", 500): "C", ("1", 600): "G"})
+    assert got[("1", 500)] == SiteGenotype("none", reason="quality_filtered")
+    assert got[("1", 600)] == SiteGenotype("none", reason="restoration_off")
+
+
 @pytest.mark.parametrize(("rows", "words"), [
     ([{"genotype_str": "A/G"}, {"genotype_str": "G/G", "restored": True}], "Different, one inferred"),
     ([{"genotype_str": "A/G"}, {"genotype_str": "G/G", "restored": True}, {"genotype_str": "G/G", "restored": True}],
