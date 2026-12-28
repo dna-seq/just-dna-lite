@@ -348,3 +348,14 @@ Methods with about 4,100 words moved to the supplement (recommended, the default
 no length limit; two papers, the second on ancestry. No answer yet at this entry. Until he answers nothing moves in
 the master.
 
+**Corrected the same night (Anton, Zulip 655915821: "we have oakvar comparison and oakvar is fork of opencravat").**
+The sentence above that the comparison with existing annotation tools is missing is wrong. Section 4.1 compares
+annotation with OakVar, a framework derived from OpenCRAVAT, on the same files (128 to 181 times faster, release
+0.3.25, the ten modules of October). The record's note for Cell Genomics ("only with the authors' own Generation I")
+had the same fault and is corrected. What stays true: one tool is compared, VEP and ANNOVAR are not timed, and
+today's code is about 1.5 times slower than the release that was timed (Section 4.1). With this, Nucleic Acids
+Research's rule for a method ("demonstrate superior performance through comparative testing to existing
+alternatives") has a comparison to rest on, and it sets no word limit, so the writer's default moved to: try
+Nucleic Acids Research first with nothing cut, Cell Reports Methods as the fallback. Its pages were not read again
+on this day.
+
