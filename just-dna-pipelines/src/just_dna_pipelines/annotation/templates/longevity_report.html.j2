@@ -56,7 +56,7 @@ button { font: inherit; }
 /* Ages and risks (`ages_section.html.j2`). */
 .ages-chart { background: var(--paper); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.4rem 0.9rem 0.6rem; }
 .ages-row { display: grid; grid-template-columns: 11.5rem 4.6rem minmax(16rem, 1fr) repeat(var(--people), minmax(9.5rem, 13rem)); column-gap: 1rem; align-items: stretch; border-top: 1px solid var(--line); }
-.ages-row > span { padding: 0.45rem 0; align-self: center; min-width: 0; } .ages-row small { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.ages-row > span { padding: 0.45rem 0; align-self: center; min-width: 0; } .ages-row small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
 .ages-row.ages-head { border-top: 0; font-size: 0.85rem; font-weight: 700; } .ages-head > span { align-self: end; }
 .ages-name { font-weight: 600; } .ages-count { text-align: right; font-variant-numeric: tabular-nums; }
 .ages-row > .ages-axis { position: relative; align-self: stretch; padding: 0; min-height: 2.9rem; }
@@ -3943,7 +3943,7 @@ window.addEventListener("scroll", function() {
         {% endif %}
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% else %}
-        <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>
+        <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module. Finding nothing here does not rule out any condition or trait it covers.{% endif %}</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {{ unread_fold(mod.unread or [], mod.unread_count or 0) }}
         {% endif %}
@@ -4012,7 +4012,7 @@ window.addEventListener("scroll", function() {
         </article>
         {% endfor %}
         {% else %}
-        <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module.{% endif %}</p>
+        <p class="no-results">{% if other_species %}None of this module's places was read from this file. That is not a result: see below why each was not read.{% else %}No annotated variants were found for this module. Finding nothing here does not rule out any condition or trait it covers.{% endif %}</p>
         {% set coverage_module = mod.module_name %}{% include "coverage_note.html.j2" %}
         {% endif %}
     </section>

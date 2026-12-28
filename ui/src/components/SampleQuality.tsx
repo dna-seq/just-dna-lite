@@ -189,7 +189,10 @@ export function SampleQualityTable(props: {
     const [qc] = createResource(() => (sample()?.normalized && (feed.jobs() !== undefined || feed.error()) ? lastRead() : undefined), () => getSampleQc(id));
     const [details, { mutate }] = createResource(() => (sample() ? id : undefined), () => getSampleDetails(sample()!));
     const [saves, setSaves] = createSignal<Partial<Record<Field, "saving" | "saved" | string>>>({});
-    const save = async (key: Field, text: string) => {
+    // One save after another, in the order made: two sent together may arrive in either order.
+    let queue: Promise<void> = Promise.resolve();
+    const save = (key: Field, text: string): Promise<void> => (queue = queue.then(() => send(key, text)));
+    const send = async (key: Field, text: string) => {
       const before = details()?.[key] ?? "";
       if (!sample() || text === before || (text === "" && EMPTY.includes(before))) return;
       setSaves({ ...saves(), [key]: "saving" });
@@ -267,7 +270,11 @@ export function SampleQualityTable(props: {
       <Show when={!c.details.error && c.details()} fallback={<Show when={c.details.error} fallback={<span class="value-coming" />}><span class="muted">could not be read</span></Show>}>
         <Show when={editable()} fallback={stored() || <Show when={shown()} fallback={<span class="muted">not given</span>}>{shown()} {from()}</Show>}>
           <Show when={choicesOf(f)} fallback={
-            <input type={f.date ? "date" : "text"} aria-label={name()} value={stored()} placeholder="not given" onChange={(e) => void c.save(f.key, e.currentTarget.value.trim())} />
+            <Show when={f.date} fallback={<input type="text" aria-label={name()} value={stored()} placeholder="not given" onChange={(e) => void c.save(f.key, e.currentTarget.value.trim())} />}>
+              {/* Saved on leaving the cell: a date input reports a change at every digit of the year. */}
+              <input type="date" aria-label={name()} value={stored()} max={new Date().toISOString().slice(0, 10)}
+                     onBlur={(e) => { if (e.currentTarget.value !== stored()) void c.save(f.key, e.currentTarget.value); }} />
+            </Show>
           }>
             {(choices) => (
               <select aria-label={name()} onChange={(e) => void c.save(f.key, e.currentTarget.value)}>

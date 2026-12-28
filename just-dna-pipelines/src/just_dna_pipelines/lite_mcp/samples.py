@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Iterable, Mapping, Optional
 
 from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
+from filelock import FileLock
 from pydantic import BaseModel, Field, field_validator
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home, sample_name_from_vcf
@@ -371,7 +372,9 @@ def write_details(partition_key: str, change: SampleDetailsChange) -> SampleDeta
     """Save a change as the Reflex UI saves its form: a new ``user_vcf_source`` materialization holding the last
     one's metadata with the changed fields replaced, so neither UI loses what the other wrote."""
     ensure_dagster_home()
-    with DagsterInstance.get() as instance:
+    # One at a time, over processes too: each save reads the last record and writes it back whole, so of two started
+    # together one was lost.
+    with FileLock(Path(os.environ["DAGSTER_HOME"]) / ".sample_details.lock"), DagsterInstance.get() as instance:
         metadata = _latest_source_metadata(instance, partition_key)
         for key in (*DETAIL_KEYS, *FAMILY_KEYS):
             value = getattr(change, key)

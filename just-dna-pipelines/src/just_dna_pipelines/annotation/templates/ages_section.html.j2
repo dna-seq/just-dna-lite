@@ -5,7 +5,7 @@
     <p class="section-kicker">Across modules</p>
     <h2>{{ module_icon_svg(section_icons.ages) }}Ages and risks</h2>
     <p class="section-intro">The ages at which these conditions are first recorded in England. Beside each one is the variant that raises {{ "each person's" if several else "your" }} odds the most, compared with carrying no copy of it.</p>
-    <p class="section-intro"><strong>One variant per condition is shown, picked because it is the strongest.</strong> It is no estimate of {{ "a person's" if several else "your" }} overall risk, and it does not say at what age a condition would come.{% if ages.ages %} Dotted lines: age on {{ ages.on }}.{% elif not comparison_labels %} Add a birth date to the sample's details to see your present age here.{% endif %}</p>
+    <p class="section-intro"><strong>One variant per condition is shown, picked because it is the strongest.</strong> It is no estimate of {{ "a person's" if several else "your" }} overall risk, and it does not say at what age a condition would come. Many of these variants are common, so most people's odds are raised in the same way: a figure above 1 does not mean above the average person's.{% if ages.ages %} Dotted lines: age on {{ ages.on }}.{% elif not comparison_labels %} Add a birth date to the sample's details to see your present age here.{% endif %}</p>
     <div class="ages-chart{% if several %} several{% endif %}" style="--people: {{ ages.labels | length }}">
         <div class="ages-row ages-head">
             <span>Condition</span>
