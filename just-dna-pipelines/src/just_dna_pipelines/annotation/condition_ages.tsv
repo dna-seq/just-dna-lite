@@ -1,0 +1,20 @@
+# England, primary-care and hospital records of 3.9 million people, 2010 to 2015: Kuan et al. 2019, PMID 31650125, CC BY 4.0. Taken from just-dna-curation 6e02f5936, scout/leads/condition-age-sex.tsv. studies_counted: what the genetic studies counted where it is not the recorded condition.
+condition	trait_ids	england_term	studies_counted	per_100000	age_median	age_q1	age_q3
+Acne	MONDO_0011438	Acne		7340	18.0	15	26
+Broken wrist	HP_0003961	Fracture – Wrist	any fracture of the forearm	3200	29.0	12	60
+Migraine	MONDO_0005277	Migraine		6970	32.0	20	44
+Irritable bowel syndrome	MONDO_0005052	Irritable Bowel Syndrome		6070	37.0	27	51
+Kidney and urinary stones	MONDO_0008171	Urolithiasis		2400	45.0	33	58
+Carpal tunnel syndrome	MONDO_0007275	Carpal Tunnel Syndrome		3700	50.0	39	62
+Gallstones	MONDO_0005346	Cholelithiasis		3440	55.0	41	68
+Melanoma	MONDO_0005012	Primary Malignancy – Melanoma		520	57.0	42.75	70
+Deep vein clot	EFO_0004286	Venous thrombolism (Excl PE)	venous clots, those in the lung included	1530	58.0	41	72
+Osteoarthritis	MONDO_0005178	Osteoarthritis		12720	61.0	53	71
+Barrett's oesophagus	MONDO_0013662	Barrett's Oesophagus	Barrett's oesophagus or cancer of the gullet	530	64.0	54	74
+Heart attack	MONDO_0005010	Myocardial Infarction	coronary artery disease	2990	65.0	55	76
+Diverticular disease	EFO_0009959	Diverticular Disease		4620	67.0	57	75
+Glaucoma	MONDO_0005338	Glaucoma	open-angle glaucoma	1820	68.0	58	77
+Rough sun patches (actinic keratosis)	MONDO_0005173	Actinic keratosis		2730	68.0	59	76
+Parkinson's disease	MONDO_0005180	Parkinson's Disease		470	74.0	66	81
+Stroke from a clot	MONDO_0005098|MONDO_1060198	Ischaemic Stroke	any stroke, from a clot or a bleed	1340	74.0	63	83
+Broken hip	MONDO_0005327	Fracture – Hip		1230	80.0	68	87

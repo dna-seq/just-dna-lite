@@ -684,6 +684,8 @@ export interface SampleDetails {
   reference_genome: string;
   subject_id: string;
   sex: string;
+  /** YYYY-MM-DD, or "" when not given; absent from a server before it. */
+  birth_date?: string;
   tissue: string;
   study_name: string;
   notes: string;

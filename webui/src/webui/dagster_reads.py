@@ -58,6 +58,7 @@ _PLAIN_METADATA_KEYS = (
     "reference_genome",
     "subject_id",
     "sex",
+    "birth_date",
     "tissue",
     "study_name",
     "vcf_sample",

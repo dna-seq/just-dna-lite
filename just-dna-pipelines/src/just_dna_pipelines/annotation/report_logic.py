@@ -11,6 +11,7 @@ import json
 import math
 import re
 import urllib.parse
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Optional
@@ -28,6 +29,7 @@ from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import gene_inheritance
+from just_dna_pipelines.annotation.age_risk import ages_view
 from just_dna_pipelines.annotation.section_facts import section_facts
 from just_dna_pipelines.annotation.condition_facts import condition_groups, one_copy_can_cause, sources_line, specific_finding
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, medicine_test_limits, open_step, position_step, step_records
@@ -6614,15 +6616,19 @@ def generate_longevity_report(
     user_name: str = "",
     sample_name: str = "",
     pgs_ids: Optional[list[str]] = None,
+    birth_date: str = "",
 ) -> Path:
     """Generate a sample's HTML report from its annotated parquet files (`build_report_context`), with its run
-    manifest beside it. Returns the report's path."""
+    manifest beside it. ``birth_date`` (ISO, "" when not given) draws the person's age in *Ages and risks*. Returns
+    the report's path."""
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
         built["context"]["has_score_charts"] = draw_score_charts(built["sections"])
         for section in built["sections"]:
             section["score_summaries"] = score_summaries([section.get("pgs_scores") or []], ["You"])
+        if not built["other_species"]:
+            built["context"]["ages"] = ages_view([(sample_name, built["context"]["other_modules"], birth_date)], date.today())
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")
