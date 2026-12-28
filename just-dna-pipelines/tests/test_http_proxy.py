@@ -12,9 +12,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Iterator
 
+import fsspec
+import fsspec.config
 import pytest
 
 from just_dna_pipelines.annotation.hf_modules import _get_fsspec_filesystem
+from just_dna_pipelines.runtime import load_env
 
 BODY = b"served by the proxy"
 UNRESOLVABLE = "http://no-such-host.invalid/file.txt"
@@ -60,3 +63,20 @@ def test_the_module_reader_goes_through_the_proxy(proxy: str) -> None:
     with fs.open(UNRESOLVABLE, "rb") as handle:
         assert handle.read() == BODY
     assert UNRESOLVABLE in _Proxy.seen
+
+
+def test_a_library_that_opens_a_url_itself_goes_through_the_proxy(proxy: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """just-prs calls a bare ``fsspec.open``; ours to settle is the process's default."""
+    monkeypatch.delitem(fsspec.config.conf, "http", raising=False)
+    monkeypatch.delitem(fsspec.config.conf, "https", raising=False)
+    load_env()
+    url = "http://no-such-host.invalid/sheet.csv"
+    with fsspec.open(url, "rt") as handle:
+        assert handle.read() == BODY.decode()
+    assert url in _Proxy.seen
+
+
+def test_a_setting_already_made_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(fsspec.config.conf, "https", {"client_kwargs": {"trust_env": False}})
+    load_env()
+    assert fsspec.config.conf["https"]["client_kwargs"]["trust_env"] is False

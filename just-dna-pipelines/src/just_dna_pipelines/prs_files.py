@@ -7,8 +7,9 @@ discovery when it is imported.
 import functools
 import os
 import re
+import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -31,6 +32,25 @@ DEFAULT_MAX_PGS_IDS = 200
 #: each batch spends before its first score stays under a tenth of the run.
 PRS_CHUNK_SIZE_ENV = "JUST_DNA_PRS_CHUNK_SIZE"
 DEFAULT_PRS_CHUNK_SIZE = 20
+
+_SHARED_CATALOG_LOCK = threading.Lock()
+_SHARED_CATALOG: Optional[tuple[Callable[..., Any], Path, Any]] = None
+
+
+def shared_catalog(factory: Callable[..., Any], cache_dir: Path) -> Any:
+    """The process's one just-prs catalog, ``factory(cache_dir=cache_dir)`` built at the first request.
+
+    A catalog remembers what it has read, a table it could not fetch included. A comparison of several people
+    asked for a new one per person and per step, and each tried the PGS Catalog's development-ancestry sheet
+    again: the same failure four times in one report. ``factory`` is `just_prs.PRSCatalog`, passed by the caller
+    so that this module stays free of the import.
+    """
+    global _SHARED_CATALOG
+    with _SHARED_CATALOG_LOCK:
+        held = _SHARED_CATALOG
+        if held is None or held[0] is not factory or held[1] != cache_dir:
+            held = _SHARED_CATALOG = (factory, cache_dir, factory(cache_dir=cache_dir))
+        return held[2]
 
 
 def _positive_setting(name: str, default: int) -> int:

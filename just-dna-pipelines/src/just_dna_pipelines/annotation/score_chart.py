@@ -27,6 +27,8 @@ from just_prs.enrich import SUPERPOPULATION_LABELS
 from just_prs.prs_catalog import PRSCatalog
 from just_prs.viz import plot_trait_scores
 
+from just_dna_pipelines.prs_files import shared_catalog
+
 # vl-convert draws the chart. Imported as optional: while it was a development dependency only, every command of an
 # install without it failed on this import (the container image, 2026-12-23). Without it there are no charts.
 try:
@@ -48,7 +50,7 @@ def reference_distributions() -> pl.DataFrame:
     global _DISTRIBUTIONS
     with _LOCK:
         if _DISTRIBUTIONS is None:
-            catalog = PRSCatalog(cache_dir=resolve_cache_dir())
+            catalog = shared_catalog(PRSCatalog, resolve_cache_dir())
             _DISTRIBUTIONS = catalog.reference_distributions(REFERENCE_PANEL, allow_network=False).collect()
         return _DISTRIBUTIONS
 

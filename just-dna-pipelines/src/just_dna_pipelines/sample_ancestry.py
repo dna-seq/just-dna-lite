@@ -21,6 +21,8 @@ from eliot import start_action
 from just_prs import resolve_cache_dir
 from just_prs.prs_catalog import PRSCatalog
 
+from just_dna_pipelines.prs_files import shared_catalog
+
 SAMPLE_ANCESTRY_FILENAME = "sample_ancestry.json"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 # Below this the superpopulation is not used for matching: the rows say "unknown" instead.
@@ -48,7 +50,7 @@ Inferrer = Callable[[pl.LazyFrame], Optional[dict]]
 
 def _just_prs_inferrer(genotypes_lf: pl.LazyFrame) -> Optional[dict]:
     """just-prs's superpopulation inference, the call the web UI's PRS tab makes."""
-    result = PRSCatalog(cache_dir=resolve_cache_dir()).infer_sample_ancestry(
+    result = shared_catalog(PRSCatalog, resolve_cache_dir()).infer_sample_ancestry(
         genotypes_lf=genotypes_lf, sample_build="GRCh38"
     )
     if result is None:
