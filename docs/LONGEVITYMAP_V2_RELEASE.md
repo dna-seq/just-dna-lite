@@ -14,15 +14,30 @@ no 2.0.0; the number was kept as rehearsed, so that what is published is the bui
 Nothing below has been run against prod or the HuggingFace collection. Steps 1 and 2 are safe to repeat; steps 4
 and 5 write in public.
 
-## 3.0.1 in this directory (2026-12-14), not published
+## 3.1.0 in this directory (2026-12-28), not published
+
+`data/modules/longevitymap_v2/` now holds **3.1.0**, built by longevity-loci (its 966e0d0) on just-dna 0.15 and
+rehearsed on the polygon as `test-longevity-loci/longevitymap@3.1.0`. **What is public is 3.0.1**, published on
+2026-12-16; the registry's own recompiles took 3.0.2 to 3.0.5 without changing a cell, so this is the next free number.
+
+Against 3.0.1 no genotype row changes: `variants.csv`, the haplotypes and the diplotypes are the same bytes, so no
+reading, conclusion or tier moves. What is new:
+
+- **A README with the tier key**, in the form the report quotes ("How to read this section"); 3.0.1 has none.
+- `species: 9606` in the spec.
+- `studies.csv` has 703 lines, six more: Deelen 2019's look-ups at rs1556516, rs10455872 and rs142158911. Four P
+  values, three design words and twelve notes were brought level with the papers' own print.
+
+Publishing 3.1.0 is the maintainer's call.
+
+## 3.0.1 (2026-12-14), published on 2026-12-16
 
 `data/modules/longevitymap_v2/` now holds **3.0.1**, longevity-loci's answer to the two reviewers' points on the
 published 2.1.0 (longevity-loci issue 9) and to an independent review of 3.0.0 (longevity-loci issue 10). It is
 rehearsed on the polygon as `test-longevity-loci/longevitymap@3.0.1` on just-dna 0.11; content signature
 `sha256:23ac8e9211ee6034bb95f086f090f5cb8ce41e94f7d87c2655ec75989e1631e2`, the same from a strict validation here. 3.0.0 (db39484d) was never
-published and is replaced by it. **What is public is still 2.1.0** (344eb274); the sections below describe
-that release and were not rerun for 3.0.1. Publishing 3.0.1 is the maintainer's call, by the same steps with the
-new number.
+published and is replaced by it. It was published on
+2026-12-16 in place of 2.1.0 (344eb274). The sections below describe the 2.1.0 release and were not rerun for 3.0.1.
 
 Against the public 2.1.0, no row is added or removed (513 variant rows, 697 studies, 6 haplotypes, 12 diplotypes):
 
