@@ -512,6 +512,10 @@ def load_phenotype_definition(module_name: str, info: ModuleInfo) -> PhenotypeDe
                     "alleles": {row_ref},
                 },
             )
+            # Lines of one site may differ here (CYP2C19 rs12769205: open for *2, required for *35). One line that
+            # asks for a reading is enough, wherever it stands; the first line alone made the answer follow row order.
+            if row.get("requires_callable") is True:
+                meta["requires_callable"] = True
             meta["alleles"].add(row["allele"])
             if is_structural_allele(row["allele"]):
                 structural_alleles.add(name)
