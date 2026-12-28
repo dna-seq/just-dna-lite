@@ -902,6 +902,36 @@ def test_the_download_worker_places_each_genome_and_names_the_one_that_failed(ho
     assert examples.pending_public_samples("alice", catalog.list_samples().samples).keys() == {ids[1]}
 
 
+def test_cohorts_are_made_changed_and_read_without_opening_dagster(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each request read every sample's details from Dagster twice to learn the sample ids: 8 to 12 s on a shared
+    disk for an empty cohort (2026-12-28)."""
+    for user, name in (("alice", "child.vcf"), ("bob", "père.vcf.gz")):
+        (home / "input" / user).mkdir(parents=True, exist_ok=True)
+        (home / "input" / user / name).write_bytes(b"")
+    listed = [(s.sample_id, s.user, s.sample) for s in catalog.list_samples().samples]
+    assert len(listed) == 2
+
+    def opened(*_: object, **__: object) -> None:
+        raise AssertionError("a cohort request read sample details from Dagster")
+
+    monkeypatch.setattr(catalog, "read_details_many", opened)
+    url = "/api/users/alice/cohorts"
+    assert client.post(url, json={"name": "empty"}).status_code == 201
+    made = client.post(url, json={"name": "two", "members": ["alice/child", "bob/père"]})
+    assert made.status_code == 201 and made.json()["missing"] == []
+    one = f"{url}/{made.json()['cohort_id']}"
+    assert client.patch(one, json={"members": ["bob/père"]}).json()["members"] == ["bob/père"]
+    assert client.post(url, json={"name": "x", "members": ["alice/nobody"]}).status_code == 400
+    assert [tuple(r) for r in catalog.sample_refs()] == listed
+    (home / "input" / "bob" / "père.vcf.gz").unlink()
+    assert client.get(one).json()["missing"] == ["bob/père"]
+    assert len(client.get(url).json()["cohorts"]) == 2
+    example = client.get("/api/users/alice/example-cohorts").json()[0]
+    assert client.post(f"{url}/from-example/{example['example_id']}").status_code == 201
+
+
 @pytest.mark.parametrize("text", [
     "https://zenodo.org/records/18370498", "zenodo.org/records/18370498/", "https://zenodo.org/record/18370498",
     "https://zenodo.org/records/18370498?preview=1", "https://zenodo.org/api/records/18370498",

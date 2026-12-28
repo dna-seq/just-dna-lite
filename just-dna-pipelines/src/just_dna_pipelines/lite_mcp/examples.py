@@ -12,6 +12,7 @@ only another one has it (the public demo's first), else the id it will get.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -19,7 +20,7 @@ from pydantic import BaseModel, Field
 from just_dna_pipelines.lite_mcp.cohorts import CohortState
 from just_dna_pipelines.annotation.annotation_runner import sample_name_from_vcf
 from just_dna_pipelines.annotation.resources import default_sample_aliases, list_default_sample_alias_map
-from just_dna_pipelines.lite_mcp.catalog import SampleInfo
+from just_dna_pipelines.lite_mcp.catalog import SampleInfo, SampleRef
 from just_dna_pipelines.module_config import MODULES_CONFIG, DefaultSample, ExampleCohort, get_immutable_config
 
 
@@ -65,7 +66,7 @@ def alias_of(default: DefaultSample) -> str:
                   key=lambda a: (len(a), a))[0]
 
 
-def pending_public_samples(user: str, listed: list[SampleInfo]) -> dict[str, DefaultSample]:
+def pending_public_samples(user: str, listed: Sequence[SampleRef | SampleInfo]) -> dict[str, DefaultSample]:
     """Future ids of the public genomes *user* does not have yet, each mapped to its configuration."""
     listed_ids = {s.sample_id for s in listed}
     pending: dict[str, DefaultSample] = {}
@@ -90,7 +91,7 @@ def with_download_state(state: CohortState, pending: dict[str, DefaultSample], l
     ]})
 
 
-def _member_for(user: str, default: DefaultSample, listed: list[SampleInfo]) -> ExampleMember:
+def _member_for(user: str, default: DefaultSample, listed: Sequence[SampleRef | SampleInfo]) -> ExampleMember:
     stem = sample_name_from_vcf_name(default.filename)
     holders = [s for s in listed if s.sample == stem]
     # The user's own copy, else the public demo's, else any other folder's (review folders hold copies too).
@@ -103,7 +104,7 @@ def _member_for(user: str, default: DefaultSample, listed: list[SampleInfo]) -> 
     )
 
 
-def example_cohorts(user: str, listed: list[SampleInfo]) -> list[ExampleCohortView]:
+def example_cohorts(user: str, listed: Sequence[SampleRef | SampleInfo]) -> list[ExampleCohortView]:
     """Every configured example cohort, as it stands for *user*."""
     aliases = list_default_sample_alias_map()
     views: list[ExampleCohortView] = []

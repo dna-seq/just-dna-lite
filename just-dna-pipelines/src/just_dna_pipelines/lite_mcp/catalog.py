@@ -14,7 +14,7 @@ import uuid
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import polars as pl
 from pydantic import BaseModel, Field
@@ -283,6 +283,21 @@ def _sample_files(user: Optional[str] = None) -> list[tuple[str, Path]]:
     input_root = get_user_input_dir()
     users = [user] if user else sorted(p.name for p in input_root.iterdir() if p.is_dir()) if input_root.is_dir() else []
     return [(user_name, vcf) for user_name in users for vcf in _vcf_files(input_root / user_name)]
+
+
+class SampleRef(NamedTuple):
+    """Which sample a file is, from its place and name alone."""
+
+    sample_id: str
+    user: str
+    sample: str
+
+
+def sample_refs() -> list[SampleRef]:
+    """The samples `list_samples` lists, in its order, from the file system alone: what a cohort needs to know its
+    members by. The full listing also reads every sample's details from Dagster (see `count_samples`)."""
+    named = [(user, sample_name_from_vcf(vcf)) for user, vcf in _sample_files()]
+    return [SampleRef(f"{user}/{sample}", user, sample) for user, sample in named]
 
 
 def count_samples() -> int:
