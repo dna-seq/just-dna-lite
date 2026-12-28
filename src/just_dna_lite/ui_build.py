@@ -147,7 +147,13 @@ def ensure_ui_build(ui_dir: Path, echo: Callable[[str], None] = print) -> Path:
     bun = find_bun()
     if bun is None:
         bun = fetch_bun(ui_dir, echo)
-    environment = {**os.environ, "ASTRO_TELEMETRY_DISABLED": "1"}  # the build sends no usage statistics
+    environment = {
+        **os.environ,
+        "ASTRO_TELEMETRY_DISABLED": "1",  # the build sends no usage statistics
+        # The build script calls `bun` by name, and a bun we fetched, or one in ~/.bun, is not on the PATH: the build
+        # ended with "bun: command not found" on a Mac with Node and no bun.
+        "PATH": os.pathsep.join([str(bun.parent), *filter(None, [os.environ.get("PATH")])]),
+    }
     steps: list[list[str]] = []
     if install_is_stale(ui_dir):
         steps.append([str(bun), "install"])

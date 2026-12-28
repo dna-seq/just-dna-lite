@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -95,7 +96,7 @@ def test_the_build_runs_bun_install_then_build_and_reports_a_failure(tmp_path: P
             self.returncode = code
 
     def run(argv: list[str], cwd: Path, check: bool, env: dict[str, str]) -> Done:
-        assert env["ASTRO_TELEMETRY_DISABLED"] == "1" and env.get("PATH") == os.environ.get("PATH")
+        assert env["ASTRO_TELEMETRY_DISABLED"] == "1" and env["PATH"].split(os.pathsep)[0] == str(tmp_path)
         calls.append(argv[1:])
         if argv[1:] == ["run", "build"]:
             (cwd / "dist").mkdir(exist_ok=True)
@@ -110,6 +111,26 @@ def test_the_build_runs_bun_install_then_build_and_reports_a_failure(tmp_path: P
     monkeypatch.setattr(ui_build.subprocess, "run", lambda argv, cwd, check, env: Done(1))
     with pytest.raises(UiBuildError, match="bun install"):
         ensure_ui_build(_ui(tmp_path / "x", built=False, modules=False), echo=lambda _line: None)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script stands in for bun")
+def test_a_build_script_that_calls_bun_by_name_finds_the_one_in_use(tmp_path: Path, monkeypatch) -> None:
+    """The Intel Mac installer build, 2026-12-28: bun was fetched, no other was on the PATH, and `bun run build` runs a
+    script that starts with `bun scripts/...`. Really run, on a PATH that holds no bun."""
+    fake = tmp_path / "fetched" / "bun"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\ncase "$1" in\n  install) mkdir -p node_modules ;;\n  run) exec sh -c "bun by-name" ;;\n'
+                    '  by-name) mkdir -p dist && echo ok > dist/index.html ;;\nesac\n', encoding="utf-8")
+    fake.chmod(0o755)
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("sh", "mkdir"):
+        (tools / name).symlink_to(shutil.which(name))
+    monkeypatch.setenv("PATH", str(tools))
+    monkeypatch.setattr(ui_build, "find_bun", lambda: fake)
+    ui = _ui(tmp_path / "w", built=False, modules=False)
+    assert ensure_ui_build(ui, echo=lambda _line: None) == ui / "dist"
+    assert (ui / "dist" / "index.html").read_text(encoding="utf-8").strip() == "ok"
 
 
 def _bun_archive(monkeypatch, content: bytes, published: bytes | None = None) -> list[str]:
