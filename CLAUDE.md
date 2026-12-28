@@ -2874,7 +2874,7 @@ to be and an estimate of relatedness, never a paternity test, and every place th
 - Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
   crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
 
-## PRS (`just-prs>=0.12.7`, `prs-ui>=0.5.6`)
+## PRS (`just-prs>=0.12.8`, `prs-ui>=0.5.6`)
 
 `PRSState(PRSComputeStateMixin, LazyFrameGridMixin, rx.State)` is independent of `UploadState` (own grid
 mixin; a substate would clash in the MRO) and defines `genome_build`, `cache_dir`, `status_message`
