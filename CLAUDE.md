@@ -1640,7 +1640,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **A module may ask for the study's figure only** (just-dna-curation's reviewer on Cancer risk, 2026-12-28: "No personal
   odds"): the row flag `study_estimate_only` (`STUDY_ONLY_FLAG`) gives no bar, no figure beside a person, no place in *What
   stands out* or among "the rows that matter most", and no order by effect; the study's figure stands once per position in
-  *How it was measured*. A README section `## Who this applies to` (`APPLIES_TO_HEADING`) is shown above the module's
+  *How it was measured*, and a comparison's cells drop it from the end of the module's own label
+  (`compare_report.finding_beside_the_measure`). A README section `## Who this applies to` (`APPLIES_TO_HEADING`) is shown above the module's
   summary, on its empty page and at the top of a tabbed report. Nothing is inferred from a name or a sex. Tests:
   `tests/test_report_logic.py`.
 - **A ClinVar table names only the sources of what it shows** (`condition_facts.sources_line`). Tests: the same file.

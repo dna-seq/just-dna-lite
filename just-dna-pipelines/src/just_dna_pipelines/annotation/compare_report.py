@@ -537,6 +537,25 @@ def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
     return sorted(merged.values(), key=lambda r: (str(r["lead"].get("trait") or "").lower(), r["pgs_id"]))
 
 
+_LABEL_FIGURE = re.compile(r"\s*\((\d+(?:\.\d+)?)×[^()]*\b(?:odds|risk)\b[^()]*\)$")
+
+
+def finding_beside_the_measure(variant: dict) -> str:
+    """A person's Finding without the study's figure at its end ("Prostate cancer: 2 G (1.13× odds/copy)") where the
+    position's *How it was measured* already gives it: the figure stood once more in every person's cell, 170 times on
+    one page (just-dna-curation's model reviewer, 2026-12-28). Only a row asking for the study's figure only, and only
+    where the label's number is the row's own size rounded; anything else stays as the module wrote it."""
+    text = str(variant.get("phenotype") or "")
+    found, note = _LABEL_FIGURE.search(text), variant.get("measure_note") or {}
+    size = variant.get("effect_size")
+    if not found or not variant.get("study_only") or not (note.get("stated") and note.get("ratio")) \
+            or not isinstance(size, (int, float)):
+        return text
+    digits = len(found.group(1).partition(".")[2])
+    same = abs(float(found.group(1)) - float(size)) <= 0.5 * 10 ** -digits + 1e-9
+    return text[:found.start()] if same and found.start() else text
+
+
 def compare_positions(variants: list[dict], people: int, labels: Optional[list[str]] = None) -> list[dict]:
     """The merged rows as one record per position, a cell per person (``None`` where that person has no row), for the
     comparison table: shared columns once, a column group per person (the maintainer, 2026-12-21: "I assume we have
@@ -551,6 +570,7 @@ def compare_positions(variants: list[dict], people: int, labels: Optional[list[s
                                                  "missing": v.get("compare_missing") or {},
                                                  "filled": v.get("compare_filled") or {},
                                                  "elsewhere": v.get("compare_elsewhere") or {}}
+        v["finding_shown"] = finding_beside_the_measure(v)
         pos["cells"][v["sample_slot"]] = v
     for pos in positions.values():
         present = [c for c in pos["cells"] if c is not None]

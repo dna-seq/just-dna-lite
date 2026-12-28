@@ -144,6 +144,19 @@ def test_a_person_whose_results_another_build_read_is_named_above_the_table(monk
     assert [m["person"] for m in moved["m"]] == ["Anton"]
 
 
+@pytest.mark.parametrize(("label", "more", "shown"), [
+    ("Prostate cancer: 2 G (1.13× odds/copy)", {}, "Prostate cancer: 2 G"),
+    ("Prostate cancer: 2 G (1.1× odds/copy)", {}, "Prostate cancer: 2 G"),                      # the same size, rounded
+    ("Prostate cancer: 2 G (1.31× odds/copy)", {}, "Prostate cancer: 2 G (1.31× odds/copy)"),   # another figure: kept
+    ("Prostate cancer: 2 G (1.13× odds/copy)", {"study_only": False}, "Prostate cancer: 2 G (1.13× odds/copy)"),
+    ("Prostate cancer: 2 G (1.13× odds/copy)", {"measure_note": {"stated": False}}, "Prostate cancer: 2 G (1.13× odds/copy)"),
+    ("Prostate cancer: 0 G copies", {}, "Prostate cancer: 0 G copies"),
+])
+def test_the_studys_figure_stands_in_its_own_column_and_not_in_every_persons_cell(label: str, more: dict, shown: str) -> None:
+    row = {"phenotype": label, "study_only": True, "effect_size": 1.126, "measure_note": {"stated": True, "ratio": True}, **more}
+    assert compare_report.finding_beside_the_measure(row) == shown
+
+
 def test_the_studies_under_a_position_name_whom_they_are_for_where_someones_are_left_out() -> None:
     """Another build of the module read Anton's result: the installed build's studies are Livia's alone."""
     def cell(slot: int, label: str, **more) -> dict:

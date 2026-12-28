@@ -125,7 +125,9 @@ def _record_for(tr: Node, cells: list[Node], rsid: str, genotype: str,
     if len(candidates) == 1:
         return candidates[0]
     finding = next((_squash(c.text()) for c in cells if "finding-cell" in c.classes()), "").removeprefix("If assumed: ")
-    return next((r for r in candidates if (r.get("result") or "") == finding), candidates[0])
+    # A comparison's cell leaves out a figure the position's own column gives (`compare_report.finding_beside_the_measure`).
+    return next((r for r in candidates if (r.get("result") or "") == finding),
+                next((r for r in candidates if finding and (r.get("result") or "").startswith(f"{finding} (")), candidates[0]))
 
 
 def _row_key(cells: list[Node]) -> tuple[str, str]:
