@@ -1,0 +1,97 @@
+"""The report's *Ages and risks* tab (`annotation/age_risk.py`) and the optional birth date behind its dotted line."""
+
+import math
+from datetime import date, timedelta
+
+import pytest
+from pydantic import ValidationError
+
+from just_dna_pipelines.annotation.age_risk import AXIS_END, age_on, ages_view, condition_ages, place, strongest
+from just_dna_pipelines.annotation.report_logic import apply_effect_bars, report_environment
+from just_dna_pipelines.lite_mcp.samples import SampleDetailsChange
+
+TODAY = date(2026, 12, 28)
+
+
+def row(trait: str, size: float, genotype: str, unit: str = "odds ratio per copy of the effect allele", **more: object) -> dict:
+    return {"trait_efo_id": trait, "gene": "GENE", "rsid": "rs1", "genotype_str": genotype, "effect_allele": "T",
+            "effect_copies": genotype.split("/").count("T"), "effect_size": size, "effect_measure": "OR",
+            "effect_unit": unit, "direction": "risk", "studies": [], **more}
+
+
+def module(*rows: dict, name: str = "clots") -> dict:
+    variants = list(rows)
+    apply_effect_bars(variants)
+    return {"module_name": name, "display_name": name.title(), "variants": variants}
+
+
+def test_each_ontology_term_names_one_condition_and_the_ages_are_in_order() -> None:
+    terms = [t for c in condition_ages() for t in c.trait_ids]
+    assert len(terms) == len(set(terms))
+    for c in condition_ages():
+        assert 0 <= c.age_q1 <= c.age_median <= c.age_q3 <= AXIS_END, c.condition
+    medians = [c.age_median for c in condition_ages()]
+    assert medians == sorted(medians)
+
+
+@pytest.mark.parametrize(("born", "age"), [
+    ("2000-12-28", 26), ("2000-12-29", 25), ("2000-02-29", 26), ("", None), ("not a date", None), ("2027-01-01", None)])
+def test_age_is_counted_in_whole_years(born: str, age: int | None) -> None:
+    assert age_on(born, TODAY) == age
+
+
+def test_a_place_never_leaves_the_axis() -> None:
+    assert (place(-3), place(0), place(AXIS_END), place(104)) == (0, 0, 100, 100)
+
+
+def test_a_figure_for_carriers_is_not_multiplied_and_a_per_copy_one_is() -> None:
+    carrier = module(row("EFO_0004286", 4.2, "C/T", "odds ratio for carriers of one copy"))["variants"]
+    assert strongest([{**v, "module_name": "m", "module_title": "M"} for v in carrier])["effect"] == pytest.approx(math.log(4.2))
+    two = module(row("EFO_0004286", 1.3, "T/T"))["variants"]
+    assert strongest([{**v, "module_name": "m", "module_title": "M"} for v in two])["effect"] == pytest.approx(2 * math.log(1.3))
+
+
+def test_the_strongest_raising_variant_is_shown_and_each_absence_says_what_it_is() -> None:
+    strong, weak = row("MONDO_0005277", 1.5, "C/T", rsid="rs_strong"), row("MONDO_0005277", 1.1, "T/T", rsid="rs_weak")
+    lowering = row("MONDO_0005346", 0.8, "T/T")
+    unstated = row("MONDO_0011438", 1.9, "T/T", "odds ratio; the dosage model is not stated")
+    flagged = row("MONDO_0005012", 9.0, "T/T", no_bar="strand_unconfirmed")
+    view = ages_view([("A", [module(weak, strong, lowering, unstated, flagged)], "")], TODAY)
+    cells = {r["condition"]: r["cells"][0] for r in view["rows"]}
+    assert cells["Migraine"]["status"] == "shown" and cells["Migraine"]["rsid"] == "rs_strong"
+    assert cells["Gallstones"]["status"] == "none"
+    assert cells["Acne"]["status"] == "not_stated"
+    assert cells["Melanoma"]["status"] != "shown"
+    assert "Glaucoma" not in cells
+
+
+def test_one_condition_alone_makes_no_tab() -> None:
+    assert ages_view([("A", [module(row("MONDO_0005277", 1.5, "C/T"))], "1990-01-01")], TODAY) is None
+
+
+def render(people: list[tuple[str, list[dict], str]], labels: list[str] | None) -> str:
+    return report_environment().get_template("ages_section.html.j2").render(
+        ages=ages_view(people, TODAY), comparison_labels=labels,
+        module_icon_svg=lambda icon: "")
+
+
+def test_the_page_shows_ages_and_never_a_birth_date() -> None:
+    mods = [module(row("MONDO_0005277", 1.5, "C/T"), row("EFO_0004286", 4.2, "C/T", "odds ratio for carriers of one copy"))]
+    page = render([("Ana", mods, "1990-03-04"), ("Bo", mods, ""), ("Cy", mods, "1950-01-01")], ["Ana", "Bo", "Cy"])
+    assert "Ana, 36" in page and "Cy, 76" in page and "Bo, " not in page
+    assert "1990" not in page and "1950" not in page
+    assert "compared with carrying no copy" in page
+    alone = render([("Ana", mods, "")], None)
+    assert "ages-now" not in alone and "Add a birth date" in alone
+
+
+@pytest.mark.parametrize("bad", ["04.03.1990", "1990-02-30", "1700-01-01", (date.today() + timedelta(days=1)).isoformat()])
+def test_a_birth_date_that_is_no_past_day_is_refused(bad: str) -> None:
+    with pytest.raises(ValidationError):
+        SampleDetailsChange(birth_date=bad)
+
+
+def test_a_birth_date_can_be_given_cleared_or_left_alone() -> None:
+    assert SampleDetailsChange(birth_date=" 1990-03-04 ").birth_date == "1990-03-04"
+    assert SampleDetailsChange(birth_date="").birth_date == ""
+    assert SampleDetailsChange(sex="Female").birth_date is None

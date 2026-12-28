@@ -53,6 +53,25 @@ button { font: inherit; }
 .study-estimate { display: flex; flex-direction: column; gap: 0.15rem; min-width: 10.5rem; }
 .effect-bar.inferred { background: transparent; outline: 1px dashed var(--muted, #6b7280); outline-offset: -1px; }
 .effect-bar.inferred .effect-bar-fill { opacity: 0.45; }
+/* Ages and risks (`ages_section.html.j2`). */
+.ages-chart { background: var(--paper); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.4rem 0.9rem 0.6rem; }
+.ages-row { display: grid; grid-template-columns: 11.5rem 4.6rem minmax(16rem, 1fr) repeat(var(--people), minmax(9.5rem, 13rem)); column-gap: 1rem; align-items: stretch; border-top: 1px solid var(--line); }
+.ages-row > span { padding: 0.45rem 0; align-self: center; min-width: 0; } .ages-row small { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.ages-row.ages-head { border-top: 0; font-size: 0.85rem; font-weight: 700; } .ages-head > span { align-self: end; }
+.ages-name { font-weight: 600; } .ages-count { text-align: right; font-variant-numeric: tabular-nums; }
+.ages-row > .ages-axis { position: relative; align-self: stretch; padding: 0; min-height: 2.9rem; }
+.ages-head > .ages-axis { min-height: 5.6rem; } .ages-axis b { position: absolute; top: 0; left: 0; right: 0; text-align: center; color: var(--muted); font-weight: 600; }
+.ages-axis i { position: absolute; top: 1.35rem; transform: translateX(-50%); font-style: normal; font-weight: 400; color: var(--muted); }
+.ages-axis u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.ages-axis s { position: absolute; top: 0; bottom: 0; border-left: 2px dotted #b3541e; margin-left: -1px; z-index: 1; }
+.ages-axis em { position: absolute; bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; white-space: nowrap; font-style: normal; color: #b3541e; } .ages-axis em.before { transform: translateX(-100%); }
+.ages-half { display: inline-block; height: 0.7rem; border-radius: 0.35rem; background: #aebdc9; } .ages-middle { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: #36495a; border: 2px solid #fff; }
+.ages-axis .ages-half { position: absolute; top: 50%; transform: translateY(-50%); } .ages-axis .ages-middle { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+.ages-key { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0; color: var(--muted); font-size: 0.88rem; } .ages-key .ages-half { width: 2rem; } .ages-key .ages-middle { margin-left: 0.9rem; }
+@media (max-width: 900px) {
+    .ages-row { grid-template-columns: 1fr auto; } .ages-row > .ages-axis { grid-column: 1 / -1; margin: 0 0.6rem; } .ages-head > span:not(.ages-axis) { display: none; }
+    .ages-row:not(.ages-head) > .ages-axis { min-height: 1.7rem; } .ages-cell { grid-column: 1 / -1; } .ages-cell::before, .ages-count::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
+}
 .by-gene-table { width: 100%; } .by-gene-table .gene-lines { width: 100%; font-size: 0.92rem; }
 .by-gene-table .gene-lines td { vertical-align: top; overflow-wrap: anywhere; }
 .by-gene-table .gene-lines td.line-risk { background: #fdecec; } .by-gene-table .gene-lines td.line-carrier { background: #f3effb; } .by-gene-table .gene-lines td.line-prot { background: #eaf7ee; }
@@ -3712,6 +3731,7 @@ window.addEventListener("scroll", function() {
     {% endif %}
     {# No list of contents: the tab bar names every section (Livia, 2026-12-24). #}
     {% if by_gene %}{% include "by_gene_section.html.j2" %}{% endif %}
+    {% if ages and multi_section %}{% include "ages_section.html.j2" %}{% endif %}
 
 
 

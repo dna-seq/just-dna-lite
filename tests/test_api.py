@@ -1491,13 +1491,15 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
                       "tissue": MetadataValue.text("Blood"), "custom_metadata": MetadataValue.json({"cohort": "A"}),
                       "custom/cohort": MetadataValue.text("A"), "saved_from": MetadataValue.text("webui")}))
     assert client.get("/api/samples/alice/s1/details").json() == {
-        "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "tissue": "Blood", "study_name": "",
-        "vcf_sample": "",
+        "species": "", "reference_genome": "", "subject_id": "", "sex": "Female", "birth_date": "", "tissue": "Blood",
+        "study_name": "", "vcf_sample": "",
         "notes": "", "custom_fields": {"cohort": "A"},
         # Family labels: a record written before them reads as empty (tests/test_api_kinship.py).
         "family_id": "", "family_role": "", "family_note": "", "father": "", "mother": ""}
 
-    changed = client.patch("/api/samples/alice/s1/details", json={"notes": " Twin of s2 ", "tissue": "Saliva"}).json()
+    changed = client.patch("/api/samples/alice/s1/details", json={"notes": " Twin of s2 ", "tissue": "Saliva",
+                                                                      "birth_date": "1990-03-04"}).json()
+    assert client.patch("/api/samples/alice/s1/details", json={"birth_date": "04.03.1990"}).status_code == 422
     assert (changed["sex"], changed["tissue"], changed["notes"], changed["custom_fields"]) == (
         "Female", "Saliva", "Twin of s2", {"cohort": "A"})
     with DagsterInstance.get() as instance:                          # what the Reflex UI reads on its next load
@@ -1505,6 +1507,7 @@ def test_sample_details_changed_over_http_keep_what_the_reflex_ui_wrote_and_it_r
     seen = file_info_from_metadata(latest.metadata)
     assert (seen["sex"], seen["tissue"], seen["notes"], seen["path"], seen["custom_fields"]) == (
         "Female", "Saliva", "Twin of s2", kept_path, {"cohort": "A"})
+    assert changed["birth_date"] == seen["birth_date"] == "1990-03-04"
 
     # The form sends its own fields whole: one added is there, one left out is gone, for the Reflex UI too.
     own = {"Sequenced by": "Lab ü", "empty": ""}

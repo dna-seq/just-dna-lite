@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 from itertools import combinations
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -37,6 +37,7 @@ from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_geno
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.kinship import stored_pair, with_labels
 from just_dna_pipelines.lite_mcp import samples as sample_details
+from just_dna_pipelines.annotation.age_risk import ages_view, birth_dates
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
 # inferred genotype, then a position read for only some people, then agreement.
@@ -1000,6 +1001,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                  for slot, (c, label) in enumerate(zip(ctxs, labels))]
     link_glance_to_rows(summaries, other, pgx_compare)
     confirm_first = group_steps(summaries)
+    # Each person's own rows, as their single report has them, never the merged ones.
+    ages = None if other_species else ages_view(
+        list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today())
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
@@ -1013,6 +1017,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "expression_shown": any(c.get("expression_shown") for c in ctxs),
                "combined_compare": combined,
                "by_gene": by_gene,
+               "ages": ages,
                "opening_summaries": summaries,
                "glance_table": glance_table(glance_findings(summaries)),
                "glance_findings": glance_findings(summaries),

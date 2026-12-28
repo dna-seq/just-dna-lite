@@ -1,0 +1,33 @@
+{#- When conditions are first diagnosed, beside each person's strongest variant (`age_risk.ages_view`): one row per
+    condition, the age axis shared by all rows, a dotted line at each person's age where a birth date was given. -#}
+{% set several = ages.labels | length > 1 %}
+<section class="report-section" id="ages-and-risks" data-tab-label="Ages and risks">
+    <p class="section-kicker">Across modules</p>
+    <h2>{{ module_icon_svg(section_icons.ages) }}Ages and risks</h2>
+    <p class="section-intro">The ages at which these conditions are first recorded in England. Beside each one is the variant that raises {{ "each person's" if several else "your" }} odds the most, compared with carrying no copy of it.</p>
+    <p class="section-intro"><strong>One variant per condition is shown, picked because it is the strongest.</strong> It is no estimate of {{ "a person's" if several else "your" }} overall risk, and it does not say at what age a condition would come.{% if ages.ages %} Dotted lines: age on {{ ages.on }}.{% elif not comparison_labels %} Add a birth date to the sample's details to see your present age here.{% endif %}</p>
+    <div class="ages-chart{% if several %} several{% endif %}" style="--people: {{ ages.labels | length }}">
+        <div class="ages-row ages-head">
+            <span>Condition</span>
+            <span class="ages-count">People per 100,000</span>
+            <span class="ages-axis"><b>Age at first record, years</b>{% for t in ages.ticks %}<i style="left: {{ t.at }}%">{{ t.age }}</i>{% endfor %}
+                {% for a in ages.ages %}<em class="ages-now{% if loop.first and ages.ages | length > 1 %} before{% endif %}" style="left: {{ a.at }}%; --row: {{ loop.index0 // 2 }}">{% if several %}{{ a.label }}, {% else %}You, {% endif %}{{ a.age }}</em>{% endfor %}</span>
+            {% for label in ages.labels %}<span class="ages-person">{{ label if several else "Strongest variant" }}</span>{% endfor %}
+        </div>
+        {% for r in ages.rows %}<div class="ages-row" data-condition="{{ r.condition }}">
+            <span class="ages-name">{{ r.condition }}{% if r.studies_counted %}<small>studies counted {{ r.studies_counted }}</small>{% endif %}</span>
+            <span class="ages-count" data-label="People per 100,000">{{ "{:,}".format(r.per_100000) }}</span>
+            <span class="ages-axis" role="img" aria-label="Half of people are first recorded between {{ r.q1 }} and {{ r.q3 }}, the middle one at {{ r.median }}" title="Middle age {{ r.median }}; half of people between {{ r.q1 }} and {{ r.q3 }}">
+                {% for t in ages.ticks %}<u style="left: {{ t.at }}%"></u>{% endfor %}
+                {% for a in ages.ages %}<s style="left: {{ a.at }}%"></s>{% endfor %}
+                <span class="ages-half" style="left: {{ r.left }}%; width: {{ r.width }}%"></span><span class="ages-middle" style="left: {{ r.at }}%"></span></span>
+            {% for c in r.cells %}<span class="ages-cell {{ c.status }}" data-label="{{ ages.labels[loop.index0] if several else 'Strongest variant' }}">
+                {% if c.status == "shown" %}<span><a href="#module-{{ c.module }}" title="Open {{ c.module_title }}">{{ c.gene or c.rsid }}</a> <strong>{{ c.genotype }}</strong>{% if c.inferred %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</span><small>{{ c.text }}</small>
+                {% elif c.status == "none" %}<small>none that raises the odds</small>
+                {% elif c.status == "not_stated" %}<small>the studies do not say how the odds change with each copy</small>
+                {% else %}<small>no result</small>{% endif %}</span>{% endfor %}
+        </div>{% endfor %}
+    </div>
+    <p class="ages-key"><span class="ages-half"></span> half of people <span class="ages-middle"></span> the middle age</p>
+    <p class="section-intro">Ages and counts: primary-care and hospital records of 3.9 million people in England, 2010 to 2015 (<a href="https://pubmed.ncbi.nlm.nih.gov/{{ ages.source_pmid }}/" target="_blank" rel="noopener">Kuan and colleagues, 2019</a>, CC BY 4.0). Elsewhere, and for people of other ancestry, they can differ.</p>
+</section>

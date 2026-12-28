@@ -13,15 +13,16 @@ Reflex UI does: the sample's outputs and reports stay, and a cohort that lists i
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO, Iterable, Mapping, Optional
 
 from dagster import AssetKey, AssetMaterialization, AssetRecordsFilter, DagsterInstance, MetadataValue
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home, sample_name_from_vcf
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
@@ -48,7 +49,8 @@ NOTES_MAX = 4000
 
 #: The details a person edits, under the keys the Reflex UI writes to ``user_vcf_source`` (`_build_dagster_metadata`;
 #: ``notes`` is stored as ``description``, custom fields as ``custom_metadata`` plus one ``custom/<key>`` each).
-DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "tissue", "study_name", "vcf_sample")
+BIRTH_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+DETAIL_KEYS = ("species", "reference_genome", "subject_id", "sex", "birth_date", "tissue", "study_name", "vcf_sample")
 #: A sample id (``user/sample``) or nothing: a pedigree link names another sample.
 SAMPLE_LINK_PATTERN = r"^$|^[^/\\]+/[^/\\]+$"
 
@@ -60,6 +62,7 @@ class SampleDetails(BaseModel):
     reference_genome: str = Field("", max_length=DETAIL_TEXT_MAX)
     subject_id: str = Field("", max_length=DETAIL_TEXT_MAX)
     sex: str = Field("", max_length=DETAIL_TEXT_MAX)
+    birth_date: str = Field("", description="Optional, YYYY-MM-DD: draws the person's age in the report's Ages and risks")
     tissue: str = Field("", max_length=DETAIL_TEXT_MAX)
     study_name: str = Field("", max_length=DETAIL_TEXT_MAX)
     vcf_sample: str = Field("", max_length=DETAIL_TEXT_MAX,
@@ -86,6 +89,7 @@ class SampleDetailsChange(BaseModel):
     reference_genome: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     subject_id: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     sex: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
+    birth_date: Optional[str] = Field(None, description="YYYY-MM-DD, or empty to clear it")
     tissue: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     study_name: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     vcf_sample: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
@@ -96,6 +100,16 @@ class SampleDetailsChange(BaseModel):
     family_note: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX)
     father: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX, pattern=SAMPLE_LINK_PATTERN)
     mother: Optional[str] = Field(None, max_length=DETAIL_TEXT_MAX, pattern=SAMPLE_LINK_PATTERN)
+
+    @field_validator("birth_date")
+    @classmethod
+    def _a_past_date(cls, value: Optional[str]) -> Optional[str]:
+        text = (value or "").strip()
+        if not text:
+            return value if value is None else ""
+        if not BIRTH_DATE.fullmatch(text) or not date(1890, 1, 1) <= date.fromisoformat(text) <= date.today():
+            raise ValueError("a birth date is a past day written YYYY-MM-DD")
+        return text
 
 
 COPY_CHUNK_BYTES = 8 * 1024 * 1024

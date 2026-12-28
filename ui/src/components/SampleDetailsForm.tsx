@@ -9,9 +9,11 @@ import { BUILDS, SEXES, SPECIES, TISSUES } from "./sampleOptions";
 type FamilyField = "family_id" | "family_role" | "family_note" | "father" | "mother";
 type TextField = Exclude<keyof SampleDetails, "custom_fields" | "notes" | FamilyField>;
 
-const FIELDS: { key: TextField; label: string; options?: string[]; hint?: string }[] = [
+const FIELDS: { key: TextField; label: string; options?: string[]; hint?: string; date?: boolean }[] = [
   { key: "subject_id", label: "Person or subject" },
   { key: "sex", label: "Sex", options: SEXES },
+  { key: "birth_date", label: "Birth date (optional)", date: true,
+    hint: "Draws the person's present age in a report's Ages and risks tab. Nothing else reads it." },
   { key: "species", label: "Species", options: SPECIES },
   { key: "reference_genome", label: "Genome build, as the file declares it", options: BUILDS,
     hint: "Once the file is read, the build it was read on is the one used." },
@@ -173,7 +175,7 @@ export function SampleDetailsForm(props: {
                       <Show when={field.key === "species" && value("species").trim()}>
                         <SpeciesIcon id={chosen()?.id ?? null} label={chosen()?.common_name ?? value("species")} size={26} />
                       </Show>
-                      <input id={id(field.key)} type="text" value={value(field.key)} readOnly={props.readOnly}
+                      <input id={id(field.key)} type={field.date ? "date" : "text"} value={value(field.key)} readOnly={props.readOnly}
                              list={optionsFor(field) ? id(`${field.key}-options`) : undefined}
                              onInput={(event) => set(field.key, event.currentTarget.value)} />
                     </div>
