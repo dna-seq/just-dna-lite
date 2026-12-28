@@ -1757,9 +1757,18 @@ _FREQUENCY_CHECK_TEXT = {
     "not_run": "Not checked: the gnomAD frequency files are not on this machine. ClinVar lists this change only as a "
                "susceptibility, so a report made with those files could show it without the higher-risk mark.",
     "no_figure": "gnomAD gives no figure for this exact change, so its mark follows ClinVar's call.",
-    "below_cutoff": "Uncommon: about {share} in 100 copies of this place in the DNA carry it (gnomAD), so its mark follows "
+    "below_cutoff": "Uncommon: {share} copies of this place in the DNA carry it (gnomAD), so its mark follows "
                     "ClinVar's call.",
 }
+
+
+def _copies_in_100(share: float) -> str:
+    """A share of chromosomes in words that never read the same on both sides of the cutoff (4.99 % and 5.01 % both
+    said "about 5 in 100", with different marks: the model reviewer, 2026-12-28)."""
+    cutoff = COMMON_SUSCEPTIBILITY * 100
+    if abs(share * 100 - cutoff) < 0.5:
+        return f"at least {cutoff:.0f} in 100" if share >= COMMON_SUSCEPTIBILITY else f"just under {cutoff:.0f} in 100"
+    return f"about {share * 100:.0f} in 100" if share * 100 >= 1 else "fewer than 1 in 100"
 
 
 def _review_stars(variant: dict) -> int:
@@ -1800,10 +1809,10 @@ def apply_common_susceptibilities(variants: list[dict], ensembl_cache: Optional[
         if share < COMMON_SUSCEPTIBILITY:
             found = all(locus in known for locus in loci)
             state = "below_cutoff" if found else "no_figure" if checked else "not_run"
-            v["frequency_check"] = {"state": state, "text": _FREQUENCY_CHECK_TEXT[state].format(share=f"{share * 100:.2g}")}
+            v["frequency_check"] = {"state": state, "text": _FREQUENCY_CHECK_TEXT[state].format(share=_copies_in_100(share))}
             continue
         v["frequency_check"] = {"state": "common", "text": ""}
-        hint = (f"ClinVar lists this change only as a susceptibility, and it is common: about {share * 100:.0f} in 100 "
+        hint = (f"ClinVar lists this change only as a susceptibility, and it is common: {_copies_in_100(share)} "
                 "copies of this place in the DNA carry it (gnomAD). It is not counted among the higher-risk results.")
         v["susceptibility"] = {"share": share, "hint": hint}
         v["carrier"] = False

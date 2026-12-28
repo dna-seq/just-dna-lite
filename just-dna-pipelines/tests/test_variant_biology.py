@@ -192,7 +192,7 @@ def test_only_a_common_change_listed_as_a_susceptibility_alone_leaves_the_higher
 
 
 @pytest.mark.parametrize("share, stars, neutral", [
-    (0.0499, 1, False), (0.0501, 1, True), (0.4006, 1, True), (None, 1, False),
+    (0.0499, 1, False), (0.05, 1, True), (0.0501, 1, True), (0.4006, 1, True), (None, 1, False),
     # A well-reviewed call is kept, however common the change; one star or none is not that.
     (0.4006, 2, False), (0.4006, 3, False), (0.4006, 0, True),
 ])
@@ -212,6 +212,14 @@ def test_the_same_record_leaves_the_higher_risk_results_by_frequency_and_review_
     assert v["clin_sig"] == "pathogenic"
     expected = None if stars >= 2 else "common" if neutral else "no_figure" if share is None else "below_cutoff"
     assert (v.get("frequency_check") or {}).get("state") == expected
+
+
+@pytest.mark.parametrize("share, words", [
+    (0.0004, "fewer than 1 in 100"), (0.02, "about 2 in 100"), (0.0499, "just under 5 in 100"), (0.05, "at least 5 in 100"),
+    (0.0501, "at least 5 in 100"), (0.4006, "about 40 in 100"),
+])
+def test_a_share_near_the_cutoff_says_which_side_it_is_on(share: float, words: str) -> None:
+    assert report_logic._copies_in_100(share) == words
 
 
 def test_a_susceptibility_whose_frequency_could_not_be_checked_says_so_in_its_details(tmp_path: Path, monkeypatch) -> None:
