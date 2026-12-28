@@ -334,7 +334,7 @@ def test_a_stale_answer_says_whether_the_file_or_the_model_changed(tmp_path: Pat
 def _page(**context) -> str:
     ctx = {"report_title": "R", "report_description": "", "preview_row_limit": 10, "user_name": "t", "sample_name": "s",
            "longevity": None, "other_modules": [], "pgx_modules": [], "credits": [], "module_provenance": [],
-           "module_exclusions": [], "module_display_names": {}, "umami_script_tag": ""}
+           "module_exclusions": [], "module_display_names": {}}
     ctx.update(context)
     return report_environment().get_template("longevity_report.html.j2").render(**ctx)
 

@@ -1023,7 +1023,7 @@ def test_the_withheld_call_renders_with_no_pair_label_or_drug_and_names_the_site
     html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
-        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+        module_provenance=[], module_exclusions=[], module_display_names={})
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert "Your file has no clear reading at rs3758581" in text and "No pair of gene versions is shown" in text
     for withheld in ("Intermediate Metabolizer", "clopidogrel", "*1/*2", "*1 / *2"):
@@ -1063,7 +1063,7 @@ def test_a_withheld_call_states_the_changes_read_and_names_a_version_only_from_a
     html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
-        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+        module_provenance=[], module_exclusions=[], module_display_names={})
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert "rs4244285 A on 1 copy, which marks *2" in text and "carried by *1, *17 and *3" in text
     assert "which marks *1" not in text and "proves" not in text and "Intermediate Metabolizer" not in text
@@ -1076,7 +1076,7 @@ def _render_calls(tmp_path, calls) -> str:
     html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
-        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+        module_provenance=[], module_exclusions=[], module_display_names={})
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
 
@@ -2097,7 +2097,7 @@ def test_a_module_with_a_tab_of_its_own_shows_its_gene_types_there_and_the_share
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, pgx_modules=[], phenotype_modules=mods, credits=[],
         other_modules=[{"module_name": "drug_response", "display_name": "Drug Panel", "variants": [], "summary": {}}],
-        module_provenance=[], module_exclusions=[], module_display_names={}, umami_script_tag="")
+        module_provenance=[], module_exclusions=[], module_display_names={})
     ids = re.findall(r'\sid="([^"]+)"', html)
     assert len(ids) == len(set(ids)), sorted(i for i in set(ids) if ids.count(i) > 1)
     sections = re.split(r"(?=<section )", html)

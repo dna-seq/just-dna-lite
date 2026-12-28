@@ -28,7 +28,6 @@ from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
-from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     AnnotationManifest,
@@ -6231,7 +6230,6 @@ def build_report_context(
             sample_superpopulation=superpopulation,
             sample_ancestry_words=ancestry_text(superpopulation) if superpopulation else "",
             module_display_names=MODULE_DISPLAY_NAMES,
-            umami_script_tag=umami_script_tag(),
             # The sample's directory holds `modules/` and the PRS checkpoint side by side.
             # A score standing in a module's section is not shown a second time.
             prs_traits=build_prs_section([] if "prs" in off else [

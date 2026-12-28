@@ -2519,9 +2519,6 @@ window.addEventListener("scroll", function() {
     if (button) button.style.display = window.scrollY > 300 ? "block" : "none";
 });
 </script>
-{% if umami_script_tag %}
-    {{ umami_script_tag | safe }}
-{% endif %}
 </head>
 
 <body>
@@ -3349,18 +3346,14 @@ window.addEventListener("scroll", function() {
             The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a question about
             that one result already written. The question names the species and its reference genome and contains the
             {{ other_species.common_name }}'s DNA letters at that position, so it leaves this file and goes to the
-            assistant you pick. Nothing is sent until you click, and opening this report sends none of the DNA or results anywhere.{% if umami_script_tag %} On open the
-            page does request one small visit-counting script from the project's site; it counts visits to that
-            site only and carries nothing from this report.{% endif %}
+            assistant you pick. Nothing is sent until you click, and opening this report sends none of the DNA or results anywhere.<!-- visit-count-note -->
         </p>
         {% else %}
         <p>
             The assistant buttons beside a result open ChatGPT, Claude, Perplexity or Grok with a
             question about that one result already written. The question contains {{ "that person's" if comparison_labels else "your" }} DNA letters at
             those positions, so it leaves this file and goes to the assistant you pick. Nothing is sent
-            until you click, and opening this report sends none of {{ "the" if comparison_labels else "your" }} DNA or results anywhere.{% if has_score_charts %} Where this report draws a polygenic score's chart, the page asks a public file server (jsdelivr) for the chart library when the chart comes into view; that request carries nothing from this report, and without it the chart stays a picture.{% endif %}{% if umami_script_tag %} On open the
-            page does request one small visit-counting script from the project's site; it counts visits to that
-            site only and carries nothing from this report.{% endif %} When you open the report
+            until you click, and opening this report sends none of {{ "the" if comparison_labels else "your" }} DNA or results anywhere.{% if has_score_charts %} Where this report draws a polygenic score's chart, the page asks a public file server (jsdelivr) for the chart library when the chart comes into view; that request carries nothing from this report, and without it the chart stays a picture.{% endif %}<!-- visit-count-note --> When you open the report
             from the app and a local model is set up there, a fifth, purple button sends the same
             question to that model instead, and its tooltip names the address it goes to.
         </p>

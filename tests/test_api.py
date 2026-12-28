@@ -627,7 +627,7 @@ def _view_model(rsids_genotypes: list[tuple[str, list[str]]], version: str) -> d
     context = {"report_title": "t", "report_description": "d", "preview_row_limit": 10, "user_name": "u",
                "sample_name": "s", "longevity": None, "other_modules": [module], "pgx_modules": [],
                "phenotype_modules": [], "credits": [], "module_provenance": [], "module_exclusions": [],
-               "module_display_names": {}, "umami_script_tag": "", "coverage_notes": {}, "opening_summary": None}
+               "module_display_names": {}, "coverage_notes": {}, "opening_summary": None}
     return {"context": context, "module_provenance": [{"name": "m", "version": version, "digest": f"sha256:{version}"}],
             "registry_ids": {}, "sections": [module], "ancestry_record": None}
 
