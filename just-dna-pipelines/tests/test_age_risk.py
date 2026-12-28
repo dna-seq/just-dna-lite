@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
-from just_dna_pipelines.annotation.age_risk import AXIS_END, age_on, ages_view, condition_ages, place, strongest
+from just_dna_pipelines.annotation.age_risk import AXIS_END, GROUPS, age_on, ages_view, condition_ages, place, strongest
 from just_dna_pipelines.annotation.report_logic import apply_effect_bars, report_environment
 from just_dna_pipelines.lite_mcp.samples import SampleDetailsChange
 
@@ -28,10 +28,14 @@ def module(*rows: dict, name: str = "clots") -> dict:
 def test_each_ontology_term_names_one_condition_and_the_ages_are_in_order() -> None:
     terms = [t for c in condition_ages() for t in c.trait_ids]
     assert len(terms) == len(set(terms))
+    assert {c.source for c in condition_ages()} == set(GROUPS)
     for c in condition_ages():
-        assert 0 <= c.age_q1 <= c.age_median <= c.age_q3 <= AXIS_END, c.condition
-    medians = [c.age_median for c in condition_ages()]
-    assert medians == sorted(medians)
+        if c.source == "england":
+            assert 0 <= c.age_q1 <= c.age_median <= c.age_q3 <= AXIS_END, c.condition
+            assert c.finland_women is None and c.finland_men is None, "two countries' ages are never mixed in a row"
+        else:
+            assert c.per_100000 is None and c.age_q1 is None, c.condition
+    assert [c.order for c in condition_ages()] == sorted(c.order for c in condition_ages())
 
 
 @pytest.mark.parametrize(("born", "age"), [
@@ -73,6 +77,26 @@ def render(people: list[tuple[str, list[dict], str]], labels: list[str] | None) 
     return report_environment().get_template("ages_section.html.j2").render(
         ages=ages_view(people, TODAY), comparison_labels=labels,
         module_icon_svg=lambda icon: "")
+
+
+def test_a_condition_without_england_s_age_stays_and_names_its_source() -> None:
+    """Anton, 2026-12-28: "all conditions should be visible on the figure, not only top"."""
+    rows = [row("MONDO_0005277", 1.5, "C/T"), row("MONDO_0006629", 1.2, "C/T"), row("MONDO_0005315", 1.1, "C/T")]
+    view = ages_view([("A", [module(*rows)], "")], TODAY)
+    assert [(g["source"], [r["condition"] for r in g["rows"]]) for g in view["groups"]] == [
+        ("england", ["Migraine"]), ("finland", ["Osteoarthritis of the hip"]), ("none", ["Breaking any bone"])]
+    page = render([("Ana", [module(*rows)], "")], None)
+    hip, bone = (page[page.index(f'data-condition="{name}"'):] for name in ("Osteoarthritis of the hip", "Breaking any bone"))
+    assert "Middle age in Finland: women 68, men 65" in hip and 'class="ages-half"' not in hip
+    assert "no age found" in bone and "ages-sex" not in bone and "risteys" in page
+    england = render([("Ana", [module(rows[0], row("MONDO_0005346", 1.3, "C/T"))], "")], None)
+    assert "ages-group" not in england and "Risteys" not in england
+
+
+def test_every_condition_with_a_result_is_a_row() -> None:
+    rows = [row(sorted(c.trait_ids)[0], 1.2, "C/T") for c in condition_ages()]
+    page = render([("Ana", [module(*rows)], "")], None)
+    assert page.count("data-condition=") == len(condition_ages())
 
 
 def test_the_page_shows_ages_and_never_a_birth_date() -> None:

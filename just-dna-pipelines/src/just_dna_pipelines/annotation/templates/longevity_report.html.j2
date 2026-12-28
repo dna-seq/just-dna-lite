@@ -67,6 +67,9 @@ button { font: inherit; }
 .ages-axis em { position: absolute; bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; white-space: nowrap; font-style: normal; color: #b3541e; } .ages-axis em.before { transform: translateX(-100%); }
 .ages-half { display: inline-block; height: 0.7rem; border-radius: 0.35rem; background: #aebdc9; } .ages-middle { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: #36495a; border: 2px solid #fff; }
 .ages-axis .ages-half { position: absolute; top: 50%; transform: translateY(-50%); } .ages-axis .ages-middle { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+.ages-group { margin: 0; padding: 1rem 0 0.4rem; border-top: 2px solid var(--line); font-size: 1rem; } .ages-group small { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; } .ages-head + .ages-group { border-top: 0; }
+.ages-axis .ages-sex { position: absolute; top: 28%; transform: translate(-50%, -50%); z-index: 2; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid #36495a; background: #fff; color: #36495a; font-size: 0.68rem; font-weight: 700; line-height: calc(1.15rem - 4px); text-align: center; box-sizing: border-box; } .ages-axis .ages-sex.men { top: 72%; background: #36495a; color: #fff; }
+.ages-axis .ages-unknown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 0 0.5rem; background: var(--paper); color: var(--muted); font-size: 0.85rem; z-index: 2; }
 .ages-key { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0; color: var(--muted); font-size: 0.88rem; } .ages-key .ages-half { width: 2rem; } .ages-key .ages-middle { margin-left: 0.9rem; }
 @media (max-width: 900px) {
     .ages-row { grid-template-columns: 1fr auto; } .ages-row > .ages-axis { grid-column: 1 / -1; margin: 0 0.6rem; } .ages-head > span:not(.ages-axis) { display: none; }

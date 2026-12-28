@@ -1,8 +1,11 @@
 """The report's *Ages and risks* tab: when conditions are first diagnosed, beside the strongest variant each person has.
 
 Anton, 2026-12-28, of the paper's figure: people should see it "from real ui", with each person's present age as a
-dotted line. The ages (`condition_ages.tsv`) are England's, from records of 3.9 million people (Kuan et al. 2019, PMID
-31650125, CC BY 4.0), one line per condition some module reads, found by the row's ontology term, never by its words.
+dotted line. The ages (`condition_ages.tsv`, written by `scripts/build_condition_ages.py`) are England's, from records of
+3.9 million people (Kuan et al. 2019, PMID 31650125, CC BY 4.0); where England has none, Finland's hospital registers', a
+middle age each for women and men, in a group of their own, since the two count differently; a condition neither has stays
+with that said ("all conditions should be visible on the figure, not only top", Anton, the same day). A condition is found
+by the row's ontology term, never by its words.
 
 The odds are the report's own bar for the row (`report_logic.apply_effect_bars`): the person's copies against carrying
 no copy, so a figure stated for carriers is never multiplied per copy, and a row whose strand is unconfirmed or whose
@@ -23,30 +26,48 @@ TABLE = Path(__file__).with_name("condition_ages.tsv")
 #: The age axis, in years.
 AXIS_END = 90
 SOURCE_PMID = "31650125"
+#: The groups of rows, in the order shown.
+GROUPS = ("england", "finland", "none")
 #: One condition alone is no timeline.
 MIN_CONDITIONS = 2
 
 
 class ConditionAges(BaseModel):
-    """When one condition is first recorded: the middle age and the middle half of people, and how many have it."""
+    """When one condition is first recorded. England gives the middle age, the middle half of people and how many have it;
+    Finland a middle age for women and one for men; ``note`` says where the records or the studies count something else."""
 
     condition: str
     trait_ids: frozenset[str]
-    england_term: str
-    studies_counted: str = ""
-    per_100000: int
-    age_median: float
-    age_q1: float
-    age_q3: float
+    note: str = ""
+    per_100000: Optional[int] = None
+    age_median: Optional[float] = None
+    age_q1: Optional[float] = None
+    age_q3: Optional[float] = None
+    finland_women: Optional[float] = None
+    finland_men: Optional[float] = None
+
+    @property
+    def source(self) -> str:
+        """The group the condition is listed in, one of `GROUPS`."""
+        if self.age_median is not None:
+            return "england"
+        return "none" if self.finland_women is None and self.finland_men is None else "finland"
+
+    @property
+    def order(self) -> tuple[int, float, str]:
+        """By group, then youngest first."""
+        ages = [a for a in (self.age_median, self.finland_women, self.finland_men) if a is not None]
+        return GROUPS.index(self.source), sum(ages) / len(ages) if ages else 0, self.condition
 
 
 @lru_cache(maxsize=1)
 def condition_ages() -> tuple[ConditionAges, ...]:
-    """Every condition of the table, youngest first."""
+    """Every condition of the table: England's ages, Finland's, then those without, youngest first in each."""
     with TABLE.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader((line for line in handle if not line.startswith("#")), delimiter="\t"))
-    return tuple(sorted((ConditionAges(**{**row, "trait_ids": frozenset(row["trait_ids"].split("|"))}) for row in rows),
-                        key=lambda c: (c.age_median, c.condition)))
+    read = (ConditionAges(**{k: v for k, v in row.items() if v} | {"trait_ids": frozenset(row["trait_ids"].split("|"))})
+            for row in rows)
+    return tuple(sorted(read, key=lambda c: c.order))
 
 
 def age_on(born: str, today: date) -> Optional[int]:
@@ -88,6 +109,16 @@ def strongest(variants: list[dict]) -> dict:
             "module": best["module_name"], "module_title": best["module_title"]}
 
 
+def _marks(condition: ConditionAges) -> dict:
+    """What the age axis draws for a condition: England's bar and dot, or Finland's two marks, or nothing."""
+    if condition.source == "england":
+        q1, q3 = condition.age_q1, condition.age_q3
+        return {"median": round(condition.age_median), "q1": round(q1), "q3": round(q3), "at": place(condition.age_median),
+                "left": place(q1), "width": round(place(q3) - place(q1), 2)}
+    return {"sexes": [{"who": who, "age": round(age), "at": place(age)}
+                      for who, age in (("women", condition.finland_women), ("men", condition.finland_men)) if age is not None]}
+
+
 def ages_view(people: list[tuple[str, list[dict], str]], today: date) -> Optional[dict]:
     """The tab's rows, or None where fewer than `MIN_CONDITIONS` conditions have a result for anyone.
 
@@ -101,16 +132,14 @@ def ages_view(people: list[tuple[str, list[dict], str]], today: date) -> Optiona
         cells = [strongest([v for v in variants if _terms(v) & condition.trait_ids]) for variants in each]
         if all(cell["status"] == "no_result" for cell in cells):
             continue
-        rows.append({"condition": condition.condition, "studies_counted": condition.studies_counted,
-                     "england_term": condition.england_term, "per_100000": condition.per_100000,
-                     "median": round(condition.age_median), "q1": round(condition.age_q1), "q3": round(condition.age_q3),
-                     "at": place(condition.age_median), "left": place(condition.age_q1),
-                     "width": round(place(condition.age_q3) - place(condition.age_q1), 2), "cells": cells})
+        rows.append({"condition": condition.condition, "note": condition.note, "source": condition.source,
+                     "per_100000": condition.per_100000, "cells": cells, **_marks(condition)})
     if len(rows) < MIN_CONDITIONS:
         return None
     ages = [{"label": label, "age": age, "at": place(age)}
             for label, _, born in people if (age := age_on(born, today)) is not None]
-    return {"rows": rows, "labels": [label for label, _, _ in people], "ages": sorted(ages, key=lambda a: a["age"]),
+    groups = [{"source": source, "rows": found} for source in GROUPS if (found := [r for r in rows if r["source"] == source])]
+    return {"rows": rows, "groups": groups, "labels": [label for label, _, _ in people], "ages": sorted(ages, key=lambda a: a["age"]),
             "ticks": [{"age": n, "at": place(n)} for n in range(0, AXIS_END + 1, 10)],
             "on": f"{today.day} {today:%B %Y}", "source_pmid": SOURCE_PMID}
 
