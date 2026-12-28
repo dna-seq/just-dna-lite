@@ -183,7 +183,7 @@ cd just-dna-lite
 uv sync
 
 # 3. Confirm it starts
-uv run start          # then open http://localhost:3000
+uv run start          # then open http://localhost:3007
 
 # 4. For Part 2, install the authoring tools
 pip install just-dna-enricher

@@ -100,11 +100,11 @@ def test_launcher_children_never_start_through_a_console_script_wrapper() -> Non
     [
         ["just_dna_lite.dg", "dev", "--help"],
         ["just_dna_lite.cli", "start", "--help"],
-        ["just_dna_lite.cli", "start-next", "--help"],
+        ["just_dna_lite.cli", "start-old", "--help"],
         ["just_dna_pipelines.lite_mcp", "--help"],
         ["just_dna_lite.api", "--help"],
     ],
-    ids=["dg-shim", "start-without-wrapper", "start-next-without-wrapper", "mcp-server", "api-server"],
+    ids=["dg-shim", "start-without-wrapper", "start-old-without-wrapper", "mcp-server", "api-server"],
 )
 def test_the_wrapperless_entry_modules_answer_help(module_args: list[str]) -> None:
     """The `python -m` forms the launchers and the Windows `.bat` rely on really run."""
@@ -159,3 +159,12 @@ dg_path = Path(sys.executable).parent / "dg"
         "line 2: argv starting 'uv'",
         "line 3: path ending 'dg'",
     ]
+
+
+def test_start_opens_the_cohort_interface_and_the_previous_one_is_start_old() -> None:
+    """Anton, 2026-12-28 (D21): the cohort interface runs on `uv run start`. `start-next` is the same command."""
+    scripts = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
+    assert scripts["start"] == scripts["start-next"] == "just_dna_lite.cli:_start_all_cli"
+    assert scripts["start-old"] == "just_dna_lite.cli:_start_old_cli"
+    commands = {command.name: command.callback.__name__ for command in pipelines_app.registered_commands if command.name}
+    assert (commands["start"], commands["start-next"], commands["start-old"]) == ("start_all", "start_all", "start_old")

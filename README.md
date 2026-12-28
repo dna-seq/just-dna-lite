@@ -39,12 +39,12 @@ It runs on Linux, macOS, and Windows the same way. Install [uv](https://github.c
 git clone https://github.com/dna-seq/just-dna-lite.git
 cd just-dna-lite
 uv sync
-uv run start-next
+uv run start
 ```
 
-Open the address the terminal prints, usually `http://127.0.0.1:3007`. The first start writes its own settings and folders automatically; there is nothing to configure. It builds the interface with [bun](https://bun.sh); if bun is missing, it stops and prints the one command that installs it.
+Open the address the terminal prints, usually `http://localhost:3007`. The first start writes its own settings and folders automatically; there is nothing to configure. It also builds the interface, which takes about a minute the first time.
 
-`uv run start` opens the previous interface, at `http://localhost:3000`. A few things live only there for now: uploading your own module as a zip file, publishing a module to the catalog, and the in-app module creator.
+`uv run start-old` opens the previous interface, at `http://localhost:3000`. It will be removed soon; the in-app module creator is still only there.
 
 ## What you see
 
@@ -95,11 +95,7 @@ Close the terminal and open a new one afterwards, or the shell will not see `uv`
 uv python install 3.13
 ```
 
-**bun** builds the interface `uv run start-next` serves. Install it once from [bun.sh](https://bun.sh); the start command prints the install line for your system when it cannot find it.
-
-**Node.js 22.22 or newer** is what `uv run start`, the previous interface, uses when Node is installed. Check with `node --version`. With no Node at all, Reflex uses its own Bun instead and `uv run start` works as is. If an older Node is installed, install the current LTS from [nodejs.org](https://nodejs.org) (on Windows: `winget install OpenJS.NodeJS.LTS`) and open a new terminal. If you cannot upgrade Node, `uv run serve` runs the app without that development server.
-
-On Linux, `uv run start` also checks that your user has free inotify instances, the file watchers hot reload uses (`fs.inotify.max_user_instances`, often 128). A busy desktop can use them up, and the start then fails with "Too many open files (os error 24)". The check prints how many are in use, which programs hold them and the `sysctl` command that raises the limit.
+**bun** builds the interface. `uv run start` uses the bun you have; if there is none, it downloads one into the app's own folder (about 40 MB, once) and checks it against the checksum bun publishes. Behind a proxy, set `HTTPS_PROXY`.
 
 **A work laptop that blocks `start.exe`.** Some managed Windows machines refuse the small helper `uv` writes. Run the same command through Python:
 
@@ -142,7 +138,7 @@ mkdir -p my_genomes
 podman-compose up --build
 ```
 
-With Docker Compose the last line is `docker compose up --build`. Open `http://localhost:3000`. Reports land in `my_results/`. The first Ensembl cross-check, if you turn it on, downloads about 14 GB into a volume that survives restarts.
+With Docker Compose the last line is `docker compose up --build`. Open `http://localhost:3007`. Reports land in `my_results/`. The first Ensembl cross-check, if you turn it on, downloads about 14 GB into a volume that survives restarts.
 
 There is no prebuilt image to pull yet. Compose builds it from this repository.
 
@@ -194,7 +190,7 @@ Combination topics (a blood group, an APOE type) are a different shape from a li
 <details>
 <summary><strong>Layout, tests, and the neighbouring projects</strong></summary>
 
-The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/workspaces/). `just-dna-pipelines` is the annotation pipeline and the command line. `webui` is the browser app, written in Python. Tests:
+The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/workspaces/). `just-dna-pipelines` is the annotation pipeline and the command line. `ui` is the browser app; `webui` is the previous one, about to be removed. Tests:
 
 ```bash
 uv run pytest

@@ -3,12 +3,12 @@
 #
 #   pwsh windows/try-installer.ps1 -Setup dist\JustDNALite-<version>-Setup.exe [-LogDir try-installer-logs]
 #
-# Installs silently for the current user, starts the app through its launcher, waits for the page on port 3000,
+# Installs silently for the current user, starts the app through its launcher, waits for the page on port 3007,
 # stops it, writes a marker into its data folder and its settings, installs the same Setup.exe over it, starts it
 # again and checks both markers are still there. It does not show what a person sees (SmartScreen, the wizard).
 # Exit 0 when every check passed; each failure is printed with the start's log tail.
 #
-# TRY_START_TIMEOUT: seconds per start (default 1800). Listeners on 3000, 3001, 3005, 3006 and 8000-8010 are
+# TRY_START_TIMEOUT: seconds per start (default 1800). Listeners on 3000, 3001, 3005 to 3007 and 8000-8010 are
 # stopped after each start only when CI=true.
 
 param(
@@ -78,14 +78,14 @@ function Start-App([string]$App, [int]$N) {
     while ($true) {
         if ($proc.HasExited) { Fail "start ${N}: the launcher exited with $($proc.ExitCode) before the page answered" }
         try {
-            $r = Invoke-WebRequest -Uri 'http://localhost:3000/' -UseBasicParsing -TimeoutSec 10
+            $r = Invoke-WebRequest -Uri 'http://localhost:3007/' -UseBasicParsing -TimeoutSec 10
             if ($r.StatusCode -eq 200 -and $r.Content -match '(?i)<html') {
                 Write-Host "start ${N}: the page answered 200 after ${waited}s"
                 Report-Modules $N
                 return $proc
             }
         } catch { }
-        if ($waited -ge $Timeout) { Fail "start ${N}: no page on port 3000 after ${Timeout}s" }
+        if ($waited -ge $Timeout) { Fail "start ${N}: no page on port 3007 after ${Timeout}s" }
         Start-Sleep -Seconds 10
         $waited += 10
     }
@@ -94,7 +94,7 @@ function Start-App([string]$App, [int]$N) {
 function Stop-App($Proc, [string]$App) {
     & taskkill.exe /PID $Proc.Id /T /F 2>&1 | Out-Null
     if ($env:CI -eq 'true') {
-        $ports = @(3000, 3001, 3005, 3006) + (8000..8010)
+        $ports = @(3000, 3001, 3005, 3006, 3007) + (8000..8010)
         Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
             Where-Object { $ports -contains $_.LocalPort } |
             ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
@@ -108,8 +108,8 @@ function Stop-App($Proc, [string]$App) {
     Start-Sleep -Seconds 5
     # The next start must be answered by the next app, never by this one left running.
     $still = $false
-    try { Invoke-WebRequest -Uri 'http://localhost:3000/' -UseBasicParsing -TimeoutSec 5 | Out-Null; $still = $true } catch { }
-    if ($still) { Fail "port 3000 still answers after the app was stopped" }
+    try { Invoke-WebRequest -Uri 'http://localhost:3007/' -UseBasicParsing -TimeoutSec 5 | Out-Null; $still = $true } catch { }
+    if ($still) { Fail "port 3007 still answers after the app was stopped" }
 }
 
 Say "1. install $(Split-Path $Setup -Leaf) for the current user"

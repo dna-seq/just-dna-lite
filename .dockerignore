@@ -10,6 +10,12 @@ data/output/
 data/module_specs/
 data/modules/generated/
 
+# The interface's build pieces (rebuilt inside container)
+ui/node_modules/
+ui/dist/
+ui/.bun/
+ui/.astro/
+
 # Reflex build artifacts (rebuilt inside container)
 .web/
 .states/

@@ -3,14 +3,14 @@
 #
 #   try_installer.sh DMG [LOG_DIR]
 #
-# Installs the app from the DMG, starts it, waits for the page on port 3000, stops it, writes a marker into its data
+# Installs the app from the DMG, starts it, waits for the page on port 3007, stops it, writes a marker into its data
 # folder and its settings, installs the same DMG over it (the old app replaced, as Finder's Replace does), starts it
 # again and checks both markers are still there and that data and settings live outside the bundle (keep_data.sh).
 # It does not show what a person sees: Gatekeeper's dialog never appears, since a DMG copied by hdiutil carries no
 # quarantine flag. Exit 0 when every check passed; each failure is printed with the start's log tail.
 #
 # Environment: TRY_APPS_DIR (default /Applications), TRY_START_TIMEOUT seconds per start (default 1800).
-# Ports 3000, 3001, 3005, 3006 and 8000-8010 are cleared after each stop only when CI=true.
+# Ports 3000, 3001, 3005 to 3007 and 8000-8010 are cleared after each stop only when CI=true.
 
 set -euo pipefail
 
@@ -77,14 +77,14 @@ start_app() {
         if ! kill -0 "$PID" 2>/dev/null; then
             fail "start $n: the app exited before the page answered"
         fi
-        code="$(curl -s -o "$LOGS/page-$n.html" -w '%{http_code}' --max-time 10 http://localhost:3000/ || true)"
+        code="$(curl -s -o "$LOGS/page-$n.html" -w '%{http_code}' --max-time 10 http://localhost:3007/ || true)"
         if [ "$code" = 200 ] && grep -qi '<html' "$LOGS/page-$n.html"; then
             echo "start $n: the page answered 200 after ${waited}s"
             report_modules "$n"
             return 0
         fi
         if [ "$waited" -ge "$TIMEOUT" ]; then
-            fail "start $n: no page on port 3000 after ${TIMEOUT}s (last answer: ${code:-none})"
+            fail "start $n: no page on port 3007 after ${TIMEOUT}s (last answer: ${code:-none})"
         fi
         sleep 10
         waited=$((waited + 10))
@@ -100,14 +100,14 @@ stop_app() {
     done
     kill -KILL "$PID" 2>/dev/null || true
     if [ "${CI:-}" = true ]; then
-        for port in 3000 3001 3005 3006 8000 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010; do
+        for port in 3000 3001 3005 3006 3007 8000 8001 8002 8003 8004 8005 8006 8007 8008 8009 8010; do
             lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
         done
     fi
     sleep 3
     # The next start must be answered by the next app, never by this one left running.
-    if curl -s -o /dev/null --max-time 5 http://localhost:3000/; then
-        fail "port 3000 still answers after the app was stopped"
+    if curl -s -o /dev/null --max-time 5 http://localhost:3007/; then
+        fail "port 3007 still answers after the app was stopped"
     fi
 }
 

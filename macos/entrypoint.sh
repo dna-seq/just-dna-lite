@@ -21,6 +21,6 @@ if [ ! -d ".venv" ]; then
     "$UV" sync 2>&1 | tee /tmp/just-dna-lite-setup.log
 fi
 
-(sleep 25 && open "http://localhost:3000") &
+(sleep 25 && open "http://localhost:3007") &
 
 exec "$UV" run start

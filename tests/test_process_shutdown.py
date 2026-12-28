@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -24,6 +25,7 @@ from just_dna_lite.process import (
     dg_dev_argv,
     find_dagster_instance_pids,
     find_webui_leftover_pids,
+    reap_api_leftover,
     reap_dagster_instance,
     reap_webui_leftovers,
     shutdown_managed_processes,
@@ -371,3 +373,46 @@ def test_shutdown_does_not_kill_webui_started_during_grace(tmp_path: Path) -> No
         if newcomer is not None and newcomer.poll() is None:
             newcomer.kill()
             newcomer.wait(timeout=2)
+
+
+_STUB_API = """
+import socket, sys, time
+server = socket.create_server(("127.0.0.1", 0))
+print(server.getsockname()[1], flush=True)
+time.sleep(120)
+"""
+
+
+def test_only_this_checkout_s_own_leftover_api_is_stopped(tmp_path: Path) -> None:
+    """`uv run start` after a killed launcher finds its old server on the port and replaces it; the same server of
+    another checkout, and any other program on the port, stay."""
+    package = tmp_path / "code" / "just_dna_lite"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "api.py").write_text(_STUB_API, encoding="utf-8")
+    mine, other = tmp_path / "mine", tmp_path / "other"
+    mine.mkdir()
+    other.mkdir()
+    started: list[subprocess.Popen[str]] = []
+
+    def listen(cwd: Path, *argv: str) -> tuple[subprocess.Popen[str], int]:
+        process = subprocess.Popen([sys.executable, *argv], cwd=cwd, stdout=subprocess.PIPE, text=True,
+                                   env={**os.environ, "PYTHONPATH": str(tmp_path / "code")})
+        started.append(process)
+        assert process.stdout is not None
+        return process, int(process.stdout.readline())
+
+    try:
+        ours, our_port = listen(mine, "-m", "just_dna_lite.api")
+        theirs, their_port = listen(other, "-m", "just_dna_lite.api")
+        program, program_port = listen(mine, "-c", _STUB_API)
+        assert reap_api_leftover(mine, their_port) == [] and _is_live(theirs.pid)
+        assert reap_api_leftover(mine, program_port) == [] and _is_live(program.pid)
+        assert reap_api_leftover(mine, our_port) == [ours.pid]
+        assert ours.wait(timeout=5) is not None
+        with socket.create_server(("127.0.0.1", our_port)):
+            pass                                                                 # the port is free again
+    finally:
+        for process in started:
+            process.kill()
+            process.wait()
