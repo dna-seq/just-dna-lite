@@ -80,7 +80,7 @@ coauthors:
     '0.8':
       base: d85c7f9
       released: '2026-12-23'
-      folder: https://drive.google.com/drive/folders/1ZrIJHRTHt7thkNK8SlIQ8BwV0BbkWr9i
+      # round folder on Drive: https://drive.google.com/drive/folders/1ZrIJHRTHt7thkNK8SlIQ8BwV0BbkWr9i
       docs:
         '1. Just-DNA-Lite: a Local-First, Open-Source Platform for Personal Genome Annotation and Polygenic Risk Scoring (v0.8)': https://docs.google.com/document/d/18F_Kc8P_f-jYkWiH7o9oI37PKbd5XIWeFTkwJxsUM30/edit
         '1. Supplementary Data: Just-DNA-Lite (v0.8)': https://docs.google.com/document/d/1o2FRnVCIvrN1LvIZIGRnuFUVaOqnANYvhfm-hLtDGOA/edit
