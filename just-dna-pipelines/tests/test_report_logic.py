@@ -3944,6 +3944,28 @@ def test_a_heritability_bound_is_said_in_words_never_drawn_as_a_value(cell, boun
         assert bar["text"] and bar["text"] in cell
 
 
+@pytest.mark.parametrize(("cell", "low", "high", "text", "beside"), [
+    # The published cell, word for word: "at least" is about who was studied.
+    ("62 % (between 55 and 68 %, in 1,137 pairs of Danish twins where at least one had it)", 62, 62, "62 %", "where at least one had it"),
+    ("at least 62 % (Danish twins)", None, None, "at least 62 %", "Danish twins"),
+    ("62 % at least (Danish twins)", None, None, "at least 62 %", "Danish twins"),
+    ("85 % (at most)", None, None, "at most 85 %", "at most"),
+    ("85 % (twins, an upper value from twin studies)", None, None, "at most 85 %", "upper value"),
+    ("62 % (twins; the lower limit of the interval is 55 %)", 62, 62, "62 %", "lower limit"),
+    # Published cells whose later numbers are ages or another measure.
+    ("69 % among people aged 35 to 60 (an earlier family study)", 69, 69, "69 %", "among people aged 35 to 60"),
+    ("46 % in women, and 17 to 39 % of cases run in families (quoted)", 46, 46, "46 %", "17 to 39 % of cases"),
+    ("46 % in women and 57 % in men (a twin study)", 46, 46, "46 %", "in women and 57 % in men"),
+    ("70 % in people over 60", 70, 70, "70 %", "in people over 60"),
+    ("in 2 studies, 40 %", None, None, "in 2 studies, 40 %", ""),
+])
+def test_a_heritability_cell_is_its_first_figure_and_a_bound_only_beside_it(cell, low, high, text, beside) -> None:
+    """just-dna-curation's model reviewer, Heart and vessels 0.1.6, 2026-12-28: 62 % was shown as "at least 62 %"."""
+    bar = report_logic.heritability_bar("genes overall", "twin or family studies", cell)
+    assert (bar["low"], bar["high"], bar["text"]) == (low, high, text)
+    assert beside in bar["note"]
+
+
 @pytest.mark.parametrize(("bound", "text"), [("at_most", "at most 20 %"), ("at_least", "at least 20 %"), ("", None)])
 def test_a_bound_in_the_heritability_file_is_words_never_a_bar(bound, text) -> None:
     """just-dna-curation's `bound` column (654670471): Bones' twin "under 20 %" is a ceiling, not a measurement."""

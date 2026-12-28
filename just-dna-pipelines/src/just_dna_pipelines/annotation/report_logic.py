@@ -4943,18 +4943,22 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
         return {**bar, "text": HERITABILITY_NO_ESTIMATE_HERE,
                 "note": text[len(HERITABILITY_NOT_FOUND):].strip(" ;,.:")}
     head = re.split(r"[(;]", text, maxsplit=1)[0]
-    note = text[len(head):].strip(" ;")
-    found = _HERITABILITY_RANGE.search(head)
-    one = None if found else _HERITABILITY_ONE.search(head)
-    if not found and not one:
+    one, found = _HERITABILITY_ONE.search(head), _HERITABILITY_RANGE.search(head)
+    if one is None:
         return {**bar, "text": text}
-    if _HERITABILITY_BOUND.search(head):
+    # The cell's figure is its first number: a later range may be ages ("69 % among people aged 35 to 60") or another
+    # measure ("46 % in women, and 17 to 39 % of cases run in families"), and was drawn in the figure's place.
+    found = found if found and found.start() == one.start() else None
+    figure = found or one
+    # What follows the figure says whose it is, so it stays beside the bar with the rest of the cell.
+    note = text[figure.end():].strip(" ;,")
+    low, high = (float(found.group(1)), float(found.group(2))) if found else (float(one.group(1)),) * 2
+    percent = "%" in figure.group(0) or "percent" in figure.group(0)
+    if _HERITABILITY_BOUND.search(head[:figure.start()]):
         # "under 20 %" is a bound, not a value: drawn as a bar it read as exactly 20 % (the module seat's reviewer on
         # Bones, 2026-12-24). Words only.
-        return {**bar, "scale": "bound", "text": head.strip(" ,.:"), "note": note}
-    low, high = (float(found.group(1)), float(found.group(2))) if found else (float(one.group(1)),) * 2
-    percent = (found.group(3) if found else one.group(2)) or "%" in head
-    after = _HERITABILITY_BOUND_AFTER.search(text)
+        return {**bar, "scale": "bound", "text": text[:figure.end()].strip(" ,.:"), "note": note}
+    after = _HERITABILITY_BOUND_AFTER.match(text[figure.end():]) or _HERITABILITY_BOUND_CLAUSE.search(text[figure.end():])
     if after and not found and (percent or high > 1):
         # A bound said after its number ("85 % at most", "(twins, an upper value)"): still a bound, never a bar (the
         # lead on skin's acne, 2026-12-24: a ceiling of 85 % was drawn as a measured 85 %). Words only.
@@ -4975,15 +4979,25 @@ def heritability_bar(name: str, kind: str, cell: str) -> dict:
     return {**bar, "low": low, "high": high, "text": ("about " if "about" in head.lower() else "") + shown, "note": note}
 
 
-# A figure given as one side of a bound ("under 20 %", "< 0.2", "at least 40 %"), before its number.
+# A bound's words standing right before the figure ("under 20 %", "< 0.2", "at least about 40 %").
 _HERITABILITY_BOUND = re.compile(
-    r"(?:\b(?:under|below|less\s+than|up\s+to|at\s+most|over|above|more\s+than|at\s+least|exceeds?)\b|[<>≤≥])\s*~?\s*\d",
+    r"(?:\b(?:under|below|less\s+than|up\s+to|at\s+most|over|above|more\s+than|at\s+least|exceed(?:s|ing)?)|[<>≤≥])"
+    r"\s*(?:about\s*|~\s*)?$",
     re.IGNORECASE,
 )
 
-# The same bound said after the figure, anywhere in the cell: "85 % at most", "(twins, an upper value from twin studies)".
+# The same bound right after the figure: "85 % at most", "85 % (at most)". "At least" anywhere else in the cell is about
+# something else: "62 % (..., in 1,137 pairs of Danish twins where at least one had it)" was shown as "at least 62 %"
+# (just-dna-curation's model reviewer, Heart and vessels 0.1.6, 2026-12-28).
 _HERITABILITY_BOUND_AFTER = re.compile(
-    r"\b(?:(?P<most>at\s+most|upper\s+(?:value|bound|limit|estimate)|ceiling)|(?P<least>at\s+least|lower\s+(?:value|bound|limit|estimate)|floor))\b",
+    r"\s*[,(]?\s*(?:as\s+)?(?:(?P<most>at\s+most)|(?P<least>at\s+least))\b(?!\s+(?:\d|one\b|two\b|half\b|some\b))", re.IGNORECASE,
+)
+
+# Or as a clause of its own that names the figure a bound and holds no other figure: "(twins, an upper value from twin
+# studies)"; never "(the lower limit of the interval is 55 %)".
+_HERITABILITY_BOUND_CLAUSE = re.compile(
+    r"[(,;]\s*(?:an?|the|its)\s+(?:(?P<most>upper\s+(?:value|bound|limit|estimate)|ceiling)"
+    r"|(?P<least>lower\s+(?:value|bound|limit|estimate)|floor))\b(?=[^\d(),;]*(?:[),;]|$))",
     re.IGNORECASE,
 )
 
