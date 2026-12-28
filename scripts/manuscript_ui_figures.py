@@ -219,7 +219,9 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
                 page.get_by_placeholder("Filter by trait or id").fill(trait)
                 page.wait_for_timeout(1500)
             chart = page.locator(".vega-embed:visible").first
-            chart.wait_for(timeout=60000)
+            if not chart.count():  # since 28 December 2026 a filtered trait's row stays closed
+                page.get_by_text(trait or "scores", exact=bool(trait)).first.click()
+            chart.wait_for(timeout=120000)
             page.wait_for_timeout(2500)
             save("figure-5-ldl-scores", [photograph(page, "", "", main_panel(page, bottom_of(chart)), [
                 (page.get_by_text("Choose from the catalog"), "tr", "Choosing scores.",
@@ -233,16 +235,28 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
             ])])
             page.close()
         if "ancestry" in wanted:
-            page = cohort_page("Ancestry", 1700, 1400)
-            last = page.get_by_text("groups under 1 %", exact=False).last
-            save("figure-s-ancestry", [photograph(page, "", "", main_panel(page, bottom_of(last)), [
-                (page.get_by_text("Continental group").first, "mr", "Continental group.", "The nearest of five reference groups"),
-                (page.get_by_text("Nearest reference populations").first, "mr", "Nearest populations.",
-                 "Among 68 reference populations"),
-                (page.get_by_text("Not close to any population").first, "mr+", "Limit, said first.",
-                 "Both genomes lie outside the panel's usual range"),
-                (page.get_by_text("Mixture over gnomAD").first, "mr", "Mixture.",
-                 "Shares that resemble gnomAD's groups; not evidence of that ancestry"),
+            page = cohort_page("Ancestry", 3600, 1400)
+            page.get_by_text("Neanderthal share").first.wait_for(timeout=120000)
+            page.wait_for_timeout(30000)
+            def top_of(text: str) -> float:
+                box = max((b for e in page.get_by_text(text, exact=True).all() if e.is_visible() and (b := e.bounding_box())), key=lambda b: b["y"])
+                assert box, text
+                return box["y"]
+            tabs = page.locator(".sample-tabs").first.bounding_box()
+            assert tabs
+            split = top_of("Mixture over gnomAD's groups") - 22
+            end = bottom_of(page.get_by_text("Neanderthal share", exact=True).locator("visible=true").last.locator("xpath=.."), 14)
+            x, w = tabs["x"] - 10, tabs["width"] + 20
+            save("figure-s-ancestry", [photograph(page, "", "", {"x": x, "y": tabs["y"] - 8, "width": w, "height": split - tabs["y"] + 8}, [
+                (page.get_by_text("Not a match for commercial ancestry services", exact=False).first, "tl+", "What it is for.", "The continental group that polygenic scores need; not a match for commercial services"),
+                (page.get_by_text("Nearest European reference group", exact=True).locator("visible=true").last, "mr+", "European group.", "The nearest of 11 European reference groups, with how firm the placement is"),
+                (page.get_by_text("Continental group", exact=True).locator("visible=true").last, "mr+", "Continental group.", "The nearest of five reference groups"),
+                (page.get_by_text("Nearest reference populations", exact=True).locator("visible=true").last, "mr+", "Nearest populations.", "Only the broad group is said where the genome is not close to the panel"),
+            ])])
+            save("figure-s-ancestry-mixtures", [photograph(page, "", "", {"x": x, "y": split, "width": w, "height": end - split}, [
+                (page.get_by_text("Mixture over gnomAD's groups", exact=True).locator("visible=true").last, "mr+", "Mixture.", "Shares that resemble gnomAD's groups; not evidence of that ancestry"),
+                (page.get_by_text("Ancient sources of European ancestry", exact=True).locator("visible=true").last, "mr+", "Ancient sources.", "Rough shares of three populations of 5,000 to 9,000 years ago"),
+                (page.get_by_text("Neanderthal share", exact=True).locator("visible=true").last, "mr+", "Neanderthal share.", "With its range; people of one group cannot be told apart by it"),
             ])])
             page.close()
         if "catalog" in wanted:
