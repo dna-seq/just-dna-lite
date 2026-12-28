@@ -260,6 +260,31 @@ def test_one_answer_for_every_situation_is_said_once_and_other_wordings_wait_in_
     assert "does not justify a higher dose" in seen
 
 
+@pytest.mark.parametrize("third", ["moderate", "no_recommendation", None])
+def test_the_fold_names_its_situations_and_one_without_advice_is_said(third) -> None:
+    """The lead, 2026-12-28: "The same for other reasons to take it" was wrong for an intermediate CYP2C19 result, where
+    the guideline declines to advise on other heart and circulation reasons; for a poor one it advises on all three."""
+    concise = "Clopidogrel switched on less than usual"
+    rows = [_drug("clopidogrel", HEART, concise, "CVI ACS PCI"), _drug("clopidogrel", STROKE, concise, "NVI")]
+    if third:
+        text = HEART.replace("For a heart attack", "For another heart reason") if third == "moderate" else "No advice is given."
+        rows.append({**_drug("clopidogrel", text, concise, "CVI non-ACS non-PCI"), "recommendation_strength": third})
+    html = _card(*rows)
+    assert "other reasons to take it" not in html
+    fold = "The same after a stroke, or for a neck or brain artery" + ("; and for other heart or circulation reasons" if third == "moderate" else "")
+    assert f"<summary>{fold}</summary>" in html
+    none = "For other heart or circulation reasons the guideline gives no advice."
+    assert (none in html) is (third == "no_recommendation")
+    assert third != "no_recommendation" or none not in html.split("<details>")[1].split("</details>")[0]
+
+
+def test_a_consequence_does_not_open_by_repeating_the_effect_beside_it() -> None:
+    from just_dna_pipelines.annotation.action_steps import _not_twice
+    said = "The drug is likely cleared more slowly than usual: more of it stays in the blood."
+    assert _not_twice("Cleared more slowly than usual", said) == "More of it stays in the blood."
+    assert _not_twice("Works less", said) == said and _not_twice("", said) == said
+
+
 def test_situations_with_different_answers_all_stay_in_sight() -> None:
     html = _card(_drug("x", HEART, "X slow", "ACS"), _drug("x", SLOW_ONE, "X slow", "other"))
     assert "<details" not in html and "Another medicine." in html and "Usual dose at first, then less." in html

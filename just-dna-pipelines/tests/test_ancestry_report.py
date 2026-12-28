@@ -14,6 +14,7 @@ from just_dna_pipelines.ancestry import results
 from just_dna_pipelines.annotation import ancestry_report
 from just_dna_pipelines.ancestry.models import (
     ANCIENT_MIXTURE,
+    EUROPEAN_GROUP_READINGS,
     EUROPEAN_POPULATION,
     FINE_POPULATION,
     GNOMAD_MIXTURE,
@@ -34,6 +35,7 @@ from just_dna_pipelines.annotation.ancestry_report import (
     percent_words,
     short_name,
 )
+from just_dna_pipelines.annotation.ancestry_words import PLACED, PLAIN, TESTED
 from just_dna_pipelines.annotation.report_logic import report_environment
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
 
@@ -258,24 +260,57 @@ def test_a_card_holds_the_answer_and_its_bars_and_nothing_else(family) -> None:
 
     in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
     # The whole of what is in sight, word for word: a sentence or a number added there fails here.
-    ancient = "Ancient ancestry Steppe herders 44 % Early farmers 40 % Hunter-gatherers 16 %"
+    group, ancient = "Model: Nearest European reference group ", (
+        "Ancient ancestry Steppe herders 44 % Early farmers 40 % Hunter-gatherers 16 % Model: Ancient sources of European ancestry")
     seen = _words(in_sight[in_sight.index("<h2>"):])
-    assert seen == ("Ancestry Dad Eastern European, 98 % Eastern European 98 % " + ancient
-                    + " Mom Eastern European, 93 % Eastern European 93 % North-western European 5 % " + ancient
-                    + " Livia Tuscan, 69 % Uncertain Tuscan 69 % Eastern European 12 % " + ancient
-                    + " Mei East Asian, 97 % East Asian 97 % New No answer yet")
+    assert seen == ("Ancestry Dad Eastern European, 98 % Eastern European 98 % " + group + ancient
+                    + " Mom Eastern European, 93 % Eastern European 93 % North-western European 5 % " + group + ancient
+                    + " Livia Tuscan, 69 % Uncertain Tuscan 69 % Eastern European 12 % " + group + ancient
+                    + " Mei East Asian, 97 % East Asian 97 % Model: Continental group New No answer yet")
     assert "New: not computed for this file yet" in _words(fold)
 
 
 def test_an_explanation_stands_once_however_many_people_share_it(family) -> None:
     html = _page(ancestry_models=ancestry_models_view(family))
     _, fold = _sight_and_fold(html)
-    for reading in ("Closest to Eastern European (Ukrainian reference), and who else is.", "Closest to Tuscan (Italy), and who else is.",
-                    "Rough shares."):
-        assert fold.count(reading) == html.count(reading) == 1
     for model in MODELS.values():
-        for text in (model.description, *model.caveats, *model.details.model_dump().values()):
-            assert str(escape(text)) in fold
+        assert fold.count(f"<h3>{escape(model.title)}</h3>") == 1
+        for text in PLAIN[model.id]:
+            assert html.count(str(escape(text))) == fold.count(str(escape(text))) == 1
+
+
+def test_every_answer_in_sight_names_a_model_the_fold_explains(family) -> None:
+    """Anton, 2026-12-28: "if we have several models of ancestry we have to specify from which model each data comes from"."""
+    in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
+    named = [_words(x).removeprefix("Model: ") for x in re.findall(r'<p class="anc-source">.*?</p>', in_sight)]
+    european, ancient, continental = EUROPEAN_POPULATION.title, ANCIENT_MIXTURE.title, SUPERPOPULATION.title
+    assert named == [european, ancient] * 3 + [continental]
+    assert in_sight.count("<ol") == len(named) and all(f"<h3>{escape(m)}</h3>" in fold for m in named)
+
+
+def test_who_else_gets_an_answer_is_a_table_for_the_answers_given_here(family) -> None:
+    european = next(m for m in ancestry_models_view(family) if m["id"] == EUROPEAN_POPULATION.id)
+    assert [p["group"] for p in european["placed"]] == ["Eastern European", "Tuscan"]
+    _, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
+    assert "Russians 51 49" in _words(fold) and "Greeks 36 36" in _words(fold) and "Norwegians" not in fold
+
+
+def test_the_fold_s_sentences_hold_one_number_at_most_and_its_figures_are_the_registry_s() -> None:
+    """Anton, 2026-12-28, of a paragraph full of counts: "if it is numbers we visualize, if it is text it should be nice
+    and clear". Each figure of the tables stands in the model's own account."""
+    assert set(PLAIN) == set(TESTED) == set(MODELS) and set(PLACED) <= {g.id for g in EUROPEAN_POPULATION.groups}
+    for model in MODELS.values():
+        for sentence in re.split(r"(?<=[.])\s+", " ".join(PLAIN[model.id])):
+            assert len(re.findall(r"\d+", sentence)) <= 1, sentence
+        account = " ".join((*model.details.model_dump().values(), *model.caveats))
+        for _, people, result in TESTED[model.id]:
+            for figure in re.findall(r"[\d.,]*\d", f"{people} {result}"):
+                assert figure in account, (model.id, figure)
+    account = " ".join((*EUROPEAN_POPULATION.details.model_dump().values(), *EUROPEAN_POPULATION.caveats,
+                        *EUROPEAN_GROUP_READINGS.values()))
+    for group, rows in PLACED.items():
+        for people, tested, placed in rows:
+            assert 0 < placed <= tested and re.search(rf"\b{tested}\b", account) and re.search(rf"\b{placed}\b", account), people
 
 
 def test_one_person_s_card_does_not_name_them(family) -> None:
@@ -335,8 +370,7 @@ def test_the_neanderthal_share_is_in_the_fold_with_its_range_and_the_groups_aver
     _store(family[1][1], NEANDERTHAL_SHARE.id, _share(0.0209, 0.0144, 0.0274))
     in_sight, fold = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
     assert "Neanderthal" not in in_sight and "1.8 % (1.1 to 2.5 %)" in fold and "2.1 % (1.4 to 2.7 %)" in fold
-    assert fold.count(str(escape(NEANDERTHAL_READING))) == 1
-    assert all(f"{name} {ancestry_report.tenths_words(mean)} %" in _words(fold) for name, _, mean in NEANDERTHAL_COMPARISON)
+    assert all(f"{name} {people} {ancestry_report.tenths_words(mean)} %" in _words(fold) for name, people, mean in NEANDERTHAL_COMPARISON)
 
 
 def test_a_model_whose_files_are_not_here_says_so_in_the_fold(two_people, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -350,7 +350,7 @@ def test_a_comparison_s_bar_names_its_unit_in_each_person_s_cell_and_a_ratio_s_d
              for who in ("Anton", "Livia") for i, r in enumerate(("first", "second"))}
     for who in ("Anton", "Livia"):
         beta, ratio = sorted((cells["first", who], cells["second", who]), key=lambda c: "the odds" in c)
-        assert "+0.078, 1 copy" in beta and "Unit: health problems out of the 49 counted</small>" in beta
+        assert "+0.078, 1 copy" in beta and "Unit: health problems out of the 49 counted" in beta
         assert "1.2× the odds, 1 copy" in ratio and "Unit:" not in ratio
     # The opened row says it too, once for the genotype both share (the model reviewer, 2026-12-26), a ratio's never.
     details = re.findall(r"<th>Effect for this genotype</th>\s*<td>(.*?)</td>", html)
@@ -493,7 +493,7 @@ def test_the_evidence_cell_names_whose_ancestry_the_studies_include(monkeypatch,
     assert "your ancestry" not in html.split('class="ui variants compare-table"')[1].split("</table>")[0]
     # The grid reads its columns from these classes (`showCompareGrid`): Gene and Evidence once, a group per person.
     assert 'class="gene-head"' in table and 'class="evidence-head"' in table and table.count('class="gene-cell"') == 1
-    assert table.count('class="person-group') == len(labels) and "a column per person" in html
+    assert table.count('class="person-group') == len(labels) and "one column per person" in html
 
 
 def test_a_persons_effect_cell_names_them_not_you(monkeypatch, tmp_path) -> None:
@@ -936,7 +936,8 @@ def test_a_long_table_opens_on_its_strongest_risk_and_protective_rows_apart() ->
                          capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr[-2000:]
     out = json.loads(run.stdout)
-    risk, prot, tier, large = out["groups"]
+    risk, carrier, prot, tier, large = out["groups"]
+    assert not any(group == carrier for _, group, _ in out["rows"])  # no carrier row among these
     by_group: dict = {}
     for i, group, strength in out["rows"]:
         if group is not None:
@@ -1085,11 +1086,12 @@ def test_the_overview_opens_on_who_is_compared_and_how_their_sections_compare(mo
                                                  tmp_path / "out"))
     overview = html.split('id="comparison-overview"')[1].split("</section>")[0]
     people = overview.split('class="ui summary-panels compare-people"')[1].split("</table>")[0]
-    assert people.count("<td>") == 6
-    assert "European (EUR), confidence 98%" in people
-    assert "Utah residents" in people and "score 0.75" in people and "1000 Genomes" in people
-    assert people.count('class="population-help"') == 2 and "Slavic ancestry" in people
-    assert "IBS" not in people and "not inferred with enough confidence" in people
+    assert [re.sub(r"<[^>]+>", "", c) for c in re.findall(r"<td>(.*?)</td>", people)] == [
+        "Anton", "anton.vcf&#9888; no inferred results", "European", "98%",
+        "Livia", "livia.vcf&#9888; no inferred results", "not clear from the file", ""]
+    # The model is named once for everyone, and no finer group stands here (Anton, 2026-12-28).
+    assert overview.count("Model: Continental group.") == 1
+    assert "Utah residents" not in overview and "IBS" not in overview and "How was this estimated" not in html
     assert re.findall(r"<td><strong>([^<]+)</strong></td><td>([^<]+)<", people) == [
         ("Anton", "anton.vcf"), ("Livia", "livia.vcf")]
     # the folded table of numbers under the heat map is gone (Livia, 2026-12-24); the counts it gave stay in the data
@@ -1177,16 +1179,6 @@ def test_two_genotypes_are_the_same_when_their_alleles_are_whatever_the_phase(a,
     """astra's review, 2026-12-22: "Different, all read" for A/T beside A|T. Order and phase do not make a difference;
     the alleles and how many there are do."""
     assert compare_report.compare_kind([{"genotype_str": a}, {"genotype_str": b}], ["Anton", "Livia"])[0] == kind
-
-def test_comparison_supports_legacy_and_missing_fine_matches() -> None:
-    from types import SimpleNamespace
-
-    contexts = [{"sample_superpopulation": "EUR", "sample_ancestry": SimpleNamespace(fine_population="IBS")},
-                {"sample_superpopulation": "EUR", "sample_ancestry": {"confidence": .95}}]
-    first, second = compare_report.comparison_overview([], [{}, {}], contexts, ["A", "B"],
-                                                      [Path("a"), Path("b")])["people"]
-    assert "IBS" in first["fine_label"] and first["fine_panel"] is None and first["fine_confidence"] is None
-    assert second["fine_label"] is None and second["fine_panel"] is None
 
 
 def _score(pgs_id: str, trait: str, percentile: str, **more) -> dict:
@@ -1336,6 +1328,7 @@ def test_a_sample_without_results_is_refused_and_no_page_is_written(tmp_path) ->
 from just_dna_pipelines.annotation import score_chart
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.restoration import unread_sites_path
+
 
 
 def _scored(pgs_id: str, score: Optional[float], **more) -> dict:

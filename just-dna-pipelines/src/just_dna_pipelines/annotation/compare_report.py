@@ -21,7 +21,6 @@ from typing import Optional
 import polars as pl
 from eliot import log_message, start_action
 from just_dna_format.vrs import normalize_chrom
-from just_prs.viz import FINE_POPULATION_LABELS, fine_population_label
 
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.action_steps import group_steps, step_records
@@ -510,8 +509,9 @@ def compare_positions(variants: list[dict], people: int, labels: Optional[list[s
         pos["lead"] = present[0]
         pos["all_inferred"] = all(c.get("restored") for c in present)
         pos["higher_risk"] = any(c.get("higher_risk") for c in present)
+        pos["carrier"] = not pos["higher_risk"] and any(c.get("carrier") for c in present)
         # Green only where someone carries the protective version and no one the higher-risk one: red wins a row.
-        pos["lower_risk"] = not pos["higher_risk"] and any(c.get("lower_risk") for c in present)
+        pos["lower_risk"] = not pos["higher_risk"] and not pos["carrier"] and any(c.get("lower_risk") for c in present)
         pos["risk_anchor"] = next((c["risk_anchor"] for c in present if c.get("risk_anchor")), None)
         pos["row_target"] = next((c["row_target"] for c in present if c.get("row_target")), None)
         pos["detail_groups"] = detail_groups(pos, labels or [])
@@ -532,7 +532,7 @@ def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
         if cell is not None:
             key: tuple = ("row", cell.get("genotype_str"), bool(cell.get("restored")), cell.get("conclusion"),
                           cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"))
-            made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk")),
+            made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk")), "carrier": bool(cell.get("carrier")),
                     "lower_risk": bool(cell.get("lower_risk"))}
         elif fill:
             key = ("filled", fill.get("genotype_str"), bool(fill.get("restored")))
@@ -610,7 +610,7 @@ def genes_across_modules(modules: list[dict], pairs: list[dict], people: int) ->
             for slot in range(people):
                 c, filled = pos["cells"][slot], pos["filled"].get(slot)
                 cells.append({"genotype": c["genotype_str"], "finding": c.get("phenotype") or "", "restored": bool(c.get("restored")),
-                              "higher_risk": bool(c.get("higher_risk")), "lower_risk": bool(c.get("lower_risk"))} if c is not None
+                              "higher_risk": bool(c.get("higher_risk")), "carrier": bool(c.get("carrier")), "lower_risk": bool(c.get("lower_risk"))} if c is not None
                              else {"genotype": filled["genotype_str"], "finding": "", "restored": bool(filled.get("restored")),
                                    "no_entry": True} if filled else None)
             trait = str(lead.get("trait_label") or "")
@@ -776,15 +776,8 @@ def comparison_overview(other: list[dict], summaries: list[dict], ctxs: list[dic
             return record.get(name) if isinstance(record, dict) else getattr(record, name, None)
 
         broad = c.get("sample_superpopulation")
-        fine = field("fine_population") if broad else None
-        panel = field("fine_panel")
-        panel_names = {"1000g": "1000 Genomes", "hgdp_1kg": "HGDP + 1000 Genomes", "aadr_ho": "AADR Human Origins"}
         people.append({"label": label, "sample": d.name, "facts": sample_facts(d), "superpopulation": broad,
-                       "words": c.get("sample_ancestry_words") or "", "confidence": field("confidence") or 0,
-                       "fine_label": fine_population_label(fine) if fine else None,
-                       "fine_description": FINE_POPULATION_LABELS.get(fine, (None, None))[1],
-                       "fine_confidence": field("fine_confidence") if fine else None,
-                       "fine_panel": panel_names.get(panel, panel) if fine else None})
+                       "words": c.get("sample_ancestry_words") or "", "confidence": field("confidence") or 0})
     panels_each = [{p["display_name"]: p for p in (s.get("s") or {}).get("panels") or []} for s in summaries]
     sections = []
     for m in other:

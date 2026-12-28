@@ -1260,6 +1260,20 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   section it gives no figure for says so. Never derived from case counts, and never multiplied by a row's odds: many of
   these conditions are common, where that sum is wrong. The manifests list it under `commonness`. A comparison's bar names its
   unit in each person's cell (`effect_bar(c, true)`), whose column scrolls away from the one naming it.
+- **One copy for a recessive condition is a carrier result, never *Higher risk*** (Anton, 2026-12-28, D19;
+  `annotation/gene_inheritance.py`). `finding_inheritance` reads ClinVar's condition names together with how the gene's
+  diseases are inherited (`gene_inheritance.tsv`, GenCC, CC0, moderate or better;
+  `uv run python scripts/build_gene_inheritance.py` renews it): names alone called a TTN variant a carrier result although
+  the same list holds a dominant heart disease. Whatever the two do not settle stays red. Such a row has `carrier`, a
+  violet mark *Carrier: matters for children*, its own count in a person's column head and its own filter, and
+  `_reader_sign` 0, so no risk count, list or heat map holds it. Two such variants in one gene are higher risk again,
+  unless the file places both on one copy. A ClinVar panel's composed line ("A|B|C | genotype: ...") is shown as a list.
+  Tests: `tests/test_report_logic.py` (`..._is_a_carrier_result_and_no_higher_risk`).
+- **The medicine card names each situation** (`action_steps._SITUATIONS`): the fold says which other reasons have the same
+  advice, and a context marked `no_recommendation` is said ("the guideline gives no advice"), never folded in as the same.
+- **Notes on a number live on its hover, not under every cell** (Anton, 2026-12-28): a bar's unit and "inferred, so a weaker
+  reading", a study dot's scale and "did not specify how the effect changes"; the table's one help line is said once per
+  section. *In this tab* is a plain wrapping row under the tab bar; over 12 topics it keeps the main headings.
 - **Higher-risk rows are red and first, and reachable from the summary** (issue 46; the maintainer, 2026-12-20, of
   Livia's thrombophilia report: "highlight stuff with red which are high risk and we should give them first").
   `report_logic.apply_risk_order` marks a read row of a directional module higher risk by the summary card's own rule

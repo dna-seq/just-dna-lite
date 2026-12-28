@@ -104,6 +104,28 @@ def medicine_advice(conclusion: str) -> dict:
     return {"consequence": consequence, "advice": " ".join(advice), "also": [s for s in rest if _ALSO_SAID.search(s)]}
 
 
+#: CPIC's situations for one medicine, as the end of a sentence about it.
+_SITUATIONS = {
+    "CVI ACS PCI": "after a heart attack, or for a stent or balloon opening of a heart artery",
+    "CVI non-ACS non-PCI": "for other heart or circulation reasons",
+    "NVI": "after a stroke, or for a neck or brain artery",
+}
+
+
+def _situation(row: dict) -> str:
+    code = str(row.get("clinical_context") or "").strip()
+    return _SITUATIONS.get(code) or f"in this situation: {row.get('context_words') or code or 'not named by the module'}"
+
+
+def _not_twice(effect: str, consequence: str) -> str:
+    """The consequence without an opening clause that only repeats the effect beside it ("Cleared more slowly than
+    usual. The drug is likely cleared more slowly than usual: more of it stays ...")."""
+    opening, colon, rest = consequence.partition(": ")
+    if not effect or not colon or effect.lower() not in opening.lower():
+        return consequence
+    return rest[:1].upper() + rest[1:]
+
+
 def _unnamed(text: str, drug: str) -> str:
     """The text with its medicine's name taken out, so medicines with one text share a line."""
     text = re.sub(rf"^{re.escape(drug)}\b", "This medicine", text, flags=re.IGNORECASE)
@@ -127,11 +149,20 @@ def medicine_steps(gene: dict, module: str, display_name: str, anchor: str, head
         if not calls_for_step(row):
             continue
         read = medicine_advice(row.get("conclusion") or "")
-        entry = texts.setdefault(row["drug"], {"effect": _effect(row),
-                                               "consequence": read["consequence"], "advice": [], "also": []})
+        effect = _effect(row)
+        entry = texts.setdefault(row["drug"], {"effect": effect, "consequence": _not_twice(effect, read["consequence"]),
+                                               "advice": [], "also": [], "no_advice": []})
         if read["advice"] and all(a["text"] != read["advice"] for a in entry["advice"]):
-            entry["advice"].append({"word": advice_in_a_word(read["advice"]), "text": read["advice"]})
+            entry["advice"].append({"word": advice_in_a_word(read["advice"]), "text": read["advice"],
+                                    "situation": _situation(row)})
         entry["also"] += [s for s in read["also"] if s not in entry["also"]]
+    # A situation where the guideline declines to advise is said, never left to read as "the same" (the lead, 2026-12-28).
+    for row in gene.get("drug_rows") or []:
+        if row.get("drug") in texts and row.get("recommendation_strength") == "no_recommendation":
+            where = _situation(row)
+            line = f"{where[:1].upper()}{where[1:]} the guideline gives no advice."
+            if line not in texts[row["drug"]]["no_advice"]:
+                texts[row["drug"]]["no_advice"].append(line)
     for entry in texts.values():
         said = " ".join(a["text"] for a in entry["advice"])
         entry["also"] = [s for s in entry["also"] if s.removeprefix("It notes that ").rstrip(".") not in said]
@@ -143,7 +174,7 @@ def medicine_steps(gene: dict, module: str, display_name: str, anchor: str, head
     for plain, line in shared.items():
         own, drugs = line["own"], line["drugs"]
         if len(drugs) > 1:
-            own = {"effect": own["effect"], "consequence": _unnamed(own["consequence"], drugs[0]),
+            own = {**own, "effect": own["effect"], "consequence": _unnamed(own["consequence"], drugs[0]),
                    "advice": [{**a, "text": _unnamed(a["text"], drugs[0])} for a in own["advice"]],
                    "also": [_unnamed(s, drugs[0]) for s in own["also"]]}
         steps.append({**own, "key": f"{module}|{gene['gene']}|{'|'.join(drugs)}|{plain}", "gene": gene["gene"], "rsid": None,

@@ -362,7 +362,7 @@ def _check_study_estimate(where: str, row: Node, record: Optional[dict]) -> list
         bad.append("a study dot without its mark")
     # "per A" claims a per-copy model; beside "did not specify how the effect changes with each copy" it
     # contradicts itself (the model reviewer, 2026-12-19: 266 such findings across eyes, gut, skin and lipid).
-    if "did not specify how the effect changes with each copy" in text and re.search(r"\bper [ACGT]+\b", text):
+    if "did not specify how the effect changes with each copy" in f"{text} {shown[0].attrs.get('title') or ''}" and re.search(r"\bper [ACGT]+\b", text):
         bad.append("says 'per <allele>' while the study states no per-copy model")
     if record is None:
         return [Finding("study", "not_assessed", where, "row not in the manifest")]

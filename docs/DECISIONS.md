@@ -283,3 +283,23 @@ This answers the desk question on OMIA with its option to carry the records now,
 (https://github.com/longevity-genie/desk/issues/244). The risk that question named stays: a source could object later,
 and its records would then have to come out of a published module. Rejected: writing to OMIA first, and curating from
 the primary papers alone.
+
+## D19 — One copy for a recessive condition is marked as a matter for children, not as higher risk (2026-12-28)
+
+Anton, of Livia's OCA2 result: "I see that the disease is recessive, meaning there is NO higher risk for me, but higher
+risk for my possible kids. We need other visual marker than Higher risk for such cases as for me it is not a risk."
+
+- The mark is violet, *Carrier: matters for children*, with a count and a filter of its own. It is in no risk count.
+- Inheritance is read from ClinVar's condition names and GenCC's expert table per gene. What they do not settle stays
+  marked as a risk.
+- Rejected: names alone. They called a TTN variant a carrier result although one copy can be enough for a heart disease in
+  the same list.
+
+## D20 — The report shows numbers as pictures or tables, and keeps its words plain (2026-12-28), amends D16
+
+Anton: "if it is numbers we visualize, if it is text it should be nice and clear".
+
+- A sentence carries one number at most; several go in a bar or a table. Every ancestry figure names its model.
+- *In this tab* is an open row of links that covers nothing.
+- The warning over *Worth confirming with a doctor* is one line, still never folded.
+- Rejected: the same note repeated under every person's cell. It is on hover, and said once per section.

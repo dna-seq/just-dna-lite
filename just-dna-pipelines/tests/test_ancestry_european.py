@@ -773,11 +773,9 @@ def test_the_report_s_card_is_the_european_answer_for_a_european_genome_and_the_
     html = ancestry_section(view)
     in_sight = visible_text(html)
     assert "East Eastern European, 98 %" in in_sight and "Far East Asian, 99 %" in in_sight
-    # The sentence saying who else gets the answer is in the fold, once (Anton, 2026-12-28), and so are the details.
-    assert models.EASTERN_EUROPEAN_READING not in in_sight and html.count(str(escape(models.EASTERN_EUROPEAN_READING))) == 1
-    for model in models.MODELS.values():
-        for text in model.details.model_dump().values():
-            assert text not in in_sight and html.count(str(escape(text))) == 1
+    # Who else gets the answer is a table in the fold, once, never a paragraph of counts (Anton, 2026-12-28).
+    assert "Belarusians" not in in_sight and html.count("Belarusians") == 1
+    assert str(escape(models.EASTERN_EUROPEAN_READING)) not in html
 
 
 def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_about_it(
@@ -788,8 +786,7 @@ def test_a_result_that_does_not_lead_with_the_eastern_group_shows_no_sentence_ab
     _store(south, "european_population", _european([("TSI", 0.55), ("eastern_european", 0.21), ("IBS", 0.1)]))
     html = ancestry_section(ancestry_report.ancestry_models_view([("South", south, None)]))
     assert "Tuscan, 55 % Uncertain Tuscan 55 % Eastern European 21 % Spanish 10 %" in visible_text(html)
-    assert str(escape(models.EUROPEAN_GROUP_READINGS["TSI"])) in html
-    assert "Closest to our Eastern European reference" not in html
+    assert "Northern Italians" in html and "Belarusians" not in html
 
 
 # --------------------------------------------------------------------------- the real model on the two public genomes

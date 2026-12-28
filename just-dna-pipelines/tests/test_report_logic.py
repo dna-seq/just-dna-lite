@@ -2039,6 +2039,53 @@ def test_two_variants_in_one_recessive_gene_are_not_two_carrier_results(modules,
         assert f"{label}</span>" in html
 
 
+_TTN = "Dilated cardiomyopathy 1G|Autosomal recessive limb-girdle muscular dystrophy type 2J"
+
+
+@pytest.mark.parametrize("gene, phenotype, genotype, evidence, carrier", [
+    ("OCA2", "Autosomal recessive OCA2-related disorders|Albinism", ["A", "G"], "called", True),
+    ("MUTYH", "Familial adenomatous polyposis 2", ["A", "G"], "called", True),    # the gene settles what the name leaves out
+    ("TTN", _TTN, ["A", "G"], "called", False),                                 # a dominant heart disease in the same list
+    ("CLCN1", "Congenital myotonia, autosomal dominant form|Congenital myotonia, autosomal recessive form", ["A", "G"], "called", False),
+    ("IL10", "Leprosy, susceptibility to, 1", ["A", "G"], "called", False),     # not the gene's recessive disease
+    ("BRCA1", "Hereditary breast ovarian cancer syndrome", ["A", "G"], "called", False),
+    ("NOSUCHGENE", "Some condition", ["A", "G"], "called", False),              # nothing settles it: it stays a risk
+    ("OCA2", "Autosomal recessive OCA2-related disorders", ["A", "A"], "called", False),
+    ("OCA2", "Autosomal recessive OCA2-related disorders", ["A", "G"], "restored_hom_ref", False),
+])
+def test_one_copy_for_a_recessive_condition_is_a_carrier_result_and_no_higher_risk(gene, phenotype, genotype, evidence, carrier) -> None:
+    """Anton, 2026-12-28: "there is NO higher risk for me, but higher risk for my possible kids. We need other visual
+    marker". Whatever the names and the gene do not settle stays marked as a risk."""
+    v = _build_variant(_summary_row("rs1", gene, genotype, evidence, clin_sig="pathogenic", clinvar=True, phenotype=phenotype), {})
+    risky = report_logic.apply_risk_order([v], True, "m")
+    read = evidence == "called"
+    assert v["carrier"] is carrier and v["higher_risk"] is (read and not carrier) and bool(risky) is v["higher_risk"]
+    html = _render(other_modules=[_module_data([v])])
+    row = html.split('class="variant-summary', 1)[1].split(">", 1)[0]
+    assert ("carrier-row" in row) is carrier and ("risk-row" in row) is v["higher_risk"]
+    assert (">Carrier: matters for children</span>" in html) is carrier
+    assert ("Not a higher risk for a person with one copy" in html) is carrier
+
+
+@pytest.mark.parametrize("second_gt, risk", [("1|0", True), ("0|1", False)], ids=["each-copy", "same-copy"])
+def test_two_variants_in_one_gene_are_a_risk_again_unless_both_sit_on_one_copy(second_gt, risk) -> None:
+    rows = [_build_variant(r, {}) for r in (_cf_row("rs113993960", "CFTR", 117559590, "0|1", 1), _cf_row("rs75527207", "CFTR", 117587806, second_gt, 1))]
+    assert all(v["carrier"] for v in rows)
+    report_logic.apply_two_variant_genes(rows)
+    assert len(report_logic.apply_risk_order(rows, True, "m")) == (2 if risk else 0)
+    assert all(v["carrier"] is not risk for v in rows)
+
+
+def test_a_clinvar_line_joined_with_bars_is_shown_as_a_list() -> None:
+    """Anton, 2026-12-28: "exceptionaly hard to read, all those conditions separated by "|" line"."""
+    names = "Myopathy|Myotonia levior|not provided|Tip-toe gait"
+    v = _build_variant(_summary_row("rs1", "CLCN1", ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
+                                    conclusion=f"ClinVar: pathogenic (2★) — {names} | genotype: heterozygous (one copy)"), {})
+    html = _render(other_modules=[_module_data([v])])
+    assert "<li>Myopathy</li><li>Myotonia levior</li><li>Tip-toe gait</li>" in html
+    assert "Myopathy|" not in html.split("<tbody", 1)[1].split("data-q")[0] and "Conditions ClinVar lists" in html
+
+
 def test_an_inferred_or_two_copy_finding_never_pairs_up() -> None:
     """Only read one-copy findings pair: an inferred row carries no reading, and two copies of one variant is
     already the recessive label's own case."""
@@ -2998,7 +3045,7 @@ def test_an_inferred_genotype_gets_a_bar_drawn_paler_and_marked(restored: bool) 
     html = _render(other_modules=[_module_data([v])])
     cells = re.findall(r'<div class="effect-bar-cell"( data-inferred="1")?><span class="effect-bar( inferred)?"', html)
     assert cells and all((bool(a), bool(b)) == (restored, restored) for a, b in cells)
-    assert ("inferred genotype, so a weaker reading" in html) is restored
+    assert ("so a weaker reading: " in html) is restored
     assert ("A pale bar with a dashed edge stands on an inferred genotype" in html) is restored
 
 

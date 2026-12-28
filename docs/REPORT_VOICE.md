@@ -34,8 +34,8 @@ including the text that matters. So, without exception in layout:
   goes last in the conclusion, never first.
 
 **One section is the exception to all of this: *Worth confirming with a doctor*** (Anton, 2026-12-26, D16). It lists the
-few results that call for a specific step, and it opens on a large red warning to have the result confirmed first, above
-the list, never folded and never shortened. There the warning is the message: a reader who acts on an unconfirmed result
+few results that call for a specific step, and it opens on one red line telling the reader to have the result confirmed
+first, above the list and never folded. There the warning is the message: a reader who acts on an unconfirmed result
 can be harmed. Do not copy the box to other sections, or it stops being read.
 
 Two narrow exceptions elsewhere, and neither may become a paragraph or sit above a result:

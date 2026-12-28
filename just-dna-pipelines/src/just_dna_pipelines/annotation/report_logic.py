@@ -26,6 +26,7 @@ from just_dna_format.meta import parse_members
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
+from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
 from just_dna_pipelines.annotation.analytics import umami_script_tag
 from just_dna_pipelines.annotation.hf_modules import (
@@ -73,6 +74,7 @@ from just_dna_pipelines.annotation.variant_expression import GTEX_NOTICE, apply_
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, withhold_study_share_risk
 from just_dna_pipelines.sample_ancestry import ancestry_match, ancestry_text, sample_ancestry, usable_superpopulation
 from just_dna_pipelines.annotation.ancestry_report import ancestry_cards, ancestry_models_view
+from just_dna_pipelines.annotation.ancestry_words import FULL_ACCOUNT_URL
 from just_dna_pipelines.input_formats import INPUT_FORMAT_KEY, format_by_id, input_kind_of_record
 from just_dna_pipelines.species import HUMAN_ID, resolve_species, steps_off
 from just_dna_pipelines.module_config import (
@@ -1710,8 +1712,9 @@ def _reader_sign(variant: dict) -> int:
     """`_variant_sign` for a row as the reader meets it: 0 where the study's version cannot be matched to theirs.
     Such a row said "No effect is shown for you" under a red *Higher risk* badge, was counted among the higher-risk
     results and listed in their chips: an unknown shown as a yes (the module seat's review of Bones, joints and
-    pain, 2026-12-23: 13 rows on Anton's report, 11 on Livia's)."""
-    if unmatched_to_reader(variant):
+    pain, 2026-12-23: 13 rows on Anton's report, 11 on Livia's). 0 too for a carrier result, which concerns a
+    person's children and has a mark of its own (`gene_inheritance`)."""
+    if unmatched_to_reader(variant) or variant.get("carrier"):
         return 0
     return _variant_sign(variant.get("weight"), variant.get("state"), variant.get("direction"))
 
@@ -1730,7 +1733,7 @@ def apply_risk_order(variants: list[dict], directional: bool, module_name: str) 
         sign = _reader_sign(v) if directional and not v.get("restored") else 0
         v["higher_risk"] = sign < 0
         v["lower_risk"] = sign > 0
-    variants.sort(key=lambda v: (bool(v.get("restored")), 0 if v["higher_risk"] else 1 if v["lower_risk"] else 2,
+    variants.sort(key=lambda v: (bool(v.get("restored")), 0 if v["higher_risk"] else 1 if v.get("carrier") else 2 if v["lower_risk"] else 3,
                                  _PRIORITY_RANK.get(str(v.get("priority") or "").lower(), 3)))
     risky = [v for v in variants if v["higher_risk"]]
     for n, v in enumerate(risky, 1):
@@ -2349,7 +2352,10 @@ def _study_estimate(variant: dict) -> Optional[dict]:
                             if mirror else "the module could not confirm which DNA strand the study wrote it on.")
                          + " No effect is shown for you.")}
     kind, value = per_copy
-    note = _STUDY_NOTES.get(_study_note_key(variant), "")
+    key = _study_note_key(variant)
+    note = _STUDY_NOTES.get(key, "")
+    # The commonest reason stood in 84 cells of one page (Anton, 2026-12-28): it is on hover and in the table's key.
+    said_once = {"text": "", "note": note} if key == "unit" else {"text": note, "note": ""}
     if kind == "log-ratio" and EFFECT_MEASURE_NULLS.get(measure) == 1:
         # At most three significant digits in the headline (rs1805006's OR 2.97, never "3"; 1.04702 reads 1.05):
         # the study's own digits are Technical details' Effect size and the manifest's `study_value`.
@@ -2367,8 +2373,7 @@ def _study_estimate(variant: dict) -> Optional[dict]:
             # spots; the module seat, 2026-12-25): the figure is about its carriers, and the reader is not one.
             side = "about people who carry it"
         return {"kind": "dot", "raw": raw, "log": value, "allele": allele, "measure": measure, "number": number,
-                "words": words, "side": side, "per": per, "label": f"Study: {number}× {words} {per} {allele}",
-                "text": note}
+                "words": words, "side": side, "per": per, "label": f"Study: {number}× {words} {per} {allele}", **said_once}
     ends = _scale_ends(unit)
     if value == 0:
         said = "made no difference"
@@ -2381,8 +2386,10 @@ def _study_estimate(variant: dict) -> Optional[dict]:
         said = f"was linked to {'a higher' if value > 0 else 'a lower'} chance of {_disease_words(variant)}"
     else:
         said = f"was linked to {'a higher' if value > 0 else 'a lower'} value" + (f" ({short_unit(unit)})" if unit else "")
-    note = note.split(" The dot")[0]  # no dot here: only why there is no personal bar
-    return {"kind": "words", "raw": raw, "text": f"In the study, the {allele} version {said}." + (f" {note}" if note else "")}
+    # No dot here: only why there is no personal bar.
+    said_once = {k: t.split(" The dot")[0] for k, t in said_once.items()}
+    return {"kind": "words", "raw": raw, "note": said_once["note"],
+            "text": f"In the study, the {allele} version {said}. {said_once['text']}".strip()}
 
 
 _DISEASE_ONTOLOGY_PREFIX = "MONDO_"
@@ -3012,8 +3019,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         ),
         # What the row's own condition names say of inheritance, with the copies read (`inheritance_label`).
         "inheritance": inheritance_label(
-            inheritance_of(_conditions({"phenotype": row.get("phenotype") if isinstance(row.get("phenotype"), str) else ""})),
-            _zygosity(genotype)),
+            finding_inheritance(_conditions({"phenotype": row.get("phenotype") if isinstance(row.get("phenotype"), str) else ""}),
+                                row.get("gene")), _zygosity(genotype)),
         # Format 0.7 (RM130): whether the clinical authorities consulted agree with each other about
         # this subject. Only `discordant` is a badge; `concordant`/`single`/`none`/`unchecked` and a
         # module with no concordance table all render nothing — an authority that could not be
@@ -3102,6 +3109,8 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     for target in _META_RESOLVED_COLUMNS.values():
         value = row.get(target)
         variant[target] = "" if value is None else value
+    # One read copy for a recessive condition: a matter for the person's children, never "higher risk" for them.
+    variant["carrier"] = variant["one_copy_pathogenic"] and variant["inheritance"]["kind"] == "recessive"
     variant["ai_explain_links"] = _build_variant_ai_links(variant)
     return variant
 
@@ -4457,6 +4466,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.globals["section_icons"] = section_icons()
     env.globals["NO_DOSE_ADVICE"] = NO_DOSE_ADVICE
     env.globals["ancestry_cards"] = ancestry_cards
+    env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL
     env.globals["gtex_notice"] = GTEX_NOTICE
     env.globals["shared_question_parts"] = shared_question_parts(animal=not human_links)
     env.filters["with_shared_parts"] = partial(with_shared_parts, animal=not human_links)
@@ -5445,6 +5455,8 @@ _INHERITANCE_HINTS = {
                 "females have two, and one copy more often makes a carrier.",
     "mixed": "ClinVar lists both a recessive and a dominant form for these conditions, so which pattern applies "
              "depends on the condition.",
+    "gene_both": "This gene has dominant conditions, where one copy can be enough, and recessive ones, where two are "
+                 "needed. ClinVar's names do not settle which kind this variant causes, so it stays marked as a risk.",
     "unknown": "ClinVar's names for these conditions do not say whether one copy can be enough (dominant) or two are "
                "needed (recessive).",
 }
@@ -5463,6 +5475,12 @@ def inheritance_of(conditions: list[str]) -> str:
     if recessive and dominant:
         return "mixed"
     return "recessive" if recessive else "dominant" if dominant else "unknown"
+
+
+def finding_inheritance(conditions: list[str], gene: Optional[str]) -> str:
+    """How a finding is inherited, by its conditions' names and how its gene's diseases are inherited: a value of
+    `inheritance_of`, or ``gene_both`` (`gene_inheritance.settle`)."""
+    return gene_inheritance.settle(inheritance_of(conditions), conditions, gene)
 
 
 def copies_meaning(inheritance: str, zygosity: str) -> str:
@@ -5491,6 +5509,7 @@ def inheritance_label(inheritance: str, zygosity: str, conditions: Optional[list
         "dominant": f"Dominant condition, {copies}: one is enough",
         "x_linked": f"X-linked condition, {copies}",
         "mixed": f"Recessive and dominant forms listed, {copies}",
+        "gene_both": f"{copies[0].upper()}{copies[1:]}; one can be enough for some conditions of this gene",
         "unknown": f"{copies[0].upper()}{copies[1:]}; inheritance not stated by ClinVar",
     }[inheritance]
     per_condition = []
@@ -5498,7 +5517,7 @@ def inheritance_label(inheritance: str, zygosity: str, conditions: Optional[list
         kind = inheritance_of([name])
         per_condition.append({"name": name, "kind": kind, "meaning": copies_meaning(kind, zygosity)})
     return {"label": label, "hint": _INHERITANCE_HINTS[inheritance], "kind": inheritance,
-            "per_condition": per_condition}
+            "per_condition": per_condition, "tone": "carrier" if inheritance == "recessive" and not two else inheritance}
 
 
 #: What a gene with two different one-copy findings for a recessive condition says, by what the file's phasing settles
@@ -5567,7 +5586,8 @@ def apply_two_variant_genes(rows: list[dict]) -> None:
                      "kind": "recessive" if phase == "same_copy" else "two_variants",
                      "two_variants": {"phase": phase, "others": others}}
             for v in vs:
-                v["inheritance"] = {**v["inheritance"], **words}
+                v["inheritance"] = {**v["inheritance"], **words, "tone": "carrier" if phase == "same_copy" else "two_variants"}
+                v["carrier"] = phase == "same_copy"
 
 
 def medical_sections_first(modules: list[dict]) -> list[dict]:
@@ -5682,11 +5702,11 @@ def build_opening_summary(
                     "clin_sig_label": v["clin_sig_label"], "one_copy": v["one_copy_pathogenic"],
                     "zygosity": v["zygosity"], "conditions": _conditions(v), "modules": [],
                     "x_pair": bool(v.get("x_pair")),
-                    "inheritance": inheritance_label(inheritance_of(_conditions(v)), v["zygosity"], _conditions(v),
+                    "inheritance": inheritance_label(finding_inheritance(_conditions(v), v["gene"]), v["zygosity"], _conditions(v),
                                                      single_x=bool(v.get("x_pair"))),
                     "review": None, "in_clinvar": False,
                 })
-                pair = {k: v["inheritance"][k] for k in ("label", "hint", "kind", "two_variants")
+                pair = {k: v["inheritance"][k] for k in ("label", "hint", "kind", "tone", "two_variants")
                         if (v.get("inheritance") or {}).get("two_variants")}
                 entry["inheritance"].update(pair)
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
@@ -6102,6 +6122,11 @@ def build_report_context(
             [v for c in (longevity_data or {}).get("categories", {}).values() for v in c["variants"]]
             + [v for mod in other_modules_data for v in mod["variants"]]
         )
+        # Two such variants in one gene can be the condition itself: those rows are higher risk again.
+        for mod in other_modules_data:
+            if any((v.get("inheritance") or {}).get("two_variants") for v in mod["variants"]):
+                mod["risk_rows"] = apply_risk_order(mod["variants"], mod["summary"]["directional"], mod["module_name"])
+                mod["summary"]["total_negative"] = sum(1 for v in _called(mod["variants"]) if _reader_sign(v) < 0)
 
         # The sample's inferred ancestry, once per normalized file (Anton, 2026-12-14: "why did you not
         # highlight correspondence with it in reports?"). Each section counts its read rows by whether their

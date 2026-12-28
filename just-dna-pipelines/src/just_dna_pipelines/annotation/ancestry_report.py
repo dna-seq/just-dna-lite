@@ -6,6 +6,8 @@ nothing is computed here. **In sight is one small card per person** (`ancestry_c
 its bars, the ancient shares, and "Uncertain" where the placement is weak. Everything else, every model's text and every
 number, is in one closed fold after the cards, said once for everyone and never per person (Anton, 2026-12-28, of a tab
 that repeated its explanations under each of seven people: "Just give ancestry results and all small stuff will be hidden").
+Each answer names its model ("if we have several models of ancestry we have to specify from which model each data comes
+from"), and the fold's words are `ancestry_words`: counts in tables, plain sentences beside them.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from just_dna_pipelines.ancestry.models import (
     AncestryModel,
 )
 from just_dna_pipelines.ancestry.results import ModelState, sample_state
+from just_dna_pipelines.annotation.ancestry_words import PLACED, PLAIN, TESTED
 
 #: The UI's colours (`AncestryTab.tsx`, `PALETTE`), in the same order, so a page and the tab colour alike.
 PALETTE: tuple[str, ...] = ("#2e9e44", "#e8572a", "#3a78c9", "#d0598f", "#c9a227", "#7b4fc4", "#1aa3a3", "#b8473e",
@@ -244,13 +247,14 @@ def ancestry_models_view(people: list[tuple[str, Path, Optional[str]]]) -> list[
         rows = [{"label": label, **_person_answer(state, model, colours)}
                 for (label, _, _), state in zip(people, per_person)]
         answers = [p["answer"] for p in rows if p.get("answer")]
-        # One text per distinct answer, never one per person: seven people of one group share its sentence.
-        said = list(dict.fromkeys(t for a in answers for t in (a["reading"], a["note"])
-                                  if t and t not in model.description))
+        # What a result itself had to say (a fit that did not settle, a genome far from the panel), once for everyone.
+        said = list(dict.fromkeys(a["note"] for a in answers if a["note"]))
+        first = dict.fromkeys((a["rows"][0]["label"], a["rows"][0]["short"]) for a in answers if a["rows"])
         view.append({
-            "id": model.id, "title": model.title, "description": model.description, "kind": model.kind,
-            "said": said, "caveats": [c for c in model.caveats if c not in said and c not in model.description],
-            "reference": model.reference.model_dump(), "details": model.details.model_dump(),
+            "id": model.id, "title": model.title, "kind": model.kind, "plain": PLAIN[model.id], "said": said,
+            "tested": TESTED[model.id], "reference": model.reference.model_dump(),
+            "placed": [{"group": short, "rows": PLACED[label]} for label, short in first
+                       if model.id == EUROPEAN_POPULATION.id and label in PLACED],
             "comparison": next((a["comparison"] for a in answers if a["kind"] == "share"), []),
             "default_people": [label for (label, _, _), sample in zip(people, stored)
                                if sample.default_population_model == model.id],
@@ -298,13 +302,14 @@ def ancestry_cards(models: list[dict[str, Any]]) -> list[dict[str, Any]]:
     european, continental = by_id[EUROPEAN_POPULATION.id], by_id[SUPERPOPULATION.id]
     cards = []
     for i, person in enumerate(continental["people"]):
-        first = european["people"][i] if person["label"] in european["default_people"] else person
-        shown = first if first.get("answer") else person
+        finer = european["people"][i] if person["label"] in european["default_people"] else {}
+        model, shown = (european, finer) if finer.get("answer") else (continental, person)
         ancient = by_id[ANCIENT_MIXTURE.id]["people"][i]
         answer, sources = shown.get("answer"), ancient.get("answer")
         rows = (answer or {}).get("rows", [])
         cards.append({
             "label": person["label"], "answer": rows[0] if rows else None,
+            "model": model["title"], "ancient_model": by_id[ANCIENT_MIXTURE.id]["title"],
             "uncertain": bool(answer and answer["uncertain"]),
             "stale": bool(rows and shown.get("stale")) or bool(sources and ancient.get("stale")),
             "rows": [r for r in rows if r["share"] >= MIN_CARD_SHARE] or rows[:1],

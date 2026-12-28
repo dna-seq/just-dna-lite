@@ -20,24 +20,26 @@
             <p class="anc-lead">{{ c.answer.short }}, {{ c.answer.words }}</p>
             {% if c.uncertain %}<p class="anc-uncertain">Uncertain</p>{% endif %}
             {{ bars(c.rows) }}
+            <p class="anc-source">Model: {{ c.model }}</p>
             {% else %}<p class="anc-none">No answer yet</p>{% endif %}
             {% if c.ancient %}
             <h4>Ancient ancestry</h4>
             {% if c.ancient_uncertain %}<p class="anc-uncertain">Uncertain</p>{% endif %}
             {{ bars(c.ancient) }}
+            <p class="anc-source">Model: {{ c.ancient_model }}</p>
             {% endif %}
             {% if c.stale %}<p class="anc-uncertain">Out of date: run it again</p>{% endif %}
         </div>
     {% endfor %}
     </div>
     <details class="anc-fold"><summary>How to read this, and all the numbers</summary>
-    <p>Each model compares the genome with public reference people. It says whom the genome resembles, not where anyone's
-        ancestors lived. The continental group is good enough for polygenic scores; none of these models matches a
-        commercial ancestry service on countries and regions.</p>
+    <p>Each model compares the genome with public reference people and says whom it resembles. Where anyone's ancestors
+        lived is a different question, and commercial ancestry services answer it in more detail. "Uncertain" means that
+        the model was not sure of its first answer.</p>
     {% for m in ancestry_models %}
     <div class="anc-model" data-model="{{ m.id }}">
         <h3>{{ m.title }}</h3>
-        <p>{{ m.description }}</p>
+        {% for t in m.plain %}<p>{{ t }}</p>{% endfor %}
         {% for t in m.said %}<p>{{ t }}</p>{% endfor %}
         {% if m.table %}
         <div class="anc-table"><table>
@@ -48,22 +50,33 @@
             </tbody>
         </table></div>
         {% endif %}
-        {% if m.comparison %}<p>Averages of present-day groups, measured the same way: {% for g in m.comparison %}{{ g.name }} {{ g.words }} ({{ "{:,}".format(g.people) }} people){% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+        {% if m.comparison %}
+        <h4>Averages of present-day groups, measured the same way</h4>
+        <div class="anc-table"><table>
+            <thead><tr><th scope="col">Group</th><th scope="col">People</th><th scope="col">Average</th></tr></thead>
+            <tbody>{% for g in m.comparison %}<tr><th scope="row">{{ g.name }}</th><td>{{ "{:,}".format(g.people) }}</td><td>{{ g.words }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
         {% for pp in m.people %}
         {% if not pp.answer %}<p class="anc-why">{% if several %}{{ pp.label }}: {% endif %}{% if pp.status == "not_installed" %}{{ pp.reason or "this model's files are not on this machine." }}{% elif pp.status == "not_assessed" %}not assessed: {{ pp.reason or "no reason given" }}{% else %}not computed for this file yet{% if pp.reason %}: {{ pp.reason }}{% endif %}.{% endif %}</p>
         {% elif pp.stale %}<p class="anc-why">{% if several %}{{ pp.label }}: {% endif %}{% if pp.stale_reason == "model" %}the model has changed since this was computed.{% elif pp.stale_reason == "inputs" %}computed from another model's answer that has changed since.{% else %}computed before this file last changed.{% endif %} Run it again.</p>{% endif %}
         {% endfor %}
-        {% if m.caveats %}<ul>{% for c in m.caveats %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
-        <dl>
-            <dt>Method</dt><dd>{{ m.details.method }}</dd>
-            <dt>Trained on</dt><dd>{{ m.details.training }}</dd>
-            <dt>Tested on</dt><dd>{{ m.details.validation }}</dd>
-            <dt>How well it did</dt><dd>{{ m.details.accuracy }}</dd>
-            <dt>Where it goes wrong</dt><dd>{{ m.details.fails_on }}</dd>
-            <dt>Reference</dt><dd>{{ m.reference.name }}{% if m.reference.licence %}, {{ m.reference.licence }}{% endif %}{% if m.reference.source %} · <a href="{{ m.reference.source }}" target="_blank" rel="noopener">source</a>{% endif %}</dd>
-        </dl>
+        {% for p in m.placed %}
+        <h4>Who else gets "{{ p.group }}"</h4>
+        <div class="anc-table"><table>
+            <thead><tr><th scope="col">People</th><th scope="col">Tested</th><th scope="col">Got this answer</th></tr></thead>
+            <tbody>{% for people, tested, placed in p.rows %}<tr><th scope="row">{{ people }}</th><td>{{ tested }}</td><td>{{ placed }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endfor %}
+        <h4>How well it did</h4>
+        <div class="anc-table"><table>
+            <thead><tr><th scope="col">Test</th><th scope="col">People</th><th scope="col">Result</th></tr></thead>
+            <tbody>{% for test, people, result in m.tested %}<tr><th scope="row">{{ test }}</th><td>{{ people }}</td><td>{{ result }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if m.reference.source %}<p><a href="{{ m.reference.source }}" target="_blank" rel="noopener">The reference data</a></p>{% endif %}
     </div>
     {% endfor %}
+    <p><a href="{{ ancestry_account_url }}" target="_blank" rel="noopener">Every model's method, reference people and tests in full</a></p>
     </details>
 </section>
 {% endif %}
