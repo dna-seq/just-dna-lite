@@ -36,7 +36,7 @@ from just_dna_pipelines.annotation.abandoned_runs import end_abandoned_runs, non
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.hf_modules import module_kind, species_refusal
 from just_dna_pipelines.annotation.model_caller import prediction_status_counts, prediction_summaries
-from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
+from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir, get_workspace_root
 from just_dna_pipelines.annotation.run_progress import StepStats
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
@@ -135,7 +135,6 @@ class ServerStatus(BaseModel):
 @mcp.tool(annotations=READ_ONLY)
 def status() -> ServerStatus:
     """Is just-dna-lite reachable, which checkout is it, and what does it hold. Call this first."""
-    listing = catalog.list_samples()
     active = jobs.active_jobs()
     close_dead_runs()
     return ServerStatus(
@@ -144,10 +143,10 @@ def status() -> ServerStatus:
         workspace_root=str(get_workspace_root()),
         dagster_home=os.environ["DAGSTER_HOME"],
         dagster_ui=resolve_dagster_web_public_url(),
-        input_dir=listing.input_dir,
-        output_dir=listing.output_dir,
+        input_dir=str(get_user_input_dir()),
+        output_dir=str(get_user_output_dir()),
         modules_discovered=len(catalog.module_names()),
-        samples=len(listing.samples),
+        samples=catalog.count_samples(),
         active_jobs=[j.job_id for j in active],
     )
 

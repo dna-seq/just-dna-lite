@@ -286,6 +286,19 @@ def test_the_schema_lists_exactly_the_documented_routes(client: TestClient) -> N
     assert {"JobView", "SampleListing", "SampleInfo", "ModuleSummary", "ReportFile", "ApiStatus"} <= set(schema["components"]["schemas"])
 
 
+def test_the_status_reads_no_sample_details_from_dagster(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every page asks for the status; the details of every sample took 11 to 16 s of it on a loaded shared disk."""
+    add_sample(home, "alice", "s1.vcf")
+    add_sample(home, "bob", "s2.vcf.gz")
+    listed = len(client.get("/api/samples").json()["samples"])
+    asked: list[list[str]] = []
+    monkeypatch.setattr(catalog, "read_details_many", lambda keys: asked.append(keys) or {})
+    assert client.get("/api/status").json()["samples"] == listed == 2
+    assert asked == []
+
+
 def test_status_describes_this_installation(client: TestClient, home: Path) -> None:
     add_sample(home, "alice", "s1.vcf")
     write_job(home, status="running")
