@@ -80,6 +80,10 @@ start_app() {
         code="$(curl -s -o "$LOGS/page-$n.html" -w '%{http_code}' --max-time 10 http://localhost:3007/ || true)"
         if [ "$code" = 200 ] && grep -qi '<html' "$LOGS/page-$n.html"; then
             echo "start $n: the page answered 200 after ${waited}s"
+            # The installer brings the interface built. A build that counts as stale is made again on the person's Mac,
+            # with a downloaded bun, and the page answers all the same (issue 70).
+            grep -q 'UI build is up to date' "$LOGS/start-$n.log" ||
+                fail "start $n: the app built its interface on this Mac instead of using the one in the installer"
             report_modules "$n"
             return 0
         fi
