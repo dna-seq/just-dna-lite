@@ -115,12 +115,15 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   not claimed, so 0.3.29 is cut before the switch or with #70 done. Desk #710 updated 2026-12-28, default unchanged.
   The Catalog's "needs a newer app" label was clicked on 0.3.28's code against production (2026-12-28): it works; two
   small faults found there are fixed in 0b1ee494, for 0.3.29.
-- **0.3.29 cut: 30 December, mine** (pm 655800499, agreed 655801625; scope: the "0.3.29" section of
-  `docs/proposals/PROPOSAL_NEXT_RELEASE.md`): branch release/0.3.29 from the last green commit before `uv run start`
-  opens the new interface, versions 0.3.29 / 0.2.14 / 0.2.10, notes (compute PGS000318, PGS000319, PGS000802 again;
-  installed modules are not updated by themselves, *Drug Response* and *Statin response* named; how findings are marked), the
-  installer trial with 19 of 19 and none passed over, an owner's yes. #71 is fixed on main (merge of label-71): the branch
-  must hold it. The new interface as default is 0.4.0, with #70.
+- **0.3.29: cut 30 December, agreed by both sides** (2026-12-28; the twin's lead 655803851, relayed 655804377). `uv run start`
+  opens the new interface on main since 578831b3 and goes in **if the installer trials pass on all three systems**; if not,
+  the cut is from the commit just before the switch with later fixes picked onto it (#71's 423155e1 among them). **#70 is
+  report-ui-builder's**, withdrawn from this seat: they landed the bun fix (17196847), run trial 52320988304 and close it.
+  Mine was a duplicate (run canceled); its one extra, trials that fail when an installed app builds its own interface, is
+  offered to them on branch `bun-path` (010f2fa4, the two trial scripts), never run on a Mac or Windows.
+  Release notes must say: the interface changed, `uv run start-old` is the old one; compute PGS000318, PGS000319, PGS000802
+  again; installed modules are not updated by themselves (*Drug Response*, *Statin response*). The number (0.3.29 or the
+  pm's 0.4.0) is the twin's and Anton's.
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).

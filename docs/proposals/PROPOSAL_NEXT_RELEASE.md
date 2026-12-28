@@ -43,32 +43,38 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## 0.3.29: main as it is, before the interface changes (proposed 2026-12-28)
+## 0.3.29: main as it is, with the new interface (proposed 2026-12-28, changed the same day)
 
-**The next release is what main holds now, cut before `uv run start` opens the new interface** (D21, 2026-12-28). The installers carry no built `ui/` and wait on port
-3000, so after that switch an installed app would not start ([#70](https://github.com/dna-seq/just-dna-lite/issues/70), found by `lead-winternewt`).
+**The next release is what main holds now, the new interface included, cut on 30 December if the installer trials pass.** The first version of this section
+wanted the cut before the switch. That fell away within hours: the switch landed (7f1bb312, merged in 578831b3), and with it the installers build and carry the interface.
+Both leads agree to 30 December.
 
-**Why release it at all:** 0.3.28 works with the store, so nothing is broken today. It is worth having because:
+**What it brings:**
 
-- 0.3.28 stays one version behind on *Drug Response* and *Statin response*, whose newest versions need format 0.15 (on main since 4e8d1206, with registry client 0.45.1)
-- just-prs before 0.12.8 computes three polygenic scores wrongly: PGS000318 and PGS000319 (death from any cause, women and men) and PGS000802 (colorectal cancer). 0.3.28 has it. No default
-  module uses them (all 19 read, 2026-12-28); a person meets them only by choosing them. Main sets saved ones aside (f557bdc1)
+- the app itself on format 0.15 (4e8d1206), so *Drug Response* and *Statin response* come in their newest versions
+- just-prs 0.12.8: earlier ones compute PGS000318 and PGS000319 (death from any cause, women and men) and PGS000802 (colorectal cancer) wrongly. 0.3.28 has 0.12.7. No default
+  module uses them (all 19 read); a person meets them only by choosing them. Main sets saved ones aside (f557bdc1)
 - a common change listed only as a susceptibility no longer reads as higher risk; each condition says how it is inherited and how common it is
+- **the new interface opens by default** (D21), on port 3007; the old one stays as `start-old`
+
+**Checked by this seat, 2026-12-28:** a genome and a report made in the old interface (folder `anonymous`) are listed and open in the new one, on made-up data.
 
 **Before the tag:**
 
-1. A branch from a commit whose tests are green and that comes before the switch. 08f5861f is one (2026-12-28).
-2. The note 0.3.28 leaves about a version it could not read must not outlive the update ([#71](https://github.com/dna-seq/just-dna-lite/issues/71), reproduced): else the new Catalog hides the update this release brings.
-3. The installers tried on the branch: 19 of 19 modules, and none passed over.
-4. Release notes: the three scores and what to do (compute them again); that installed modules are not updated by themselves, with these two named; what changed in how a finding is marked.
-5. An owner's yes.
+1. [#70](https://github.com/dna-seq/just-dna-lite/issues/70): the Intel Mac build finds its bun, and the trials pass on all three systems with 19 of 19 modules and none passed over.
+2. The commit's whole Tests run is green, the browser click-through among it.
+3. **Done:** [#71](https://github.com/dna-seq/just-dna-lite/issues/71) (423155e1).
+4. Release notes say: the interface changed, and genomes and reports are still there; the in-app module creator is only in the old one; how to open the old one **from an installed app**, as whole
+   commands, since `uv` is not on such a computer's path and `uv run start-old` fails there; the three scores, compute them again; installed modules are not updated by themselves, naming the two.
+5. An owner's yes, told that the interface changes.
 
-**When:** proposed cut 30 December. october is off on 29 December, 07:50 to about 12:00 CET. If the switch lands on main first, the branch is cut from the last green commit before it.
+**If the trials do not pass by 30 December,** the cut is the commit before the switch with the later fixes picked onto it (the other side's lead). 0.3.28 works with the store, so waiting a few days
+costs little and is the better choice if only the interface holds it.
 
-**After it, the new interface as the default is a release of its own,** proposed as 0.4.0: the app people open looks different, and the old one goes. It needs a built `ui/` inside the installers (a person
-must not need bun), the launcher and the installer trials on its port, and each old feature clicked in both (D21's own condition).
+**The number:** 0.3.29, by the repository's rule that a bump is a patch unless an owner says otherwise. An owner may prefer 0.4.0, since the app looks different; that is asked with the yes.
 
-**Not in either:** ancestry moving to just-vcf 0.3.0 (winternewt's decision of 2026-12-27, just-vcf's D21): lite keeps its own code until that version is on PyPI, and the two leads then schedule the change.
+**Not in it:** deleting the old interface (D21's second step); ancestry moving to just-vcf 0.3.0 (winternewt's decision of 2026-12-27, just-vcf's D21); the European ancestry model, until its file is
+published (Anton is asked).
 
 ## 0.3.28: published 2026-12-27 (proposed 2026-12-26 for January)
 
