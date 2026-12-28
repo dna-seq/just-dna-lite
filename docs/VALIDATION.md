@@ -18,6 +18,10 @@ Results are committed under [`docs/validation/`](validation/), each table with a
 
 ## V5 to V7: a module against other studies and against itself
 
+The latest run covers all 24 published `just-dna-seq` modules:
+[`production_2026-12-28.md`](validation/production_2026-12-28.md) (V5 to V7 for each module) and
+[`finngen_2026-12-28.md`](validation/finngen_2026-12-28.md) (V5 in FinnGen for each condition, with effect sizes).
+
 `uv run pipelines validate-module MODULE_DIR... [--checks v7,v6,v5] [--json OUT]`, on compiled module folders (a
 verified registry download or a local compile).
 
