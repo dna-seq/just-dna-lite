@@ -1656,7 +1656,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `effects_against_every_score` lists leads for curators, not reversals. Asked for by just-dna-curation's model reviewer.
   Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
   **V5** (`validation/replication.py`, `--checks v5`; the module seat's `replicate.py`, handed over 2026-12-14): each
-  effect against the same allele's beta in FinnGen R12 (GRCh38, independent) and Pan-UKB flat files (GRCh37 through
+  effect against the same allele's beta in FinnGen R12 (GRCh38; 31 conditions; a row counts as independent only when every source paper is `false` in `validation/finngen_sources.yaml` or older than mid-2017, else it goes in "source includes FinnGen" or "not settled", so add a module's new papers there) and Pan-UKB flat files (GRCh37 through
   UCSC's hg38ToHg19 chain with `pyliftover`; UK Biobank overlaps most source studies, so reported as its own row,
   never as independent). Cohort files are read by tabix byte ranges in pure Python (`validation/remote_tabix.py`:
   pysam has no Windows build); indexes and the chain are cached under `<cache>/replication`. `TARGETS` maps a trait
