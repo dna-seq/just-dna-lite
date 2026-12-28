@@ -24,13 +24,10 @@ import pytest
 from just_dna_lite.process import (
     dg_dev_argv,
     find_dagster_instance_pids,
-    find_webui_leftover_pids,
     reap_api_leftover,
     reap_dagster_instance,
-    reap_webui_leftovers,
     shutdown_managed_processes,
     snapshot_process_tree,
-    webui_dev_argv,
 )
 
 _unix_only = pytest.mark.skipif(sys.platform == "win32", reason="Unix process-group shutdown")
@@ -234,147 +231,7 @@ def test_snapshot_process_tree_includes_descendants() -> None:
         shutdown_managed_processes([leader], grace_seconds=0.2, force=True)
 
 
-def test_reap_webui_leftovers_kills_this_workspace_ui_only(tmp_path: Path) -> None:
-    """Stale Reflex UIs must be reaped by workspace path, not by killing port 8000."""
-    workspace = tmp_path / "just-dna-lite"
-    other = tmp_path / "other-app"
-    router = workspace / "webui" / ".web" / "node_modules" / ".bin" / "react-router"
-    router.parent.mkdir(parents=True)
-    other.mkdir()
-
-    leftover = subprocess.Popen(
-        [sys.executable, "-c", _DEAF_CHILD, str(router), "dev", "--host"],
-        cwd=workspace,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    uv_style = subprocess.Popen(
-        [sys.executable, "-c", _DEAF_CHILD, "uv", "run", "--package", "webui", "run"],
-        cwd=workspace,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    module_style = subprocess.Popen(
-        [sys.executable, "-c", _DEAF_CHILD, *webui_dev_argv()[1:]],
-        cwd=workspace,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    foreign = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            _DEAF_CHILD,
-            str(other / "webui" / ".web" / "node_modules" / ".bin" / "react-router"),
-            "dev",
-            "--host",
-        ],
-        cwd=other,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        for proc in (leftover, uv_style, module_style, foreign):
-            assert proc.stdout is not None
-            assert proc.stdout.readline().strip() == "ready"
-
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline:
-            found = set(find_webui_leftover_pids(workspace))
-            if {leftover.pid, uv_style.pid, module_style.pid} <= found:
-                break
-            time.sleep(0.05)
-        else:
-            raise AssertionError(
-                f"workspace UI leftovers not discovered: {find_webui_leftover_pids(workspace)}"
-            )
-
-        assert foreign.pid not in find_webui_leftover_pids(workspace)
-
-        kept = subprocess.Popen(
-            [sys.executable, "-c", _DEAF_CHILD, str(router), "dev", "--host"],
-            cwd=workspace,
-            stdout=subprocess.PIPE,
-            text=True,
-        )
-        try:
-            assert kept.stdout is not None
-            assert kept.stdout.readline().strip() == "ready"
-            assert kept.pid in find_webui_leftover_pids(workspace)
-            assert kept.pid not in find_webui_leftover_pids(
-                workspace, exclude_pids=[kept.pid]
-            )
-
-            killed = reap_webui_leftovers(workspace, exclude_pids=[kept.pid])
-            assert leftover.pid in killed
-            assert uv_style.pid in killed
-            assert module_style.pid in killed
-            leftover.wait(timeout=2)
-            uv_style.wait(timeout=2)
-            module_style.wait(timeout=2)
-            assert _is_live(kept.pid)
-            assert _is_live(foreign.pid)
-        finally:
-            if kept.poll() is None:
-                kept.kill()
-                kept.wait(timeout=2)
-    finally:
-        for proc in (leftover, uv_style, module_style, foreign):
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait(timeout=2)
-
-
 @_unix_only
-def test_shutdown_does_not_kill_webui_started_during_grace(tmp_path: Path) -> None:
-    """Dying start must not SIGKILL a takeover start spawned during the grace wait."""
-    workspace = tmp_path / "just-dna-lite"
-    router = workspace / "webui" / ".web" / "node_modules" / ".bin" / "react-router"
-    router.parent.mkdir(parents=True)
-
-    ours = subprocess.Popen(
-        [sys.executable, "-c", _DEAF_CHILD, str(router), "dev", "--host"],
-        cwd=workspace,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    newcomer: subprocess.Popen[str] | None = None
-    try:
-        assert ours.stdout is not None
-        assert ours.stdout.readline().strip() == "ready"
-
-        def _shutdown() -> None:
-            shutdown_managed_processes(
-                [ours],
-                workspace_root=workspace,
-                grace_seconds=0.8,
-                force=False,
-            )
-
-        worker = threading.Thread(target=_shutdown)
-        worker.start()
-        time.sleep(0.3)
-        newcomer = subprocess.Popen(
-            [sys.executable, "-c", _DEAF_CHILD, str(router), "dev", "--host"],
-            cwd=workspace,
-            stdout=subprocess.PIPE,
-            text=True,
-        )
-        assert newcomer.stdout is not None
-        assert newcomer.stdout.readline().strip() == "ready"
-        worker.join(timeout=5)
-        assert not worker.is_alive()
-        assert ours.poll() is not None
-        assert _is_live(newcomer.pid)
-    finally:
-        if ours.poll() is None:
-            ours.kill()
-            ours.wait(timeout=2)
-        if newcomer is not None and newcomer.poll() is None:
-            newcomer.kill()
-            newcomer.wait(timeout=2)
-
-
 _STUB_API = """
 import socket, sys, time
 server = socket.create_server(("127.0.0.1", 0))

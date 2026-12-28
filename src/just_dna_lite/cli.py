@@ -479,7 +479,7 @@ def _run_app(
     keepalive = DagsterDatabaseKeepalive(dagster_home_path)
 
     def _force(_signum: int, _frame: object) -> None:
-        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, workspace_root=root, force=True)
+        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, force=True)
         raise SystemExit(1)
 
     def _first(_signum: int, _frame: object) -> None:
@@ -516,10 +516,10 @@ def _run_app(
         exit_code = dagster_proc.wait()
     except KeyboardInterrupt:
         typer.secho("\nShutting down...", fg=typer.colors.YELLOW)
-        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, workspace_root=root)
+        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path)
         return
     finally:
-        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, workspace_root=root, force=True)
+        shutdown_managed_processes(child_processes, dagster_home=dagster_home_path, force=True)
         keepalive.close()
     if exit_code != 0:
         raise typer.Exit(exit_code)

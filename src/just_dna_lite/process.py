@@ -30,13 +30,12 @@ SignalHandler = Callable[[int, object], None]
 
 _IS_WINDOWS = sys.platform == "win32"
 
-# The launchers run ``dg`` and the Reflex UI as ``python -m <module>``, never through the
+# The launchers run ``dg``, the API and the MCP server as ``python -m <module>``, never through the
 # ``.venv/bin/<script>`` wrappers uv generates (``Scripts\<script>.exe`` on Windows). Those
 # wrappers are unsigned executables written into a user-writable directory, which is exactly what
 # AppLocker and Smart App Control refuse to run, so on a locked-down Windows laptop any hop through
 # one kills the stack. The interpreter itself is the one binary every hop already depends on.
 DG_MODULE = "just_dna_lite.dg"
-WEBUI_RUN_MODULE = "webui.run"
 LITE_MCP_MODULE = "just_dna_pipelines.lite_mcp"
 API_MODULE = "just_dna_lite.api"
 # Run in a child by `create_dagster_storage_first`: its `__main__` creates Dagster's storage once.
@@ -100,11 +99,6 @@ def create_dagster_storage_first() -> int:
 def dg_dev_argv(dagster_file: Path, port: int, host: str) -> list[str]:
     """argv for ``dg dev`` on *dagster_file*, without the ``dg`` wrapper."""
     return python_module_argv(DG_MODULE, "dev", "-f", str(dagster_file), "-p", str(port), "-h", host)
-
-
-def webui_dev_argv() -> list[str]:
-    """argv for the Reflex dev UI (``webui.run:main``), without the ``run`` wrapper."""
-    return python_module_argv(WEBUI_RUN_MODULE)
 
 
 def api_argv(host: str, port: int) -> list[str]:
@@ -261,52 +255,6 @@ def reap_dagster_instance(dagster_home: Path) -> list[int]:
     return [pid for pid in pids if not _pid_is_live(pid)]
 
 
-def find_webui_leftover_pids(
-    workspace_root: Path,
-    *,
-    exclude_pids: Iterable[int] = (),
-) -> list[int]:
-    """PIDs for a leftover Reflex UI belonging to this workspace.
-
-    Matches ``python -m webui.run`` (what the launcher starts), ``uv run --package
-    webui run``, the Reflex ``.venv/bin/run`` backend, and ``react-router dev`` under
-    ``webui/.web``.  Port cleanup is off by
-    default because 8000/8001 may belong to unrelated tools; this targets only
-    this repo's UI tree.
-    """
-    root = workspace_root.resolve()
-    excluded = set(exclude_pids)
-    for pid in exclude_pids:
-        excluded.update(snapshot_process_tree(pid))
-    my_pid = os.getpid()
-    excluded.add(my_pid)
-    matches: list[int] = []
-    for proc in psutil.process_iter(["pid", "cmdline"]):
-        pid = proc.info["pid"]
-        if pid in excluded or not _pid_is_live(pid):
-            continue
-        cmdline = proc.info.get("cmdline") or []
-        if not _is_workspace_webui_process(proc, cmdline, root):
-            continue
-        matches.append(pid)
-    tree = [child for pid in matches for child in snapshot_process_tree(pid)]
-    return [pid for pid in _unique(tree) if pid not in excluded]
-
-
-def reap_webui_leftovers(
-    workspace_root: Path,
-    *,
-    exclude_pids: Iterable[int] = (),
-) -> list[int]:
-    """SIGKILL leftover Reflex UI processes for this workspace.  Returns killed pids."""
-    pids = find_webui_leftover_pids(workspace_root, exclude_pids=exclude_pids)
-    if not pids:
-        return []
-    force_kill_pids(pids)
-    _wait_pids_exit(pids, timeout=2.0)
-    return [pid for pid in pids if not _pid_is_live(pid)]
-
-
 def reap_api_leftover(workspace_root: Path, port: int) -> list[int]:
     """Stop this checkout's own API left listening on *port* (a launcher that was killed leaves it running). Another
     checkout's server, or any other program, is left alone. Returns the stopped pids."""
@@ -325,40 +273,6 @@ def reap_api_leftover(workspace_root: Path, port: int) -> list[int]:
     return pids
 
 
-def _is_workspace_webui_process(
-    proc: psutil.Process,
-    cmdline: list[str],
-    workspace_root: Path,
-) -> bool:
-    """True when *proc* is this workspace's Reflex dev UI, not an unrelated listener."""
-    joined = " ".join(cmdline)
-    router = str(workspace_root / "webui" / ".web" / "node_modules" / ".bin" / "react-router")
-    run_script = workspace_root / ".venv" / ("Scripts/run.exe" if _IS_WINDOWS else "bin/run")
-    if router in joined or str(run_script) in joined:
-        return True
-    cwd = _process_cwd(proc)
-    root_s = str(workspace_root)
-    if cwd != root_s and not cwd.startswith(root_s + os.sep):
-        return False
-    return _is_uv_package_webui_run(cmdline) or _is_module_webui_run(cmdline)
-
-
-def _is_module_webui_run(cmdline: list[str]) -> bool:
-    return any(
-        cmdline[i] == "-m" and cmdline[i + 1] == WEBUI_RUN_MODULE for i in range(len(cmdline) - 1)
-    )
-
-
-def _is_uv_package_webui_run(cmdline: list[str]) -> bool:
-    try:
-        pkg_idx = cmdline.index("--package")
-    except ValueError:
-        return False
-    if pkg_idx + 1 >= len(cmdline) or cmdline[pkg_idx + 1] != "webui":
-        return False
-    return "run" in cmdline[pkg_idx + 2 :]
-
-
 def _process_cwd(proc: psutil.Process) -> str:
     try:
         return str(Path(proc.cwd()).resolve())
@@ -370,7 +284,6 @@ def shutdown_managed_processes(
     processes: list[subprocess.Popen],
     *,
     dagster_home: Optional[Path] = None,
-    workspace_root: Optional[Path] = None,
     grace_seconds: float = DEFAULT_GRACE_SECONDS,
     force: bool = False,
 ) -> None:
@@ -398,18 +311,6 @@ def shutdown_managed_processes(
                 ],
             ]
         )
-    if workspace_root is not None:
-        tree = _unique(
-            [
-                *tree,
-                *[
-                    pid
-                    for pid in find_webui_leftover_pids(workspace_root)
-                    if pid in existing
-                ],
-            ]
-        )
-
     if not tree:
         return
 
@@ -430,13 +331,6 @@ def shutdown_managed_processes(
         if leftovers:
             force_kill_pids(leftovers)
             _wait_pids_exit(leftovers, timeout=2.0)
-    if workspace_root is not None:
-        ui_leftovers = [
-            pid for pid in find_webui_leftover_pids(workspace_root) if pid in existing
-        ]
-        if ui_leftovers:
-            force_kill_pids(ui_leftovers)
-            _wait_pids_exit(ui_leftovers, timeout=2.0)
 
 
 def install_launcher_signal_handlers(
