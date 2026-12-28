@@ -3615,11 +3615,8 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 73
   status: addressed
-  now: We developed it as a ground-up rewrite of Just-DNA-Seq (Kulaga et al., 2024), whose first generation (Generation
-    I), built for longevity research, was a set of annotation and report modules for OakVar, a Python variant-analysis
-    framework derived from OpenCRAVAT (Pagel et al., 2020). Just-DNA-Lite (Generation II) removes the OakVar dependency
-    and uses a standalone annotation engine. It also replaces Python-based annotation plugins with declarative modules
-    discoverable from configured sources (Section 2.2).
+  now: It also replaces Python-based annotation plugins with declarative modules discoverable from configured sources
+    (Section 2.2).
   category: Writing and clarity
   severity: minor
   stage: writing

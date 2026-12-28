@@ -109,6 +109,9 @@ button { font: inherit; }
 .effect-bar-key { display: flex; gap: 0.75rem; align-items: flex-start; margin: 0.5rem 0; }
 .effect-bar-key .effect-bar { flex: none; margin-top: 0.3rem; }
 .effect-bar-key p { margin: 0; }
+.effect-bar-key details { margin-top: 0.5rem; }
+/* On a phone the sample bar stands above its words: beside them it took half the width (the model reviewer, 2026-12-28). */
+@media (max-width: 600px) { .effect-bar-key { flex-direction: column; gap: 0.4rem; } }
 .technical-fold summary { cursor: pointer; color: var(--muted, #6b7280); }
 code {
     padding: 0.12rem 0.32rem;
@@ -3186,7 +3189,7 @@ window.addEventListener("scroll", function() {
 {% set many = comparison_labels is defined and comparison_labels %}
 <details class="section-howto effect-key-fold"><summary>How to read the effect bars</summary><div class="effect-bar-key">
     <span class="effect-bar" aria-hidden="true"><span class="effect-bar-centre"></span></span>
-    <p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what {{ (subj.a_one ~ "'s") if many else "your" }}
+    <div><p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what {{ (subj.a_one ~ "'s") if many else "your" }}
     copies of the allele the study measured add up to: the study's effect for one copy, times the copies {{ "they have" if many else "you have" }}. {% if variants | selectattr("effect_bar") | selectattr("x_pair") | selectattr("effect_copies") | list %}Two equal letters on the X chromosome can be two copies or a man's only one, and the file does not say which: there the number and the bar show the effect per copy, and the row says so. {% endif %}Its length is relative to the strongest effect two copies could have among the rows of this table that
     share its measure and trait, so a full bar is the largest effect in this table, and it can still be a small one.
     {% if "risk" in toned or "protective" in toned %}Red bars raise risk and green bars lower it: as the
@@ -3200,13 +3203,13 @@ window.addEventListener("scroll", function() {
     that says "for carriers" is the study's figure for {{ subj.many }} with {{ "that" if many else "your" }} genotype, compared with the {{ subj.many }}
     the row's measure names, and is not multiplied by copies.{% endif %}
     "2× the odds" means twice the odds of the {{ subj.many }} the study compared with; it is not {{ (subj.anyone ~ "'s") if many else "your" }} chance.
-    No bar where the study gave no size, where it states its effect neither per copy nor for {{ ("the " ~ subj.one ~ "'s") if many else "your" }} genotype (its
+    {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}A pale bar with a dashed edge stands on an inferred genotype: the file does not list that position, so it
+    was taken to carry the usual letters, and the bar is a weaker reading than a solid one.{% endif %}</p>
+    <details><summary>Why some rows have no bar</summary><p>There is no bar where the study gave no size, where it states its effect neither per copy nor for {{ ("the " ~ subj.one ~ "'s") if many else "your" }} genotype (its
     figure is then shown as a dot or in words), or where the allele orientation
     is not confirmed{% if variants | selectattr("effect_bar") | selectattr("strand_settled") | list %}, except at a
     position read as one copy of each of two mirror letters (A and T, or C and G): that is one copy of the version
-    studied whichever strand the study used, so its bar is drawn and says so{% endif %}.{% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}
-    A pale bar with a dashed edge stands on an inferred genotype: the file does not list that position, so it
-    was taken to carry the usual letters, and the bar is a weaker reading than a solid one.{% endif %}</p>
+    studied whichever strand the study used, so its bar is drawn and says so{% endif %}.</p></details></div>
 </div></details>
 {% endmacro %}
 

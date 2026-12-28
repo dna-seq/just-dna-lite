@@ -31,6 +31,7 @@ from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, unread_sites_path
+from just_dna_pipelines.annotation.run_progress import report_progress
 from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
@@ -925,8 +926,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none)."""
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")
-    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids)
-              for d, label in zip(sample_dirs, labels)]
+    builts = []
+    for d, label in zip(sample_dirs, labels):
+        report_progress(len(builts), len(labels), "people", label)
+        builts.append(report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids))
+    report_progress(len(labels), len(labels), "people", "putting them side by side")
     mismatched = check_module_versions(builts, labels)
     moved = moved_texts(builts, labels)
     ctxs = [b["context"] for b in builts]
