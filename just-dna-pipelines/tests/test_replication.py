@@ -5,6 +5,7 @@ beta +0.70 for T, the module's effect allele T at OR 1.89; and a multi-allelic s
 lists several ALTs, for the rule that the pair comes from the module's own genotypes.
 """
 
+import math
 import os
 import struct
 import zlib
@@ -18,10 +19,14 @@ from just_dna_pipelines.validation.replication import (
     FINNGEN,
     PAN_UKB,
     Target,
+    TARGETS,
     allele_pair,
     default_opener,
+    load_sources,
     replication_check,
     sign_test_p,
+    size_agreement,
+    source_group,
 )
 
 FG_HEADER = ["#chrom", "pos", "ref", "alt", "rsids", "pval", "beta"]
@@ -53,7 +58,8 @@ def _table(lines: list[list[str]], names: tuple[str, ...] = ("1", "2", "9")) -> 
     return RemoteTabix(lambda start, length: data[start:start + length], TabixIndex.parse(index))
 
 
-def _module(tmp_path: Path, rows: list[dict], categories: dict[str, str] | None = None) -> Path:
+def _module(tmp_path: Path, rows: list[dict], categories: dict[str, str] | None = None,
+            pmid: str = "33239738") -> Path:
     d = tmp_path / "mod"
     d.mkdir()
     full = [{"variant_key": r["rsid"], "chrom": "2", "ref": "G", "alts": ["T"], "effect_size": 1.89,
@@ -64,6 +70,9 @@ def _module(tmp_path: Path, rows: list[dict], categories: dict[str, str] | None 
     if categories:
         pl.DataFrame({"variant_key": list(categories), "category": list(categories.values())}
                      ).write_parquet(d / "annotations.parquet")
+    pl.DataFrame({"rsid": sorted({r["rsid"] for r in full})}).join(
+        pl.DataFrame({"trait_efo_id": sorted({r["trait_efo_id"] or "" for r in full})}), how="cross").with_columns(
+        pl.col("trait_efo_id").replace("", None), pmid=pl.lit(pmid)).write_parquet(d / "studies.parquet")
     return d
 
 
@@ -77,7 +86,7 @@ def test_the_handoff_fixture_replicates_in_finngen(tmp_path: Path) -> None:
     module = _module(tmp_path, _genotypes("rs113851554", 66523432, ("G", "T"), "T", alts=["A", "T"]))
     table = _table([FG_HEADER, ["2", 66523432, "G", "T", "rs113851554", "1.8e-100", "0.702762"]])
     results = replication_check(module, open_cohort=lambda c, p: table, lift=lambda c, p: None)
-    independent, overlap = (r.as_dict() for r in results)
+    independent, overlap, *_ = (r.as_dict() for r in results)
     assert (independent["n"], independent["agreeing"]) == (1, 1)
     row = independent["by_trait"][0]
     assert (row["trait"], row["found"], row["same_direction_p05"], row["sign_test_p"]) == ("Restless legs", 1, 1, 0.5)
@@ -119,7 +128,7 @@ def test_pan_ukb_is_overlap_lifted_and_reads_minus_log10_p(tmp_path: Path) -> No
     module = _module(tmp_path, rows)
     table = _table([PU_HEADER, ["2", 1500, "G", "A", "0.01", "3"], ["2", 2500, "G", "A", "NA", "NA"]])
     lifted = {1000: 1500, 2000: 2500}
-    _, overlap = replication_check(module, open_cohort=lambda c, p: table, lift=lambda c, p: lifted.get(p))
+    _, overlap, *_ = replication_check(module, open_cohort=lambda c, p: table, lift=lambda c, p: lifted.get(p))
     r = overlap.as_dict()
     assert (r["n"], r["agreeing"]) == (1, 1)
     assert r["not_assessed"] == {"comparison: no estimate in the cohort": 1, "comparison: no liftover to GRCh37": 1}
@@ -130,7 +139,7 @@ def test_traits_without_a_public_cohort_and_rows_without_a_sign_are_not_assessed
     rows = _genotypes("rs8", 100, ("A", "G"), "A", trait_efo_id=None, effect_measure="beta", effect_size=0.1)
     rows += _genotypes("rs9", 200, ("A", "G"), "", effect_measure="beta", effect_size=0.1)
     module = _module(tmp_path, rows, categories={"rs8": "Beat synchronization"})
-    independent, overlap = (r.as_dict() for r in replication_check(module, open_cohort=lambda c, p: None,
+    independent, overlap, *_ = (r.as_dict() for r in replication_check(module, open_cohort=lambda c, p: None,
                                                                   lift=lambda c, p: None))
     for r in (independent, overlap):
         assert r["n"] == 0
@@ -181,3 +190,53 @@ def test_the_handoff_fixture_in_the_real_finngen_file(tmp_path: Path) -> None:
     header = table.header()
     rows = [dict(zip(header, f)) for f in table.fetch("2", 66523432)]
     assert [(r["ref"], r["alt"], round(float(r["beta"]), 2)) for r in rows] == [("G", "T", 0.70)]
+
+
+@pytest.mark.parametrize(("pmid", "place"), [("33239738", 0), ("42237039", 2), ("40205036", 3), ("99999999", 3),
+                                             ("7742536", 0)])
+def test_finngen_is_independent_only_of_papers_that_did_not_count_it(tmp_path: Path, pmid: str, place: int) -> None:
+    """A paper that counted FinnGen, one looked at and not settled, one never looked at, and one older than FinnGen."""
+    module = _module(tmp_path, _genotypes("rs1", 100, ("G", "T"), "T"), pmid=pmid)
+    table = _table([FG_HEADER, ["2", 100, "G", "T", "rs1", "0.001", "0.4"]])
+    results = replication_check(module, open_cohort=lambda c, p: table, lift=lambda c, p: None)
+    assert [r.n for r in results] == [int(i == place) for i in range(4)]
+
+
+def test_one_shared_paper_makes_an_effect_shared_and_no_paper_leaves_it_unsettled() -> None:
+    sources = {"30000001": False, "30000002": True}
+    assert source_group(("30000001",), sources) == "independent"
+    assert source_group(("30000001", "30000002", "30000003"), sources) == "source includes FinnGen"
+    assert source_group(("30000001", "30000003"), sources) == "source not settled"
+    assert source_group((), sources) == "source not settled"
+
+
+def test_a_genes_own_effect_is_never_tested_as_the_variants(tmp_path: Path) -> None:
+    unit = "odds ratio per carrier of a damaging variant, against non-carriers (not this variant's own)"
+    module = _module(tmp_path, _genotypes("rs1", 100, ("G", "T"), "T", effect_unit=unit))
+    table = _table([FG_HEADER, ["2", 100, "G", "T", "rs1", "0.001", "0.4"]])
+    r = replication_check(module, open_cohort=lambda c, p: table, lift=lambda c, p: None)[0].as_dict()
+    assert r["n"] == 0 and r["not_assessed"] == {"row: the effect is the gene's, not this variant's own": 1}
+
+
+def test_sizes_are_compared_only_where_the_module_states_odds_per_copy(tmp_path: Path) -> None:
+    header = [*FG_HEADER, "sebeta"]
+    rows = _genotypes("rs1", 100, ("G", "T"), "T", effect_size=2.0, effect_unit="odds ratio per copy of the effect allele")
+    rows += _genotypes("rs2", 200, ("G", "T"), "T", effect_size=2.0,
+                       effect_unit="odds ratio; the study does not say whether this is per copy")
+    half = math.log(2.0) / 2
+    table = _table([header, ["2", 100, "T", "G", "rs1", "0.001", -half, "0.1"], ["2", 200, "G", "T", "rs2", "0.001", "3", "0.1"]])
+    r = replication_check(_module(tmp_path, rows), open_cohort=lambda c, p: table, lift=lambda c, p: None)[0].as_dict()
+    size = r["by_trait"][0]["size_agreement"]
+    assert r["n"] == 2 and size["n"] == 1 and size["slope"] == pytest.approx(0.5)
+    assert size["slope_95"][0] < 0.5 < size["slope_95"][1]
+
+
+def test_a_slope_weighs_each_effect_by_finngens_precision() -> None:
+    assert size_agreement([]) is None
+    assert size_agreement([(1.0, 1.0, 0.01), (1.0, 0.0, 100.0)])["slope"] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_each_paper_and_each_finngen_condition_is_listed_once() -> None:
+    assert set(load_sources().values()) == {True, False}
+    finngen = [t for t in TARGETS if t.cohort == FINNGEN]
+    assert len({t.phenotype for t in finngen}) == len({t.efo for t in finngen}) == len(finngen)

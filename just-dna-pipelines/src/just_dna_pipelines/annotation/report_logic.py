@@ -581,19 +581,38 @@ def module_places(module_name: str, module_info: Optional[ModuleInfo]) -> list[d
     rows = (lead.filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null())
             .select(wanted).unique().collect().sort("chrom", "start", *[c for c in ("rsid", "category") if c in wanted]))
     places: dict[tuple, dict] = {}
+    animals = about_animals(module_info)
     for r in rows.iter_rows(named=True):
         tier = _flag_tier(r.get("flags"))
         key = (r["chrom"], r["start"], r.get("category") or "")
         place = places.setdefault(key, {"chrom": r["chrom"], "start": int(r["start"]), "rsid": r.get("rsid") or "",
                                         "gene": r.get("gene") or "", "tier": tier, "category": r.get("category") or ""})
         # Genotypes of one position may carry different tiers: the strongest stands for it.
-        if tier and (not place["tier"] or _tier_rank(tier) < _tier_rank(place["tier"])):
+        if tier and (not place["tier"] or _tier_rank(tier, animals) < _tier_rank(place["tier"], animals)):
             place["tier"] = tier
         place["gene"] = place["gene"] or r.get("gene") or ""
     return list(places.values())
 
 
-def _tier_rank(tier: str) -> tuple[int, str]:
+#: The evidence letters of a module about animals, strongest first, in the module seat's words (2026-12-28). It is the one
+#: ladder of the cat and dog modules, and it has no C.
+ANIMAL_TIERS: dict[str, str] = {
+    "F": "the change is shown to do something in the body (in the protein, in how the gene is used, or in an animal), "
+         "and it travels with the trait in the animals studied",
+    "S": "it travels with the trait in the animals studied, with the counts given, and holds in a second, separate group "
+         "of animals",
+    "A": "one study with its counts, and no second group",
+    "B": "an association only, or no counts, or a comparison across breeds where the breed itself could explain it",
+    "D": "contradicted by a later study",
+}
+
+
+def about_animals(module_info: Optional[ModuleInfo]) -> bool:
+    """Whether a module is for a species other than human, whose tiers are `ANIMAL_TIERS`."""
+    return bool(module_info and module_info.species and module_info.species != HUMAN_ID)
+
+
+def _tier_rank(tier: str, animals: bool = False) -> tuple[int, str]:
     """Sort key for a module's own evidence tier, strongest first (RM14).
 
     Every curated module that flags tiers defines them in its README as S (where used), then A, B, C,
@@ -605,6 +624,8 @@ def _tier_rank(tier: str) -> tuple[int, str]:
     if not tier:
         return (3, "")
     upper = tier.upper()
+    if animals and upper == "F":
+        return (-1, "")
     if upper == "S":
         return (0, "")
     if len(upper) == 1 and upper.isalpha():
@@ -1309,6 +1330,7 @@ _FLAG_WORDS: dict[str, str] = {
     "limited_panel": "the test reads only some of the places that define this result",
     "strand_unconfirmed": "which DNA strand the study wrote its allele on is not confirmed",
     "dosage_model_poor": "the study's per-copy model fits this variant poorly",
+    "study_estimate_only": "the study's figure is given as the study gave it, and nothing is worked out for one person",
     # The model reviewer's wordings from the modules' vocabularies (2026-12-20), the curator to correct.
     "weak_evidence": "evidence for this finding is limited",
     "selection_on_same_data": "the same people were used to select the variant and estimate its effect, so the "
@@ -1990,13 +2012,20 @@ def _effect_magnitude(variant: dict) -> float:
     Only orders rows of one module within one tier; never shown, never compared across modules.
     """
     size = variant.get("effect_size")
-    if not isinstance(size, (int, float)) or size != size:
+    if variant.get("study_only") or not isinstance(size, (int, float)) or size != size:
         return 0.0
     measure = str(variant.get("effect_measure") or "").strip().lower()
     if measure in _RATIO_MEASURES:
         return abs(math.log(size)) if size > 0 else 0.0
     return abs(float(size))
 
+
+#: A row's flag asking for the study's figure once per position and nothing about the person's own odds: no bar, no
+#: multiple of their copies, no place among the largest effects (just-dna-curation's model reviewer on Cancer risk,
+#: 2026-12-28: "No personal odds"). The genotype and its copies stay.
+STUDY_ONLY_FLAG = "study_estimate_only"
+#: The README section saying whom a module's results are about, shown above its summary and on its empty page.
+APPLIES_TO_HEADING = "Who this applies to"
 
 # Flags under which a row gets no bar, each with the run manifest's reason and the caveat shown beside the
 # value as reported (none: the bare value). `strand_unconfirmed`: the orientation is not settled (the model
@@ -2007,6 +2036,7 @@ _NO_BAR_FLAGS: dict[str, tuple[str, str]] = {
     "strand_unconfirmed": ("the module marks this allele's orientation as unconfirmed (strand_unconfirmed)", ""),
     "dosage_model_poor": ("the module marks the study's per-copy model as a poor fit (dosage_model_poor)",
                           "per-copy model fits poorly"),
+    STUDY_ONLY_FLAG: ("the module gives the study's figure only, never one worked out for a person (study_estimate_only)", ""),
 }
 
 
@@ -2573,7 +2603,8 @@ def apply_study_estimates(variants: list[dict]) -> None:
     fill the axis). One axis for the whole module put every insomnia dot at the centre of a scale set by one restless
     legs row, under a note naming "this table's largest study dot" (sleep 1.0.12's review, 2026-12-25)."""
     for v in variants:
-        v["effect_study"] = _study_estimate(v) if v.get("effect_missing") else None
+        # A row asking for the study's figure only has it in *How it was measured* (`measure_note`), once per position.
+        v["effect_study"] = _study_estimate(v) if v.get("effect_missing") and not v.get("study_only") else None
     tables: dict[str, list[dict]] = {}
     for v in variants:
         if v.get("effect_study") and v["effect_study"]["kind"] == "dot":
@@ -2669,6 +2700,10 @@ def measure_note(variant: dict) -> dict:
         # people without a copy (the module seat and the model reviewer on gut 0.3.10, 2026-12-26; the reviewer's words).
         versus = (f"The study reported this figure for {version}. It did not say how the result differs between people "
                   "with one copy and people with two.")
+    if variant.get("study_only") and (number := _shown_reported_number(variant)):
+        signed = number if key in _RATIO_MEASURES or number.startswith("-") else f"+{number}"
+        what = f"{signed}× {ratio_words(measure)}" if key in _RATIO_MEASURES and not measure.lower().startswith("log(") \
+            else f"{what}: {signed}"
     return {"stated": True, "ratio": key in _RATIO_MEASURES, "how": f"{what}, {dose}", "versus": versus}
 
 
@@ -2697,7 +2732,7 @@ def apply_effect_bars(variants: list[dict]) -> bool:
         v["measure_note"] = measure_note(v)
         if v["effect_missing"] is not None:
             # A size with no per-copy model is shown as reported, with no dosage arithmetic.
-            v["effect_reported"] = _reported_effect_text(v)
+            v["effect_reported"] = "" if v.get("study_only") else _reported_effect_text(v)
             v["effect_study_value"] = _reported_number(v)
             caveat = _NO_BAR_FLAGS[v["no_bar"]][1] if v.get("no_bar") else ""
             if v["effect_reported"] and caveat:
@@ -3181,6 +3216,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
     # One copy of each mirror letter settles the count whichever strand the study wrote on (`_strand_settled`):
     # the flag then withholds only the bold letter, since which of the two is the study's stays unknown.
     variant["strand_settled"] = "strand_unconfirmed" in raw_flags and _strand_settled(variant)
+    variant["study_only"] = STUDY_ONLY_FLAG in raw_flags
     variant["no_bar"] = next((f for f in raw_flags if f in _NO_BAR_FLAGS
                               and not (variant["strand_settled"] and f == "strand_unconfirmed")), None)
     if variant["strand_settled"]:
@@ -3553,7 +3589,7 @@ def build_module_report_data(
         # Tier, then the larger effect (Anton, 2026-12-21: "sort by tier -> effect size"); weight and evidence level
         # only break ties. `apply_risk_order` then lifts the higher-risk rows, keeping this order within each class.
         variants.sort(
-            key=lambda v: (bool(v.get("restored")), _tier_rank(v["tier"]), -_effect_magnitude(v),
+            key=lambda v: (bool(v.get("restored")), _tier_rank(v["tier"], about_animals(module_info)), -_effect_magnitude(v),
                            -abs(v["weight"]), -_evidence_rank(v["evidence_level"]),
                            v.get("direction") not in _SIGNED_DIRECTIONS, *_display_tiebreak(v))
         )
@@ -3594,6 +3630,7 @@ def build_module_report_data(
             "meta_findings": meta_findings,
             "risk_rows": risk_rows,
             "standouts": standout_rows(variants, get_module_display_name(module_name)),
+            "applies_to": readme_section(local_module_dir(module_info), APPLIES_TO_HEADING),
             "groups": describe_groups(group_by_category(variants), local_module_dir(module_info)),
             "only_section": only_section(variants, local_module_dir(module_info)),
             # The one table's label; a grouped module labels each group instead (describe_groups).
@@ -4138,6 +4175,11 @@ def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dic
     return [s for s in sections if s["description"] or s["heritability"].get("found") or (s["commonness"] or {}).get("found")]
 
 
+def versions_known(names: Optional[list[str]]) -> list[str]:
+    """The gene versions a module knows, in reading order (``*2`` before ``*17``)."""
+    return sorted(set(names or []), key=lambda n: [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.findall(r"\d+|\D+", n)])
+
+
 def build_phenotype_report_data(
     manifest: Optional[AnnotationManifest],
     modules_dir: Path,
@@ -4178,6 +4220,7 @@ def build_phenotype_report_data(
                 # Absent on a parquet written before deletion alleles were read from coverage.
                 "structural_evidence": row.get("structural_evidence") or [],
                 "alleles_considered": row["alleles_considered"],
+                "versions_known": versions_known(row["alleles_considered"]),
                 "alleles_not_assessable": row["alleles_not_assessable"],
                 "unpaired_haplotypes": row["unpaired_haplotypes"],
                 "drug_rows": row["drug_rows"],
@@ -4603,6 +4646,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     env.filters["bold"] = bold_text
     env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
     env.filters["specific_finding"] = specific_finding if human_links else (lambda variant: [])
+    env.globals["animal_tiers"] = ANIMAL_TIERS
     env.globals["condition_sources"] = sources_line if human_links else (lambda rows: "")
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL

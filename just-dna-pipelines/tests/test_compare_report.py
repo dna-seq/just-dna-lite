@@ -1411,6 +1411,21 @@ def test_a_real_score_is_drawn_as_one_picture_and_one_live_spec_with_every_perso
         assert '"text": {"field": "short_id"' not in json.dumps(spec)      # the caption names the score, not the line
 
 
+def test_a_score_chart_s_axis_starts_at_zero_and_no_dot_hangs_below_it() -> None:
+    """just-prs shifts the dots of a trait's scores at random by up to -0.02, so one at a tail lay under zero and the
+    axis began at -0.05 (the paper's LDL picture, 2026-12-25)."""
+    vl_convert = pytest.importorskip("vl_convert")
+    points = [{"z": z, "density": d} for z, d in ((-3.0, -0.015), (0.0, 0.4), (2.9, -0.01))]
+    spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "data": {"values": points}, "layer": [
+        {"mark": "line", "encoding": {"x": {"field": "z", "type": "quantitative"}, "y": {"field": "density", "type": "quantitative"}}},
+        {"mark": "point", "encoding": {"x": {"field": "z", "type": "quantitative"}, "y": {"field": "density", "type": "quantitative"}}}]}
+    # The axis' own labels (a dot's hidden description keeps its true value); vl-convert writes a minus as U+2212.
+    labels = lambda: re.findall(r">(\u2212?0\.\d\d)</text>", vl_convert.vegalite_to_svg(spec))
+    assert labels()[0] == "\u22120.05"
+    score_chart.none_below_zero(spec)
+    assert labels()[0] == "0.00"
+
+
 def test_every_persons_label_has_its_own_row_and_leaves_the_axis_alone() -> None:
     """just-prs steps the labels down in density units: seven people drew an axis from 0.46 to -0.69."""
     label = lambda i, z: {"mark": {"type": "text", "align": "left", "dx": 5}, "data": {"values": [

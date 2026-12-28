@@ -1094,9 +1094,21 @@ def test_a_pair_with_no_change_of_its_own_leads_with_no_tested_change_found(tmp_
     assert text.index("No tested change found in CYP2C19") < text.index("Normal Metabolizer")
     assert "does not prove the gene is fully normal" in text and "The guideline's term for this result is Normal Metabolizer" in text
     assert "No tested change found" not in _render_calls(tmp_path, [het])
+    # Every medicine result names the versions the panel knows, visibly: another one is read as a listed one (GeT-RM,
+    # 2026-12-28: CYP2C19 *8/*17 came out as *1/*17). A trait pair is defined by the sites it reads and says nothing.
+    said = f"only these versions of CYP2C19: {', '.join(report_logic.versions_known(list(gene.haplotype_alleles)))}."
+    for shown in (text, _render_calls(tmp_path, [het])):
+        assert said in shown and shown.index(said) < shown.index("More details", shown.index(said))
     # A pair with no drug row (a trait pair, APOE e3/e3's shape) keeps its own label: the flag is not set.
     trait = gene.model_copy(update={"diplotypes": [{**d, "drug": None} for d in gene.diplotypes]})
     assert call_gene("drug_response", trait, _evidence(trait, ref_all)).tested_change_found is None
+    assert "only these versions of" not in _render_calls(tmp_path, [call_gene("drug_response", trait, _evidence(trait, ref_all))])
+
+
+def test_gene_versions_are_listed_in_number_order() -> None:
+    versions_known = report_logic.versions_known
+    assert versions_known(["*17", "*2", "*1", "*38", "*2"]) == ["*1", "*2", "*17", "*38"]
+    assert versions_known(["ε4", "ε2", "ε3"]) == ["ε2", "ε3", "ε4"] and versions_known(None) == []
 
 
 def test_a_result_partly_assumed_says_how_many_positions_and_counts_the_unread_one(tmp_path) -> None:

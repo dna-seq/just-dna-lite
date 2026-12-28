@@ -103,7 +103,7 @@ UNREAD_LISTED = 300
 
 
 def unread_for_everyone(mods: list[dict], labels: list[str], unread: list[Optional[dict[Site, str]]],
-                        places: list[dict]) -> list[dict]:
+                        places: list[dict], animals: bool = False) -> list[dict]:
     """The module's positions no person has a row at, strongest tier first, each with why for each person.
 
     The comparison's tables are built from people's rows, so such a position showed nowhere, and a reviewer took three
@@ -121,7 +121,7 @@ def unread_for_everyone(mods: list[dict], labels: list[str], unread: list[Option
             text = report_logic.coverage_reason_text(reasons[site] if reasons is not None else None, person=True)
             why.setdefault(text, []).append(label)
         found.append({**place, "why": [{"people": people, "text": text} for text, people in why.items()]})
-    return sorted(found, key=lambda p: (report_logic._tier_rank(p["tier"]), p["gene"], p["rsid"], p["start"]))
+    return sorted(found, key=lambda p: (report_logic._tier_rank(p["tier"], animals), p["gene"], p["rsid"], p["start"]))
 
 
 def _site(row: dict) -> Optional[Site]:
@@ -311,7 +311,8 @@ def merge_module(mods: list[dict], labels: list[str],
                 cell["row_target"] = pos["row_target"]
     # A trait none of whose positions gave anyone a result still gets its place in the index.
     absent = unread_for_everyone(mods, labels, unread or [None] * len(labels),
-                                 report_logic.module_places(str(mods[0].get("module_name")), module_info))
+                                 report_logic.module_places(str(mods[0].get("module_name")), module_info),
+                                 report_logic.about_animals(module_info))
     report_logic.apply_trait_labels(absent, str(mods[0].get("display_name") or mods[0].get("module_name") or ""))
     listed = absent[:UNREAD_LISTED]
     groups = report_logic.group_by_category(merged + absent)

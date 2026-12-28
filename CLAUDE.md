@@ -989,7 +989,7 @@ non-unique window is `no_call`, never restored. Diploid only. **A haplotype may 
 `requires_callable`** (issue 48): `call_gene` then tries every genotype the gene's alleles allow there, and when the
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new
 parquet column; the report says the file has no reading there). CYP2C19 with rs3758581 unread fitted *1/*2 and three
-clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). A withheld call lists each change read directly with its copies (`markers_seen`), naming a version only for a change no other version carries (issue 49: a shared G at rs3758581 named *1 while *17/*2 also fitted). A called *1/*1 drug pair (the star-allele reference version on both copies; `tested_change_found` false) leads with "No tested change found in <gene>", the panel's limit and the guideline's term after it (drug_response 0.1.0 *1/*1; a trait pair such as APOE e3/e3 keeps its label). A pair row's authored registers (just-dna-format 0.10, `conclusion_lay` and `conclusion_concise`) are carried by the caller: the lay text is what the reader sees (`_reader_text`), the detailed conclusion moves to More details (`detailed_conclusions`), and the concise text is At a glance's line (statin's CYP2C9 drugless pairs, the model reviewer, 2026-12-20). Tests:
+clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). A withheld call lists each change read directly with its copies (`markers_seen`), naming a version only for a change no other version carries (issue 49: a shared G at rs3758581 named *1 while *17/*2 also fitted). A called *1/*1 drug pair (the star-allele reference version on both copies; `tested_change_found` false) leads with "No tested change found in <gene>", the panel's limit and the guideline's term after it (drug_response 0.1.0 *1/*1; a trait pair such as APOE e3/e3 keeps its label). Every medicine result, called or open, names the gene versions the module knows (`versions_limit`, `report_logic.versions_known`): a version outside the list is unseen and reads as a listed one (CYP2C19 *8/*17 as *1/*17, GeT-RM people, 2026-12-28); the engine cannot detect it, since the module lists no place for it. A pair row's authored registers (just-dna-format 0.10, `conclusion_lay` and `conclusion_concise`) are carried by the caller: the lay text is what the reader sees (`_reader_text`), the detailed conclusion moves to More details (`detailed_conclusions`), and the concise text is At a glance's line (statin's CYP2C9 drugless pairs, the model reviewer, 2026-12-20). Tests:
 `tests/test_phenotype_caller.py`. A called result with several clinical contexts says the sentences every
 conclusion opens or ends with once (`factor_conclusions`), drops a panel line that only restates "gene pair: label"
 (`_restates_label`), lists each pair once however many drug rows repeat it, and words CPIC's context codes with the
@@ -1414,7 +1414,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   without dev, 2026-12-23; still imported as optional, so its absence costs the charts only) and embedded as
   an `<img>` data address, so the report needs no chart library and two charts' ids never meet. Only assessed rows are
   drawn; a trait with no reference curve, or a machine without just-prs's cached distributions, gets no chart and
-  keeps its table. The reference percentiles' labels sit at the plot's top edge (`_percentile_labels_on_top`), each person's label in a pixel row of its own under them, over a white edge and after everyone's lines (`people_labels_in_rows`, for the app's chart too: just-prs steps the labels down in density units, which drew seven people's axis to -0.6), and a phone gets a picture of its own, 330 px wide with the legend below and smaller type (`phone_spec`, a `<picture>` source for windows up to 600 px; the wide picture shrank to a stamp), each person's name above their number. About 3 s a picture. The section of scores computed per sample has no chart yet.
+  keeps its table. The reference percentiles' labels sit at the plot's top edge (`_percentile_labels_on_top`), each person's label in a pixel row of its own under them, over a white edge and after everyone's lines (`people_labels_in_rows`, for the app's chart too: just-prs steps the labels down in density units, which drew seven people's axis to -0.6), and a phone gets a picture of its own, 330 px wide with the legend below and smaller type (`phone_spec`, a `<picture>` source for windows up to 600 px; the wide picture shrank to a stamp), each person's name above their number. About 3 s a picture. The section of scores computed per sample has no chart yet. The axis starts at zero (`none_below_zero`): just-prs shifts dots at random and some fell under it.
   A link in one person's block opens the row on that person with their column in view (`linkPerson`,
   `openRowOnPerson`; `scripts/report_links_land.py` clicks a sample of them). `--pgs ID` (repeatable) scores PGS
   Catalog ids for everyone. A paper with no PubMed id is linked and counted by its DOI.
@@ -1586,6 +1586,17 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   the shared one, `data-tab-label` the module's (id `<anchor>-tab`, the blocks keeping their ids), and the shared tab
   keeps a line per result linking to them. Moved, never copied, so every id stays one. Test:
   `test_a_module_with_a_tab_of_its_own_shows_its_gene_types_there_and_the_shared_tab_links_to_them`.
+- **A module may ask for the study's figure only** (just-dna-curation's reviewer on Cancer risk, 2026-12-28: "No personal
+  odds"): the row flag `study_estimate_only` (`STUDY_ONLY_FLAG`) gives no bar, no figure beside a person, no place in *What
+  stands out* or among "the rows that matter most", and no order by effect; the study's figure stands once per position in
+  *How it was measured*. A README section `## Who this applies to` (`APPLIES_TO_HEADING`) is shown above the module's
+  summary, on its empty page and at the top of a tabbed report. Nothing is inferred from a name or a sex. Tests:
+  `tests/test_report_logic.py`.
+- **A ClinVar table names only the sources of what it shows** (`condition_facts.sources_line`). Tests: the same file.
+- **An animal module's evidence letters are F, S, A, B, D**, strongest first (`ANIMAL_TIERS`, the module seat's words,
+  2026-12-28; no C), in the key, the order of rows and the table's sort; a person's module keeps S to D. The key names the
+  letters of positions no file gave a result for too. *What heritability means* is left out where every section says it does
+  not apply. Tests: `tests/test_report_logic.py`.
 - **The collapsed row follows just-dna-curation's shared standard** (its `docs/FORMATS.md`, "The report every module
   shares", 2026-12-14): Gene (rsID under it), Your genotype (*read directly* or *inferred*), Phenotype, Finding (the
   genotype's `phenotype`, whole), the effect bar, Evidence (population, papers, agreement label). Phenotype is
@@ -1649,7 +1660,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `effects_against_every_score` lists leads for curators, not reversals. Asked for by just-dna-curation's model reviewer.
   Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
   **V5** (`validation/replication.py`, `--checks v5`; the module seat's `replicate.py`, handed over 2026-12-14): each
-  effect against the same allele's beta in FinnGen R12 (GRCh38, independent) and Pan-UKB flat files (GRCh37 through
+  effect against the same allele's beta in FinnGen R12 (GRCh38; 31 conditions; a row counts as independent only when every source paper is `false` in `validation/finngen_sources.yaml` or older than mid-2017, else it goes in "source includes FinnGen" or "not settled", so add a module's new papers there) and Pan-UKB flat files (GRCh37 through
   UCSC's hg38ToHg19 chain with `pyliftover`; UK Biobank overlaps most source studies, so reported as its own row,
   never as independent). Cohort files are read by tabix byte ranges in pure Python (`validation/remote_tabix.py`:
   pysam has no Windows build); indexes and the chain are cached under `<cache>/replication`. `TARGETS` maps a trait
