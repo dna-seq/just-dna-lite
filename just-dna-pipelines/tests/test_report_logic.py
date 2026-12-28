@@ -2727,8 +2727,8 @@ def test_a_bar_is_scaled_to_its_own_table_not_to_another_of_the_same_trait() -> 
 
 
 @pytest.mark.parametrize("unit, shown", [
-    ("hours of sleep duration, per copy of G", "+0.013 hours of sleep duration per copy in the study"),
-    ("per copy of the effect allele", "+0.013 per copy in the study; the module gives no unit"),
+    ("hours of sleep duration, per copy of G", "+0.013 hours of sleep duration"),
+    ("per copy of the effect allele", "+0.013; the module gives no unit"),
 ])
 def test_a_person_with_no_copy_reads_the_letter_and_the_beta_s_unit(unit: str, shown: str) -> None:
     """The module seat's sleep review, 2026-12-24: a card read "(+0.013 per copy in the study)" without its unit, and
@@ -2737,7 +2737,7 @@ def test_a_person_with_no_copy_reads_the_letter_and_the_beta_s_unit(unit: str, s
             _build_variant(_effect_row("rs2", ["G", "G"], 0.02, "beta", allele="G", unit=unit), {})]
     apply_effect_bars(rows)
     text = rows[0]["effect_bar"]["text"]
-    assert text == f"You carry no copy of G, the version studied ({shown})"
+    assert text == f"0 copies of G, the version studied (each copy: {shown})"
     assert "effect allele" not in text
 
 
@@ -2755,7 +2755,7 @@ def test_an_odds_ratio_bar_is_copies_times_log_or_scaled_to_the_largest_two_copy
     assert rows[2]["effect_bar"]["width"] == 0 and rows[2]["effect_bar"]["tone"] == "neutral"
     assert rows[3]["effect_bar"]["offset"] < 0 < rows[0]["effect_bar"]["offset"]
     assert "4× the odds, 2 copies (2× the odds each)" in rows[0]["effect_bar"]["text"] and "OR" not in rows[0]["effect_bar"]["text"]
-    assert rows[2]["effect_bar"]["text"].startswith("You carry no copy of ")
+    assert rows[2]["effect_bar"]["text"].startswith("0 copies of ")
     assert "effect allele" not in rows[2]["effect_bar"]["text"]
     assert "no change" not in rows[2]["effect_bar"]["text"]
 
@@ -5172,11 +5172,14 @@ def test_a_findings_conditions_are_grouped_by_the_copies_each_needs_with_how_com
     assert not v["carrier"]
     html = _render(other_modules=[_module_data([v])])
     table = html.split('<table class="condition-table">', 1)[1].split("</table>")[0]
-    order = ["One copy is enough", "Dilated cardiomyopathy 1G", "Two copies needed", "type 2J", "Not stated", "TTN-related disorder"]
+    order = ["One copy can be enough", "Higher risk", "Dilated cardiomyopathy 1G", "Two copies needed", "Carrier: matters for children", "type 2J", "Not stated", "TTN-related disorder"]
     assert [table.index(text) for text in order] == sorted(table.index(text) for text in order)
     # The figure is Orphanet's for a disease it names otherwise, which one tap shows; the unknown ones say so.
-    assert "in 1,000,000 have it now</summary>Counted for" in table and table.count(">not known<") == 2
+    assert "in 1,000,000 have it now</summary>Counted for" in table and table.count(">No estimate in this report<") == 2
     assert "See cases" not in table and html.count("orphadata.com") == 1
+    # The row's own label names the condition it is about, never the one that needs two copies.
+    finding = html.split('<td class="finding-cell"', 1)[1].split("</td>")[0]
+    assert '<small class="risk-about">for Dilated cardiomyopathy 1G</small>' in finding
 
 
 def test_a_condition_one_copy_can_cause_keeps_the_finding_from_being_a_carrier_result() -> None:

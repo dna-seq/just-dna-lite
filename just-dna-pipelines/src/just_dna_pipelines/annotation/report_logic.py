@@ -29,7 +29,7 @@ from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.section_facts import section_facts
-from just_dna_pipelines.annotation.condition_facts import FREQUENCY_SOURCE, MODE_SOURCE, condition_groups, one_copy_can_cause
+from just_dna_pipelines.annotation.condition_facts import FREQUENCY_SOURCE, MODE_SOURCE, condition_groups, higher_risk_conditions, one_copy_can_cause
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
@@ -2177,7 +2177,9 @@ def _effect_bar_text(variant: dict, copies: int, per_copy: float, kind: str,
         version = f"{allele}, the version studied" if allele else "the version studied"
         unit = "" if kind == "log-ratio" else short_unit(measured_unit(str(variant.get("effect_unit") or "")))
         figure = f"{times(per_copy)} {unit}".strip() if unit else times(per_copy)
-        return f"You carry no copy of {version} ({figure} per copy in the study{'; the module gives no unit' if no_unit else ''})"
+        # The number first, as in the lines for one and two copies: a person's name in a sentence on each such row of a
+        # comparison was read as repeated text (Anton, 2026-12-28).
+        return f"0 copies of {version} (each copy: {figure}{'; the module gives no unit' if no_unit else ''})"
     if _one_or_two_copies(variant):
         # "per copy", never "for one copy": that read as the person's total, false for two X chromosomes (the reviewer).
         return f"{times(per_copy)} per copy; the file does not show whether it is one copy or two here (X chromosome){no_unit}"
@@ -4481,6 +4483,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     # Another species' gene of the same name says nothing of how its conditions are inherited: a plain list there.
     env.filters["bold"] = bold_text
     env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
+    env.filters["higher_risk_conditions"] = higher_risk_conditions if human_links else (lambda names, gene: [])
     env.globals["condition_sources"] = f"How common each condition is: the paper named beside it, else {FREQUENCY_SOURCE}. How it is inherited: {MODE_SOURCE}."
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL

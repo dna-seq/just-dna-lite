@@ -14,7 +14,8 @@ def test_every_figure_says_what_it_counts_in_whom_and_from_which_paper() -> None
         assert facts and facts.how_common and facts.meaning, (module, section)
         assert facts.how_common.counted and facts.how_common.pmid, (module, section)
         for said in (facts.age, facts.women_men):
-            assert said is None or (said.counted and said.pmid), (module, section)
+            # An inherited change is there from birth by what the word means: no study counted that.
+            assert said is None or said.text == "present from birth" or (said.counted and said.pmid), (module, section)
 
 
 def test_a_shortened_name_opens_the_sections_own_and_the_longest_one_wins() -> None:
@@ -74,7 +75,7 @@ def test_a_comparison_shows_each_rows_own_condition_and_its_papers_once(tmp_path
     cells = [part.split("</td>")[0] for part in html.split('<td class="condition-cell"')[1:]]
     known, unknown = ([c for c in cells if name in c] for name in ("<strong>Dupuytren", f"<strong>{COUNT}"))
     assert known and all("29 in 100 at 75" in c and "rises with age" in c and "more often in men" in c for c in known)
-    assert all("how common: not known" in c and "in 100" not in c for c in unknown)
+    assert all("No estimate in this report" in c and "in 100" not in c for c in unknown)
     # Who was counted and the paper: in the opened row, once for everyone there.
     assert html.count("Counted in: southern Sweden") == len(known)
 

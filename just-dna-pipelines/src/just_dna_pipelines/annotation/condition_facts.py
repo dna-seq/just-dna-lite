@@ -72,9 +72,9 @@ def condition_facts(gene: Optional[str], names: list[str]) -> list[ConditionFact
 
 #: The heading each mode is listed under, in the order a reader needs them: what one copy can cause first.
 GROUP_TITLES: tuple[tuple[Optional[Mode], str], ...] = (
-    ("dominant", "One copy is enough"),
-    ("x_linked", "On the X chromosome: one copy is enough for a male"),
-    ("both", "One copy is enough in some forms, two are needed in others"),
+    ("dominant", "One copy can be enough"),
+    ("x_linked", "On the X chromosome: one copy can be enough for a male"),
+    ("both", "One copy can be enough in some forms, two are needed in others"),
     ("recessive", "Two copies needed"),
     (None, "Not stated how many copies it takes"),
 )
@@ -93,6 +93,14 @@ def condition_groups(names: list[str], gene: Optional[str]) -> list[ConditionGro
     facts = condition_facts(gene, names)
     groups = [ConditionGroup(mode=mode, title=title, conditions=[c for c in facts if c.mode == mode]) for mode, title in GROUP_TITLES]
     return [g for g in groups if g.conditions]
+
+
+def higher_risk_conditions(names: list[str], gene: Optional[str]) -> list[str]:
+    """Of a finding read in one copy, the conditions its *Higher risk* is about: those one copy can cause, named only
+    where the same variant is also listed for others, so that the label is never read as being about a condition that
+    needs two copies (just-dna-curation's model reviewer, 2026-12-28)."""
+    groups = condition_groups(names, gene)
+    return [c.name for g in groups if g.mode == "dominant" for c in g.conditions] if len(groups) > 1 else []
 
 
 def one_copy_can_cause(names: list[str], gene: Optional[str]) -> bool:
