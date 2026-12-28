@@ -4,8 +4,8 @@ import { Notice } from "./Fomantic";
 
 /** Says which of the app's standard modules are not installed, and installs them (issue 66): a first start while the
  * store was out of reach installed 12 of 19, and a report made without the others looks complete. */
-export function MissingModules(props: { onInstalled?: () => void }) {
-  const [missing, { refetch }] = createResource(listMissingDefaults);
+export function MissingModules(props: { onInstalled?: () => void; changes?: number }) {
+  const [missing, { refetch }] = createResource(() => props.changes ?? 0, listMissingDefaults);
   const [step, setStep] = createSignal<string | null>(null);
   const [problem, setProblem] = createSignal<string | null>(null);
   const list = () => (missing.error ? [] : (missing.latest ?? []));
