@@ -89,6 +89,7 @@ def test_a_condition_without_england_s_age_stays_and_names_its_source() -> None:
     hip, bone = (page[page.index(f'data-condition="{name}"'):] for name in ("Osteoarthritis of the hip", "Breaking any bone"))
     assert "Middle age in Finland: women 68, men 65" in hip and 'class="ages-half"' not in hip
     assert "no age found" in bone and "ages-sex" not in bone and "risteys" in page
+    assert 'data-topic="Ages from Finland"' in page, "the tab's list of topics names the group, without its explanation"
     england = render([("Ana", [module(rows[0], row("MONDO_0005346", 1.3, "C/T"))], "")], None)
     assert "ages-group" not in england and "Risteys" not in england
 
@@ -107,6 +108,32 @@ def test_the_page_shows_ages_and_never_a_birth_date() -> None:
     assert "compared with carrying no copy" in page
     alone = render([("Ana", mods, "")], None)
     assert "ages-now" not in alone and "Add a birth date" in alone
+
+
+def test_each_variant_opens_its_own_row() -> None:
+    """Every link went to the module's heading (the model reviewer, 2026-12-28)."""
+    clot = row("EFO_0004286", 4.2, "C/T", "odds ratio for carriers of one copy", row_anchor="row-clots-a", row_target="risk-clots-1")
+    migraine = row("MONDO_0005277", 1.5, "C/T", row_anchor="row-clots-b", row_target="row-clots-b")
+    alone = render([("Ana", [module(clot, migraine)], "")], None)
+    assert 'href="#risk-clots-1" onclick="revealRow(event, \'risk-clots-1\')"' in alone and 'href="#row-clots-b"' in alone
+    assert "data-person" not in alone and 'href="#module-clots"' not in alone
+    # In a comparison a person's own `row_target` is not an address of the page: only the comparison's is.
+    people = [("Ana", [module(clot, migraine)], ""), ("Bo", [module(clot, migraine)], "")]
+    view = ages_view(people, TODAY, {("clots", "row-clots-a"): "risk-clots-7"})
+    page = report_environment().get_template("ages_section.html.j2").render(
+        ages=view, comparison_labels=["Ana", "Bo"], module_icon_svg=lambda icon: "")
+    assert page.count('href="#risk-clots-7"') == 2 and "risk-clots-1" not in page
+    assert page.count('href="#module-clots"') == 2, "a row the comparison does not hold leads to the module"
+    assert page.count('data-person="Bo"') == 2
+
+
+def test_the_people_scroll_beside_the_row_s_own_columns() -> None:
+    """Anton, 2026-12-28: the first columns stay and only the samples scroll."""
+    mods = [module(row("MONDO_0005277", 1.5, "C/T"), row("EFO_0004286", 1.2, "C/T"))]
+    page = render([(name, mods, "") for name in ("Ana", "Bo", "Cy")], ["Ana", "Bo", "Cy"])
+    head, rows = page.index('class="ages-top"'), page.index('class="ages-scroll" tabindex="0"')
+    assert head < page.index('class="ages-person"') < rows < page.index("data-condition=")
+    assert page.count("<div") == page.count("</div>") and page.count("<span") == page.count("</span>")
 
 
 @pytest.mark.parametrize("bad", ["04.03.1990", "1990-02-30", "1700-01-01", (date.today() + timedelta(days=1)).isoformat()])

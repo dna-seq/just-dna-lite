@@ -1491,7 +1491,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   no age found, said in the row; then each person's strongest variant by the report's own bar (so against carrying no copy, which the tab says; the
   paper divides by a population's average), and a dotted line at the age of whoever's details carry the optional
   `birth_date` (`SampleDetails`, YYYY-MM-DD, a past day). The page prints ages, never a birth date, and nothing else reads
-  it. No bar is said as what it is: no odds raised, a dosage model not stated, no result. Tests:
+  it. No bar is said as what it is: no odds raised, a dosage model not stated, no result. **The condition, its count and
+  its age axis stay and only the people scroll** (Anton, 2026-12-28: "freeze non-sample parts in cohorts like people often
+  do in google spreadsheets"): sticky opaque cells with shared offsets, `setupAges` sizing the columns so that whole people
+  fit, *Back* and *More people* moving by whole columns (`scrollTogether`, shared with At a glance). It turns into cards by
+  its own width (a container query), never the window's, once one whole person no longer fits. A variant opens its own row
+  (`revealRow`; in a comparison through `compare_report.merged_rows`, since a person's own row ids are not the page's). Any
+  other table with a column per person that can be wider than its place takes the class `keep-first`. Tests:
   `just-dna-pipelines/tests/test_age_risk.py`.
 - **A comparison's "By gene" tab** (`compare_report.genes_across_modules`, `by_gene_section.html.j2`; Livia, 2026-12-24)
   gathers each gene two or more modules read: every module's own row there (gene pairs and drug response included) with

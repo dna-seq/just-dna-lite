@@ -198,6 +198,12 @@ def _with_person_anchors(value: object, renames: dict[str, str]) -> object:
 _GLANCE_ROW_KINDS = ("clinvar", "strong", "inferred_strong", "steps")
 
 
+def merged_rows(merged: list[dict]) -> dict[tuple[str, str], str]:
+    """The comparison's own address of each person's row, by module name and the row's `row_anchor`."""
+    return {(mod["module_name"], cell["row_anchor"]): pos["row_target"] for mod in merged for pos in mod["positions"]
+            for cell in pos["cells"] if cell is not None and cell.get("row_anchor")}
+
+
 def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: list[dict]) -> None:
     """Point each person's At a glance entries at the comparison's own rows, and say who else has each variant.
 
@@ -206,12 +212,7 @@ def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: 
     module is not merged) and ``also``, the other people whose summary names the same variant in the same list, each
     with the row to open (Livia, 2026-12-24: "who else has it ... for all variants in that table"). A drug's link
     leads to its first row in the one drug table (``drug_row``)."""
-    row_of: dict[tuple[str, str], str] = {}
-    for mod in merged:
-        for pos in mod["positions"]:
-            for cell in pos["cells"]:
-                if cell is not None and cell.get("row_anchor"):
-                    row_of[(mod["module_name"], cell["row_anchor"])] = pos["row_target"]
+    row_of = merged_rows(merged)
     drug_row: dict[tuple[str, str], str] = {}
     for mod in pgx_compare:
         for pos in mod["positions"]:
@@ -1088,7 +1089,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     confirm_first = group_steps(summaries)
     # Each person's own rows, as their single report has them, never the merged ones.
     ages = None if other_species else ages_view(
-        list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today())
+        list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today(),
+        merged_rows(other))
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)

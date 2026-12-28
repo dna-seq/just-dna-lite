@@ -54,12 +54,20 @@ button { font: inherit; }
 .effect-bar.inferred { background: transparent; outline: 1px dashed var(--muted, #6b7280); outline-offset: -1px; }
 .effect-bar.inferred .effect-bar-fill { opacity: 0.45; }
 /* Ages and risks (`ages_section.html.j2`). */
-.ages-chart { background: var(--paper); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.4rem 0.9rem 0.6rem; }
-.ages-row { display: grid; grid-template-columns: minmax(11.5rem, 18rem) 4.6rem minmax(16rem, 2fr) repeat(var(--people), minmax(9.5rem, 13rem)); column-gap: 1rem; align-items: stretch; border-top: 1px solid var(--line); }
-.ages-row > span { padding: 0.25rem 0; align-self: center; min-width: 0; } .ages-row small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
-.ages-row.ages-head { border-top: 0; font-size: 0.85rem; font-weight: 700; } .ages-head > span { align-self: end; }
+.ages-chart { --name: 12.5rem; --count: 5.6rem; --axis: 17rem; --col: 10.5rem; container-type: inline-size; background: var(--paper); border: 1px solid var(--line); border-radius: 0.6rem; padding-bottom: 0.4rem; }
+/* What describes the row stays at the left and only the people scroll (Anton, 2026-12-28: "freeze non-sample parts in cohorts like people often do in google spreadsheets"). `setupAges` sizes the columns so that whole people fit; the head is a strip of its own, or it could not stay at the window's top. */
+.ages-top, .ages-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .ages-top::-webkit-scrollbar, .ages-scroll::-webkit-scrollbar { display: none; }
+.ages-top { position: sticky; top: calc(var(--tabbar-h, 0px) + var(--topics-h, 0px)); z-index: 20; overflow: hidden; border-radius: 0.6rem 0.6rem 0 0; background: var(--paper); border-bottom: 1px solid var(--line); }
+.ages-scroll { scroll-padding-left: calc(var(--name) + var(--count) + var(--axis)); } .ages-scroll:focus-visible { outline: 2px solid #1a69a4; outline-offset: -2px; }
+.ages-chart.cut-frame.cut-right::after { width: 0.6rem; } .ages-rows { width: max-content; min-width: 100%; }
+.ages-row { display: grid; grid-template-columns: var(--name) var(--count) var(--axis) repeat(var(--people), var(--col)); align-items: stretch; border-top: 1px solid var(--line); }
+.ages-row > span { padding: 0.25rem 1rem 0.25rem 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; } .ages-row small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.ages-row > .ages-name, .ages-row > .ages-count, .ages-row > .ages-axis { position: sticky; z-index: 3; background: var(--paper); }
+.ages-row > .ages-name { left: 0; padding-left: 0.9rem; } .ages-row > .ages-count { left: var(--name); } .ages-row > .ages-axis { left: calc(var(--name) + var(--count)); }
+.several .ages-row > .ages-axis { border-right: 2px solid #9fb3c8; } .ages-row > .ages-cell, .ages-row > .ages-person { padding-left: 0.9rem; padding-right: 0.3rem; }
+.ages-row.ages-head { border-top: 0; font-size: 0.85rem; font-weight: 700; } .ages-head > span { justify-content: flex-end; }
 .ages-name { font-weight: 600; } .ages-count { text-align: right; font-variant-numeric: tabular-nums; }
-.ages-row > .ages-axis { position: relative; align-self: stretch; padding: 0; min-height: 2.6rem; }
+.ages-row > .ages-axis { display: block; padding: 0; min-height: 2.6rem; } .ages-plot { position: absolute; top: 0; bottom: 0; left: 0.6rem; right: 1.2rem; }
 .ages-head > .ages-axis { min-height: 5.6rem; } .ages-axis b { position: absolute; top: 0; left: 0; right: 0; text-align: center; color: var(--muted); font-weight: 600; }
 .ages-axis i { position: absolute; top: 1.35rem; transform: translateX(-50%); font-style: normal; font-weight: 400; color: var(--muted); }
 .ages-axis u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
@@ -67,12 +75,15 @@ button { font: inherit; }
 .ages-axis em { position: absolute; bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; white-space: nowrap; font-style: normal; color: #b3541e; } .ages-axis em.before { transform: translateX(-100%); }
 .ages-half { display: inline-block; height: 0.7rem; border-radius: 0.35rem; background: #aebdc9; } .ages-middle { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: #36495a; border: 2px solid #fff; }
 .ages-axis .ages-half { position: absolute; top: 50%; transform: translateY(-50%); } .ages-axis .ages-middle { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
-.ages-group { margin: 0; padding: 1rem 0 0.4rem; border-top: 2px solid var(--line); font-size: 1rem; } .ages-group small { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; } .ages-head + .ages-group { border-top: 0; }
+.ages-group { margin: 0; padding: 1rem 0.9rem 0.4rem; border-top: 2px solid var(--line); font-size: 1rem; } .ages-group small { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; } .ages-group:first-child { border-top: 0; } .ages-group > span { position: sticky; left: 0.9rem; display: inline-block; max-width: min(60rem, calc(100cqw - 1.8rem)); }
 .ages-axis .ages-sex { position: absolute; top: 28%; transform: translate(-50%, -50%); z-index: 2; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid #36495a; background: #fff; color: #36495a; font-size: 0.68rem; font-weight: 700; line-height: calc(1.15rem - 4px); text-align: center; box-sizing: border-box; } .ages-axis .ages-sex.men { top: 72%; background: #36495a; color: #fff; }
 .ages-axis .ages-unknown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 0 0.5rem; background: var(--paper); color: var(--muted); font-size: 0.85rem; z-index: 2; }
 .ages-key { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0; color: var(--muted); font-size: 0.88rem; } .ages-key .ages-half { width: 2rem; } .ages-key .ages-middle { margin-left: 0.9rem; }
-@media (max-width: 900px) {
-    .ages-row { grid-template-columns: 1fr auto; } .ages-row > .ages-axis { grid-column: 1 / -1; margin: 0 0.6rem; } .ages-head > span:not(.ages-axis) { display: none; }
+/* Cards where one whole person no longer fits beside the row's own columns: by the room the chart has, never the window's
+   width (at 901 px the page was 1,753 px wide). The figure is --name + --count + --axis + one --col. */
+@container (max-width: 45.5rem) {
+    .ages-rows { width: auto; } .ages-row { grid-template-columns: 1fr auto; padding: 0 0.9rem; } .ages-row > span, .ages-row > .ages-cell { padding: 0.25rem 0; }
+    .ages-row > .ages-name, .ages-row > .ages-count, .ages-row > .ages-axis { position: relative; left: auto; } .ages-row > .ages-axis { grid-column: 1 / -1; } .several .ages-row > .ages-axis { border-right: 0; } .ages-plot { left: 0.6rem; right: 0.6rem; } .ages-head > span:not(.ages-axis) { display: none; }
     .ages-row:not(.ages-head) > .ages-axis { min-height: 1.7rem; } .ages-row > .ages-axis:has(.ages-sex) { min-height: 2.6rem; } .ages-cell { grid-column: 1 / -1; } .ages-cell::before, .ages-count::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
 }
 .by-gene-table { width: 100%; } .by-gene-table .gene-lines { width: 100%; font-size: 0.92rem; }
@@ -587,7 +598,7 @@ table.ui.confirm-table td { vertical-align: top; overflow-wrap: anywhere; }
 .gt-frame { border: 1px solid #bcccdc; border-radius: 8px; background: #fff; }
 .gt-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .gt-scroll::-webkit-scrollbar { display: none; }
-.gt-head { position: sticky; top: var(--tabbar-h, 0px); z-index: 20; overflow: hidden; border-radius: 8px 8px 0 0; }
+.gt-head { position: sticky; top: calc(var(--tabbar-h, 0px) + var(--topics-h, 0px)); z-index: 20; overflow: hidden; border-radius: 8px 8px 0 0; }
 .gt-head + .gt-scroll:focus-visible { outline: 2px solid #1a69a4; }
 table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: calc(56rem + var(--people) * 14.5rem); min-width: 100%; font-size: 0.92rem; line-height: 1.4; }
 .glance-frame th, .glance-frame td { padding: 0.45rem 0.6rem; border-right: 1px solid #e3e9ef; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; background: #fff; overflow-wrap: break-word; }
@@ -1229,6 +1240,13 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
 .anc-source { margin: 0.35rem 0 0; font-size: 0.8rem; color: #5d6b7a; }
 .anc-model h4 { margin: 0.9rem 0 0.2rem; font-size: 0.95rem; }
 .anc-model > p { max-width: 46rem; }
+/* A table with a column per person that is wider than its place: what names the row stays at the left. */
+@media (min-width: 601px) {
+    .keep-first > thead > tr > :first-child, .keep-first > tbody > tr > :first-child { position: sticky; left: 0; z-index: 2; background: var(--paper); }
+    table.heatmap.keep-first > thead > tr > :first-child, table.heatmap.keep-first > tbody > tr > :first-child { background: var(--canvas); }
+    table.gene-pairs > thead > tr > :first-child, table.gene-pairs > tbody > tr > :first-child { width: 6.5rem; min-width: 6.5rem; max-width: 6.5rem; overflow-wrap: anywhere; }
+    table.gene-pairs > thead > tr > :nth-child(2), table.gene-pairs > tbody > tr > :nth-child(2) { position: sticky; left: 6.5rem; z-index: 2; background: var(--paper); }
+}
 .anc-table { overflow-x: auto; }
 .anc-table th, .anc-table td { text-align: left; padding: 0.25rem 0.7rem 0.25rem 0; }
 .anc-part th { padding-left: 1.2rem; font-weight: 400; }
@@ -1374,7 +1392,7 @@ function gridRowData(tr, n, people) {
 
 /* What says a table goes on sideways: a line with two buttons, and a shaded edge while someone is cut off at the right.
    Returns the function that brings both up to date for the element that scrolls. */
-function sidewaysCue(line, frame, count) {
+function sidewaysCue(line, frame, count, step) {
     let scroller = null;
     line.innerHTML = '<span>The table is wider than the page: ' + count + ' {{ subj.many }}, side by side.</span>'
         + '<button type="button" class="side-step">&larr; Back</button><button type="button" class="side-step">More {{ subj.many }} &rarr;</button>';
@@ -1383,7 +1401,9 @@ function sidewaysCue(line, frame, count) {
     [-1, 1].forEach(function(way, n) {
         steps[n].addEventListener("click", function() {
             // At once, never smoothly: the bar under the table follows each step and would stop a smooth scroll on its first.
-            if (scroller) scroller.scrollLeft += way * Math.max(220, scroller.clientWidth * 0.5);
+            if (!scroller) return;
+            if (step) scroller.scrollLeft = step(scroller, way);
+            else scroller.scrollLeft += way * Math.max(220, scroller.clientWidth * 0.5);
         });
     });
     return function(el) {
@@ -1406,8 +1426,14 @@ function setupGlanceTable() {
     copy.append(table.querySelector("colgroup").cloneNode(true), table.tHead);
     head.appendChild(copy);
     head.hidden = false;
-    const cue = sidewaysCue(line, frame, head.querySelectorAll(".gt-person").length);
+    scrollTogether(scroller, head, bar, sidewaysCue(line, frame, head.querySelectorAll(".gt-person").length), line);
+}
+
+/* A table's part that scrolls sideways, the strip with its heads, the bar at the window's foot and the two buttons go
+   together; `size`, when given, sets the columns' widths first. */
+function scrollTogether(scroller, head, bar, cue, line, size) {
     const measure = function() {
+        if (size) size();
         bar.firstChild.style.width = scroller.scrollWidth + "px";
         line.hidden = bar.hidden = scroller.scrollWidth <= scroller.clientWidth + 1;
         cue(scroller);
@@ -1443,6 +1469,46 @@ function sortGlance(button, column) {
     });
 }
 document.addEventListener("DOMContentLoaded", setupGlanceTable);
+
+/* Ages and risks: as many whole people as fit beside the row's own columns; with room to spare the age axis takes it. */
+function setupAges() {
+    const chart = document.querySelector("#ages-and-risks .ages-chart");
+    if (!chart) return;
+    const scroller = chart.querySelector(".ages-scroll"), head = chart.querySelector(".ages-top");
+    const people = head.querySelectorAll(".ages-person").length, line = document.querySelector("#ages-and-risks .grid-wide");
+    let shown = people, col = 0;
+    const size = function() {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const at = col ? Math.round(scroller.scrollLeft / col) : 0;  // who stood first, kept through a change of width
+        const own = 35.1 * rem, room = scroller.clientWidth - own;  // --name, --count and the narrowest --axis
+        shown = Math.max(1, Math.min(people, Math.floor(room / (10.5 * rem))));
+        col = Math.floor(shown < people ? room / shown : Math.min(14 * rem, room / people));
+        if (room < 10.5 * rem) { col = 10.5 * rem; }  // cards, which use neither width
+        chart.style.setProperty("--col", col + "px");
+        chart.style.setProperty("--axis", Math.max(17 * rem, Math.min(36 * rem, 17 * rem + room - shown * col)) + "px");
+        if (at) scroller.scrollLeft = at * col;
+    };
+    const step = function(el, way) {
+        const at = el.scrollLeft / col;
+        return Math.round(((way > 0 ? Math.floor(at + 0.01) : Math.ceil(at - 0.01)) + way * shown) * col);
+    };
+    scrollTogether(scroller, head, chart.querySelector(".grid-xscroll"), sidewaysCue(line, chart, people, step), line, size);
+    // The Tab key brings a person's whole column into view, and the row out from under the heads and the bar at the
+    // window's foot: a browser leaves a link alone once a part of it shows.
+    scroller.addEventListener("focusin", function(event) {
+        const cell = event.target.closest(".ages-cell");
+        if (!cell || !event.target.matches(":focus-visible") || cell.offsetWidth > col + 1) return;
+        requestAnimationFrame(function() {
+            const n = Array.from(cell.parentElement.querySelectorAll(".ages-cell")).indexOf(cell);
+            const at = Math.round(scroller.scrollLeft / col), first = Math.min(n, Math.max(at, n - shown + 1));
+            if (Math.abs(scroller.scrollLeft - first * col) > 1) scroller.scrollLeft = first * col;
+            const row = cell.getBoundingClientRect(), top = head.getBoundingClientRect().bottom, foot = window.innerHeight - 24;
+            if (row.top < top) window.scrollBy({top: row.top - top, behavior: "instant"});
+            else if (row.bottom > foot) window.scrollBy({top: row.bottom - foot, behavior: "instant"});
+        });
+    });
+}
+document.addEventListener("DOMContentLoaded", setupAges);
 
 function showCompareGrid(tbody, part) {
     const existing = compareGrids[tbody.id];
@@ -3582,7 +3648,7 @@ window.addEventListener("scroll", function() {
            each other instead of hard to read table"); the numbers it is drawn from stay in a fold under it. #}
         <p class="section-intro how-intro">Each cell: of the results read from that {{ subj.one }}'s file in a module, how many the module marks as higher risk. The colour follows that share, from pale yellow (none) to dark red (all). It is a share of rows and says nothing about the chance of illness. Click a module to open it.</p>
         <div class="table-shell heat-shell"><div class="table-scroll">
-        <table class="heatmap">
+        <table class="heatmap keep-first">
             <thead><tr><th>Module</th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% for sec in co.sections %}{% if sec.heat %}
@@ -3599,7 +3665,7 @@ window.addEventListener("scroll", function() {
         <h3 class="module-group">How much any two {{ subj.many }} differ</h3>
         <p class="section-intro how-intro">Of the positions read from both files, the share where the two genotypes differ. Yellow is the least different pair here, dark purple the most; relatives come out lighter.</p>
         <div class="table-shell heat-shell"><div class="table-scroll">
-        <table class="heatmap heat-pairs">
+        <table class="heatmap heat-pairs keep-first">
             <thead><tr><th></th>{% for pp in co.people %}<th>{{ pp.label }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% for row in co.pairwise %}{% set a = loop.index0 %}

@@ -692,7 +692,7 @@ def test_the_versions_a_medicine_test_knows_stand_above_everyones_results(monkey
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     flat = " ".join(_page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")).split())
     limit = flat.index("only these versions of CYP2C19: *1, *2, *17. It cannot see any other version")
-    assert limit < flat.index('compare-scores gene-pairs">') < flat.index('<details class="person-fold">')
+    assert limit < flat.index('compare-scores gene-pairs keep-first">') < flat.index('<details class="person-fold">')
 
 
 NO_QUESTION = {"found": True, "genes": "not applicable", "spots": "not applicable", "meaning": "A tested pair, no share of a trait."}
@@ -721,7 +721,7 @@ def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reache
     # A README's bold is bold, its other signs stay text, and what heritability does not apply to is said once.
     assert html.count("One enzyme <strong>clears</strong> it, a &lt; b.") == 1
     assert html.count("Heritability does not apply to these sections.") == 1 and "apply to this section" not in html
-    assert html.index("One enzyme <strong>") < html.index('class="ui compare-scores gene-pairs"')
+    assert html.index("One enzyme <strong>") < html.index('class="ui compare-scores gene-pairs keep-first"')
     ids = set(re.findall(r'id="([^"]+)"', html))
     for slot, name in enumerate(("Anton", "Livia")):
         for gene in ("SLCO1B1", "CYP2C9"):
@@ -1768,10 +1768,10 @@ def test_the_overview_draws_both_heat_maps_on_many_colour_scales(monkeypatch, tm
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
     labels = ["Anton", "Livia", "Mia"]
     html = _page(compare_report.write_comparison([tmp_path / n for n in labels], labels, tmp_path / "out"))
-    heat = html.split('<table class="heatmap">')[1].split("</table>")[0]
+    heat = html.split('<table class="heatmap keep-first">')[1].split("</table>")[0]
     assert heat.count('class="heat-cell') == 6 and heat.count("heat-plain") == 3       # the trait module is grey
     assert 'title="Anton: 1 results read from the file, 1 of them higher risk"' in heat
-    pairs = html.split('<table class="heatmap heat-pairs">')[1].split("</table>")[0]      # three people: the matrix
+    pairs = html.split('<table class="heatmap heat-pairs keep-first">')[1].split("</table>")[0]      # three people: the matrix
     assert pairs.count('class="heat-self"') == 3 and "Livia and Mia: 0 of 2 positions read from both files differ" in pairs
     # each scale runs over several hues from its first stop to its last, and says which text colour reads on it
     for scale in (compare_report.RISK_SCALE, compare_report.DIFFERENCE_SCALE):

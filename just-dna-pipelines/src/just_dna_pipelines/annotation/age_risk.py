@@ -1,4 +1,4 @@
-"""The report's *Ages and risks* tab: when conditions are first diagnosed, beside the strongest variant each person has.
+"""The report's *Ages and risks* tab: when conditions are first recorded, beside the strongest variant each person has.
 
 Anton, 2026-12-28, of the paper's figure: people should see it "from real ui", with each person's present age as a
 dotted line. The ages (`condition_ages.tsv`, written by `scripts/build_condition_ages.py`) are England's, from records of
@@ -106,7 +106,8 @@ def strongest(variants: list[dict]) -> dict:
     return {"status": "shown", "gene": best.get("gene") or "", "rsid": best.get("rsid") or "",
             "genotype": best.get("genotype_str") or "", "text": best["effect_bar"]["text"],
             "effect": best["effect_bar"]["effect"], "inferred": bool(best["effect_bar"].get("inferred")),
-            "module": best["module_name"], "module_title": best["module_title"]}
+            "module": best["module_name"], "module_title": best["module_title"],
+            "row": best.get("row")}
 
 
 def _marks(condition: ConditionAges) -> dict:
@@ -119,14 +120,17 @@ def _marks(condition: ConditionAges) -> dict:
                       for who, age in (("women", condition.finland_women), ("men", condition.finland_men)) if age is not None]}
 
 
-def ages_view(people: list[tuple[str, list[dict], str]], today: date) -> Optional[dict]:
+def ages_view(people: list[tuple[str, list[dict], str]], today: date,
+              rows_at: Optional[dict[tuple[str, str], str]] = None) -> Optional[dict]:
     """The tab's rows, or None where fewer than `MIN_CONDITIONS` conditions have a result for anyone.
 
     ``people`` holds a label, the person's module sections (`build_report_context`'s ``other_modules``) and their birth
-    date ("" when none was given).
+    date ("" when none was given). ``rows_at`` is a comparison's own address of each row, by module and the row's
+    `row_anchor`: a person's single report numbers its rows otherwise, and a link to an address the page lacks opens nothing.
     """
     rows: list[dict] = []
-    each = [[{**v, "module_name": m["module_name"], "module_title": m["display_name"]}
+    each = [[{**v, "module_name": m["module_name"], "module_title": m["display_name"],
+              "row": v.get("row_target") if rows_at is None else rows_at.get((m["module_name"], v.get("row_anchor")))}
              for m in modules for v in m.get("variants") or [] if v.get("trait_efo_id")] for _, modules, _ in people]
     for condition in condition_ages():
         cells = [strongest([v for v in variants if _terms(v) & condition.trait_ids]) for variants in each]
