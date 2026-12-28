@@ -356,10 +356,10 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
           <Match when={tab() === "prs" && showPrs()}>
             <CohortPrsTab sourceKey={props.sample.sample_id} members={[props.sample.sample_id]}
                           label={() => sampleTitle(props.sample)} readOnly={props.readOnly}
-                          load={() => getSamplePrs(props.sample)}
-                          chart={(ids) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample))}
-                          summary={(ids) => getPrsSummary(`/api/samples/${encodeURIComponent(props.sample.user)}/${encodeURIComponent(props.sample.sample)}`, ids)}
-                          score={(ids) => startSamplePrs(props.sample, ids)}
+                          load={(reading) => getSamplePrs(props.sample, reading)}
+                          chart={(ids, reading) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample), reading)}
+                          summary={(ids, reading, models) => getPrsSummary(`/api/samples/${encodeURIComponent(props.sample.user)}/${encodeURIComponent(props.sample.sample)}`, ids, reading, models)}
+                          score={(ids, reading) => startSamplePrs(props.sample, ids, reading)}
                           emptyHint="No score has been computed for this sample yet." />
           </Match>
           <Match when={tab() === "ancestry" && canDo(props.sample, "ancestry")}>

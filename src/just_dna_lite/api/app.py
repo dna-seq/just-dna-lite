@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
@@ -27,11 +28,11 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
 from eliot import log_message
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastmcp.exceptions import ToolError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.resources import get_user_output_dir, get_workspace_root
@@ -59,6 +60,7 @@ from just_dna_pipelines.lite_mcp.server import JobView, SampleResult, ServerStat
 from just_dna_pipelines.lite_mcp.validation import ValidationReport
 from just_dna_pipelines.input_formats import InputFormat, accepted_formats
 from just_dna_pipelines.module_config import is_immutable_mode
+from just_dna_pipelines.prs_files import DEFAULT_BASIS, ScoreBasis
 from just_dna_pipelines.species import SPECIES, Species, SpeciesCapabilities, SpeciesStatus, UnknownSpecies, species_filter
 from just_dna_lite.api.table_filters import BadFilter, filter_expr
 from just_dna_lite.api import store as store_api
@@ -172,10 +174,32 @@ class PrsQuestion(BaseModel):
     question: str
 
 
+def _score_basis(
+    against: Optional[str] = Query(None, description="Read against this reference group (AFR, AMR, EAS, EUR, SAS) "
+                                   "instead of each person's own"),
+    as_read: bool = Query(False, description="The results that count only the positions the file lists"),
+) -> ScoreBasis:
+    """The reading of scores a request asks for; a group there is none of is a 422."""
+    try:
+        return ScoreBasis(against=against, as_read=as_read)
+    except ValidationError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.errors()[0]["msg"]) from exc
+
+
+#: How the scores a route serves were read (`prs_files.ScoreBasis`); reading scores nothing, so a score nobody was
+#: scored for that way comes with empty cells.
+Basis = Annotated[ScoreBasis, Depends(_score_basis)]
+ModelsCounted = Annotated[cohort_prs.ModelScope, Query(description="The score models the summary counts: rated High, High "
+                                                       "or Moderate, every one that read half of its variants, or all")]
+
+
 class PrsStart(BaseModel):
     """The body of ``POST /api/users/{user}/cohorts/{cohort_id}/prs``: PGS Catalog ids to score for every member."""
 
     pgs_ids: list[str] = Field(min_length=1, description="PGS followed by six digits each; at most `JUST_DNA_PRS_MAX_IDS` (200) a request, a larger set is refused with 400 and sent as several")
+    basis: ScoreBasis = Field(default_factory=ScoreBasis, description="Another reference group, or only the positions the "
+                              "file lists; left out: the person's own group, missing positions of a whole genome read as "
+                              "the usual letters")
 
 
 class DownloadStart(BaseModel):
@@ -291,6 +315,8 @@ def ops_errors(invalid_status: int = status.HTTP_400_BAD_REQUEST) -> Iterator[No
         raise HTTPException(status_code=invalid_status, detail=str(exc)) from exc
     except cohort_ops.NotForSpecies as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except cohort_ops.Failed as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
     except cohorts_store.CohortFileBroken as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -1083,12 +1109,14 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         cohort_id: str,
         pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
         names: Annotated[Optional[list[str]], Query(description="One name per member, in order")] = None,
+        basis: Basis = DEFAULT_BASIS,
+        models: ModelsCounted = "high_moderate",
     ) -> cohort_prs.TraitSummary:
         """Each member's summary cards for these scores (the PRS tab's trait report): median percentile over the High
         and Moderate models, spread, most reliable model, absolute risk or why there is none."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return cohort_ops.cohort_summary(user, cohort_id, pgs_ids.split(","), names)
+            return cohort_ops.cohort_summary(user, cohort_id, pgs_ids.split(","), names, basis, models)
 
     @app.get("/api/samples/{user}/{sample}/prs/summary", tags=["samples"], operation_id="getSamplePrsSummary")
     def get_sample_prs_summary(
@@ -1096,19 +1124,21 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         sample: str,
         pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
         names: Annotated[Optional[list[str]], Query(description="The sample's name")] = None,
+        basis: Basis = DEFAULT_BASIS,
+        models: ModelsCounted = "high_moderate",
     ) -> cohort_prs.TraitSummary:
         """This sample's summary cards for these scores, as for a cohort's."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return cohort_ops.sample_summary(user, sample, pgs_ids.split(","), names)
+            return cohort_ops.sample_summary(user, sample, pgs_ids.split(","), names, basis, models)
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs", tags=["cohorts"], operation_id="getCohortPrs")
-    def get_cohort_prs(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
+    def get_cohort_prs(user: str, cohort_id: str, basis: Basis = DEFAULT_BASIS) -> cohort_prs.CohortPrs:
         """Every polygenic score any member has, side by side: from a cohort PRS job, else from the old UI's PRS tab,
         each cell saying which. Reading scores nothing."""
         _public_only(safe_component(user, "user"))
         with ops_errors():
-            return cohort_ops.cohort_scores(user, cohort_id)
+            return cohort_ops.cohort_scores(user, cohort_id, basis)
 
     @app.get("/api/users/{user}/cohorts/{cohort_id}/prs/chart", tags=["cohorts"], operation_id="getCohortPrsChart")
     def get_cohort_prs_chart(
@@ -1116,29 +1146,49 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         cohort_id: str,
         pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
         names: Annotated[Optional[list[str]], Query(description="The series' names, one per member in order (repeat the parameter); default each sample's name")] = None,
+        basis: Basis = DEFAULT_BASIS,
     ) -> dict[str, Any]:
         """just-prs's distribution chart (a Vega-Lite spec, the PRS tab's chart) of these scores, each member's
         results as their own series; a trait's ids from ``GET .../prs`` ``traits`` make its By trait chart. 422 when
         no member has one of them scored against a reference distribution."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids.split(","), names)
+            return cohort_ops.cohort_chart(user, cohort_id, pgs_ids.split(","), names, basis)
 
     @app.get("/api/samples/{user}/{sample}/prs", tags=["samples"], operation_id="getSamplePrs")
-    def get_sample_prs(user: str, sample: str) -> cohort_prs.CohortPrs:
+    def get_sample_prs(user: str, sample: str, basis: Basis = DEFAULT_BASIS) -> cohort_prs.CohortPrs:
         """One sample's polygenic scores, as a cohort of one: its cohort-job scores, else the old UI's PRS tab's,
         grouped by trait. Reading scores nothing."""
         _public_only(safe_component(user, "user"))
         with ops_errors():
-            return cohort_ops.sample_scores(user, sample)
+            return cohort_ops.sample_scores(user, sample, basis)
 
     @app.get("/api/samples/{user}/{sample}/prs/{pgs_id}/question", tags=["samples"], operation_id="getPrsQuestion")
-    def get_prs_question(user: str, sample: str, pgs_id: str) -> PrsQuestion:
+    def get_prs_question(user: str, sample: str, pgs_id: str, basis: Basis = DEFAULT_BASIS) -> PrsQuestion:
         """The question about this sample's saved result for one score, to send to ``POST /api/explain-local``. 404
         when it is not scored. Nothing is sent anywhere by this."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return PrsQuestion(question=cohort_ops.sample_question(user, sample, pgs_id))
+            return PrsQuestion(question=cohort_ops.sample_question(user, sample, pgs_id, basis))
+
+    @app.get("/api/samples/{user}/{sample}/prs/{pgs_id}/variants", tags=["samples"], operation_id="downloadPrsVariants")
+    def download_prs_variants(
+        user: str,
+        sample: str,
+        pgs_id: str,
+        background: BackgroundTasks,
+        top: int = Query(100, ge=0, le=100_000, description="How many, largest effect on this person's score first; 0 is all"),
+        file_format: Literal["csv", "parquet"] = Query("csv", alias="format"),
+        basis: Basis = DEFAULT_BASIS,
+    ) -> FileResponse:
+        """The variants that move this sample's score most, each with its weight, the copies the person has and what it
+        adds: all of them add up to the score. 404 when the score has no saved result."""
+        _public_only(safe_component(user, "user"))
+        with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
+            table = cohort_ops.score_variants(user, sample, pgs_id, top or None, f".{file_format}", basis)
+        background.add_task(shutil.rmtree, table.parent, ignore_errors=True)
+        return FileResponse(table, filename=table.name, background=background,
+                            media_type="text/csv" if file_format == "csv" else "application/vnd.apache.parquet")
 
     @app.get("/api/samples/{user}/{sample}/prs/chart", tags=["samples"], operation_id="getSamplePrsChart")
     def get_sample_prs_chart(
@@ -1146,11 +1196,12 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         sample: str,
         pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids, usually one trait's")],
         names: Annotated[Optional[list[str]], Query(description="The series' names, one per member in order (repeat the parameter); default each sample's name")] = None,
+        basis: Basis = DEFAULT_BASIS,
     ) -> dict[str, Any]:
         """just-prs's distribution chart (Vega-Lite) of these scores for this sample; 422 as for a cohort's."""
         _public_only(safe_component(user, "user"))
         with ops_errors(status.HTTP_422_UNPROCESSABLE_CONTENT):
-            return cohort_ops.sample_chart(user, sample, pgs_ids.split(","), names)
+            return cohort_ops.sample_chart(user, sample, pgs_ids.split(","), names, basis)
 
     @app.post(
         "/api/users/{user}/cohorts/{cohort_id}/prs",
@@ -1164,7 +1215,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         a score uncached); answers at once with the job. A file nothing has read yet is read first; a member
         whose file is not on this machine is refused, naming it."""
         with ops_errors():
-            record = cohort_ops.start_cohort_scoring(safe_component(user, "user"), cohort_id, body.pgs_ids)
+            record = cohort_ops.start_cohort_scoring(safe_component(user, "user"), cohort_id, body.pgs_ids, body.basis)
         log_message(message_type="api:cohort_prs_started", job_id=record.job_id, cohort=cohort_id,
                     pgs_ids=record.prs.pgs_ids if record.prs else [])
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
@@ -1180,7 +1231,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def score_sample_prs(user: str, sample: str, body: PrsStart, response: Response) -> JobView:
         """Score the ids for this genome in a worker process, as a cohort of one; answers at once with the job."""
         with ops_errors():
-            record = cohort_ops.start_sample_scoring(safe_component(user, "user"), sample, body.pgs_ids)
+            record = cohort_ops.start_sample_scoring(safe_component(user, "user"), sample, body.pgs_ids, body.basis)
         response.headers["Location"] = f"/api/jobs/{record.job_id}"
         return server._view(record)
 

@@ -25,7 +25,7 @@ from just_dna_pipelines.annotation.module_prs import (
 )
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
 from just_dna_pipelines.annotation.report_logic import build_prs_section, merge_prs_rows, place_requested_scores
-from just_dna_pipelines.prs_files import PRS_CHUNK_SIZE_ENV, normalize_pgs_ids, prs_chunk_size
+from just_dna_pipelines.prs_files import PRS_CHUNK_SIZE_ENV, PRS_SCORES_DIRNAME, SUPERPOPULATIONS, ScoreBasis, normalize_pgs_ids, prs_chunk_size
 
 
 def _pgs(rows: list[dict]) -> pl.DataFrame:
@@ -337,7 +337,7 @@ class _JustPrs:
             percentile=98.55, percentile_reliable=True, percentile_caveat="", reference_panel_ancestry="EUR",
             trait_reported="Trait", trait="", z_score=2.2, quality_label="High", synthetic_quality=None,
             weight_mass_coverage=result.match_rate, concept_label="", trait_efo="",
-            **{f"pct_{code}": 90.0 for code in module_prs.SUPERPOPULATIONS})
+            **{f"pct_{code}": 90.0 for code in SUPERPOPULATIONS})
 
 
 def _callset(folder: Path, sites: int, spacing: int) -> Path:
@@ -371,7 +371,7 @@ def test_an_exome_is_scored_on_the_positions_it_has_and_gets_no_percentile(tmp_p
     assert just_prs.restored == [False]                     # a missing position was not read as the reference
     assert row["match_rate"] == 0.013
     assert (row["percentile"], row["z_score"], row["score"], row["percentile_reliable"]) == (None, None, None, False)
-    assert row[module_prs.PARTIAL_SCORE_KEY] == -0.38 and all(row[f"pct_{c}"] is None for c in module_prs.SUPERPOPULATIONS)
+    assert row[module_prs.PARTIAL_SCORE_KEY] == -0.38 and all(row[f"pct_{c}"] is None for c in SUPERPOPULATIONS)
     assert row["percentile_caveat"].startswith(
         "This file is not a whole genome (an exome or a panel), and holds 1% of this score's variants.")
     assert "no percentile is given under 90%" in row["percentile_caveat"]
@@ -520,7 +520,7 @@ def test_a_chunk_that_fails_costs_only_its_own_ids_and_the_next_run_scores_just_
     assert scored.failed == {i: "OSError: scoring file unreachable" for i in ids[20:40]}
     assert scored.unscored == {}                                                 # the scorer refused none of them
     assert progress[-1] == (45, 45)                                              # every id is settled, scored or not
-    cached = {p.stem for p in (sample / module_prs.PRS_SCORES_DIRNAME).glob("*.json")}
+    cached = {p.stem for p in (sample / PRS_SCORES_DIRNAME).glob("*.json")}
     assert cached == set(ids[:20] + ids[40:])                                    # a failure is never cached
 
     again = _Recording()
@@ -534,7 +534,7 @@ def test_a_run_stopped_between_chunks_keeps_the_chunks_it_finished(tmp_path: Pat
     sample, ids = _sample(tmp_path), _ids(45)
     with pytest.raises(SystemExit):
         module_prs.score_ids_cached(sample, ids, "EUR", _Recording(fail_on=(3,), error=SystemExit(1)))
-    assert {p.stem for p in (sample / module_prs.PRS_SCORES_DIRNAME).glob("*.json")} == set(ids[:40])
+    assert {p.stem for p in (sample / PRS_SCORES_DIRNAME).glob("*.json")} == set(ids[:40])
     again = _Recording()
     assert list(module_prs.score_ids_cached(sample, ids, "EUR", again).rows) == ids
     assert again.calls == [ids[40:]]
@@ -624,3 +624,44 @@ def test_the_partial_file_verdict_is_measured_once_per_file_however_often_it_is_
     assert not module_prs.restores_reference(normalized) and len(measured) == 1
     pl.DataFrame({"chrom": ["1", "2"], "start": [1, 2]}).write_parquet(normalized)   # the file changed: measured again
     assert module_prs.partial_file(normalized) == "targeted" and len(measured) == 2
+
+
+def test_another_reading_of_the_scores_has_a_folder_of_its_own_and_never_touches_the_default(tmp_path: Path) -> None:
+    """The old PRS tab's two choices: the reference group, and whether a whole genome's missing positions count."""
+    sample, ids, scorer = _sample(tmp_path), _ids(2), _Recording()
+    module_prs.score_ids_cached(sample, ids, "EUR", scorer)
+    before = {p.name: p.read_bytes() for p in (sample / PRS_SCORES_DIRNAME).glob("*.json")}
+    african, as_read = ScoreBasis(against="afr"), ScoreBasis(as_read=True)
+    assert african.against == "AFR" and ScoreBasis().is_default and not african.is_default
+
+    assert module_prs.cached_score(sample, ids[0], african) is None               # nothing scored against it yet
+    assert module_prs.cached_score(sample, ids[0], ScoreBasis(against="EUR")) is not None  # the person's own group
+    assert module_prs.cached_score(sample, ids[0], as_read) is None
+    module_prs.score_ids_cached(sample, ids[:1], "AFR", scorer, basis=african)
+    module_prs.score_ids_cached(sample, ids[:1], "EUR", scorer, basis=as_read)
+    assert module_prs.cached_score(sample, ids[0], african)["ancestry"] == "AFR"
+    assert module_prs.cached_score(sample, ids[0], as_read)["ancestry"] == "EUR"
+    assert {p.name: p.read_bytes() for p in (sample / PRS_SCORES_DIRNAME).glob("*.json")} == before
+    calls = len(scorer.calls)
+    module_prs.score_ids_cached(sample, ids[:1], "AFR", scorer, basis=african)    # cached in its own folder
+    assert len(scorer.calls) == calls
+
+
+def test_counting_only_listed_positions_reaches_the_scorer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[bool] = []
+
+    def scorer(normalized: Path, ids: list[str], ancestry: str, restore: bool = True) -> list[dict]:
+        asked.append(restore)
+        return [_scored(i) for i in ids]
+
+    monkeypatch.setattr(module_prs, "just_prs_scorer", scorer)
+    sample = _sample(tmp_path)
+    module_prs.score_ids_cached(sample, _ids(1), "EUR")
+    module_prs.score_ids_cached(sample, _ids(1), "EUR", basis=ScoreBasis(as_read=True))
+    assert asked == [True, False]
+
+
+@pytest.mark.parametrize("group", ["FIN", "European", "../x"])
+def test_a_reference_group_there_is_none_of_is_refused(group: str) -> None:
+    with pytest.raises(ValueError, match="no reference group"):
+        ScoreBasis(against=group)

@@ -3962,6 +3962,7 @@ window.addEventListener("scroll", function() {
         <p class="section-kicker">Pharmacogenomics</p>
         <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
         {{ module_for(mod.icon) }}
+        {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         <p class="section-intro">
             How each person's DNA reads at the places ClinPGx links to a medicine: {{ mod.drugs }} medicines, one row
             for each place and kind of effect, a column for each person. Under each medicine's name stands the kind of

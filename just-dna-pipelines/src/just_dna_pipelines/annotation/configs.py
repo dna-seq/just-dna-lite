@@ -320,6 +320,8 @@ class PrsScoresConfig(Config):
 
     pgs_ids: list[str]  # PGS Catalog ids
     sample_dir: Optional[str] = None  # the sample's output folder (default: the partition's)
+    against: Optional[str] = None  # the reference group to compare with (default: the sample's own, inferred)
+    as_read: bool = False  # count only the positions the file lists (module_prs.ScoreBasis)
 
 
 class AncestryConfig(Config):

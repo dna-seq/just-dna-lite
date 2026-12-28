@@ -32,7 +32,13 @@ from just_prs.prs_catalog import PRSCatalog
 
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, CallsetScope, chip_refusal, detect_callset_scope
-from just_dna_pipelines.prs_files import normalize_pgs_ids, prs_chunk_size
+from just_dna_pipelines.prs_files import (
+    DEFAULT_BASIS,
+    SUPERPOPULATIONS,
+    ScoreBasis,
+    normalize_pgs_ids,
+    prs_chunk_size,
+)
 from just_dna_pipelines.sample_ancestry import ancestry_text
 
 MODULE_PRS_DIRNAME = "module_prs"
@@ -41,8 +47,6 @@ MODULE_PRS_DIRNAME = "module_prs"
 #: 4: an exome or a panel is scored like a chip, without reading its missing positions as the reference
 #: (`partial_file`); every older cache is scored again.
 MODULE_PRS_VERSION = 4
-#: The superpopulations just-prs gives a percentile against (`EnrichedPRSResult.pct_<code>`).
-SUPERPOPULATIONS = ("AFR", "AMR", "EAS", "EUR", "SAS")
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
 #: changes every percentile without a just-prs release, so the cache key reads the file too.
 REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
@@ -51,9 +55,6 @@ BEST_PERFORMANCE = Path("metadata") / "best_performance.parquet"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 #: Scores a run asked for by id (`annotate --pgs`, the MCP's `start_annotation`), cached beside the sample.
 REQUESTED_PRS_FILENAME = "requested_prs.json"
-#: One file per score id beside the sample (`score_ids_cached`): a cohort's people each scored for the ids asked,
-#: kept apart so a second cohort asking other ids never overwrites the first's (RM20, the lead, 2026-12-22).
-PRS_SCORES_DIRNAME = "prs_scores"
 
 #: A scorer takes the normalized parquet, the PGS ids and the reference ancestry, and returns one row per id it
 #: scored: `pgs_id`, `percentile` (float or None), `percentile_reliable`, `percentile_caveat`, `match_rate`,
@@ -355,18 +356,19 @@ def restores_reference(normalized: Path) -> bool:
     return not partial_file(normalized)
 
 
-def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
+def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str, restore: bool = True) -> list[dict]:
     """just-prs's batch scoring and enrichment, the PRS tab's path (on GRCh38, reference alleles restored as the
     tab does for a whole genome), plus each score's curated direction.
 
     **A genotyping-chip export is scored without restoration** (`restores_reference`): a score's variant the
     chip does not list was not tested, and restored as the reference it would read as a genotype the person
-    has, with a match rate near 100 % over a score the chip covers a fraction of."""
+    has, with a match rate near 100 % over a score the chip covers a fraction of. *restore* False leaves a whole
+    genome's missing positions out of the sum too (`ScoreBasis.as_read`)."""
     catalog = PRSCatalog(cache_dir=resolve_cache_dir())
     partial = partial_file(normalized)
     batch = catalog.compute_prs_batch(
         normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
-        reference_restoration=not partial, sample_build="GRCh38",
+        reference_restoration=restore and not partial, sample_build="GRCh38",
         # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
         # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.
         precomputed_policy="off",
@@ -697,11 +699,15 @@ def _score_cache_key(normalized: Path) -> dict:
     return {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "reference": reference_key()}
 
 
-def cached_score(sample_dir: Path, pgs_id: str) -> Optional[dict]:
+def cached_score(sample_dir: Path, pgs_id: str, basis: ScoreBasis = DEFAULT_BASIS) -> Optional[dict]:
     """The score's row cached for this sample by `score_ids_cached`, with the ancestry it was read against under
-    ``ancestry``; None when absent, or stale (another file, another just-prs or reference distributions)."""
+    ``ancestry``; None when absent, or stale (another file, another just-prs or reference distributions). A group
+    chosen that is the person's own finds the default result, which is the same one."""
     normalized = sample_dir / NORMALIZED_PARQUET_NAME
-    cache = sample_dir / PRS_SCORES_DIRNAME / f"{pgs_id}.json"
+    cache = basis.folder(sample_dir) / f"{pgs_id}.json"
+    if not cache.is_file() and basis.against is not None:
+        own = cached_score(sample_dir, pgs_id, ScoreBasis(as_read=basis.as_read))
+        return own if own is not None and own["ancestry"] == basis.against else None
     if not cache.is_file() or not normalized.exists():
         return None
     record = json.loads(cache.read_text(encoding="utf-8"))
@@ -720,7 +726,8 @@ class ScoredIds(BaseModel):
 
 
 def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
-                     scorer: Optional[Scorer] = None, on_progress: Optional[ProgressCallback] = None) -> ScoredIds:
+                     scorer: Optional[Scorer] = None, on_progress: Optional[ProgressCallback] = None,
+                     basis: ScoreBasis = DEFAULT_BASIS) -> ScoredIds:
     """Each id's row for this sample, scoring only the ids not cached for this ancestry, in chunks of
     `prs_chunk_size()` ids, and caching each one in its own file before the next chunk starts. An id the scorer
     could not score is named with its reason, never cached. The one path every scoring takes: a PRS job, a
@@ -736,7 +743,7 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
     if not normalized.exists():
         raise FileNotFoundError(f"{sample_dir.name} has no normalized parquet: annotate it first")
     ids = normalize_pgs_ids(pgs_ids)
-    found = {i: r for i in ids if (r := cached_score(sample_dir, i)) is not None and r["ancestry"] == ancestry}
+    found = {i: r for i in ids if (r := cached_score(sample_dir, i, basis)) is not None and r["ancestry"] == ancestry}
     missing = [i for i in ids if i not in found]
     unscored: dict[str, str] = {}
     failed: dict[str, str] = {}
@@ -748,7 +755,8 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
         try:
             with start_action(action_type="module_prs:score_ids", pgs_ids=chunk, ancestry=ancestry,
                               chunk=number + 1, chunks=-(-len(missing) // size)):
-                rows = (scorer or just_prs_scorer)(normalized, chunk, ancestry)
+                chosen = scorer or (functools.partial(just_prs_scorer, restore=False) if basis.as_read else just_prs_scorer)
+                rows = chosen(normalized, chunk, ancestry)
         except Exception as exc:  # noqa: BLE001 - one chunk's failure must not cost the chunks around it
             error = f"{type(exc).__name__}: {exc}"
             lost = missing[begin:] if number == 0 else chunk
@@ -761,7 +769,7 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
             rows = []
         unscored.update({r["pgs_id"]: str(r[UNSCORED_KEY]) for r in rows if UNSCORED_KEY in r})
         key = _score_cache_key(normalized)
-        folder = sample_dir / PRS_SCORES_DIRNAME
+        folder = basis.folder(sample_dir)
         folder.mkdir(parents=True, exist_ok=True)
         for row in scored_only(rows):
             cache = folder / f"{row['pgs_id']}.json"

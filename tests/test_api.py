@@ -43,7 +43,7 @@ from just_dna_compiler.compiler import compile_module
 import typer
 from typer.testing import CliRunner
 
-from just_dna_pipelines.lite_mcp import cohort_prs, cohorts, examples, prs_catalog, sample_qc
+from just_dna_pipelines.lite_mcp import cohort_ops, cohort_prs, cohorts, examples, prs_catalog, sample_qc
 from just_dna_lite.api import sample_files, table_filters
 from just_dna_pipelines import input_formats
 from just_dna_pipelines.annotation import utils as annotation_utils
@@ -63,7 +63,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, apply_dir
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation import resources
 from just_dna_pipelines.annotation.resources import zenodo_record_id
-from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME
+from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, PRS_SCORES_DIRNAME, ScoreBasis
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation import compare_assets, prs_assets
 from just_dna_pipelines.annotation.annotation_runner import AnnotationOutcome, AnnotationRequest
@@ -155,6 +155,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/prs/chart"),
     ("GET", "/api/samples/{user}/{sample}/prs/{pgs_id}/question"),
+    ("GET", "/api/samples/{user}/{sample}/prs/{pgs_id}/variants"),
     ("POST", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/samples/{user}/{sample}/details"),
     ("GET", "/api/samples/{user}/{sample}/qc"),
@@ -1451,9 +1452,9 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
     # of the chart, never the whole chart failing for it (just-dna-curation, 2026-12-23: PGS002847).
     named_panel = {"PGS000010": "European", "PGS000018": "European"}
     real_rows = cohort_prs._member_rows
-    monkeypatch.setattr(cohort_prs, "_member_rows", lambda members, real=real_rows: {
+    monkeypatch.setattr(cohort_prs, "_member_rows", lambda members, *basis: {
         m: {i: ({**row, "reference_panel_ancestry": named_panel.get(i, "European"), "ancestry": None}, src)
-            for i, (row, src) in rows.items()} for m, rows in real(members).items()})
+            for i, (row, src) in rows.items()} for m, rows in real_rows(members, *basis).items()})
     monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(["PGS000010"]))
     partial_chart = client.get(f"{url}/chart", params={"pgs_ids": "PGS000010,PGS000018"})
     assert partial_chart.status_code == 200, partial_chart.text
@@ -1867,11 +1868,11 @@ def test_only_the_sample_that_is_behind_is_annotated_again(
 
 
 @pytest.mark.parametrize(("first", "second"), [
-    ({"m": "1.0.0"}, {"m": "1.0.0"}),                              # both old, and equal: nothing to settle
-    ({"m": "1.0.0"}, {"other": "3.0.0"}),                          # nothing in common
+    ({"m": "1.1.0"}, {"m": "1.1.0"}),                              # both on what is installed now
+    ({"m": "1.1.0"}, {"other": "3.1.0"}),                          # nothing in common
     ({"m": "1.1.0", "gone": "1.0.0"}, {"m": "1.1.0"}),             # a module only one has does not matter
 ])
-def test_samples_whose_versions_agree_are_compared_as_they_are(
+def test_samples_on_the_installed_versions_are_compared_as_they_are(
     home: Path, monkeypatch: pytest.MonkeyPatch, annotator: list[tuple[str, list[str]]],
     first: dict[str, str], second: dict[str, str]
 ) -> None:
@@ -3100,6 +3101,92 @@ def test_two_uploads_of_one_name_place_one_file_and_refuse_the_other(home: Path)
     assert (folder / "same.vcf").read_bytes() in contents.values()
 
 
+def test_scores_can_be_read_against_a_group_chosen_and_on_the_listed_positions_only(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The old PRS tab's choices in the new UI: each keeps results of its own, and the default ones never change."""
+    monkeypatch.setattr(jobs, "create_prs_job", jobs.new_prs_job)
+    monkeypatch.setattr(prs_assets, "sample_ancestry", lambda folder: {"superpopulation": "EUR", "confidence": 0.95})
+    asked: list[tuple[str, bool]] = []
+
+    def scorer(normalized: Path, pgs_ids: list[str], ancestry: str, restore: bool = True) -> list[dict]:
+        asked.append((ancestry, restore))
+        return [{"pgs_id": i, "percentile": {"EUR": 60.0, "AFR": 20.0}[ancestry] + (0 if restore else 1), "score": 1.0,
+                 "percentile_reliable": True, "match_rate": 0.9, "trait_reported": "Height", "quality_label": "Low"}
+                for i in pgs_ids]
+
+    monkeypatch.setattr(module_prs, "just_prs_scorer", scorer)
+    _prepared(home, "alice", "s1")
+    add_sample(home, "alice", "s1.vcf")
+    url = "/api/samples/alice/s1/prs"
+
+    def score(basis: dict | None) -> dict:
+        started = client.post(url, json={"pgs_ids": ["PGS000011"]} | ({"basis": basis} if basis else {}))
+        assert started.status_code == 202, started.text
+        assert prs_worker.run_prs(jobs.job_dir(started.json()["job_id"])).status == "succeeded"
+        return jobs.read_job(started.json()["job_id"]).prs.basis.model_dump()
+
+    def percentile(query: str = "") -> float | None:
+        [row] = client.get(url + query).json()["scores"]
+        return row["results"]["alice/s1"] and row["results"]["alice/s1"]["percentile"]
+
+    assert score(None) == {"against": None, "as_read": False}
+    assert percentile() == 60.0 == percentile("?against=EUR")            # the person's own group is the same result
+    assert percentile("?against=AFR") is None is percentile("?as_read=true")   # listed, not computed that way yet
+    score({"against": "AFR"})
+    score({"as_read": True})
+    score({"against": "AFR", "as_read": True})
+    assert asked == [("EUR", True), ("AFR", True), ("EUR", False), ("AFR", False)]
+    assert [percentile(q) for q in ("", "?against=AFR", "?as_read=true", "?against=AFR&as_read=true")] == [60.0, 20.0, 61.0, 21.0]
+    assert "20.0" in client.get(f"{url}/PGS000011/question?against=AFR").json()["question"]
+
+    for path in ("", "/chart", "/summary", "/PGS000011/question"):
+        assert client.get(f"{url}{path}?pgs_ids=PGS000011&against=FIN").status_code == 422
+    assert client.post(url, json={"pgs_ids": ["PGS000011"], "basis": {"against": "FIN"}}).status_code == 422
+
+    counted = {m: client.get(f"{url}/summary?pgs_ids=PGS000011&models={m}").json()["people"][0]["n_counted"]
+               for m in ("high_quality", "high_moderate", "usable", "all")}
+    assert counted == {"high_quality": 0, "high_moderate": 0, "usable": 1, "all": 1}
+    assert client.get(f"{url}/summary?pgs_ids=PGS000011&models=best").status_code == 422
+
+
+def test_the_variants_that_move_a_score_are_downloaded_for_a_saved_result(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = _prepared(home, "alice", "s1")
+    add_sample(home, "alice", "s1.vcf")
+    module_prs.score_ids_cached(folder, ["PGS000011"], "EUR", lambda path, ids, ancestry: [
+        {"pgs_id": i, "percentile": 40.0, "trait_reported": "Height"} for i in ids])
+    asked: list[dict] = []
+    written: list[Path] = []
+
+    def extract(command: list[str], **options: object) -> subprocess.CompletedProcess:
+        request = json.loads(command[-1])
+        asked.append(request)
+        if request["top"] == 13:
+            return subprocess.CompletedProcess(command, 1, "", "Traceback\nOSError: scoring file unreachable\n")
+        written.append(Path(request["output"]))
+        written[-1].write_text("chrom,contribution\n1,0.5\n", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(cohort_ops.subprocess, "run", extract)
+    url = "/api/samples/alice/s1/prs/PGS000011/variants"
+    got = client.get(url)
+    assert got.status_code == 200 and got.text == "chrom,contribution\n1,0.5\n"
+    assert 'filename="s1_PGS000011_top100_variants.csv"' in got.headers["content-disposition"]
+    assert asked[-1] | {"output": ""} == {"normalized": str(folder / "user_vcf_normalized.parquet"), "pgs_id": "PGS000011",
+                                          "top": 100, "restore": True, "output": ""}
+    everything = client.get(f"{url}?top=0&format=parquet")
+    assert 's1_PGS000011_all_variants.parquet' in everything.headers["content-disposition"] and asked[-1]["top"] is None
+    assert not any(path.parent.exists() for path in written)                 # nothing left behind
+
+    failed = client.get(f"{url}?top=13")
+    assert failed.status_code == 500 and "OSError: scoring file unreachable" in failed.json()["detail"]
+    before = len(asked)
+    assert client.get(f"{url}?as_read=true").status_code == 404              # no result read that way
+    assert client.get("/api/samples/alice/s1/prs/PGS000012/variants").status_code == 404
+    assert client.get(f"{url}?format=exe").status_code == 422
+    assert len(asked) == before
+
+
 def test_a_score_is_asked_about_in_the_units_it_is_read_in_wherever_it_was_scored(home: Path, client: TestClient) -> None:
     """The PRS tab saves the percentile as text and the match rate as a percentage; a cohort job a number and a share.
     Both read the same in the table and in the question, and the question names no file."""
@@ -3674,7 +3761,7 @@ def test_a_cohort_with_a_member_of_another_species_scores_and_shows_its_human_me
     assert [(s.sample_id, s.status, s.error) for s in done.samples] == [
         ("alice/anna", "succeeded", None), ("alice/rex", "skipped", why), ("alice/ben", "succeeded", None)]
     assert scored_folders == ["anna", "ben"] and done.status == "partial"   # not everyone asked about was scored
-    assert not (home / "output" / "alice" / "rex" / cohort_prs.PRS_SCORES_DIRNAME / "PGS000018.json").exists()
+    assert not (home / "output" / "alice" / "rex" / PRS_SCORES_DIRNAME / "PGS000018.json").exists()
     after = {row["pgs_id"]: row["results"] for row in client.get(url).json()["scores"]}
     assert after["PGS000018"]["alice/ben"]["percentile"] == 61.0 and after["PGS000018"]["alice/rex"]["reason"] == why
     # The MCP says the same.

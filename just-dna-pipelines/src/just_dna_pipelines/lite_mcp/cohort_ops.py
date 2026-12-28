@@ -11,9 +11,14 @@ worker owns ``job.json`` (`jobs`), and the caller returns the job at once.
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from eliot import log_message
 from pydantic import BaseModel, Field
@@ -26,7 +31,7 @@ from just_dna_pipelines.lite_mcp.catalog import SampleInfo
 from just_dna_pipelines.lite_mcp.cohorts import COHORT_ID_PATTERN, Cohort, CohortNotFound, CohortState, NoPreviousCohort
 from just_dna_pipelines.lite_mcp.examples import UnknownExample
 from just_dna_pipelines.lite_mcp.jobs import ComparisonRequest, DownloadRequest, JobRecord, PrsRequest
-from just_dna_pipelines.prs_files import check_pgs_id_count, normalize_pgs_ids
+from just_dna_pipelines.prs_files import DEFAULT_BASIS, ScoreBasis, check_pgs_id_count, normalize_pgs_ids
 from just_dna_pipelines.species import Capability, capability_refusal, comparison_refusal
 
 COHORT_NAME_MAX = 80
@@ -45,6 +50,10 @@ class Unprocessable(Invalid):
 
 class NotFound(LookupError):
     """No such cohort, sample, example or comparison."""
+
+
+class Failed(RuntimeError):
+    """The request was right and the work behind it failed; the message says why (the HTTP API answers 500)."""
 
 
 class NotForSpecies(Exception):
@@ -273,13 +282,14 @@ def start_zenodo_import(user: str, record: str, species: str = "") -> JobRecord:
     return jobs.create_zenodo_import_job(user, record_url, species)
 
 
-def cohort_scores(user: str, cohort_id: str) -> cohort_prs.CohortPrs:
+def cohort_scores(user: str, cohort_id: str,
+                  basis: ScoreBasis = DEFAULT_BASIS) -> cohort_prs.CohortPrs:
     """Every polygenic score any member has, side by side, grouped by trait. Reading scores nothing. A member of
     a species without polygenic scores has a cell saying so in every row (and is listed in `not_for_species`);
     the other members are shown as ever. A cohort with no member left answers `NotForSpecies`."""
     members = _stored_cohort(user, cohort_id).members
     _, _, refused = _scoreable(members)
-    return cohort_prs.cohort_prs(members, refused)
+    return cohort_prs.cohort_prs(members, refused, basis)
 
 
 def _listed_for_scores(user: str, sample: str) -> str:
@@ -292,9 +302,10 @@ def _listed_for_scores(user: str, sample: str) -> str:
     return found.sample_id
 
 
-def sample_scores(user: str, sample: str) -> cohort_prs.CohortPrs:
+def sample_scores(user: str, sample: str,
+                  basis: ScoreBasis = DEFAULT_BASIS) -> cohort_prs.CohortPrs:
     """One sample's polygenic scores, as a cohort of one."""
-    return cohort_prs.cohort_prs([_listed_for_scores(user, sample)])
+    return cohort_prs.cohort_prs([_listed_for_scores(user, sample)], basis=basis)
 
 
 def _pgs_ids(pgs_ids: list[str], limit: int) -> list[str]:
@@ -332,10 +343,11 @@ def _series_names(members: list[str], names: Optional[list[str]]) -> Optional[li
     return names
 
 
-def _chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str]
+def _chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str],
+           basis: ScoreBasis = DEFAULT_BASIS
            ) -> dict[str, Any]:
     try:
-        spec = cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names)
+        spec = cohort_prs.prs_chart(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names, basis)
     except cohort_prs.NothingToChart as exc:
         raise Invalid(str(exc)) from exc
     if refused:
@@ -344,58 +356,96 @@ def _chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]], r
     return spec
 
 
-def score_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+def score_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None,
+                basis: ScoreBasis = DEFAULT_BASIS) -> dict[str, Any]:
     """just-prs's distribution chart (Vega-Lite) of these scores, one series per member, named by *names* (one per
     member, in order) or else by each sample's name. A member of a species without polygenic scores is not drawn
     and is named with the reason under the spec's ``usermeta.not_for_species``."""
     kept, kept_names, refused = _scoreable(members, _series_names(members, names))
-    return _chart(kept, pgs_ids, kept_names, refused)
+    return _chart(kept, pgs_ids, kept_names, refused, basis)
 
 
-def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
-    return score_chart(_stored_cohort(user, cohort_id).members, pgs_ids, names)
+def cohort_chart(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None,
+                 basis: ScoreBasis = DEFAULT_BASIS) -> dict[str, Any]:
+    return score_chart(_stored_cohort(user, cohort_id).members, pgs_ids, names, basis)
 
 
-def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+def sample_chart(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None,
+                 basis: ScoreBasis = DEFAULT_BASIS) -> dict[str, Any]:
     members = [_listed_for_scores(user, sample)]
-    return _chart(members, pgs_ids, _series_names(members, names), {})
+    return _chart(members, pgs_ids, _series_names(members, names), {}, basis)
 
 
-def sample_question(user: str, sample: str, pgs_id: str) -> str:
+def sample_question(user: str, sample: str, pgs_id: str,
+                    basis: ScoreBasis = DEFAULT_BASIS) -> str:
     """The question a local model is asked about this sample's result for one score (`cohort_prs.score_question`)."""
     member = _listed_for_scores(user, sample)
     [wanted] = _pgs_ids([pgs_id], 1)
     try:
-        return cohort_prs.score_question(member, wanted)
+        return cohort_prs.score_question(member, wanted, basis)
     except cohort_prs.NotScored as exc:
         raise NotFound(str(exc)) from exc
 
 
-def _summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str]
+#: One extract at a time: each reads a whole genome into its process's memory.
+_EXTRACTING = threading.Lock()
+
+
+def score_variants(user: str, sample: str, pgs_id: str, top: Optional[int], suffix: Literal[".csv", ".parquet"],
+                   basis: ScoreBasis = DEFAULT_BASIS) -> Path:
+    """A file in a new temporary folder (the caller removes it) with the *top* variants that move this sample's score
+    most, or all of them (`annotation.score_variants`, in a process of its own). `NotFound` when the score has no
+    saved result in this reading: the table explains a result that is there."""
+    member = _listed_for_scores(user, sample)
+    [wanted] = _pgs_ids([pgs_id], 1)
+    if not cohort_prs.has_result(member, wanted, basis):
+        raise NotFound(f"{member} has no result for {wanted}: score it first")
+    normalized = cohort_prs.sample_dir(member) / cohort_prs.NORMALIZED_PARQUET_NAME
+    if not normalized.is_file():
+        raise NotFound(f"{member} has no prepared genome on this machine")
+    folder = Path(tempfile.mkdtemp(prefix="just-dna-score-variants-"))
+    output = folder / f"{sample}_{wanted}_{f'top{top}' if top else 'all'}_variants{suffix}"
+    request = {"normalized": str(normalized), "pgs_id": wanted, "top": top, "restore": not basis.as_read, "output": str(output)}
+    with _EXTRACTING:
+        ran = subprocess.run([sys.executable, "-m", "just_dna_pipelines.annotation.score_variants", json.dumps(request)],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if ran.returncode != 0 or not output.is_file():
+        shutil.rmtree(folder, ignore_errors=True)
+        log_message(message_type="api:score_variants_failed", pgs_id=wanted, stderr=ran.stderr[-4000:])
+        raise Failed(f"The variants of {wanted} could not be listed: {(ran.stderr.strip().splitlines() or ['no reason given'])[-1]}")
+    return output
+
+
+def _summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]], refused: dict[str, str],
+             basis: ScoreBasis = DEFAULT_BASIS, models: cohort_prs.ModelScope = "high_moderate"
              ) -> cohort_prs.TraitSummary:
-    found = cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names)
+    found = cohort_prs.trait_summary(members, _pgs_ids(pgs_ids, CHART_MAX_PGS_IDS), names, basis, models)
     return found.model_copy(update={"not_for_species": refused})
 
 
-def score_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> cohort_prs.TraitSummary:
+def score_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None,
+                  basis: ScoreBasis = DEFAULT_BASIS, models: cohort_prs.ModelScope = "high_moderate") -> cohort_prs.TraitSummary:
     """Each member's summary of these scores; a member of a species without polygenic scores has none and is
     named with the reason in ``not_for_species``."""
     kept, kept_names, refused = _scoreable(members, _series_names(members, names))
-    return _summary(kept, pgs_ids, kept_names, refused)
+    return _summary(kept, pgs_ids, kept_names, refused, basis, models)
 
 
-def cohort_summary(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None
+def cohort_summary(user: str, cohort_id: str, pgs_ids: list[str], names: Optional[list[str]] = None,
+                   basis: ScoreBasis = DEFAULT_BASIS, models: cohort_prs.ModelScope = "high_moderate"
                    ) -> cohort_prs.TraitSummary:
-    return score_summary(_stored_cohort(user, cohort_id).members, pgs_ids, names)
+    return score_summary(_stored_cohort(user, cohort_id).members, pgs_ids, names, basis, models)
 
 
-def sample_summary(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None
+def sample_summary(user: str, sample: str, pgs_ids: list[str], names: Optional[list[str]] = None,
+                   basis: ScoreBasis = DEFAULT_BASIS, models: cohort_prs.ModelScope = "high_moderate"
                    ) -> cohort_prs.TraitSummary:
     members = [_listed_for_scores(user, sample)]
-    return _summary(members, pgs_ids, _series_names(members, names), {})
+    return _summary(members, pgs_ids, _series_names(members, names), {}, basis, models)
 
 
-def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: dict[str, str]) -> JobRecord:
+def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: dict[str, str],
+                   basis: ScoreBasis = DEFAULT_BASIS) -> JobRecord:
     """A job scoring the ids for each member (each against their own inferred ancestry), a file nothing has read yet
     being read first; a member whose file is not on this machine is refused, naming it. A member in *refused* (its species has no
     polygenic scores) is not scored: its entry in the job is `skipped` from the start, with the reason."""
@@ -407,25 +457,29 @@ def _start_scoring(user: str, members: list[str], pgs_ids: list[str], refused: d
     if unready:
         raise Invalid("; ".join(f"{m}: {r}" for m, r in unready.items()))
     return jobs.create_prs_job(members, PrsRequest(
-        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in scored]), refused)
+        user=user, pgs_ids=ids, sample_dirs=[str(cohort_prs.sample_dir(m)) for m in scored],
+        basis=basis), refused)
 
 
-def start_cohort_scoring(user: str, cohort_id: str, pgs_ids: list[str]) -> JobRecord:
+def start_cohort_scoring(user: str, cohort_id: str, pgs_ids: list[str],
+                         basis: ScoreBasis = DEFAULT_BASIS) -> JobRecord:
     """A job scoring the ids for every member of the cohort polygenic scores exist for; the others are in the
     job as skipped, each with its reason. `NotForSpecies` when no member is left."""
-    return start_member_scoring(user, _stored_cohort(user, cohort_id).members, pgs_ids)
+    return start_member_scoring(user, _stored_cohort(user, cohort_id).members, pgs_ids, basis)
 
 
-def start_member_scoring(user: str, members: list[str], pgs_ids: list[str]) -> JobRecord:
+def start_member_scoring(user: str, members: list[str], pgs_ids: list[str],
+                         basis: ScoreBasis = DEFAULT_BASIS) -> JobRecord:
     """`start_cohort_scoring` for members named one by one (a run started again, whose cohort may have changed)."""
     _, _, refused = _scoreable(members)
-    return _start_scoring(user, members, pgs_ids, refused)
+    return _start_scoring(user, members, pgs_ids, refused, basis)
 
 
-def start_sample_scoring(user: str, sample: str, pgs_ids: list[str]) -> JobRecord:
+def start_sample_scoring(user: str, sample: str, pgs_ids: list[str],
+                         basis: ScoreBasis = DEFAULT_BASIS) -> JobRecord:
     """A job scoring the ids for one genome, as a cohort of one (report-ui-builder, 2026-12-22: the sample tab
     could read scores but not compute them)."""
-    return _start_scoring(user, [_listed_for_scores(user, sample)], pgs_ids, {})
+    return _start_scoring(user, [_listed_for_scores(user, sample)], pgs_ids, {}, basis)
 
 
 def comparable_sample_dir(sample_id: str, annotate: bool) -> Path:

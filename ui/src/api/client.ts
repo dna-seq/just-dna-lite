@@ -293,8 +293,29 @@ export interface PrsPersonSummary {
   not_counted: unknown;
 }
 
-export const getPrsSummary = (base: string, pgsIds: string[]): Promise<{ pgs_ids: string[]; people: PrsPersonSummary[] }> =>
-  get(`${base}/prs/summary?pgs_ids=${encodeURIComponent(pgsIds.join(","))}`);
+export const getPrsSummary = (base: string, pgsIds: string[], reading?: PrsReading, models: PrsModels = "high_moderate"): Promise<{ pgs_ids: string[]; people: PrsPersonSummary[] }> =>
+  get(`${base}/prs/summary?${new URLSearchParams({ pgs_ids: pgsIds.join(","), models, ...readingQuery(reading) })}`);
+
+/** How scores are read (the API's `ScoreBasis`): against each person's own reference group or one chosen for everyone,
+ * and whether only the positions the file lists count. */
+export interface PrsReading { against: string; asRead: boolean }
+
+/** Which score models a trait's summary counts. */
+export type PrsModels = "high_quality" | "high_moderate" | "usable" | "all";
+
+const readingQuery = (reading?: PrsReading): Record<string, string> => ({
+  ...(reading?.against ? { against: reading.against } : {}),
+  ...(reading?.asRead ? { as_read: "true" } : {}),
+});
+
+/** A path with the reading in its query, nothing added for the default one. */
+const read = (path: string, reading?: PrsReading): string => {
+  const query = new URLSearchParams(readingQuery(reading)).toString();
+  return query ? `${path}?${query}` : path;
+};
+
+const scoringBody = (pgsIds: string[], reading?: PrsReading) =>
+  ({ pgs_ids: pgsIds, basis: { against: reading?.against || null, as_read: reading?.asRead ?? false } });
 
 /** A module store this installation knows (`GET /api/store/stores`). */
 export interface ModuleStore {
@@ -374,8 +395,22 @@ export interface LocalModelForm { base_url: string; model: string; api_key: stri
 export const getLocalModelSettings = (): Promise<LocalModelSettings> => get("/api/settings/local-model");
 
 /** What a local model would be asked about one saved score result (`getPrsQuestion`); nothing is sent by reading it. */
-export const getPrsQuestion = (sample: string, pgsId: string): Promise<{ question: string }> =>
-  get(`/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/question`);
+export const getPrsQuestion = (sample: string, pgsId: string, reading?: PrsReading): Promise<{ question: string }> =>
+  get(read(`/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/question`, reading));
+
+/** The variants that move one saved score most, as a file (`top` 0 is all of them). The server takes from some seconds
+ * to a minute over it, so it is fetched here, where the wait and a refusal can be shown, and not by a plain link. */
+export async function getPrsVariants(sample: string, pgsId: string, top: number, format: "csv" | "parquet", reading: PrsReading | undefined,
+                                     signal: AbortSignal): Promise<{ name: string; file: Blob }> {
+  const path = `/api/samples/${sample.split("/").map(encodeURIComponent).join("/")}/prs/${encodeURIComponent(pgsId)}/variants`;
+  const response = await fetch(`${path}?${new URLSearchParams({ top: String(top), format, ...readingQuery(reading) })}`, { signal });
+  if (!response.ok) {
+    const detail = ((await response.json().catch(() => null)) as { detail?: unknown } | null)?.detail;
+    throw new Error(typeof detail === "string" ? detail : `The server answered ${response.status}`);
+  }
+  const named = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1];
+  return { name: named ?? `${pgsId}_variants.${format}`, file: await response.blob() };
+}
 
 /** Ask the saved local model, giving its name once it starts and its words as they arrive. */
 export async function streamLocalAnswer(
@@ -867,23 +902,23 @@ export const searchPrsScores = (query: string, limit: number, offset: number, so
   get(`/api/prs/scores?${filtered({ query, limit: String(limit), offset: String(offset), ...sortQuery(sort) }, filters)}`);
 
 /** The polygenic scores computed for a cohort's members, read only (computing nothing). */
-export const getCohortPrs = (user: string, cohortId: string): Promise<CohortPrs> =>
-  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`);
+export const getCohortPrs = (user: string, cohortId: string, reading?: PrsReading): Promise<CohortPrs> =>
+  get(read(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`, reading));
 
 /** A chart's query: the score ids, and the series' names when given (one per stored member, in order, all distinct). */
-const chartQuery = (pgsIds: string[], names?: string[]): string => {
-  const query = new URLSearchParams({ pgs_ids: pgsIds.join(",") });
+const chartQuery = (pgsIds: string[], names?: string[], reading?: PrsReading): string => {
+  const query = new URLSearchParams({ pgs_ids: pgsIds.join(","), ...readingQuery(reading) });
   for (const name of names ?? []) query.append("names", name);
   return query.toString();
 };
 
 /** just-prs's distribution chart of these scores for the cohort, each member a series named as the UI names them
  * (`names`, one per stored member in order); a 422 says why there is none. */
-export const getCohortPrsChart = (user: string, cohortId: string, pgsIds: string[], names?: string[]): Promise<VegaLiteSpec> =>
-  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs/chart?${chartQuery(pgsIds, names)}`);
+export const getCohortPrsChart = (user: string, cohortId: string, pgsIds: string[], names?: string[], reading?: PrsReading): Promise<VegaLiteSpec> =>
+  get(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs/chart?${chartQuery(pgsIds, names, reading)}`);
 
 /** One sample's polygenic scores, as a cohort of one (read only). */
-export const getSamplePrs = (sample: SampleInfo): Promise<CohortPrs> => get(`${samplePath(sample)}/prs`);
+export const getSamplePrs = (sample: SampleInfo, reading?: PrsReading): Promise<CohortPrs> => get(read(`${samplePath(sample)}/prs`, reading));
 
 /** A per-call value's spread over the passing calls that state it (`Spread`). */
 export interface QcSpread {
@@ -939,16 +974,16 @@ export const getSampleQc = (sampleId: string): Promise<SampleQc> => {
 };
 
 /** The distribution chart of these scores for one sample. */
-export const getSamplePrsChart = (sample: SampleInfo, pgsIds: string[], name?: string): Promise<VegaLiteSpec> =>
-  get(`${samplePath(sample)}/prs/chart?${chartQuery(pgsIds, name === undefined ? undefined : [name])}`);
+export const getSamplePrsChart = (sample: SampleInfo, pgsIds: string[], name?: string, reading?: PrsReading): Promise<VegaLiteSpec> =>
+  get(`${samplePath(sample)}/prs/chart?${chartQuery(pgsIds, name === undefined ? undefined : [name], reading)}`);
 
-/** Score PGS Catalog ids for one sample, against its own inferred ancestry; answers at once with the job. */
-export const startSamplePrs = (sample: SampleInfo, pgsIds: string[]): Promise<JobView> =>
-  request(`${samplePath(sample)}/prs`, { method: "POST", body: { pgs_ids: pgsIds } });
+/** Score PGS Catalog ids for one sample, against its own inferred ancestry unless the reading names a group; answers at once with the job. */
+export const startSamplePrs = (sample: SampleInfo, pgsIds: string[], reading?: PrsReading): Promise<JobView> =>
+  request(`${samplePath(sample)}/prs`, { method: "POST", body: scoringBody(pgsIds, reading) });
 
-/** Score PGS Catalog ids for every member, each against their own inferred ancestry; answers at once with the job. */
-export const startCohortPrs = (user: string, cohortId: string, pgsIds: string[]): Promise<JobView> =>
-  request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`, { method: "POST", body: { pgs_ids: pgsIds } });
+/** Score PGS Catalog ids for every member, each against their own inferred ancestry unless the reading names a group; answers at once with the job. */
+export const startCohortPrs = (user: string, cohortId: string, pgsIds: string[], reading?: PrsReading): Promise<JobView> =>
+  request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`, { method: "POST", body: scoringBody(pgsIds, reading) });
 
 export const listExampleCohorts = (user: string): Promise<ExampleCohort[]> => get(`${userPath(user)}/example-cohorts`);
 

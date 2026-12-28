@@ -182,7 +182,7 @@ partitions of its own, `user_comparisons`: one per user and group of samples, `u
 whatever order the samples were given in. It depends on `user_hf_module_annotations`; which samples a run read is in
 its config and metadata. The page and its manifest go to `data/output/users/{user}/comparisons/`.
 
-Started from the app, the comparison's worker first brings the samples to the same module versions: each one that is
+Started from the app, the comparison's worker first brings the samples to the module versions installed now: each one that is
 behind is annotated again with the installed modules, a run of its own on that sample's partition, and one nothing was
 run on yet is annotated for the first time. Launched from the
 Dagster UI, the asset compares the annotations as they are. Either way a version that still differs is marked in the

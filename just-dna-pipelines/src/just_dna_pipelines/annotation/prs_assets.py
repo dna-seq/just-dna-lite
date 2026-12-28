@@ -22,10 +22,11 @@ from dagster import (
 
 from just_dna_pipelines.annotation.assets import saved_sample_statement, user_vcf_normalized, user_vcf_partitions
 from just_dna_pipelines.annotation.configs import PrsScoresConfig
-from just_dna_pipelines.annotation.module_prs import PRS_SCORES_DIRNAME, ScoredIds, score_ids_cached
+from just_dna_pipelines.annotation.module_prs import ScoredIds, score_ids_cached
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.annotation.run_progress import SHORTFALL_KEY, report_progress
 from just_dna_pipelines.annotation.utils import resource_summary_hook
+from just_dna_pipelines.prs_files import DEFAULT_BASIS, ScoreBasis
 from just_dna_pipelines.runtime import resource_tracker
 from just_dna_pipelines.sample_ancestry import sample_ancestry, usable_superpopulation
 from just_dna_pipelines.species import capability_refusal
@@ -35,9 +36,10 @@ PRS_JOB = "score_prs_job"
 DEFAULT_ANCESTRY = "EUR"
 
 
-def prs_run_config(pgs_ids: list[str], sample_dir: str) -> dict[str, Any]:
+def prs_run_config(pgs_ids: list[str], sample_dir: str, basis: ScoreBasis = DEFAULT_BASIS) -> dict[str, Any]:
     """The ``ops``-keyed run config of ``score_prs_job``."""
-    return {"ops": {PRS_ASSET: {"config": {"pgs_ids": list(pgs_ids), "sample_dir": sample_dir}}}}
+    config: dict[str, Any] = {"pgs_ids": list(pgs_ids), "sample_dir": sample_dir}
+    return {"ops": {PRS_ASSET: {"config": config | basis.model_dump(exclude_defaults=True)}}}
 
 
 def shortfall(scored: ScoredIds) -> str:
@@ -70,21 +72,23 @@ def user_prs_scores(context: AssetExecutionContext, config: PrsScoresConfig) -> 
         report_progress(done, total, "scores")
 
     with resource_tracker("Polygenic scores", context=context):
-        ancestry = usable_superpopulation(sample_ancestry(sample_dir)) or DEFAULT_ANCESTRY
+        basis = ScoreBasis(against=config.against, as_read=config.as_read)
+        ancestry = basis.against or usable_superpopulation(sample_ancestry(sample_dir)) or DEFAULT_ANCESTRY
         context.log.info(f"Scoring {len(config.pgs_ids)} PGS Catalog ids against {ancestry}")
-        scored = score_ids_cached(sample_dir, config.pgs_ids, ancestry, on_progress=settled)
+        scored = score_ids_cached(sample_dir, config.pgs_ids, ancestry, on_progress=settled, basis=basis)
     missing = shortfall(scored)
     if scored.failed and not scored.rows:
         raise Failure(description=missing)   # scoring itself failed and there is nothing to show for the run
     if missing:
         context.log.warning(missing)
-    scores_dir = sample_dir / PRS_SCORES_DIRNAME
+    scores_dir = basis.folder(sample_dir)
     return Output(
         scores_dir,
         metadata={
             "partition_key": MetadataValue.text(context.partition_key),
             "scores_dir": MetadataValue.path(str(scores_dir.absolute())),
             "ancestry": MetadataValue.text(ancestry),
+            "missing_positions": MetadataValue.text("left out" if basis.as_read else "read as the usual letters"),
             "pgs_ids": MetadataValue.text(", ".join(config.pgs_ids)),
             "scores_requested": MetadataValue.int(len(config.pgs_ids)),
             "scores_available": MetadataValue.int(len(scored.rows)),

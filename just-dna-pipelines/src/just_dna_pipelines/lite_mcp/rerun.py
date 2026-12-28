@@ -35,7 +35,7 @@ def run_again(job_id: str, read_file_again: bool = False) -> JobRecord:
     elif old.comparison is not None:
         started = cohort_ops.start_comparison(old.comparison.user, members, old.comparison.labels, old.comparison.allow_mismatch)
     elif old.prs is not None:
-        started = cohort_ops.start_member_scoring(old.prs.user, members, old.prs.pgs_ids)
+        started = cohort_ops.start_member_scoring(old.prs.user, members, old.prs.pgs_ids, old.prs.basis)
     elif old.ancestry is not None:
         started = ancestry_ops.start_member_ancestry(old.ancestry.user, members, ancestry_ops.AncestryStart(
             models=old.ancestry.model_ids, intervals=old.ancestry.intervals))

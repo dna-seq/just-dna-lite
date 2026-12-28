@@ -9,3 +9,4 @@
     <p><small>{{ files_reason }}</small></p>
 </div>
 {% endif %}
+{% if not moved_said_above %}{% include "texts_moved.html.j2" %}{% endif %}

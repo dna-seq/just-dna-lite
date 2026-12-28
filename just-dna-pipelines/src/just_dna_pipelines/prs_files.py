@@ -8,7 +8,9 @@ import functools
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 #: The PRS checkpoint beside each sample's normalized parquet (`webui.prs_checkpoint` writes it).
 PRS_CHECKPOINT_FILENAME = "prs_results.json"
@@ -131,3 +133,44 @@ def readable_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The saved rows that may be shown: **every reader of `prs_results.json` takes them from here**. An outdated
     score is left out, so it reads as not computed yet; a risk against a study's share of cases is withheld."""
     return [withhold_study_share_risk(row) for row in rows if not is_outdated_score(row)]
+
+#: The superpopulations just-prs gives a percentile against (`EnrichedPRSResult.pct_<code>`).
+SUPERPOPULATIONS: tuple[str, ...] = ("AFR", "AMR", "EAS", "EUR", "SAS")
+
+#: One file per score id beside the sample (`module_prs.score_ids_cached`): a cohort's people each scored for the ids
+#: asked, kept apart so a second cohort asking other ids never overwrites the first's (RM20, the lead, 2026-12-22).
+PRS_SCORES_DIRNAME = "prs_scores"
+
+
+class ScoreBasis(BaseModel):
+    """How a person chose to have scores read (the old PRS tab's two choices): the reference group they are compared
+    with, and whether a whole genome's missing positions count. The default is what a report and every scoring that
+    states nothing use. Each other choice keeps its results in a folder of its own under ``prs_scores/``, so looking
+    at one never changes the default results or a report."""
+
+    model_config = ConfigDict(frozen=True)
+
+    against: Optional[str] = Field(None, description="Compare with this reference group (AFR, AMR, EAS, EUR, SAS); "
+                                   "none: each person's own, inferred from their genome")
+    as_read: bool = Field(False, description="Count only the positions the file lists. By default a position a whole "
+                          "genome's file does not list counts as the usual letters")
+
+    @field_validator("against")
+    @classmethod
+    def _known_group(cls, value: Optional[str]) -> Optional[str]:
+        code = (value or "").strip().upper()
+        if code and code not in SUPERPOPULATIONS:
+            raise ValueError(f"{value!r} is no reference group: give one of {', '.join(SUPERPOPULATIONS)}")
+        return code or None
+
+    @property
+    def is_default(self) -> bool:
+        return self.against is None and not self.as_read
+
+    def folder(self, sample_dir: Path) -> Path:
+        base = sample_dir / PRS_SCORES_DIRNAME
+        return base if self.is_default else base / f"{self.against or 'own'}{'-as_read' if self.as_read else ''}"
+
+
+#: Each person's own reference group, a whole genome's missing positions read as the usual letters.
+DEFAULT_BASIS = ScoreBasis()

@@ -26,7 +26,7 @@ The latest run covers all 24 published `just-dna-seq` modules:
 verified registry download or a local compile).
 
 - **V5, replication.** Each effect's sign against the same allele's beta in FinnGen R12, for every condition with an
-  endpoint of the same meaning (31, in `replication.TARGETS`), and in Pan-UKB. FinnGen is independent only of studies
+  endpoint of the same meaning (34, in `replication.TARGETS`), and in Pan-UKB. FinnGen is independent only of studies
   that did not use it, so the source papers were read (`validation/finngen_sources.yaml`: yes, no or not settled, with
   how it was settled; a paper before mid-2017 cannot hold FinnGen data) and the result is four rows: independent,
   source includes FinnGen, source not settled, and Pan-UKB, which overlaps most sources. Only the first is
@@ -48,6 +48,9 @@ Medicine results that come from a pair of gene versions are compared with the co
 programme on public 1000 Genomes files of the same people: CYP2C19 and CYP2C9 by pair, SLCO1B1 by copies of
 rs4149056. Versions a module does not know are counted apart, with what the app then says. It is a one-off run with its
 rules fixed beforehand, and has no command yet: [`gene_pairs_getrm_2026-12-28.md`](validation/gene_pairs_getrm_2026-12-28.md).
+
+Animal modules are tried the same way before release: are the known changes found in the breeds known for them?
+[`animals_2026-12-28.md`](validation/animals_2026-12-28.md) does it on 11,036 cats of a public survey.
 
 ## V8: results against what people report about themselves
 

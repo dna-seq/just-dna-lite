@@ -31,14 +31,13 @@ from just_dna_pipelines.lite_mcp.prs_catalog import distributions
 
 from just_dna_pipelines.annotation.module_prs import (
     NORMALIZED_PARQUET_NAME,
-    PRS_SCORES_DIRNAME,
     SUPERPOPULATIONS,
     cached_score,
 )
 from just_dna_pipelines.ancestry.results import NOT_PREPARED
 from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir
 from just_dna_pipelines.input_formats import sample_file_for
-from just_dna_pipelines.prs_files import PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, readable_rows
+from just_dna_pipelines.prs_files import DEFAULT_BASIS, PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, ScoreBasis, readable_rows
 
 
 #: The question's length limit, under the local model route's own (`just_dna_lite.local_llm.MAX_PROMPT_CHARS`, 16,000).
@@ -158,33 +157,38 @@ def _cell(row: dict, source: Literal["cohort", "prs_tab"]) -> PrsCell:
                    z_score=_number(row.get("z_score")), quality_label=str(row.get("quality_label") or ""))
 
 
-def _member_rows(members: list[str]) -> dict[str, dict[str, tuple[dict, Literal["cohort", "prs_tab"]]]]:
-    """Per member, each score id's row and where it came from: a cohort job's first, else the PRS tab's."""
+def _member_rows(members: list[str], basis: ScoreBasis = DEFAULT_BASIS) -> dict[str, dict[str, tuple[dict, Literal["cohort", "prs_tab"]]]]:
+    """Per member, each score id's row and where it came from: a cohort job's first, else the PRS tab's
+    (which holds results of the default reading only). For another *basis*, the results scored that way."""
     found: dict[str, dict[str, tuple[dict, Literal["cohort", "prs_tab"]]]] = {}
     for member in members:
         folder = sample_dir(member)
         rows: dict[str, tuple[dict, Literal["cohort", "prs_tab"]]] = {
-            i: (r, "prs_tab") for i, r in _checkpoint_rows(folder).items() if PGS_ID_PATTERN.match(i)}
-        scored_ids = [p.stem for p in (folder / PRS_SCORES_DIRNAME).glob("PGS*.json") if PGS_ID_PATTERN.match(p.stem)]
-        rows.update({i: (r, "cohort") for i in scored_ids if (r := cached_score(folder, i)) is not None})
+            i: (r, "prs_tab") for i, r in (_checkpoint_rows(folder) if basis.is_default else {}).items()
+            if PGS_ID_PATTERN.match(i)}
+        folders = {basis.folder(folder), ScoreBasis(as_read=basis.as_read).folder(folder)}
+        scored_ids = {p.stem for f in folders for p in f.glob("PGS*.json") if PGS_ID_PATTERN.match(p.stem)}
+        rows.update({i: (r, "cohort") for i in sorted(scored_ids) if (r := cached_score(folder, i, basis)) is not None})
         found[member] = rows
     return found
 
 
-def cohort_prs(members: list[str], not_for_species: Optional[Mapping[str, str]] = None) -> CohortPrs:
+def cohort_prs(members: list[str], not_for_species: Optional[Mapping[str, str]] = None,
+               basis: ScoreBasis = DEFAULT_BASIS) -> CohortPrs:
     """Every score any member has, each member's cell from a cohort job first, else from the PRS tab. A member in
     *not_for_species* (member to reason: its species has no polygenic scores) is not read at all, so a score saved
     for it while it was taken for human is not shown; each of its cells says the reason instead."""
     excluded = dict(not_for_species or {})
     scored = [m for m in members if m not in excluded]
-    rows = _member_rows(scored)
-    ids = sorted({i for member_rows in rows.values() for i in member_rows})
+    rows = _member_rows(scored, basis)
+    # A score nobody has in the chosen reading is listed still, its cells empty, so it can be scored that way.
+    listed = rows if basis.is_default else _member_rows(scored)
+    ids = sorted({i for known in (rows, listed) for member_rows in known.values() for i in member_rows})
     scores = []
     for pgs_id in ids:
-        described = next((r[pgs_id][0] for r in rows.values() if pgs_id in r and r[pgs_id][1] == "cohort"),
-                         next((r[pgs_id][0] for r in rows.values() if pgs_id in r), {}))
-        concept = next((str(r[pgs_id][0].get("concept_label")) for r in rows.values()
-                        if pgs_id in r and r[pgs_id][0].get("concept_label")), "")
+        known = [r[pgs_id] for r in (*rows.values(), *listed.values()) if pgs_id in r]
+        described = next((row for row, source in known if source == "cohort"), known[0][0])
+        concept = next((str(row.get("concept_label")) for row, _ in known if row.get("concept_label")), "")
         status = str(described.get("curation_status") or "")
         scores.append(CohortPrsScore(
             pgs_id=pgs_id,
@@ -207,11 +211,16 @@ class NotScored(ValueError):
     """The person has no saved result for the score asked about."""
 
 
-def score_question(member: str, pgs_id: str) -> str:
+def has_result(member: str, pgs_id: str, basis: ScoreBasis = DEFAULT_BASIS) -> bool:
+    """Whether a result of this score is saved for the member in this reading."""
+    return pgs_id in _member_rows([member], basis)[member]
+
+
+def score_question(member: str, pgs_id: str, basis: ScoreBasis = DEFAULT_BASIS) -> str:
     """just-prs's own question about one person's saved result, the one the PRS tab asks an assistant, for the local
     model. The row is put into the units and names that question prints (a percentage, `trait`, `ancestry`): written
     as saved, 298 of 313 markers read "0.95%" and the trait "unknown". It names neither the person nor their file."""
-    found = _member_rows([member])[member].get(pgs_id)
+    found = _member_rows([member], basis)[member].get(pgs_id)
     if found is None:
         raise NotScored(f"{member} has no result for {pgs_id}: score it first")
     row, source = found
@@ -256,12 +265,13 @@ def _container_width(spec: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
-def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> dict[str, Any]:
+def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None,
+              basis: ScoreBasis = DEFAULT_BASIS) -> dict[str, Any]:
     """just-prs's distribution chart of *pgs_ids* with each member's scores as their own series: the reference
     population's curves, then every scored person's position on each model. The superpopulation most members were
     read against is the one drawn first. Each series is named by *names* (one per member, in order: the names the
     UI shows), else by `member_labels`. NothingToChart when there is nothing to draw."""
-    rows = _member_rows(members)
+    rows = _member_rows(members, basis)
     labels = dict(zip(members, names)) if names is not None else member_labels(members)
     wanted = set(pgs_ids)
     per_person = {labels[m]: [{**row, "pgs_id": i, "trait_reported": row.get("trait_reported") or row.get("trait") or ""}
@@ -325,21 +335,27 @@ class TraitSummary(BaseModel):
         default_factory=dict, description="Member → why it has no summary: polygenic scores do not exist for its species")
 
 
-def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None) -> TraitSummary:
+#: Which score models the summary counts, as the PRS tab offers: rated High only, High or Moderate (its default), every
+#: one that read at least half of its variants, or all.
+ModelScope = Literal["high_quality", "high_moderate", "usable", "all"]
+
+
+def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None,
+                  basis: ScoreBasis = DEFAULT_BASIS, models: ModelScope = "high_moderate") -> TraitSummary:
     """Each member's summary of these scores (usually one trait's), from the rows the chart draws."""
     labels = dict(zip(members, names)) if names is not None else member_labels(members)
-    rows = _member_rows(members)
+    rows = _member_rows(members, basis)
     wanted = set(pgs_ids)
     people = []
     for member in members:
         scored = [dict(row) for i, (row, _) in sorted(rows[member].items()) if i in wanted]
         ancestry = Counter(a for r in scored if (a := _ancestry(r))).most_common(1)
         primary = ancestry[0][0] if ancestry else "EUR"
-        stats = summarize_trait_rows(scored, model_scope="high_moderate", selected_ancestry=primary)
+        stats = summarize_trait_rows(scored, model_scope=models, selected_ancestry=primary)
         best = stats.best_row or {}
         people.append(PersonTraitSummary(
             member=member, label=labels[member], ancestry=primary, n_models=len(scored),
-            n_counted=stats.n_counted or stats.n_usable, median_percentile=stats.median_pct, spread=stats.std_pct,
+            n_counted=stats.n_scoped, median_percentile=stats.median_pct, spread=stats.std_pct,
             most_reliable=best.get("pgs_id"), most_reliable_percentile=stats.best_model_pctl,
             absolute_risk=stats.absolute_risk, signal=stats.overall_signal, consistency=stats.consistency,
             not_counted=stats.not_counted,

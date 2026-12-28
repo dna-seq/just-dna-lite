@@ -654,6 +654,17 @@ def _join_words(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
+def moved_texts(builts: list[dict], labels: list[str]) -> dict[str, list[dict]]:
+    """Every person's results that another build of the module read than the one the page's texts come from, by the
+    module's name, and by the name of a drug section kept per person (``name-slot``)."""
+    moved: dict[str, list[dict]] = {}
+    for slot, (built, label) in enumerate(zip(builts, labels)):
+        for name, said in report_logic.texts_of_another_build(built["module_provenance"], label).items():
+            moved.setdefault(name, []).extend(said)
+            moved[f"{name}-{slot}"] = said
+    return moved
+
+
 def check_module_versions(builts: list[dict], labels: list[str]) -> dict[str, dict[str, tuple]]:
     """Each module's (version, digest) per person, for the modules whose versions or digests differ."""
     seen: dict[str, dict[str, tuple]] = {}
@@ -914,6 +925,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids)
               for d, label in zip(sample_dirs, labels)]
     mismatched = check_module_versions(builts, labels)
+    moved = moved_texts(builts, labels)
     ctxs = [b["context"] for b in builts]
     mods_each = [_other_modules(c) for c in ctxs]
     names_each = [{m["module_name"] for m in mods} for mods in mods_each]
@@ -1036,9 +1048,10 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
+               "texts_moved": moved,
                "other_species": other_species,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
-    return {"context": context, "labels": labels, "mismatched": mismatched, "not_compared": not_compared,
+    return {"context": context, "labels": labels, "mismatched": mismatched, "texts_moved": moved, "not_compared": not_compared,
             "modules": [m["module_name"] for m in other], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
             "confirm_first": step_records(confirm_first),
@@ -1094,6 +1107,8 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     "per_person": built["per_person"],
                     "versions_differ": {k: {label: list(v) for label, v in per.items()}
                                         for k, per in built["mismatched"].items()},
+                    # Whose results another build of a module read than the one the page's texts come from.
+                    "texts_moved": built["texts_moved"],
                     "counts": built["counts"],
                     # Each person's row at each compared position, for check-report; a manifest without this key
                     # predates it.
