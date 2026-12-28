@@ -3861,7 +3861,9 @@ window.addEventListener("scroll", function() {
         {% if mod.people and g.positions is defined %}{% if g.positions %}{{ compare_table(g.positions, mod.module_name ~ "Group" ~ loop.index ~ "TBody", mod.people) }}{% endif %}{{ unread_fold(g.unread or [], g.unread_count or 0) }}{% else %}{{ variant_table(g.variants, mod.module_name ~ "Group" ~ loop.index ~ "TBody", none) }}{% endif %}
         {% endfor %}
         {% else %}
+        {% if mod.only_section %}<h3 class="module-group" id="module-{{ mod.module_name }}-{{ mod.only_section.title | anchor_slug }}">{{ mod.only_section.title }}</h3>{% endif %}
         {% if not has_condition(mod.variants) | trim %}{{ commonness_label(mod.commonness) }}{% endif %}{{ heritability_label(mod.heritability) }}
+        {% for p in (mod.only_section or {}).description or [] %}<p class="section-intro trait-description">{{ p | bold }}</p>{% endfor %}
         {% if mod.people and mod.positions is defined %}{{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people) }}{{ unread_fold(mod.unread or [], mod.unread_count or 0) }}{% else %}{{ variant_table(mod.variants, mod.module_name ~ "TBody", none) }}{% endif %}
         {% endif %}
         {# A comparison lists no per-person "genotypes the module does not cover" (Anton, 2026-12-22, of 180 such rows under
