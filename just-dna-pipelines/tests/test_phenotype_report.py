@@ -184,6 +184,27 @@ class TestDeletionReadingOnTheCard:
         assert "Read as missing on both copies." in card
 
 
+_TPMT = {"*1": "normal_function", "*3A": "no_function", "*3B": "no_function", "*3C": "no_function", "*8": "uncertain_function",
+         "*9": "decreased_function"}
+
+
+@pytest.mark.parametrize(("pairs", "expected"), [
+    ([("*1", "*3A"), ("*3B", "*3C")], "Every pair of versions that fits has at least one copy of TPMT that does not work."),
+    ([("*3A", "*3A"), ("*3B", "*3C")], "Every pair of versions that fits has two copies of TPMT that do not work."),
+    ([("*1", "*3A"), ("*1", "*9")], "Every pair of versions that fits has at least one copy of TPMT that works less than usual or not at all."),
+    ([("*1", "*1"), ("*1", "*3C")], ""),        # one fitting pair is the usual one: nothing in common to warn of
+    ([("*1", "*3A"), ("*1", "*8")], ""),        # an uncertain version is not a lowered one
+    ([("*1", "*3A"), ("*1", "*77")], ""),       # the module says nothing of *77
+], ids=["one-copy", "two-copies", "lowered", "usual-pair-fits", "uncertain", "unstated"])
+def test_an_undecided_gene_says_what_every_fitting_pair_has_in_common(pairs, expected) -> None:
+    gene = {"gene": "TPMT", "status": "ambiguous", "candidates": [{"haplotype_a": a, "haplotype_b": b} for a, b in pairs]}
+    assert report_logic.shared_by_every_pair(gene, _TPMT) == expected
+    # Not said of a decided gene, nor while a version is unplaced or not assessable: more pairs may fit then.
+    assert report_logic.shared_by_every_pair({**gene, "status": "called"}, _TPMT) == ""
+    assert report_logic.shared_by_every_pair({**gene, "unpaired_haplotypes": ["*41"]}, _TPMT) == ""
+    assert report_logic.shared_by_every_pair({**gene, "alleles_not_assessable": ["*5"]}, _TPMT) == ""
+
+
 def test_a_version_the_module_never_places_is_said_beside_its_pairs(tmp_path, monkeypatch) -> None:
     """statin_response lists 75 pairs with *48 or *49, which it gives no position for (its review, 2026-12-25)."""
     records = [("6", 26092913, "G", "A", "0|1", 26090951), ("6", 26090951, "C", "G", "1|0", 26090951)]

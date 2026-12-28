@@ -3277,7 +3277,7 @@ window.addEventListener("scroll", function() {
         <ul class="summary-list">
             {% for f in s.phenotype_undecided %}
             <li>
-                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as {{ whose }} file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits {{ whose }} file{% else %}{{ whose }} file gives no clear reading at a position this result depends on{% endif %},
+                <strong>{{ f.gene }}</strong>: {% if f.status == "unknown" %}function unknown, as {{ whose }} file lists none of the {{ f.positions }} position{% if f.positions != 1 %}s{% endif %} this result reads{% elif f.status == "ambiguous" %}more than one result fits {{ whose }} file{% if f.in_common %} ({{ f.in_common[0] | lower }}{{ f.in_common[1:-1] }}){% endif %}{% else %}{{ whose }} file gives no clear reading at a position this result depends on{% endif %},
                 so whether a prescribing guideline applies to {{ whom }} cannot be said from it.
                 <span class="summary-where">In <a href="#{{ f.anchor }}">{{ f.display_name }}</a>.</span>
             </li>

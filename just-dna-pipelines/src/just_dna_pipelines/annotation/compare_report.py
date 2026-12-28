@@ -417,7 +417,7 @@ def _pair_cell(gene: Optional[dict], anchor: str) -> Optional[dict]:
     fitting = [f for f in fitting if f]
     return {"headline": plain or headline, "term": headline if plain else "", "called": called, "pair": pair,
             "concise": "" if plain or len(fitting) > 1 else str(gene.get("concise") or ""),
-            "fitting": fitting if len(fitting) > 1 else [], "anchor": anchor,
+            "fitting": fitting if len(fitting) > 1 else [], "in_common": gene.get("in_common") or "", "anchor": anchor,
             **report_logic.positions_assumed(gene)}
 
 

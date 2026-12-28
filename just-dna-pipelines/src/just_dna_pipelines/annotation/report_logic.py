@@ -4190,6 +4190,7 @@ def build_phenotype_report_data(
         display_name, description = module_display(output.module, info)
         for gene in genes:
             gene["rules"] = rules.get(gene["gene"], {"alleles": [], "pairs": [], "activity": [], "bins": [], "medicines": {}})
+            gene["in_common"] = shared_by_every_pair(gene, gene["rules"].get("functions") or {})
             # Which medicine and situation each of this run's texts is for: the calls parquet keeps the text on the
             # pair and the medicine apart, so the module's own table joins them, and only a text this run holds counts.
             texts = [c.get("conclusion") for c in gene["candidates"] if not c.get("not_assessable")]
@@ -5222,6 +5223,35 @@ def readme_section(module_dir: Optional[Path], heading: str) -> list[str]:
     return [p for p in paragraphs if p]
 
 
+# What the format's `function_status` says of a gene version, in words, the narrower claim first.
+_LOWERED_FUNCTION: tuple[tuple[frozenset[str], str, str], ...] = (
+    (frozenset({"no_function"}), "that does not work", "that do not work"),
+    (frozenset({"no_function", "decreased_function"}), "that works less than usual or not at all",
+     "that work less than usual or not at all"),
+)
+
+
+def shared_by_every_pair(gene: dict, functions: dict[str, str]) -> str:
+    """What every pair of versions still fitting an ambiguous gene has in common, from the module's own function of each
+    version (`allele_function.function_status`); "" where the module does not say it of all of them.
+
+    TPMT *1/*3A and *3B/*3C both fit one file: which pair is open, a copy that does not work is not (just-dna-curation's
+    module seat, 2026-12-28). It names no pair and gives no medicine; nothing is said while a version is unplaced or
+    could not be assessed, since the pairs listed are then not all that fit."""
+    if gene.get("status") != "ambiguous" or gene.get("alleles_not_assessable") or gene.get("unpaired_haplotypes"):
+        return ""
+    pairs = {(c.get("haplotype_a"), c.get("haplotype_b")) for c in gene.get("candidates") or []}
+    if len(pairs) < 2 or any(c.get("not_assessable") for c in gene["candidates"]) \
+            or any(functions.get(allele) is None for pair in pairs for allele in pair):
+        return ""
+    for statuses, one, both in _LOWERED_FUNCTION:
+        fewest = min(sum(functions[allele] in statuses for allele in pair) for pair in pairs)
+        if fewest:
+            copies = f"at least one copy of {gene['gene']} {one}" if fewest == 1 else f"two copies of {gene['gene']} {both}"
+            return f"Every pair of versions that fits has {copies}."
+    return ""
+
+
 def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, dict]:
     """Per gene, the rule a professional checks a call against, read through the caller's own loader.
 
@@ -5237,6 +5267,12 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
     if info is None or (module_kind(info) != "phenotype" and not has_pair_combiner(info)):
         return {}
     definition = load_phenotype_definition(module_name, info)
+    functions: dict[str, dict[str, str]] = {}
+    if info.allele_function_url is not None:
+        table = scan_module_table(module_name, ModuleTable.ALLELE_FUNCTION, module_info=info).collect()
+        if "function_status" in table.columns:
+            for row in table.select("gene", "allele", "function_status").drop_nulls().iter_rows(named=True):
+                functions.setdefault(row["gene"], {})[row["allele"]] = row["function_status"]
     rules: dict[str, dict] = {}
     for gene, g in definition.genes.items():
         alleles = [
@@ -5271,7 +5307,8 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
         for d in g.diplotypes:
             if d.get("drug") and d.get("conclusion"):
                 medicines.setdefault((d["drug"], d.get("clinical_context")), set()).add(d["conclusion"])
-        rules[gene] = {"alleles": alleles, "pairs": pairs, "activity": activity, "bins": bins, "medicines": medicines}
+        rules[gene] = {"alleles": alleles, "pairs": pairs, "activity": activity, "bins": bins, "medicines": medicines,
+                       "functions": functions.get(gene, {})}
     return rules
 
 
@@ -5939,6 +5976,7 @@ def build_opening_summary(
             elif g["status"] in ("ambiguous", "not_assessable", "unknown"):
                 phenotype_undecided.append({"gene": g["gene"], "display_name": mod["display_name"],
                                             "anchor": _phenotype_anchor(mod), "status": g["status"],
+                                            "in_common": g.get("in_common") or "",
                                             "positions": len(g.get("sites") or [])})
                 undecided = open_step(g, mod["module_name"], mod["display_name"], _phenotype_anchor(mod))
                 open_steps.extend([undecided] if undecided else [])
