@@ -87,6 +87,13 @@ def test_a_medicine_is_listed_only_where_the_module_says_risk_and_the_guideline_
     assert [s["gene"] for s in summary["steps"]] == (["CYP2C19"] if listed else []) and summary["open_steps"] == []
     html = _html(summary, mods)
     assert (WARNING in html) is listed
+    # The page opens on this table, so the versions the test knows stand in it, before any medicine (2026-12-28).
+    head = html.split('id="confirm-first"')[1].split("<table")[0] if listed else ""
+    assert ("can be wrong even when it looks clear" in head) is listed
+    known = mods[0]["genes"][0]["versions_known"]
+    assert summary["test_limits"] == [{"gene": "CYP2C19", "versions_known": known}] and known
+    if listed:
+        assert f"(CYP2C19: {', '.join(known)})" in head
     if listed:
         # This panel's texts hold no advice, and the report never makes any up.
         assert (summary["steps"][0]["drugs"], summary["steps"][0]["step"]) == ("Clopidogrel", NO_DOSE_ADVICE)

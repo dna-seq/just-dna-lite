@@ -108,7 +108,7 @@ def webui_dev_argv() -> list[str]:
 
 
 def api_argv(host: str, port: int) -> list[str]:
-    """argv for the HTTP API that serves the new UI (``python -m just_dna_lite.api``), without a wrapper."""
+    """argv for the HTTP API that serves the interface (``python -m just_dna_lite.api``), without a wrapper."""
     return python_module_argv(API_MODULE, "--host", host, "--port", str(port))
 
 
@@ -305,6 +305,24 @@ def reap_webui_leftovers(
     force_kill_pids(pids)
     _wait_pids_exit(pids, timeout=2.0)
     return [pid for pid in pids if not _pid_is_live(pid)]
+
+
+def reap_api_leftover(workspace_root: Path, port: int) -> list[int]:
+    """Stop this checkout's own API left listening on *port* (a launcher that was killed leaves it running). Another
+    checkout's server, or any other program, is left alone. Returns the stopped pids."""
+    pids: list[int] = []
+    for pid in find_port_listeners(port):
+        try:
+            proc = psutil.Process(pid)
+            cmdline = proc.cmdline()
+        except psutil.Error:
+            continue
+        ours = any(cmdline[i : i + 2] == ["-m", API_MODULE] for i in range(len(cmdline) - 1))
+        if ours and _process_cwd(proc) == str(workspace_root.resolve()):
+            pids.append(pid)
+    force_kill_pids(pids)
+    _wait_pids_exit(pids, timeout=5.0)
+    return pids
 
 
 def _is_workspace_webui_process(

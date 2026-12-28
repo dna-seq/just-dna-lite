@@ -56,7 +56,7 @@ echo  The browser will open automatically when ready.
 echo  Press Ctrl+C to stop the server.
 echo.
 
-start "" cmd /c "timeout /t 25 /nobreak >nul && start http://localhost:3000"
+start "" cmd /c "timeout /t 25 /nobreak >nul && start http://localhost:3007"
 
 REM `python -m`, not `uv run start`: start.exe is a uv-generated wrapper that AppLocker and
 REM Smart App Control block on machines without admin rights.

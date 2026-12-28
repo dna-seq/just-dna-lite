@@ -136,6 +136,8 @@ export default function ModuleCatalog() {
   const readOnly = () => !status.error && status()?.immutable_mode === true;
   const label = (m: StoreModule) => m.title ?? m.name;
   const pages = () => Math.max(1, Math.ceil((storePage()?.total ?? 0) / PER_PAGE));
+  /** Counts the installs and removals made on the cards, so the notice of missing modules is read again after each. */
+  const [changes, setChanges] = createSignal(0);
   const act = async (m: StoreModule, what: "install" | "update" | "remove") => {
     if (what === "remove" && !window.confirm(`Remove ${label(m)} from this machine? Reports written with it stay.${m.is_default ? " It is a default module: it will not be installed again by itself." : ""}`)) return;
     setBusy(m.local_key);
@@ -146,8 +148,11 @@ export default function ModuleCatalog() {
         setNote({ kind: "positive", text: `Removed ${label(m)}.` });
       } else {
         const done = await installStoreModule(m, store());
-        setNote({ kind: "positive", text: done.note ? `${done.note}` : `${what === "update" ? "Updated" : "Installed"} ${label(m)} ${done.version}.` });
+        setNote({ kind: "positive", text: done.passed_over
+          ? `This app is older than the module store: ${label(m)} ${done.version} installed, ${done.passed_over} needs a newer version of just-dna-lite.`
+          : `${what === "update" ? "Updated" : "Installed"} ${label(m)} ${done.version}.` });
       }
+      setChanges(changes() + 1);
       await Promise.all([refetch(), refetchInstalled()]);
     } catch (problem) {
       const reason = problem instanceof ApiError ? problem.message : String((problem as Error).message);
@@ -251,7 +256,7 @@ export default function ModuleCatalog() {
         </Switch>
       </aside>
       <div class="main-area">
-        <MissingModules onInstalled={() => { void refetch(); void refetchInstalled("disk"); }} />
+        <MissingModules changes={changes()} onInstalled={() => { void refetch(); void refetchInstalled("disk"); }} />
         <section class="view">
           <div class="banner">
             <i class="book icon" aria-hidden="true" />

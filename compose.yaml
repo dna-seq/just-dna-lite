@@ -22,9 +22,8 @@ services:
       context: .
       dockerfile: Containerfile
     ports:
-      - "3000:3000"   # Web UI (Vite frontend)
+      - "3007:3007"   # The web interface and its API
       - "${DAGSTER_PORT:-3005}:${DAGSTER_PORT:-3005}"   # Dagster pipeline dashboard
-      - "8000:8000"   # Backend API + websocket
     volumes:
       # Your VCF files — drop .vcf/.vcf.gz here, they appear in the upload list
       - ./my_genomes:/app/data/input/users/default:rw
@@ -34,8 +33,6 @@ services:
       - just-dna-cache:/app/data/cache
       - just-dna-state:/app/data/interim
     environment:
-      - API_URL=${API_URL:-http://localhost:8000}
-      - PUBLIC_BACKEND_URL=${PUBLIC_BACKEND_URL:-}
       - DAGSTER_PORT=${DAGSTER_PORT:-3005}
       - DAGSTER_WEB_URL=${DAGSTER_WEB_URL:-}
       - PUBLIC_DAGSTER_WEB_URL=${PUBLIC_DAGSTER_WEB_URL:-}

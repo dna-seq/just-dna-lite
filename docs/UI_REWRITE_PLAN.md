@@ -38,7 +38,7 @@ Each stage ships on its own and leaves the Reflex UI working.
 
 **Stage 1, the MCP server's surface over HTTP** (`just_dna_lite.api`, 2026-12-21). `uv run pipelines api` (or
 `python -m just_dna_lite.api`) serves it on `127.0.0.1:3007`; `JUST_DNA_API_PORT` and `JUST_DNA_API_HOST` or
-`--port` and `--host` move it. `uv run start` does not start it yet. The schema is at `/openapi.json`, with a page
+`--port` and `--host` move it. `uv run start` starts it. The schema is at `/openapi.json`, with a page
 to try the routes at `/docs`.
 
 | Route | What it answers | MCP tool behind it |
@@ -93,7 +93,8 @@ MitoAge. It lists the samples and, for the chosen one, its reports, each opening
 Anton, 2026-12-20: keep both UIs running in parallel for a while, with feature parity checked by a headless browser
 doing the same actions in each, and a separate command for each.
 
-- **Two commands.** `uv run start` keeps the Reflex UI; `uv run start-next` starts the same Dagster, API and MCP
+- **Two commands** (until 2026-12-28, when the new UI became `uv run start` and the old one `uv run start-old`:
+  docs/DECISIONS.md, D21). `uv run start` keeps the Reflex UI; `uv run start-next` starts the same Dagster, API and MCP
   stack with the new UI instead. Both read and write the same data folders, so a sample uploaded in one shows in the
   other. The demo can run either.
 - **One parity suite, two drivers.** Each user journey is written once, as steps a person takes and what they must

@@ -1,0 +1,56 @@
+# Which source papers counted FinnGen in the estimate the module carries (validation V5, `replication.py`).
+#
+# `finngen: true`: counted, so FinnGen cannot replicate it. `false`: not counted. `null`: looked at and not settled; the
+# comparison is reported apart. A paper missing here is not settled either. Read 2026-12-28 from the open full texts
+# (Europe PMC, PMC) and from the cohorts the modules' own studies name.
+papers:
+  "33239738": {finngen: false, how: "Restless legs, Didriksen 2020: cohorts of Iceland, Denmark, the UK, the Netherlands and the USA; full text never names FinnGen"}
+  "30804566": {finngen: false, how: "Insomnia, Lane 2019: UK Biobank discovery"}
+  "42186847": {finngen: false, how: "Insomnia, Zimmerman 2026: UK Biobank"}
+  "35115687": {finngen: false, how: "Migraine, Hautakangas 2022: FinnGen used only to look up other diseases; two of the collections hold Finnish people"}
+  "38172110": {finngen: false, how: "Dupuytren, 2024: the module carries the discovery estimate of six cohorts; FinnGen was the replication"}
+  "36043126": {finngen: false, how: "Trigger finger, 2022: the module carries the UK Biobank estimate; FinnGen was the replication"}
+  "31701892": {finngen: false, how: "Parkinson's disease, Nalls 2019: full text index has no mention of FinnGen; older Finnish cohorts took part"}
+  "36474045": {finngen: false, how: "Coronary disease, Aragam 2022: cohorts listed, full text never names FinnGen"}
+  "35915156": {finngen: false, how: "Coronary disease, Tcheandjieu 2022: Million Veteran Program, UK Biobank, CARDIoGRAMplusC4D"}
+  "30278588": {finngen: false, how: "Coronary disease, six Asian case-control studies"}
+  "28614256": {finngen: false, how: "Coronary disease, meta-analysis of 12 published studies"}
+  "32858814": {finngen: false, how: "Coronary disease, Mexico City"}
+  "33632238": {finngen: false, how: "Coronary disease, Korean cohort"}
+  "33649486": {finngen: false, how: "Keratoconus, Hardcastle 2021: full text never names FinnGen"}
+  "33888516": {finngen: false, how: "Haemorrhoids, Zheng 2021: 23andMe, UK Biobank, Estonian Biobank, Michigan, GERA"}
+  "34033851": {finngen: false, how: "Primary biliary cholangitis, Cordell 2021: five panels, full text never names FinnGen"}
+  "35882562": {finngen: false, how: "Barrett's oesophagus, Schroder 2022: BEACON, Cambridge, Oxford, Bonn, UK Biobank"}
+  "34741163": {finngen: false, how: "Irritable bowel syndrome, Eijsbouts 2021: UK Biobank and Bellygenes, full text never names FinnGen"}
+  "32341527": {finngen: false, how: "Melanoma, Landi 2020: full text never names FinnGen"}
+  "40029645": {finngen: false, how: "Protein S and blood clots, 2025: UK Biobank and All of Us"}
+  "37919453": {finngen: true, how: "Forearm fracture, Nethander 2023: FinnGen in the discovery"}
+  "35332129": {finngen: true, how: "Carpal tunnel syndrome, Skuladottir 2022: FinnGen in the discovery"}
+  "42237039": {finngen: true, how: "Alzheimer's disease and related dementias, 2026: FinnGen among the biobanks"}
+  "38155330": {finngen: true, how: "Parkinson's disease, Kim 2023: FinnGen release 4"}
+  "33627673": {finngen: true, how: "Glaucoma, Gharahkhani 2021: a FinnGen study among the cohorts"}
+  "36653343": {finngen: true, how: "Otosclerosis, Ramo 2023: FinnGen, Estonian Biobank, UK Biobank"}
+  "34620984": {finngen: true, how: "Vertigo, Skuladottir 2021: FinnGen among the cohorts"}
+  "34651315": {finngen: true, how: "Gallstones, 2021: UK Biobank and FinnGen"}
+  "37492107": {finngen: true, how: "Diverticular disease, 2023: UK Biobank and FinnGen"}
+  "35680855": {finngen: true, how: "Groin hernia, 2022: FinnGen among the cohorts"}
+  "37980427": {finngen: true, how: "Kidney stones, 2023: UK Biobank and FinnGen"}
+  "40216741": {finngen: true, how: "Kidney stones, 2025: UK Biobank, FinnGen, Biobank Japan, China Kadoorie"}
+  "43218619": {finngen: true, how: "Actinic keratosis, 2026: FinnGen among five cohorts"}
+  "36922633": {finngen: true, how: "Acne, Teder-Laving 2023: Estonian Biobank, FinnGen, Lifelines"}
+  "36154123": {finngen: true, how: "Blood clots, Thibord 2022: INVENT, Million Veteran Program, FinnGen, Estonian Biobank"}
+  "38561338": {finngen: true, how: "Blood clots, He 2024: the module cites the paper's FinnGen columns"}
+  "41420111": {finngen: false, how: "Migraine, 2025: United States veterans"}
+  "36036785": {finngen: false, how: "Lipoprotein(a), consensus statement 2022, no cohort of its own"}
+  "30071997": {finngen: false, how: "Familial hypercholesterolaemia, expert panel 2018, no cohort of its own"}
+  "30507093": {finngen: false, how: "Familial hypercholesterolaemia, Iran"}
+  "35768776": {finngen: false, how: "Coronary disease, small Iranian study"}
+  "28506971": {finngen: false, how: "CETP truncating variants: 12 sequencing studies and 3 Japanese ones"}
+  "39106314": {finngen: false, how: "Contraceptive eligibility criteria 2024, a guideline"}
+  "30466296": {finngen: false, how: "MTHFR and blood clots, 99 published candidate studies"}
+  "38382466": {finngen: null, how: "Glaucoma, Global Biobank Meta-analysis Initiative: 15 biobanks, not listed by the module"}
+  "40205036": {finngen: null, how: "Osteoarthritis, Hatzikotoulas 2025: FinnGen is in the consortium; whether its GWAS was counted is not said in the text"}
+  "37794016": {finngen: null, how: "Eczema, Budu-Aggrey 2023: 40 cohorts, listed only in the supplement"}
+  "36180795": {finngen: null, how: "Stroke, Mishra 2022: FinnGen is in the consortium; its part is not said in the text"}
+  "36658437": {finngen: null, how: "Blood clots, Ghouse 2023: six cohorts, full text not open"}
+  "40554366": {finngen: null, how: "Blood clots, Global Biobank Meta-analysis Initiative 2025: nine biobanks, not listed in the abstract"}

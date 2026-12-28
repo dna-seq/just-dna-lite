@@ -43,6 +43,33 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
+## 0.3.29: main as it is, before the interface changes (proposed 2026-12-28)
+
+**The next release is what main holds now, cut before `uv run start` opens the new interface** (D21, 2026-12-28). The installers carry no built `ui/` and wait on port
+3000, so after that switch an installed app would not start ([#70](https://github.com/dna-seq/just-dna-lite/issues/70), found by `lead-winternewt`).
+
+**Why release it at all:** 0.3.28 works with the store, so nothing is broken today. It is worth having because:
+
+- 0.3.28 stays one version behind on *Drug Response* and *Statin response*, whose newest versions need format 0.15 (on main since 4e8d1206, with registry client 0.45.1)
+- just-prs before 0.12.8 computes three polygenic scores wrongly: PGS000318 and PGS000319 (death from any cause, women and men) and PGS000802 (colorectal cancer). 0.3.28 has it. No default
+  module uses them (all 19 read, 2026-12-28); a person meets them only by choosing them. Main sets saved ones aside (f557bdc1)
+- a common change listed only as a susceptibility no longer reads as higher risk; each condition says how it is inherited and how common it is
+
+**Before the tag:**
+
+1. A branch from a commit whose tests are green and that comes before the switch. 08f5861f is one (2026-12-28).
+2. The note 0.3.28 leaves about a version it could not read must not outlive the update ([#71](https://github.com/dna-seq/just-dna-lite/issues/71), reproduced): else the new Catalog hides the update this release brings.
+3. The installers tried on the branch: 19 of 19 modules, and none passed over.
+4. Release notes: the three scores and what to do (compute them again); that installed modules are not updated by themselves, with these two named; what changed in how a finding is marked.
+5. An owner's yes.
+
+**When:** proposed cut 30 December. october is off on 29 December, 07:50 to about 12:00 CET. If the switch lands on main first, the branch is cut from the last green commit before it.
+
+**After it, the new interface as the default is a release of its own,** proposed as 0.4.0: the app people open looks different, and the old one goes. It needs a built `ui/` inside the installers (a person
+must not need bun), the launcher and the installer trials on its port, and each old feature clicked in both (D21's own condition).
+
+**Not in either:** ancestry moving to just-vcf 0.3.0 (winternewt's decision of 2026-12-27, just-vcf's D21): lite keeps its own code until that version is on PyPI, and the two leads then schedule the change.
+
 ## 0.3.28: published 2026-12-27 (proposed 2026-12-26 for January)
 
 The other side's lead agreed the same evening (655346648) and builds rows 2 to 4 of the format ledger on `bump/format-0.15`, ready for

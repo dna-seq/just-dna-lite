@@ -89,6 +89,14 @@
         missing all or part of one copy, which could change the result.</p>
 {% endmacro %}
 
+{#- A version outside the module's list goes unseen and reads as a listed one: CYP2C19 *8/*17 came out as *1/*17, Rapid
+    Metabolizer, for two of 101 reference people (docs/validation/gene_pairs_getrm_2026-12-28.md). Beside every medicine
+    result, not in a fold. -#}
+{% macro versions_limit(genes) %}
+        <p class="trait-text versions-limit">This test knows {% for g in genes %}{% if not loop.first %}{% if loop.last %} and {% else %}, {% endif %}{% endif %}{% if g.versions_known|length > 12 %}{{ g.versions_known|length }} versions of {{ g.gene }} (listed under More details){% else %}only these versions of {{ g.gene }}: {{ g.versions_known|join(", ") }}{% endif %}{% endfor %}.
+        It cannot see any other version and may read it as one of these, so even a result that names one clear pair can be wrong. A laboratory test that covers more versions can tell.</p>
+{% endmacro %}
+
 {% macro more_details(gene, who=YOU) %}
 <details class="trait-details">
     <summary>More details</summary>
@@ -132,7 +140,7 @@
         {% endif %}
 
         <p>
-            Gene versions this module knows for {{ gene_link(gene.gene) }}: {{ gene.alleles_considered|join(", ") }}.
+            Gene versions this module knows for {{ gene_link(gene.gene) }}: {{ (gene.versions_known or gene.alleles_considered)|join(", ") }}.
             {% if gene.alleles_not_assessable %}
             Of these, {{ gene.alleles_not_assessable|join(", ") }} {% if gene.alleles_not_assessable|length == 1 %}is{% else %}are{% endif %} a missing or duplicated stretch of DNA, which a file of small differences cannot show.
             {% endif %}
@@ -262,10 +270,10 @@
     {% elif gene.status == "called" %}
         {% if gene.tested_change_found is sameas false %}
         <p class="trait-text">None of the changes this test uses to tell {{ gene.gene }} versions apart is in {{ who.file }}. It
-            reads {{ sites|length }} position{% if sites|length != 1 %}s{% endif %} and knows {{ gene.alleles_considered|length }} versions of the gene;
-            others exist that it cannot see, so this does not prove the gene is fully normal. The guideline's term for
-            this result is <em>{{ gene.phenotype }}</em>.</p>
+            reads {{ sites|length }} position{% if sites|length != 1 %}s{% endif %}, so this does not prove the gene is fully normal. The
+            guideline's term for this result is <em>{{ gene.phenotype }}</em>.</p>
         {% endif %}
+        {% if gene.drug_rows and gene.versions_known %}{{ versions_limit([gene]) }}{% endif %}
         {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
         {% if all_assumed %}{{ assumed_note(gene, assumed, who) }}{% endif %}
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
@@ -293,6 +301,7 @@
             {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
         </ul>
         {% if gene.shared_explanation %}<p class="trait-text">{{ gene.shared_explanation|join(" ") }}</p>{% endif %}
+        {% if gene.drug_rows and gene.versions_known %}{{ versions_limit([gene]) }}{% endif %}
         {% if gene.drug_rows and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
     {% elif gene.status == "not_assessable" %}
         <p class="trait-text">
@@ -506,6 +515,7 @@
     {% set once = not_asked | length > 1 and not_asked | unique | list | length == 1 %}
     {% for s in tbl.sections or [] %}{{ pair_section_intro(tbl.module_name, s, not (once and (s.heritability | heritability_words).not_applicable)) }}{% endfor %}
     {% if once %}<p class="heritability-label" data-heritability="not-applicable"><strong>Heritability does not apply to {% if not_asked | length == tbl.sections | length %}these sections{% else %}{{ not_asked | length }} of these sections{% endif %}.</strong> {{ not_asked[0] }}{% if not_asked[0] and not_asked[0][-1] not in ".!?" %}.{% endif %}</p>{% endif %}
+    {% if tbl.limits %}{{ versions_limit(tbl.limits) }}{% endif %}
     <div class="table-shell"><div class="table-scroll">
     <table class="ui compare-scores gene-pairs">
         <thead><tr><th>Gene</th><th>Medicine and setting</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>

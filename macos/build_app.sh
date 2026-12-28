@@ -56,6 +56,9 @@ rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.ruff_cache' \
 rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='.web' --exclude='.ruff_cache' \
     "$REPO_ROOT/webui/" "$APP_DEST/webui/"
 
+# The interface, built before the bundle (src/just_dna_lite/ui_build.py): a person's Mac builds nothing.
+rsync -a --exclude='/node_modules' --exclude='/.bun' --exclude='/.astro' "$REPO_ROOT/ui/" "$APP_DEST/ui/"
+
 rsync -a "$REPO_ROOT/images/" "$APP_DEST/images/"
 
 mkdir -p "$APP_DEST/docs"

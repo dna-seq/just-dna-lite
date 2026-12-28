@@ -23,7 +23,7 @@ from eliot import log_message, start_action
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import report_logic
-from just_dna_pipelines.annotation.action_steps import group_steps, step_records
+from just_dna_pipelines.annotation.action_steps import group_steps, medicine_test_limits, shared_limits, step_records
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.condition_facts import specific_finding
 from just_dna_pipelines.annotation.glance_findings import glance_findings, glance_table
@@ -469,8 +469,11 @@ def compare_gene_pairs(modules_each: list[list[dict]], labels: list[str]) -> lis
         # What each section of these pairs is about stands above the table, where everyone's results are: above the first
         # person's block, the other people's links landed far below it (the module seat, statins, 2026-12-26).
         sections = list({s["title"]: s for m in each if m for s in m.get("sections") or []}.values())
+        # The versions a medicine gene's test knows stand above the table too: each person's block, which says them, is
+        # folded in a comparison (the model reviewer, 2026-12-28).
+        limits = medicine_test_limits([m for m in each if m])
         tables.append({"module_name": name, "title": str(first["display_name"]).rsplit(" · ", 1)[0], "rows": rows,
-                       "sections": sections})
+                       "sections": sections, "limits": limits})
     return tables
 
 
@@ -1021,6 +1024,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "opening_summaries": summaries,
                "glance_table": glance_table(glance_findings(summaries)),
                "glance_findings": glance_findings(summaries),
+               "glance_limits": shared_limits(summaries),
                "confirm_first": confirm_first,
                "comparison_overview": comparison_overview(other, summaries, ctxs, labels, sample_dirs),
                # Each person's stored ancestry answers side by side, one colour per group for everyone (Anton, 2026-12-24).

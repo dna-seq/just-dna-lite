@@ -9,11 +9,15 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
 
 ### Running
 
-- `uv run start` from the repo root starts the full stack (`uv run dagster` for pipelines only).
-  **`uv run start-next`** starts the same Dagster and MCP with the new UI (`ui/`) served by the API on 3007
-  (`--port`): `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
-  than `ui/dist`, and without bun it stops with the install command (Anton, 2026-12-21: "uv should do it for me and
-  tell me if something is missing"). Tests: `tests/test_ui_build.py`, `tests/test_cli_entrypoints.py`.
+- `uv run start` from the repo root starts everything (`uv run dagster` for pipelines only): Dagster, the MCP server and
+  the API (3007, `--port`), which serves the cohort interface (`ui/`; docs/DECISIONS.md, D21, 2026-12-28; `start-next` is
+  the same command). `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
+  than `ui/dist`; without bun it fetches the pinned one into `ui/.bun`, held to its published SHA-256 (`BUN_DOWNLOADS`;
+  raise version and checksums together). `ui_build.py` is standard library only: the installers' workflow and the
+  Containerfile run it as a script before anything is installed, so a person's computer builds nothing. A server this
+  checkout left on the port is replaced (`process.reap_api_leftover`); any other program there is refused by name of the
+  port. **`uv run start-old`** (`start_old`) is the previous Reflex interface on 3000, until it is deleted. Tests:
+  `tests/test_ui_build.py`, `tests/test_cli_entrypoints.py`, `tests/test_process_shutdown.py`.
   `uv run serve` is the single-process server (demos, workshops, no hot reload); it owns the Granian
   workers and the compute pool, so it never `waitpid(-1)`s.
 - **Launchers never exec a uv console-script wrapper.** Locked-down Windows (AppLocker, Smart App
@@ -23,9 +27,9 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   `webui_dev_argv`. Fenced by `tests/test_cli_entrypoints.py`.
 - **Ctrl+C must kill the whole Dagster daemon tree.** `dg` is detached (`start_new_session` on POSIX,
   `CREATE_NEW_PROCESS_GROUP` on Windows); `just_dna_lite.process` sends SIGINT then SIGKILL (POSIX) or
-  `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). Startup reaps stale Reflex processes holding
+  `CTRL_BREAK_EVENT` then `TerminateProcess` (Windows). `start-old` reaps stale Reflex processes holding
   port 3000. A second `uv run start` is last-writer-wins. See `tests/test_process_shutdown.py`.
-- **Preflight before anything spawns** (`start_all`, and `webui.run` unless `JUST_DNA_INOTIFY_CHECKED` says the
+- **Preflight before anything spawns** (`start_old`, and `webui.run` unless `JUST_DNA_INOTIFY_CHECKED` says the
   launcher already did): an outdated Node (`frontend_runtime`) and, on Linux, too few free inotify instances
   (`just_dna_lite.inotify`: refuse below 4 free, warn below 32, naming the holders and the `sysctl` fix).
   Out of instances the stack died in watchfiles with "Too many open files (os error 24)".
@@ -37,7 +41,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
   writer, 2026-12-25, with the API polled on a fresh home; measured 5 of 6 processes failing). The first caller does it
   under a file lock and leaves `.storage_ready`. A home already broken that way is deleted, not repaired: it holds no
   sample data. **The launchers make it first** (`process.create_dagster_storage_first`, a child running
-  `ensure_dagster_home`, in `start`, `start-next`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
+  `ensure_dagster_home`, in `start`, `start-old`, `dagster` and `serve`, after `DAGSTER_HOME` is set and before any
   child): `dg dev` opens the home outside that lock, its webserver and daemon together, and on an empty home it and the
   web UI left two heads; the Windows installer trial died so (issue 67). Tests:
   `just-dna-pipelines/tests/test_dagster_first_run.py`, `tests/test_dagster_storage_first.py`.
@@ -173,7 +177,7 @@ the MCP server's surface over HTTP (the cohort and sample routes call `just_dna_
 functions the MCP's cohort tools call, so neither side has logic of its own; Anton, 2026-12-22): samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
 `/api/jobs/{id}/events`), results, validation, report files. Routes call the MCP's own functions, so a job started
 here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
-(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start-next` starts it
+(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start` starts it
 with the stack (see Running). `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
 it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9.4 CSS (with its icon font) and logo, and
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
@@ -985,7 +989,7 @@ non-unique window is `no_call`, never restored. Diploid only. **A haplotype may 
 `requires_callable`** (issue 48): `call_gene` then tries every genotype the gene's alleles allow there, and when the
 answers differ the gene is `not_assessable` with no pair, label or drug row, naming the site in `undecided_sites` (a new
 parquet column; the report says the file has no reading there). CYP2C19 with rs3758581 unread fitted *1/*2 and three
-clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). A withheld call lists each change read directly with its copies (`markers_seen`), naming a version only for a change no other version carries (issue 49: a shared G at rs3758581 named *1 while *17/*2 also fitted). A called *1/*1 drug pair (the star-allele reference version on both copies; `tested_change_found` false) leads with "No tested change found in <gene>", the panel's limit and the guideline's term after it (drug_response 0.1.0 *1/*1; a trait pair such as APOE e3/e3 keeps its label). A pair row's authored registers (just-dna-format 0.10, `conclusion_lay` and `conclusion_concise`) are carried by the caller: the lay text is what the reader sees (`_reader_text`), the detailed conclusion moves to More details (`detailed_conclusions`), and the concise text is At a glance's line (statin's CYP2C9 drugless pairs, the model reviewer, 2026-12-20). Tests:
+clopidogrel rows only because the panel lists five pairs (just-dna-curation's model reviewer, 2026-12-20). A withheld call lists each change read directly with its copies (`markers_seen`), naming a version only for a change no other version carries (issue 49: a shared G at rs3758581 named *1 while *17/*2 also fitted). A called *1/*1 drug pair (the star-allele reference version on both copies; `tested_change_found` false) leads with "No tested change found in <gene>", the panel's limit and the guideline's term after it (drug_response 0.1.0 *1/*1; a trait pair such as APOE e3/e3 keeps its label). Every medicine result, called or open, names the gene versions the module knows (`versions_limit`, `report_logic.versions_known`; in a comparison above everyone's table, since each person's block is folded; on the Overview in *Worth confirming* and *At a glance*, `medicine_limit.html.j2` from `action_steps.medicine_test_limits`): a version outside the list is unseen and reads as a listed one (CYP2C19 *8/*17 as *1/*17, GeT-RM people, 2026-12-28); the engine cannot detect it, since the module lists no place for it. A pair row's authored registers (just-dna-format 0.10, `conclusion_lay` and `conclusion_concise`) are carried by the caller: the lay text is what the reader sees (`_reader_text`), the detailed conclusion moves to More details (`detailed_conclusions`), and the concise text is At a glance's line (statin's CYP2C9 drugless pairs, the model reviewer, 2026-12-20). Tests:
 `tests/test_phenotype_caller.py`. A called result with several clinical contexts says the sentences every
 conclusion opens or ends with once (`factor_conclusions`), drops a panel line that only restates "gene pair: label"
 (`_restates_label`), lists each pair once however many drug rows repeat it, and words CPIC's context codes with the
@@ -1664,7 +1668,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `effects_against_every_score` lists leads for curators, not reversals. Asked for by just-dna-curation's model reviewer.
   Tests: `tests/test_pgs_direction.py`. Shared result type: `validation/result.py`.
   **V5** (`validation/replication.py`, `--checks v5`; the module seat's `replicate.py`, handed over 2026-12-14): each
-  effect against the same allele's beta in FinnGen R12 (GRCh38, independent) and Pan-UKB flat files (GRCh37 through
+  effect against the same allele's beta in FinnGen R12 (GRCh38; 31 conditions; a row counts as independent only when every source paper is `false` in `validation/finngen_sources.yaml` or older than mid-2017, else it goes in "source includes FinnGen" or "not settled", so add a module's new papers there) and Pan-UKB flat files (GRCh37 through
   UCSC's hg38ToHg19 chain with `pyliftover`; UK Biobank overlaps most source studies, so reported as its own row,
   never as independent). Cohort files are read by tabix byte ranges in pure Python (`validation/remote_tabix.py`:
   pysam has no Windows build); indexes and the chain are cached under `<cache>/replication`. `TARGETS` maps a trait

@@ -45,6 +45,10 @@ jobs:
         run: |
           windows/uv.exe run --with Pillow python windows/generate_icon.py
 
+      - name: Build the interface
+        shell: pwsh
+        run: windows/uv.exe run --no-project python src/just_dna_lite/ui_build.py
+
       - name: Build installer with Inno Setup
         shell: pwsh
         run: |
@@ -89,6 +93,9 @@ jobs:
         run: |
           chmod +x macos/generate_icon.sh
           ./macos/generate_icon.sh
+
+      - name: Build the interface
+        run: /tmp/uv-binary run --no-project python src/just_dna_lite/ui_build.py
 
       - name: Build .app bundle
         run: |
@@ -141,6 +148,9 @@ jobs:
         run: |
           chmod +x macos/generate_icon.sh
           ./macos/generate_icon.sh
+
+      - name: Build the interface
+        run: /tmp/uv-binary run --no-project python src/just_dna_lite/ui_build.py
 
       - name: Build .app bundle
         run: |

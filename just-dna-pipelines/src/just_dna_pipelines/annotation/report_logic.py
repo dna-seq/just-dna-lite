@@ -32,7 +32,7 @@ from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.age_risk import ages_view
 from just_dna_pipelines.annotation.section_facts import section_facts
 from just_dna_pipelines.annotation.condition_facts import condition_groups, one_copy_can_cause, sources_line, specific_finding
-from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
+from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, medicine_test_limits, open_step, position_step, step_records
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     AnnotationManifest,
@@ -4177,6 +4177,11 @@ def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dic
     return [s for s in sections if s["description"] or s["heritability"].get("found") or (s["commonness"] or {}).get("found")]
 
 
+def versions_known(names: Optional[list[str]]) -> list[str]:
+    """The gene versions a module knows, in reading order (``*2`` before ``*17``)."""
+    return sorted(set(names or []), key=lambda n: [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.findall(r"\d+|\D+", n)])
+
+
 def build_phenotype_report_data(
     manifest: Optional[AnnotationManifest],
     modules_dir: Path,
@@ -4217,6 +4222,7 @@ def build_phenotype_report_data(
                 # Absent on a parquet written before deletion alleles were read from coverage.
                 "structural_evidence": row.get("structural_evidence") or [],
                 "alleles_considered": row["alleles_considered"],
+                "versions_known": versions_known(row["alleles_considered"]),
                 "alleles_not_assessable": row["alleles_not_assessable"],
                 "unpaired_haplotypes": row["unpaired_haplotypes"],
                 "drug_rows": row["drug_rows"],
@@ -6077,6 +6083,7 @@ def build_opening_summary(
     return {
         "steps": steps,
         "open_steps": open_steps,
+        "test_limits": medicine_test_limits(phenotype_modules),
         "clinvar": list(clinvar.values()),
         "strong": list(strong.values()),
         "drugs": sorted(drugs, key=lambda d: (d["evidence"], d["drug"])),

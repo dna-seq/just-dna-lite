@@ -19,7 +19,7 @@ Ensure you have [uv](https://github.com/astral-sh/uv) installed.
 The recommended way to start the Web UI is from the **workspace root**:
 
 ```bash
-uv run start
+uv run start-old
 ```
 
 This starts Reflex (frontend + backend dev server). For other entry points, see the root [README.md](../README.md).

@@ -18,12 +18,21 @@ Results are committed under [`docs/validation/`](validation/), each table with a
 
 ## V5 to V7: a module against other studies and against itself
 
+The latest run covers all 24 published `just-dna-seq` modules:
+[`production_2026-12-28.md`](validation/production_2026-12-28.md) (V5 to V7 for each module) and
+[`finngen_2026-12-28.md`](validation/finngen_2026-12-28.md) (V5 in FinnGen for each condition, with effect sizes).
+
 `uv run pipelines validate-module MODULE_DIR... [--checks v7,v6,v5] [--json OUT]`, on compiled module folders (a
 verified registry download or a local compile).
 
-- **V5, replication.** Each effect's sign against the same allele's beta in FinnGen R12 (independent of most source
-  studies) and in Pan-UKB (which overlaps them, so it is reported as its own row). *Shows*: the direction was
-  transcribed right and holds in another cohort. *Does not show*: the effect's size, or anything about a person.
+- **V5, replication.** Each effect's sign against the same allele's beta in FinnGen R12, for every condition with an
+  endpoint of the same meaning (31, in `replication.TARGETS`), and in Pan-UKB. FinnGen is independent only of studies
+  that did not use it, so the source papers were read (`validation/finngen_sources.yaml`: yes, no or not settled, with
+  how it was settled; a paper before mid-2017 cannot hold FinnGen data) and the result is four rows: independent,
+  source includes FinnGen, source not settled, and Pan-UKB, which overlaps most sources. Only the first is
+  replication. Where both sides state odds per copy, `size_agreement` gives the slope of the cohort's log odds on the
+  module's (1 = equal sizes; under 1 is expected, since published effects are chosen for being large). *Shows*: the
+  direction was transcribed right and holds in another cohort. *Does not show*: anything about a person.
 - **V6, PGS Catalog weights.** Each effect's sign against the weight of the same variant in the Catalog's scores for
   the same trait, each score oriented by just-prs's curated direction. *Shows*: allele and sign agree with published
   scores. *Does not show*: biology; a score is often built from the same GWAS the module cites.
@@ -32,6 +41,13 @@ verified registry download or a local compile).
   *Does not show*: that what the module authors is true.
 
 None of the three compares a result with a person. V8 and V9 do.
+
+## Gene pairs against the CDC's reference people
+
+Medicine results that come from a pair of gene versions are compared with the consensus genotypes of the CDC's GeT-RM
+programme on public 1000 Genomes files of the same people: CYP2C19 and CYP2C9 by pair, SLCO1B1 by copies of
+rs4149056. Versions a module does not know are counted apart, with what the app then says. It is a one-off run with its
+rules fixed beforehand, and has no command yet: [`gene_pairs_getrm_2026-12-28.md`](validation/gene_pairs_getrm_2026-12-28.md).
 
 ## V8: results against what people report about themselves
 

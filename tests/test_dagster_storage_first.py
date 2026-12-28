@@ -54,7 +54,7 @@ def test_after_the_storage_is_made_first_openers_without_a_lock_all_read_the_hom
 
 @pytest.mark.parametrize(("launcher", "first_spawn"), [
     (cli.start_all, "subprocess.Popen("),
-    (cli.start_next, "subprocess.Popen("),
+    (cli.start_old, "subprocess.Popen("),
     (cli.start_dagster, "_run_managed_foreground("),
     (webui_run.serve, "_start_dagster_for_serve("),
 ])
@@ -108,7 +108,7 @@ def empty_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return home
 
 
-@pytest.mark.parametrize("command", [["start"], ["start-next"], ["dagster", "--file", str(DEFINITIONS)]])
+@pytest.mark.parametrize("command", [["start"], ["start-old"], ["dagster", "--file", str(DEFINITIONS)]])
 def test_each_launcher_s_own_start_finds_the_storage_made_when_it_starts_its_first_child(
     empty_home: Path, monkeypatch: pytest.MonkeyPatch, command: list[str]
 ) -> None:

@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2026-12-27, 22:00 CET)
+**just-dna-lite: where it stands** (updated 2026-12-28, 16:00 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. **Version 0.3.28 is out** since the evening of 27 December ([download](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.28)).
 
@@ -10,8 +10,10 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ✅ **The installers for Windows and both kinds of Mac work on GitHub's own machines**: each started, installed all 19 modules, and kept its data when installed again ([trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52166513688), on the published version). No person has opened one yet.
 - ✅ **Two medicine modules are corrected in the store**: drug response names the most common reduced-function CYP2C19 result, and the statin module no longer states one rare result more firmly than the file supports.
 - ⚠️ **Make old reports again if your file does not name its human build.** Up to 0.3.27 such a file on the older build (GRCh37) got a wrong report: about 47 false rows each in a trial, nearly all disease-causing variants the person does not have. 0.3.28 tells the build from the file itself.
+- ⚠️ **Three polygenic scores are computed wrongly in 0.3.28**: death from any cause (PGS000318 for women, PGS000319 for men) and one for colorectal cancer (PGS000802). No standard module uses them; you meet them only if you chose them yourself. Repaired on `main` for 0.3.29.
 
 **Next**
-1. ⏳ 0.3.29: the app itself on format 0.15. Until then drug response is installed one version behind the store's newest.
-2. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
-3. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
+1. ⏳ 0.3.29, proposed for 30 December: the app on format 0.15, so drug response and statin response come in their newest versions, and the three scores right ([plan](https://github.com/dna-seq/just-dna-lite/blob/main/docs/proposals/PROPOSAL_NEXT_RELEASE.md)).
+2. ⏳ The new interface becomes the one that opens, and the old one goes (decided 28 December), in a release of its own. The installers must carry it first ([#70](https://github.com/dna-seq/just-dna-lite/issues/70)).
+3. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
+4. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).

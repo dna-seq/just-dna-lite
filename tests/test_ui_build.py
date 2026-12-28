@@ -1,11 +1,15 @@
-"""`uv run start-next` builds the new UI itself and names what is missing (Anton, 2026-12-21: "uv should do it for
+"""`uv run start` builds the interface itself and names what is missing (Anton, 2026-12-21: "uv should do it for
 me and tell me if something is missing")."""
 
 from __future__ import annotations
 
+import hashlib
+import io
 import os
 import sys
+import zipfile
 from pathlib import Path
+from urllib.error import URLError
 
 import pytest
 
@@ -50,12 +54,17 @@ def test_a_current_build_needs_no_bun(tmp_path: Path, monkeypatch) -> None:
     assert ensure_ui_build(ui, echo=lambda _line: None) == ui / "dist"
 
 
-def test_a_stale_build_without_bun_names_the_install_command(tmp_path: Path, monkeypatch) -> None:
+def test_a_stale_build_without_bun_or_network_names_the_install_command(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(ui_build, "find_bun", lambda: None)
+
+    def offline(url: str) -> bytes:
+        raise URLError("no network")
+
+    monkeypatch.setattr(ui_build, "_download", offline)
     with pytest.raises(UiBuildError) as raised:
         ensure_ui_build(_ui(tmp_path, built=False), echo=lambda _line: None)
     message = str(raised.value)
-    assert "bun" in message and "uv run start-next" in message
+    assert "bun" in message and "uv run start" in message and "no network" in message
     assert ui_build.BUN_INSTALL_HINT.get(sys.platform, ui_build.BUN_INSTALL_HINT["default"]) in message
 
 
@@ -85,7 +94,8 @@ def test_the_build_runs_bun_install_then_build_and_reports_a_failure(tmp_path: P
         def __init__(self, code: int) -> None:
             self.returncode = code
 
-    def run(argv: list[str], cwd: Path, check: bool) -> Done:
+    def run(argv: list[str], cwd: Path, check: bool, env: dict[str, str]) -> Done:
+        assert env["ASTRO_TELEMETRY_DISABLED"] == "1" and env.get("PATH") == os.environ.get("PATH")
         calls.append(argv[1:])
         if argv[1:] == ["run", "build"]:
             (cwd / "dist").mkdir(exist_ok=True)
@@ -97,6 +107,60 @@ def test_the_build_runs_bun_install_then_build_and_reports_a_failure(tmp_path: P
     assert ensure_ui_build(ui, echo=lambda _line: None) == ui / "dist"
     assert calls == [["install"], ["run", "build"]]
 
-    monkeypatch.setattr(ui_build.subprocess, "run", lambda argv, cwd, check: Done(1))
+    monkeypatch.setattr(ui_build.subprocess, "run", lambda argv, cwd, check, env: Done(1))
     with pytest.raises(UiBuildError, match="bun install"):
         ensure_ui_build(_ui(tmp_path / "x", built=False, modules=False), echo=lambda _line: None)
+
+
+def _bun_archive(monkeypatch, content: bytes, published: bytes | None = None) -> list[str]:
+    """This computer's bun download answered with a zip holding *content*, its published checksum that of *published*
+    (the same zip unless given). Returns the addresses asked for."""
+    name = "bun.exe" if sys.platform == "win32" else "bun"
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as bundle:
+        bundle.writestr(f"bun-here/{name}", content)
+    data = packed.getvalue()
+    asked: list[str] = []
+    monkeypatch.setattr(ui_build, "_download", lambda url: asked.append(url) or data)
+    monkeypatch.setattr(ui_build.platform, "machine", lambda: "x86_64")
+    monkeypatch.setitem(ui_build.BUN_DOWNLOADS, (sys.platform, "x64"),
+                        ("bun-here", hashlib.sha256(published or data).hexdigest()))
+    return asked
+
+
+def test_bun_is_fetched_once_when_the_computer_has_none(tmp_path: Path, monkeypatch) -> None:
+    asked = _bun_archive(monkeypatch, b"the program")
+    ui = _ui(tmp_path, built=False)
+    said: list[str] = []
+    bun = ui_build.fetch_bun(ui, said.append)
+    assert bun.read_bytes() == b"the program" and bun.is_relative_to(ui / ".bun")
+    assert sys.platform == "win32" or os.access(bun, os.X_OK)
+    assert len(said) == 1 and "fetching bun" in said[0]
+    assert ui_build.fetch_bun(ui, said.append) == bun
+    assert len(asked) == 1 and ui_build.BUN_VERSION in asked[0]
+    assert [p.name for p in bun.parent.iterdir()] == [bun.name]                 # no half-written file left
+
+
+def test_a_download_that_is_not_what_bun_published_is_never_kept(tmp_path: Path, monkeypatch) -> None:
+    _bun_archive(monkeypatch, b"something else", published=b"what bun published")
+    ui = _ui(tmp_path, built=False)
+    with pytest.raises(UiBuildError, match="checksum"):
+        ui_build.fetch_bun(ui, lambda _line: None)
+    assert not (ui / ".bun").exists()
+
+
+def test_a_computer_bun_has_no_build_for_is_told_so(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ui_build.platform, "machine", lambda: "riscv64")
+    with pytest.raises(UiBuildError, match="riscv64"):
+        ui_build.fetch_bun(_ui(tmp_path, built=False), lambda _line: None)
+
+
+def test_a_bun_the_computer_refuses_to_run_ends_in_a_sentence(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ui_build, "find_bun", lambda: tmp_path / "bun")
+
+    def refused(argv: list[str], cwd: Path, check: bool, env: dict[str, str]) -> None:
+        raise PermissionError("blocked by the administrator")
+
+    monkeypatch.setattr(ui_build.subprocess, "run", refused)
+    with pytest.raises(UiBuildError, match="blocked by the administrator"):
+        ensure_ui_build(_ui(tmp_path, built=False), echo=lambda _line: None)

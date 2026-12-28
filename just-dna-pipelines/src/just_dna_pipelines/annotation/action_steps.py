@@ -193,6 +193,20 @@ def open_step(gene: dict, module: str, display_name: str, anchor: str) -> Option
             "module": module, "display_name": display_name, "anchor": anchor}
 
 
+def medicine_test_limits(modules: list[dict]) -> list[dict]:
+    """The gene versions each medicine test knows (``gene``, ``versions_known``), once per gene: any other version is
+    unseen and reads as one of them (`versions_limit`, `phenotype_section.html.j2`)."""
+    genes = {g["gene"]: g["versions_known"] for m in modules for g in m.get("genes") or []
+             if g.get("drug_rows") and g.get("versions_known")}
+    return [{"gene": gene, "versions_known": known} for gene, known in genes.items()]
+
+
+def shared_limits(summaries: list[dict], genes: Optional[set[str]] = None) -> list[dict]:
+    """Every person's `medicine_test_limits`, once per gene; only ``genes`` where given."""
+    found = {x["gene"]: x for summary in summaries for x in (summary.get("s") or {}).get("test_limits") or []}
+    return [x for gene, x in sorted(found.items()) if genes is None or gene in genes]
+
+
 def group_steps(summaries: list[dict]) -> dict:
     """The section's two tables from each person's summary (``{"label", "s"}``; one with an empty label for a single
     report): a line per result and step, its people in label order. The same gene with other medicines, or a position
@@ -204,7 +218,11 @@ def group_steps(summaries: list[dict]) -> dict:
                 line = lines.setdefault((entry["key"], entry.get("step") or ""), {**entry, "people": []})
                 line["people"].append({**entry, "label": summary["label"]})
     # One medicine's lines together, whoever has them.
-    return {kind: sorted(lines.values(), key=lambda line: line.get("drugs") or "") for kind, lines in grouped.items()}
+    tables = {kind: sorted(lines.values(), key=lambda line: line.get("drugs") or "") for kind, lines in grouped.items()}
+    # The genes behind this table's medicines, for the limit said above it: the page opens here (the model reviewer,
+    # 2026-12-28).
+    named = {line["gene"] for lines in tables.values() for line in lines if line.get("drugs")}
+    return {**tables, "limits": shared_limits(summaries, named)}
 
 
 def step_records(grouped: dict) -> dict:

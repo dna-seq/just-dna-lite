@@ -621,6 +621,30 @@ def test_each_persons_summary_standouts_and_gene_pairs_name_them(monkeypatch, tm
         assert gone not in people_part, gone
 
 
+def test_the_versions_a_medicine_test_knows_stand_above_everyones_results(monkeypatch, tmp_path) -> None:
+    """Each person's block says them too, but is folded in a comparison, so the limit was not visible without a click
+    (the model reviewer, 2026-12-28, of CYP2C19 *8/*17 read as *1/*17). A gene deciding no medicine says nothing."""
+    def modules(slot: int) -> list[dict]:
+        drugs = _pair_gene("called", "Poor Metabolizer", ("*2", "*2"), {"ACS": "Lower active drug"})
+        return [{"module_name": "drugs", "display_name": f"Medicines · {slot}", "anchor": f"m-{slot}", "person_slot": slot,
+                 "genes": [{**drugs, "versions_known": ["*1", "*2"]},
+                           {"gene": "ABO", "status": "called", "phenotype": "O", "pair_lines": [], "drug_rows": [], "versions_known": ["O"]}]}]
+    table, = compare_report.compare_gene_pairs([modules(0), modules(1)], ["Anton", "Livia"])
+    assert table["limits"] == [{"gene": drugs_gene, "versions_known": ["*1", "*2"]} for drugs_gene in [table["rows"][0]["gene"]]]
+    builts = []
+    for genotype in (["A", "G"], ["G", "G"]):
+        built = _built([_module([_row("rs1", genotype)])], {"m": ("1.0.0", "sha256:aa")})
+        module = _unknown_gene_module("pgx")
+        module["genes"] = [{**g, "versions_known": ["*1", "*2", "*17"], "drug_rows": [{"drug": "clopidogrel"}]} for g in module["genes"]]
+        built["context"]["phenotype_modules"] = [module]
+        builts.append(built)
+    feed = iter(builts)
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
+    flat = " ".join(_page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")).split())
+    limit = flat.index("only these versions of CYP2C19: *1, *2, *17. It cannot see any other version")
+    assert limit < flat.index('compare-scores gene-pairs">') < flat.index('<details class="person-fold">')
+
+
 NO_QUESTION = {"found": True, "genes": "not applicable", "spots": "not applicable", "meaning": "A tested pair, no share of a trait."}
 
 

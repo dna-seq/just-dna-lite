@@ -3,6 +3,7 @@
    and what the guideline tells the prescriber, in the module's own sentences. One line of warning comes first and is
    never folded or left out (Anton, 2026-12-26: "they have to first revalidate the results"; 2026-12-28, of the red box
    this was: "It should be a smaller warning"). #}
+{% from "medicine_limit.html.j2" import medicine_limit %}
 {% macro who(line) %}<ul class="confirm-people">
                     {% for p in line.people %}
                     <li>{% if p.row %}<a href="#{{ p.row }}" onclick="revealRow(event, '{{ p.row }}')">{% else %}<a href="#{{ p.anchor }}">{% endif %}{% if p.label %}<strong>{{ p.label }}</strong>{% if p.result or p.genotype_str %}: {% endif %}{% endif %}{{ p.result }}{% if p.genotype_str %}{% if p.result %}, {% endif %}{{ p.genotype_str }}{% endif %}{% if not (p.label or p.result or p.genotype_str) %}See the result{% endif %}</a>{% if p.partly %} <span class="restored-badge">partly inferred</span>{% endif %}</li>
@@ -15,6 +16,7 @@
     <p class="section-kicker">Summary</p>
     <h2>Worth confirming with a {{ subj.doctor }}</h2>
     <p class="confirm-warning" role="note">Confirm with {% if other_species %}a laboratory or a vet{% else %}a medical lab or a doctor{% endif %} first. Never start, stop or change a medicine because of this page.</p>
+    {{ medicine_limit(confirm_first.limits) }}
     {% if medicines %}
     <div class="table-shell"><div class="table-scroll">
     <table class="ui confirm-table confirm-medicines">

@@ -1,0 +1,3998 @@
+{
+ "date": "2026-12-28",
+ "modules": {
+  "drug_response": "0.2.2",
+  "statin_response": "0.3.9"
+ },
+ "summary": {
+  "CYP2C19": {
+   "same pair": 89,
+   "consensus version not in the module": 12
+  },
+  "CYP2C9": {
+   "same pair": 100,
+   "consensus not firm": 1
+  },
+  "SLCO1B1": {
+   "same copies": 87,
+   "consensus not firm": 1
+  }
+ },
+ "rows": [
+  {
+   "person": "HG00276",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG00276",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG00276",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "HG00436",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG00436",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG00436",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "HG00589",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG00589",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG00589",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*37/*39"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "HG01190",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01190",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*61"
+   ],
+   "unread": [],
+   "consensus": "*1/*61",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01190",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "HG01456",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01456",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01697",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Ultrarapid Metabolizer",
+   "pairs": [
+    "*17/*17"
+   ],
+   "unread": [],
+   "consensus": "*17/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01697",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01809",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Poor Metabolizer",
+   "pairs": [
+    "*2/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG01809",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*13"
+   ],
+   "unread": [],
+   "consensus": "*1/*13",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG02087",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG02087",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*13"
+   ],
+   "unread": [],
+   "consensus": "*1/*13",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG02852",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "no_match",
+   "phenotype": null,
+   "pairs": [],
+   "unread": [],
+   "consensus": "*2/*35",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "HG02852",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*11"
+   ],
+   "unread": [],
+   "consensus": "*1/*11",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG02861",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "no_match",
+   "phenotype": null,
+   "pairs": [],
+   "unread": [],
+   "consensus": "*2/*35",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "HG02861",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*11"
+   ],
+   "unread": [],
+   "consensus": "*1/*11",
+   "outcome": "same pair"
+  },
+  {
+   "person": "HG03370",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "no_match",
+   "phenotype": null,
+   "pairs": [],
+   "unread": [],
+   "consensus": "*2/*35",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "HG03370",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA06991",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA06991",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA06991",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Poor Function",
+   "pairs": [
+    "*15/*15",
+    "*15/*45",
+    "*45/*45"
+   ],
+   "unread": [
+    "rs71581941"
+   ],
+   "consensus": "*15/*15",
+   "consensus_copies_rs4149056_C": 2,
+   "file_copies_rs4149056_C": 2,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA06993",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA06993",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA06993",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07000",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07000",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07000",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07019",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07019",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07019",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07029",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*8/*17",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA07029",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07029",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07048",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07048",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07048",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07055",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07055",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07055",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07056",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07056",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07056",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07348",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*17/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07348",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07348",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA07357",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*17/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07357",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA07357",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10831",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10831",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10831",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10838",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10838",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10838",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10846",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10846",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10846",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10847",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10847",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10847",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Poor Function",
+   "pairs": [
+    "*15/*5"
+   ],
+   "unread": [],
+   "consensus": "*5/*15",
+   "consensus_copies_rs4149056_C": 2,
+   "file_copies_rs4149056_C": 2,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10851",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10851",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10851",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10854",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10854",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*2/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10854",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10855",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10855",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Poor Metabolizer",
+   "pairs": [
+    "*2/*3"
+   ],
+   "unread": [],
+   "consensus": "*2/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10855",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10856",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10856",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10856",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*20",
+    "*19/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10859",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10859",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10859",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA10865",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*8/*17",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA10865",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA10865",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*20",
+    "*19/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA11832",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2",
+    "*2/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11832",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*3"
+   ],
+   "unread": [],
+   "consensus": "*1/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11832",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Increased Function",
+   "pairs": [
+    "*14/*20"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA11839",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11839",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Poor Metabolizer",
+   "pairs": [
+    "*2/*3"
+   ],
+   "unread": [],
+   "consensus": "*2/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11839",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA11881",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11881",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11881",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*14/*15"
+   ],
+   "unread": [],
+   "consensus": "*1/(*15)",
+   "outcome": "consensus not firm"
+  },
+  {
+   "person": "NA11993",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11993",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA11993",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12003",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12003",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12003",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12006",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12006",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12006",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*21",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12145",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*17/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12145",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12145",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*1",
+    "*1/*45",
+    "*45/*45"
+   ],
+   "unread": [
+    "rs71581941"
+   ],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12156",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12156",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12156",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*21",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12236",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12236",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12236",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12273",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12273",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12336",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Ultrarapid Metabolizer",
+   "pairs": [
+    "*17/*17"
+   ],
+   "unread": [],
+   "consensus": "*17/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12336",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12336",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12717",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Poor Metabolizer",
+   "pairs": [
+    "*2/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12717",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12717",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1A",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12753",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12753",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*9"
+   ],
+   "unread": [],
+   "consensus": "*1/*9",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12753",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*14",
+    "*37/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12813",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*17/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12813",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*3"
+   ],
+   "unread": [],
+   "consensus": "*1/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12813",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*20",
+    "*19/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*21",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12815",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12815",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*8"
+   ],
+   "unread": [],
+   "consensus": "*1/*8",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12815",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12873",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12873",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12873",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12878",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12878",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12878",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA12892",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12892",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA12892",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18484",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18484",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*9"
+   ],
+   "unread": [],
+   "consensus": "*1/*9",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18484",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*37/*41"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18518",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*17/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18518",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18518",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18519",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18519",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*5",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18519",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18526",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18526",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18526",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18544",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18544",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18544",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*15/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*17",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18552",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*4"
+   ],
+   "unread": [],
+   "consensus": "*1/*4",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18552",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18552",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*15/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18563",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18563",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*3"
+   ],
+   "unread": [],
+   "consensus": "*1/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18563",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18564",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Poor Metabolizer",
+   "pairs": [
+    "*2/*3"
+   ],
+   "unread": [],
+   "consensus": "*2/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18564",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18564",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18565",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18565",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18565",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18572",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18572",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18572",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18617",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18617",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18617",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18855",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18855",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*9"
+   ],
+   "unread": [],
+   "consensus": "*1/*9",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18855",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18861",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18861",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18861",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*1/*43",
+    "*4/*44",
+    "*43/*45"
+   ],
+   "unread": [
+    "rs71581941"
+   ],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18868",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18868",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18868",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "ambiguous",
+   "phenotype": null,
+   "pairs": [
+    "*37/*44",
+    "*44/*45"
+   ],
+   "unread": [
+    "rs71581941"
+   ],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18873",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18873",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*8"
+   ],
+   "unread": [],
+   "consensus": "*1/*8",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18873",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18877",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18877",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18942",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18942",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18942",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18945",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18945",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18945",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18952",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18952",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18952",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18959",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*38"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18959",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*3"
+   ],
+   "unread": [],
+   "consensus": "*1/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18959",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18966",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18966",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/undefined",
+   "outcome": "consensus not firm"
+  },
+  {
+   "person": "NA18966",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18973",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18973",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18973",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18980",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18980",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18980",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA18992",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18992",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA18992",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19003",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19003",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19003",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19007",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19007",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19007",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19035",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Ultrarapid Metabolizer",
+   "pairs": [
+    "*17/*17"
+   ],
+   "unread": [],
+   "consensus": "*17/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19035",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19035",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Indeterminate",
+   "pairs": [
+    "*14/*27"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19075",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19075",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*13"
+   ],
+   "unread": [],
+   "consensus": "*1/*13",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19095",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19095",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19095",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*20/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19109",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Ultrarapid Metabolizer",
+   "pairs": [
+    "*17/*17"
+   ],
+   "unread": [],
+   "consensus": "*17/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19109",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19109",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*15/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19122",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "no_match",
+   "phenotype": null,
+   "pairs": [],
+   "unread": [],
+   "consensus": "*2/*35",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19122",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*11"
+   ],
+   "unread": [],
+   "consensus": "*1/*11",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19122",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19143",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*39",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19143",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*6"
+   ],
+   "unread": [],
+   "consensus": "*1/*6",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19143",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19147",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19147",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19147",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Indeterminate",
+   "pairs": [
+    "*20/*30"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19174",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19174",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19174",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Indeterminate",
+   "pairs": [
+    "*1/*27"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19176",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*17/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19176",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19176",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19207",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*17/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19207",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19207",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*37/*41"
+   ],
+   "unread": [],
+   "consensus": "*1A/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19213",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*39",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19213",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*6"
+   ],
+   "unread": [],
+   "consensus": "*1/*6",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19213",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*14/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*14",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19226",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19226",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*8"
+   ],
+   "unread": [],
+   "consensus": "*1/*8",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19226",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*31/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19238",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19238",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19238",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*20/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19239",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*13/*17",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19239",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19239",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19327",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "no_match",
+   "phenotype": null,
+   "pairs": [],
+   "unread": [],
+   "consensus": "*2/*35",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19327",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19395",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*3"
+   ],
+   "unread": [],
+   "consensus": "*1/*3",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19395",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19466",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*9",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19466",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*9"
+   ],
+   "unread": [],
+   "consensus": "*1/*9",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19700",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19700",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*9"
+   ],
+   "unread": [],
+   "consensus": "*1/*9",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19700",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*37/*41"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19785",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19785",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19785",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19789",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19789",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*1/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19789",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19819",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19819",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19819",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19908",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Rapid Metabolizer",
+   "pairs": [
+    "*1/*17"
+   ],
+   "unread": [],
+   "consensus": "*1/*17",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19908",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*5",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19908",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*37/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19917",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Intermediate Metabolizer",
+   "pairs": [
+    "*1/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*15",
+   "outcome": "consensus version not in the module"
+  },
+  {
+   "person": "NA19917",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19917",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA19920",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19920",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA19920",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Function",
+   "pairs": [
+    "*1/*37"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA20296",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA20296",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA20296",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Indeterminate",
+   "pairs": [
+    "*27/*37"
+   ],
+   "unread": [],
+   "consensus": "*1B/*1B",
+   "consensus_copies_rs4149056_C": 0,
+   "file_copies_rs4149056_C": 0,
+   "outcome": "same copies"
+  },
+  {
+   "person": "NA20509",
+   "gene": "CYP2C19",
+   "module": "drug_response",
+   "status": "called",
+   "phenotype": "Poor Metabolizer",
+   "pairs": [
+    "*2/*2"
+   ],
+   "unread": [],
+   "consensus": "*2/*2",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA20509",
+   "gene": "CYP2C9",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Normal Metabolizer",
+   "pairs": [
+    "*1/*1"
+   ],
+   "unread": [],
+   "consensus": "*1/*1",
+   "outcome": "same pair"
+  },
+  {
+   "person": "NA20509",
+   "gene": "SLCO1B1",
+   "module": "statin_response",
+   "status": "called",
+   "phenotype": "Decreased Function",
+   "pairs": [
+    "*1/*15",
+    "*37/*5"
+   ],
+   "unread": [],
+   "consensus": "*1/*15",
+   "consensus_copies_rs4149056_C": 1,
+   "file_copies_rs4149056_C": 1,
+   "outcome": "same copies"
+  }
+ ]
+}

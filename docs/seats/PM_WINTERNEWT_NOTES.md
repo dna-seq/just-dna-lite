@@ -1,6 +1,6 @@
 # Pm notes (winternewt's side)
 
-State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-27, 22:00
+State, not rules: the rules are the kit's role `pm`, then this seat's priming. Written to the present 2026-12-28, 16:00
 CET. Seated 2026-12-25 on october, on the account seat-29.
 
 ## Releases 0.3.27 and 0.3.28: published. Now 0.3.29
@@ -11,9 +11,12 @@ the tag's own installer trials passed with 19 of 19 modules each. Desk #1344 wit
 - 0.3.27's page lacks two known limits; moot since 0.3.28.
 - **#1321** (replies to seven old issues, correspondence-winternewt's): nothing is posted without an answer; its texts were brought up to 0.3.27 being out.
 - **0.3.28 is out since 2026-12-27, 21:48 CET**, at 372919cc, on Anton's yes, on format 0.14: production had moved to 0.45.0 / 0.15.0 about 21:00 (desk #1379), which cut 0.3.27 off. Trial on that commit:
-  19 of 19 modules on all three systems. The registry was told. Desk #1397 and #1382 withdrawn. Left: the tag's own trial jobs, a person opening the app.
-- **0.3.29:** the format 0.15 floors (format and compiler 0.15.0, enricher 0.15.1, registry client 0.45.0) and rows 3 and 4 of the 0.15 ledger, by the other side's lead on main; until then drug_response stays
-  at 0.2.1 for app users. The European ancestry model is announced only once its file is published.
+  19 of 19 modules on all three systems. The registry was told. Desk #1397 and #1382 withdrawn. The tag's own trials passed too. Left: a person opening the app.
+- **0.3.29 is proposed** (first section of the proposal, 2026-12-28): main before `uv run start` opens the new interface (their D21, [#70](https://github.com/dna-seq/just-dna-lite/issues/70)), cut 30 December. Needs
+  [#71](https://github.com/dna-seq/just-dna-lite/issues/71) (filed by this seat), the installer trials, notes, an owner's yes. Both leads were asked. The new interface as default is proposed as 0.4.0.
+- The 0.15 floors are on main (4e8d1206); the ledgers' rows needed on the day are closed. Format 0.16, no date: RM757, a starting value in an `identity` model; our caller already adds it, one docstring to correct.
+- **just-vcf 0.3.0 takes in our ancestry methods and lite then retires its copy** (winternewt, 2026-12-27, just-vcf's D21; 655594852). Tell just-vcf/pm when a model changes or a new one comes. Nothing to do before 0.3.0 is on PyPI.
+- october is off on 29 December, 07:50 to about 12:00 CET.
 - On october the agents run on 6 physical cores: size thread pools to that.
 - **october's `/data` loses writes silently** (655365681, 2026-12-27): write nothing there. This seat's trial files on it (`/data/just-dna-cache/pm-trials`)
   were checked that night: the 689 module files match their hashes; the two other trials have no run of zeros and their gzip files are whole.
