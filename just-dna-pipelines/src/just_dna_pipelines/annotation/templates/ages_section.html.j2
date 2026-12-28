@@ -17,7 +17,7 @@
         {% for g in ages.groups %}{% if ages.groups | length > 1 %}<h3 class="ages-group" data-source="{{ g.source }}">{{ {"england": "Ages from England", "finland": "Ages from Finland", "none": "No age found"}[g.source] }}<small>{{ {"england": "Family doctors and hospitals. The bar holds half of the people, the dot is the middle age.", "finland": "England has no age for these. Hospital records only, so many people were ill for years before; the middle age, for women (W) and for men (M).", "none": "Neither source gives an age for these."}[g.source] }}</small></h3>{% endif %}
         {% for r in g.rows %}<div class="ages-row" data-condition="{{ r.condition }}">
             <span class="ages-name">{{ r.condition }}{% if r.note %}<small>{{ r.note }}</small>{% endif %}</span>
-            <span class="ages-count" data-label="People per 100,000">{% if r.per_100000 %}{{ "{:,}".format(r.per_100000) }}{% else %}<small>not given</small>{% endif %}</span>
+            <span class="ages-count" data-label="People per 100,000">{% if r.per_100000 %}{{ "{:,}".format(r.per_100000) }}{% else %}<span title="Not given by the source">–</span>{% endif %}</span>
             {% set said %}{% if r.source == "england" %}Middle age {{ r.median }}; half of people between {{ r.q1 }} and {{ r.q3 }}{% elif r.sexes %}Middle age in Finland: {% for s in r.sexes %}{{ s.who }} {{ s.age }}{{ ", " if not loop.last }}{% endfor %}{% else %}No age found{% endif %}{% endset %}
             <span class="ages-axis" role="img" aria-label="{{ said }}" title="{{ said }}">
                 {% for t in ages.ticks %}<u style="left: {{ t.at }}%"></u>{% endfor %}

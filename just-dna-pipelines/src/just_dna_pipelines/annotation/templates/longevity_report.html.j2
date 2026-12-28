@@ -55,11 +55,11 @@ button { font: inherit; }
 .effect-bar.inferred .effect-bar-fill { opacity: 0.45; }
 /* Ages and risks (`ages_section.html.j2`). */
 .ages-chart { background: var(--paper); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.4rem 0.9rem 0.6rem; }
-.ages-row { display: grid; grid-template-columns: 11.5rem 4.6rem minmax(16rem, 1fr) repeat(var(--people), minmax(9.5rem, 13rem)); column-gap: 1rem; align-items: stretch; border-top: 1px solid var(--line); }
-.ages-row > span { padding: 0.45rem 0; align-self: center; min-width: 0; } .ages-row small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.ages-row { display: grid; grid-template-columns: minmax(11.5rem, 18rem) 4.6rem minmax(16rem, 2fr) repeat(var(--people), minmax(9.5rem, 13rem)); column-gap: 1rem; align-items: stretch; border-top: 1px solid var(--line); }
+.ages-row > span { padding: 0.25rem 0; align-self: center; min-width: 0; } .ages-row small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
 .ages-row.ages-head { border-top: 0; font-size: 0.85rem; font-weight: 700; } .ages-head > span { align-self: end; }
 .ages-name { font-weight: 600; } .ages-count { text-align: right; font-variant-numeric: tabular-nums; }
-.ages-row > .ages-axis { position: relative; align-self: stretch; padding: 0; min-height: 2.9rem; }
+.ages-row > .ages-axis { position: relative; align-self: stretch; padding: 0; min-height: 2.6rem; }
 .ages-head > .ages-axis { min-height: 5.6rem; } .ages-axis b { position: absolute; top: 0; left: 0; right: 0; text-align: center; color: var(--muted); font-weight: 600; }
 .ages-axis i { position: absolute; top: 1.35rem; transform: translateX(-50%); font-style: normal; font-weight: 400; color: var(--muted); }
 .ages-axis u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
@@ -73,7 +73,7 @@ button { font: inherit; }
 .ages-key { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0; color: var(--muted); font-size: 0.88rem; } .ages-key .ages-half { width: 2rem; } .ages-key .ages-middle { margin-left: 0.9rem; }
 @media (max-width: 900px) {
     .ages-row { grid-template-columns: 1fr auto; } .ages-row > .ages-axis { grid-column: 1 / -1; margin: 0 0.6rem; } .ages-head > span:not(.ages-axis) { display: none; }
-    .ages-row:not(.ages-head) > .ages-axis { min-height: 1.7rem; } .ages-cell { grid-column: 1 / -1; } .ages-cell::before, .ages-count::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
+    .ages-row:not(.ages-head) > .ages-axis { min-height: 1.7rem; } .ages-row > .ages-axis:has(.ages-sex) { min-height: 2.6rem; } .ages-cell { grid-column: 1 / -1; } .ages-cell::before, .ages-count::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
 }
 .by-gene-table { width: 100%; } .by-gene-table .gene-lines { width: 100%; font-size: 0.92rem; }
 .by-gene-table .gene-lines td { vertical-align: top; overflow-wrap: anywhere; }
