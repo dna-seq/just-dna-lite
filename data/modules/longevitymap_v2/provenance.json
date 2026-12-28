@@ -2,6 +2,12 @@
   "generator": "just-module-creator",
   "items": [
     {
+      "variant_key": "README.md",
+      "rationale": "The report explains a module's tier letters by quoting its README, and the module had none. The tier key repeats the description's words so the two do not drift; the other lines restate what the export does (no score, tier D rows without an effect size, neutral marker rows, APOE pairs, nominal results written significant). Written by an AI agent, not reviewed by a person. [jmc field=file value_sha256=95ea98bc0853 source=module_spec.yaml module.description and weighting; the longevity-loci lead's request, 2026-12-28 recorded=2026-12-28T03:40:55Z by=longevity-loci module seat (claude-fable-5-2)]",
+      "human_reviewed": false,
+      "outranks": {}
+    },
+    {
       "variant_key": "module_spec.yaml",
       "rationale": "Scaffold defaults replaced by the values the requirements' data model names for every row. [jmc field=defaults value_sha256=40e2a0c61e14 source=longevitymap v2 requirements, section 6.2 (curator, method) recorded=2026-11-10T20:25:26Z by=longevity-loci module seat (claude-opus-5-5)]",
       "human_reviewed": false,
@@ -9,7 +15,13 @@
     },
     {
       "variant_key": "module_spec.yaml",
-      "rationale": "Three things stand on this block. The name, title and look are the requirements' recommended default for D3 (keep the name longevitymap, title Longevity genetics), recorded 2026-11-10 and still a default pending the maintainer's decision. The description, since 3.0.0, says what each evidence tier A to D means, in the requirements' own labels (section 4.1). The version is new: 3.0.1, a patch on 3.0.0, which was rehearsed and never published to production. An independent review of 3.0.0 (issue 10) led to three changes, none of which moves a genotype's state or direction: the conclusions of 57 genotype rows at 31 variants were reworded (a reference genotype is called a choice of comparison, not a finding of no effect; the observed genotype shares of two reference panels are given where they differ; six biomarker loci say what their grade applies to); the variant rows of the 31 tier D variants that carried an effect size no longer carry it or its measure (93 rows), the estimate staying on the study lines, so a finding graded not supported shows no number; and one study line (rs9536314, PMID 29890178) is refilled from the authors' accepted manuscript. The 3.0.0 major number stood for the eight loci whose reference became the heterozygote against the public 2.1.0; that is unchanged here. [jmc field=module value_sha256=a58c9dba0596 source=longevitymap v2 requirements, section 11 decision D3 and section 4.1; the version by the longevity-loci lead's decision, 2026-12-14 recorded=2026-12-14T13:07:23Z by=longevity-loci module seat (claude-fable-5-2)]",
+      "rationale": "Title and description stay the requirements' recommended defaults (D3, section 4.1), not yet the person's decisions. The version is 3.1.0 by the lead's call: no reading, conclusion or tier changes, studies.csv gains six lines, and the registry's own recompiles already used 3.0.2 to 3.0.5. [jmc field=module value_sha256=9e7e322a9c7d source=longevitymap v2 requirements, section 11 decision D3 and section 4.1; the version by the longevity-loci lead's decision, 2026-12-28 recorded=2026-12-28T03:40:53Z by=longevity-loci module seat (claude-fable-5-2)]",
+      "human_reviewed": false,
+      "outranks": {}
+    },
+    {
+      "variant_key": "module_spec.yaml",
+      "rationale": "Every row of this module is a human variant on GRCh38 from human studies; the 0.15 compiler warns until the spec states the species. [jmc field=species value_sha256=6b06c0d989e8 source=just-dna-compiler 0.15 warning missing_species; the module's own scope recorded=2026-12-28T03:40:54Z by=longevity-loci module seat (claude-fable-5-2)]",
       "human_reviewed": false,
       "outranks": {}
     },
