@@ -13,6 +13,11 @@ for _name in ("POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "TOKIO_WORKER_THREADS",
               "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_name, _TEST_THREADS)
 
+# A developer's own local model must not reach the tests: with one in `.env`, served reports gain its button and differ
+# from the file on disk. Empty, not removed: `load_env` fills a missing name from `.env` and leaves an empty one alone.
+for _name in ("LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL", "LOCAL_LLM_API_KEY"):
+    os.environ[_name] = ""
+
 import pytest
 
 
