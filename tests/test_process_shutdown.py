@@ -231,7 +231,6 @@ def test_snapshot_process_tree_includes_descendants() -> None:
         shutdown_managed_processes([leader], grace_seconds=0.2, force=True)
 
 
-@_unix_only
 _STUB_API = """
 import socket, sys, time
 server = socket.create_server(("127.0.0.1", 0))
