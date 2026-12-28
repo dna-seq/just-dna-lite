@@ -191,10 +191,16 @@ export function SampleQualityTable(props: {
     const [saves, setSaves] = createSignal<Partial<Record<Field, "saving" | "saved" | string>>>({});
     // One save after another, in the order made: two sent together may arrive in either order.
     let queue: Promise<void> = Promise.resolve();
-    const save = (key: Field, text: string): Promise<void> => (queue = queue.then(() => send(key, text)));
+    const save = (key: Field, text: string): Promise<void> => {
+      if (text !== (details()?.[key] ?? "")) setSaves({ ...saves(), [key]: "saving" });
+      return (queue = queue.then(() => send(key, text)));
+    };
     const send = async (key: Field, text: string) => {
       const before = details()?.[key] ?? "";
-      if (!sample() || text === before || (text === "" && EMPTY.includes(before))) return;
+      if (!sample() || text === before || (text === "" && EMPTY.includes(before))) {
+        if (saves()[key] === "saving") setSaves({ ...saves(), [key]: undefined });
+        return;
+      }
       setSaves({ ...saves(), [key]: "saving" });
       try {
         mutate(await changeSampleDetails(sample()!, { [key]: text }));
