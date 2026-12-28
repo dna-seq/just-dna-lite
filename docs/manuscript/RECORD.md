@@ -402,3 +402,14 @@ The lead committed a new run of the three module checks on all 24 published modu
 - **Sums** over modules were recounted from the document's table by the writer. The count of comparisons left out for an unresolved score direction is not in the document and was dropped.
 - **Not done:** Table 1 still lists the 19 default modules at the versions of 25 December; the validation ran on the versions of 28 December. The PDF was not rebuilt. APOE has no reference; the cat and dog check is not done.
 - **Later the same day** the lead's tables took in four modules published or updated that afternoon (Cancer risk 0.1.1 new; Heart and vessels 0.1.6, Metabolism and kidneys 0.1.5, Thrombophilia 3.0.14; tables at 5feab12c). Section 4.5 and Table 4 follow them: 25 modules, 908,417 genotypes in 23 modules, 25,844 of 27,221 score comparisons, 883 of 887 and 505 of 506 in the two FinnGen groups that are no replication. The replication group is unchanged at 849 of 892. A sentence says that the check found swapped letters at rs2394251 in Thrombophilia 3.0.13, corrected in 3.0.14.
+
+## 2026-12-28: the four interface pictures retaken on version 0.3.28
+
+Figures 1 and 5 and Supplementary Figures S2 and S3 were photographed again from the running app at a17bd9b2, on both public genomes annotated that day with the 19 default modules at the versions the registry then served (Longevity Map 3.1.0 among them). Capture records are beside the pictures.
+
+- **Figure 1b** now shows two LPA rows; in both, one genotype is inferred and the other read. Caption and alt text follow.
+- **Figure 5**: the medians are 1.51 (A.K.) and 47.68 (L.Z., was 47.73); the percentiles are in `docs/manuscript/benchmarks/2026-12-28/figure-5-ldl-percentiles.json`. The chart's axis starts at zero since the builder's 83d94ac2. The two name labels still stand over the percentile labels at the top of the chart; that is the app's drawing.
+- **Figure S3** is two pictures now, because the Ancestry tab holds six models: the model for European genomes, the continental group, the 68 populations, the gnomAD mixture, the ancient sources and the Neanderthal share. The caption says that the paper does not describe or evaluate the ancient sources model and that two model files were unpublished.
+- **Figure S2**: 39 modules listed on 28 December.
+- **Capture script**: two local changes were needed (one more click to open the trait row; the ancestry part rewritten for the longer tab). They are kept as `figures/manuscript_ui_figures.2026-12-28.patch`; the script is outside the writer's paths, so the lead is asked to land it.
+- **Not done:** the standalone submission copies (`scripts/manuscript_export_figures.py`) and the PDF were not rebuilt. The "Ages and risks" picture waits for the builder's tab with all conditions. Section 4.2's text on the LDL models was not rechecked against this run beyond the two medians.
