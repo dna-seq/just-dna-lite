@@ -31,7 +31,8 @@ this file, and the kit's role. Rewritten to the present on 2026-12-28, about 07:
    passed on the night of 27 December (pages timed out on the slow machine, main too): repeat it first.
    When just-prs uploads its corrected curves for PGS000318 and PGS000319 (correspondence watches), set aside the saved
    rows that carry `percentile_caveat`: the version mark cannot see that change.
-3. **The six cats**, when curation's first cat module arrives (below).
+3. **Validation for the paper** (ROADMAP RM17, "Extension for the paper"): four items promised to the writer on
+   28 December, no dates given. The six cats are done and posted (28 December).
 4. **30 December:** check again whether `skin_looks` carries the eye-colour model (ROADMAP, the validation item).
 5. **29 December:** the relatedness test on real files of mixed callers. **30 December:** the 90 % rule in the old
    web UI's score computation. Both promised.

@@ -282,6 +282,20 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 **Landing (the lead, as of 2026-12-26):** V5 to V9 are on main, V8 (against what people report) and V9 (one person as genome, exome and chip) since 26 December; results and open faults in `docs/VALIDATION.md`. The intelligence and education scores against openSNP's answers are done (27 December, `docs/validation/opensnp_scores_2026-12-27.md`). Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
 
+**Extension for the paper, taken 2026-12-28** (Anton, through the writer's session: "check its state and if it is not
+enough ask lead to prepare an extension"). In this order:
+
+1. V7, V6 and V5 again on all 24 published `just-dna-seq` modules at their current versions (cluster job 7058320,
+   folder `validation-1228`; the last committed run held the 19 defaults of 22 December).
+2. V5 in FinnGen R12 for every condition with a matching endpoint, not only insomnia and restless legs. The endpoints
+   are in just-dna-curation's `scout/leads/condition-age-sex.tsv` (6e02f5936); all of them exist in R12. A row whose source study
+   includes FinnGen is counted apart, never as independent. Odds ratios per allele are also compared in size.
+   FinnGen's codes mislead: `H7_CORNEALDEFORM` is keratoconus, `H7_KERATOCONUS` is hereditary corneal dystrophies.
+3. Gene-pair calls (CYP2C19, CYP2C9, SLCO1B1) against the GeT-RM consensus on public 1000 Genomes files; a source of
+   truth for APOE is still to be found.
+4. The cat and dog trait modules: V7, then breeds as positive controls over **every** animal of the public tables. The
+   six cats of `cat-cohort` were chosen for carrying many changes, so they are no control.
+
 **State:** V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) landed 2026-12-26; the eye-colour model comparison waits until 2026-12-30. Checked 2026-12-28: just-dna-curation has refitted eye and hair colour models (its `docs/COLOUR_RESULT.md`), kept outside the skin_looks module until a legal reading, and its plan names 30 December for the module. They were fitted and judged on openSNP people, so our comparison uses the Personal Genome Project's people only. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
 counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
