@@ -1810,6 +1810,204 @@
  },
  {
   "check": "V7 known-answer synthetic genomes",
+  "module": "cancer_risk",
+  "n": 120,
+  "agreeing": 120,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   0.969,
+   1.0
+  ],
+  "disagreements": [],
+  "code": "75a2273b",
+  "disagreements_listed": 0
+ },
+ {
+  "check": "V6 direction against PGS Catalog weights",
+  "module": "cancer_risk",
+  "n": 1,
+  "agreeing": 0,
+  "disagreeing": 1,
+  "unknown": 39,
+  "not_assessed": {
+   "effect: variant in none of the trait's scores": 39
+  },
+  "wilson_95": [
+   0.0,
+   0.7935
+  ],
+  "disagreements": [
+   {
+    "rsid": "rs5759167",
+    "chrom": "22",
+    "start": 43104206,
+    "effect_allele": "G",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0008315",
+    "module_sign": 1,
+    "pgs_id": "PGS003419",
+    "pgs_name": "PRState_Trans",
+    "pgs_trait": "Prostate cancer",
+    "coding_source": "higher score = more risk of prostate cancer (case vs control)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 14,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "G",
+      "weight": 0.83135
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   }
+  ],
+  "effects": 40,
+  "effects_compared": 1,
+  "effects_all_agree": 0,
+  "effects_all_disagree": 1,
+  "effects_mixed": 0,
+  "related": {
+   "same_side": 0,
+   "other_side": 0
+  },
+  "by_score_size": {
+   "clumped": {
+    "agreeing": 0,
+    "n": 1
+   },
+   "genome-wide": {
+    "agreeing": 0,
+    "n": 0
+   }
+  },
+  "effects_against_every_score": [
+   {
+    "rsid": "rs5759167",
+    "chrom": "22",
+    "start": 43104206,
+    "effect_allele": "G",
+    "trait_efo_id": "MONDO_0008315",
+    "module_sign": 1,
+    "scores": 1
+   }
+  ],
+  "scores_read": [
+   "PGS003418",
+   "PGS003419"
+  ],
+  "code": "75a2273b",
+  "disagreements_listed": 1
+ },
+ {
+  "check": "V5 replication, independent cohort (FinnGen R12)",
+  "module": "cancer_risk",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 40,
+  "by_trait": [],
+  "sign_test_p": null,
+  "code": "c0d3e41b"
+ },
+ {
+  "check": "V5 replication, overlapping cohort (Pan-UKB)",
+  "module": "cancer_risk",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 40,
+  "by_trait": [],
+  "sign_test_p": null,
+  "code": "c0d3e41b"
+ },
+ {
+  "check": "V5 replication, source study includes the cohort (FinnGen R12, not independent)",
+  "module": "cancer_risk",
+  "n": 39,
+  "agreeing": 39,
+  "disagreeing": 0,
+  "unknown": 1,
+  "not_assessed": {
+   "comparison: not in the cohort": 1
+  },
+  "wilson_95": [
+   0.9103,
+   1.0
+  ],
+  "disagreements": [],
+  "effects": 40,
+  "by_trait": [
+   {
+    "trait": "Prostate cancer",
+    "cohort": "FinnGen R12",
+    "phenotype": "C3_PROSTATE_EXALLC",
+    "independent": false,
+    "source": "source includes FinnGen",
+    "found": 39,
+    "same_direction": 39,
+    "same_direction_p05": 38,
+    "opposite_direction_p05": 0,
+    "statuses": {
+     "not in the cohort": 1
+    },
+    "size_agreement": {
+     "n": 39,
+     "slope": 0.968532302332904,
+     "slope_95": [
+      0.9114792416484824,
+      1.0255853630173255
+     ]
+    },
+    "wilson_95": [
+     0.9103,
+     1.0
+    ],
+    "sign_test_p": 1.8189894035458565e-12
+   }
+  ],
+  "sign_test_p": 1.8189894035458565e-12,
+  "code": "c0d3e41b"
+ },
+ {
+  "check": "V5 replication, source study not settled (FinnGen R12, unknown independence)",
+  "module": "cancer_risk",
+  "n": 0,
+  "agreeing": 0,
+  "disagreeing": 0,
+  "unknown": 0,
+  "not_assessed": {},
+  "wilson_95": [
+   null,
+   null
+  ],
+  "disagreements": [],
+  "effects": 40,
+  "by_trait": [],
+  "sign_test_p": null,
+  "code": "c0d3e41b"
+ },
+ {
+  "check": "V7 known-answer synthetic genomes",
   "module": "cardio",
   "n": 123398,
   "agreeing": 123398,
@@ -6832,13 +7030,13 @@
  {
   "check": "V7 known-answer synthetic genomes",
   "module": "heart_vessels",
-  "n": 339,
-  "agreeing": 339,
+  "n": 459,
+  "agreeing": 459,
   "disagreeing": 0,
   "unknown": 0,
   "not_assessed": {},
   "wilson_95": [
-   0.9888,
+   0.9917,
    1.0
   ],
   "disagreements": [],
@@ -6848,21 +7046,21 @@
  {
   "check": "V6 direction against PGS Catalog weights",
   "module": "heart_vessels",
-  "n": 1172,
-  "agreeing": 1069,
-  "disagreeing": 103,
-  "unknown": 173,
+  "n": 1786,
+  "agreeing": 1659,
+  "disagreeing": 127,
+  "unknown": 204,
   "not_assessed": {
    "comparison: score direction not resolved in just-prs curation (not curated)": 14,
-   "comparison: score names no other allele at a multi-allelic site": 80,
-   "comparison: zero weight": 12,
+   "comparison: score names no other allele at a multi-allelic site": 106,
+   "comparison: zero weight": 16,
    "comparison: score direction not resolved in just-prs curation (in_review)": 35,
-   "effect: variant in none of the trait's scores": 2,
+   "effect: variant in none of the trait's scores": 3,
    "effect: listed, but no score could be compared": 30
   },
   "wilson_95": [
-   0.8945,
-   0.927
+   0.916,
+   0.9399
   ],
   "disagreements": [
    {
@@ -9650,25 +9848,673 @@
     "raw_sign": 1,
     "oriented_sign": 1,
     "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2275354",
+    "chrom": "1",
+    "start": 203067629,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS004612",
+    "pgs_name": "PRSECG_AI",
+    "pgs_trait": "ECG-AI predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (ECG-AI)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117399,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": -8.16706e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2958149",
+    "chrom": "12",
+    "start": 56716008,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS004612",
+    "pgs_name": "PRSECG_AI",
+    "pgs_trait": "ECG-AI predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (ECG-AI)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117399,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -1.225259e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3807989",
+    "chrom": "7",
+    "start": 116546187,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS004612",
+    "pgs_name": "PRSECG_AI",
+    "pgs_trait": "ECG-AI predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (ECG-AI)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117399,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 0.0002890559
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4073778",
+    "chrom": "1",
+    "start": 115755137,
+    "effect_allele": "A",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS004612",
+    "pgs_name": "PRSECG_AI",
+    "pgs_trait": "ECG-AI predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (ECG-AI)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117399,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 4.510258e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10873298",
+    "chrom": "14",
+    "start": 76960182,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS004612",
+    "pgs_name": "PRSECG_AI",
+    "pgs_trait": "ECG-AI predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (ECG-AI)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117399,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -4.041824e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7508",
+    "chrom": "8",
+    "start": 18056461,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS004613",
+    "pgs_name": "PRSCHARGE_AF",
+    "pgs_trait": "CHARGE-AF predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (CHARGE-AF clinical score)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117400,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 3.194771e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2958149",
+    "chrom": "12",
+    "start": 56716008,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS004613",
+    "pgs_name": "PRSCHARGE_AF",
+    "pgs_trait": "CHARGE-AF predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (CHARGE-AF clinical score)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117400,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -6.803855e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs3807989",
+    "chrom": "7",
+    "start": 116546187,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS004613",
+    "pgs_name": "PRSCHARGE_AF",
+    "pgs_trait": "CHARGE-AF predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (CHARGE-AF clinical score)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117400,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 3.237343e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6843082",
+    "chrom": "4",
+    "start": 110796911,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS004613",
+    "pgs_name": "PRSCHARGE_AF",
+    "pgs_trait": "CHARGE-AF predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (CHARGE-AF clinical score)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117400,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -8.777919e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7529220",
+    "chrom": "1",
+    "start": 21956126,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS004613",
+    "pgs_name": "PRSCHARGE_AF",
+    "pgs_trait": "CHARGE-AF predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (CHARGE-AF clinical score)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117400,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 1.622318e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7574892",
+    "chrom": "2",
+    "start": 174648092,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS004613",
+    "pgs_name": "PRSCHARGE_AF",
+    "pgs_trait": "CHARGE-AF predicted 5-year risk of atrial fibrillation",
+    "coding_source": "higher score = more predicted 5-year risk of atrial fibrillation (CHARGE-AF clinical score)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1117400,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -2.921587e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17608766",
+    "chrom": "17",
+    "start": 46935905,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS004706",
+    "pgs_name": "afib_PRSmixPlus_eur",
+    "pgs_trait": "Atrial Fibrillation",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 3576958,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.00330238906637441
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7529220",
+    "chrom": "1",
+    "start": 21956126,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005062",
+    "pgs_name": "Phe_427_21_ldpred_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1286612,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -2.71138517698465e-06
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10873298",
+    "chrom": "14",
+    "start": 76960182,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005062",
+    "pgs_name": "Phe_427_21_ldpred_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1286612,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 1.04473715062967e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10873298",
+    "chrom": "14",
+    "start": 76960182,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005066",
+    "pgs_name": "Phe_427_21_prscs_AFRss_afrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 1.191454e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6843082",
+    "chrom": "4",
+    "start": 110796911,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005067",
+    "pgs_name": "Phe_427_21_prscs_EURss_eurld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 0.000452432
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7508",
+    "chrom": "8",
+    "start": 18056461,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS005068",
+    "pgs_name": "Phe_427_21_prscs_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -1.79593e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs361834",
+    "chrom": "22",
+    "start": 18114637,
+    "effect_allele": "A",
+    "site_alleles": "G/A/C/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005068",
+    "pgs_name": "Phe_427_21_prscs_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 1.702843e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2738413",
+    "chrom": "14",
+    "start": 64213242,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS005068",
+    "pgs_name": "Phe_427_21_prscs_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.118572e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2958149",
+    "chrom": "12",
+    "start": 56716008,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": 1,
+    "pgs_id": "PGS005068",
+    "pgs_name": "Phe_427_21_prscs_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 4.363573e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10873298",
+    "chrom": "14",
+    "start": 76960182,
+    "effect_allele": "T",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005068",
+    "pgs_name": "Phe_427_21_prscs_HISss_amrld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.031649e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6843082",
+    "chrom": "4",
+    "start": 110796911,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005071",
+    "pgs_name": "Phe_427_21_prscs_METAss_eurld",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 4.684467e-07
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs6843082",
+    "chrom": "4",
+    "start": 110796911,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005072",
+    "pgs_name": "Phe_427_21_prscsx_METAweight",
+    "pgs_trait": "Atrial fibrillation (PheCode 427.21)",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273891,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 9.085611e-05
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17608766",
+    "chrom": "17",
+    "start": 46935905,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0004981",
+    "module_sign": -1,
+    "pgs_id": "PGS005289",
+    "pgs_name": "Jorda_AF_MTAG-PGS_males_2024",
+    "pgs_trait": "Atrial fibrillation",
+    "coding_source": "higher score = more risk of atrial fibrillation",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1016634,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -8.29004287123486e-07
+     }
+    ],
+    "raw_sign": 1,
+    "oriented_sign": 1,
+    "outcome": "disagrees"
    }
   ],
-  "effects": 113,
-  "effects_compared": 81,
-  "effects_all_agree": 36,
+  "effects": 153,
+  "effects_compared": 120,
+  "effects_all_agree": 63,
   "effects_all_disagree": 1,
-  "effects_mixed": 44,
+  "effects_mixed": 56,
   "related": {
    "same_side": 0,
    "other_side": 0
   },
   "by_score_size": {
    "clumped": {
-    "agreeing": 0,
-    "n": 0
+    "agreeing": 105,
+    "n": 105
    },
    "genome-wide": {
-    "agreeing": 1069,
-    "n": 1172
+    "agreeing": 1554,
+    "n": 1681
    }
   },
   "effects_against_every_score": [
@@ -9683,14 +10529,21 @@
    }
   ],
   "scores_read": [
+   "PGS000331",
+   "PGS000338",
    "PGS000900",
    "PGS000901",
    "PGS000912",
    "PGS000913",
    "PGS001133",
    "PGS001134",
+   "PGS001339",
+   "PGS001340",
+   "PGS001356",
+   "PGS001841",
    "PGS001900",
    "PGS002009",
+   "PGS002050",
    "PGS002114",
    "PGS002228",
    "PGS002238",
@@ -9705,7 +10558,11 @@
    "PGS002688",
    "PGS002715",
    "PGS002734",
+   "PGS002756",
+   "PGS002773",
+   "PGS002774",
    "PGS002807",
+   "PGS002814",
    "PGS002889",
    "PGS002890",
    "PGS002891",
@@ -9760,12 +10617,25 @@
    "PGS003971",
    "PGS004231",
    "PGS004232",
+   "PGS004290",
+   "PGS004291",
+   "PGS004292",
+   "PGS004293",
+   "PGS004294",
    "PGS004371",
    "PGS004372",
+   "PGS004440",
+   "PGS004461",
+   "PGS004510",
+   "PGS004531",
    "PGS004594",
    "PGS004603",
    "PGS004604",
    "PGS004605",
+   "PGS004612",
+   "PGS004613",
+   "PGS004705",
+   "PGS004706",
    "PGS004755",
    "PGS004756",
    "PGS004757",
@@ -9774,6 +10644,9 @@
    "PGS004830",
    "PGS004831",
    "PGS004832",
+   "PGS004878",
+   "PGS004905",
+   "PGS004929",
    "PGS005008",
    "PGS005009",
    "PGS005010",
@@ -9787,7 +10660,27 @@
    "PGS005018",
    "PGS005019",
    "PGS005020",
+   "PGS005060",
+   "PGS005061",
+   "PGS005062",
+   "PGS005063",
+   "PGS005064",
+   "PGS005065",
+   "PGS005066",
+   "PGS005067",
+   "PGS005068",
+   "PGS005069",
+   "PGS005070",
+   "PGS005071",
+   "PGS005072",
    "PGS005120",
+   "PGS005287",
+   "PGS005288",
+   "PGS005289",
+   "PGS005290",
+   "PGS005291",
+   "PGS005292",
+   "PGS005313",
    "PGS005317",
    "PGS005321",
    "PGS005350",
@@ -9795,7 +10688,7 @@
    "PGS005352"
   ],
   "code": "75a2273b",
-  "disagreements_listed": 103
+  "disagreements_listed": 127
  },
  {
   "check": "V5 replication, independent cohort (FinnGen R12)",
@@ -9814,7 +10707,7 @@
    null
   ],
   "disagreements": [],
-  "effects": 113,
+  "effects": 153,
   "by_trait": [],
   "sign_test_p": null,
   "code": "c0d3e41b"
@@ -9836,7 +10729,7 @@
    null
   ],
   "disagreements": [],
-  "effects": 113,
+  "effects": 153,
   "by_trait": [],
   "sign_test_p": null,
   "code": "c0d3e41b"
@@ -9844,23 +10737,52 @@
  {
   "check": "V5 replication, source study includes the cohort (FinnGen R12, not independent)",
   "module": "heart_vessels",
-  "n": 0,
-  "agreeing": 0,
+  "n": 39,
+  "agreeing": 39,
   "disagreeing": 0,
-  "unknown": 113,
+  "unknown": 114,
   "not_assessed": {
+   "comparison: not in the cohort": 1,
    "effect: no public cohort for the trait (Blood pressure: the gap between the two numbers)": 31,
    "effect: no public cohort for the trait (Blood pressure: the lower number)": 42,
    "effect: no public cohort for the trait (Blood pressure: the upper number)": 40
   },
   "wilson_95": [
-   null,
-   null
+   0.9103,
+   1.0
   ],
   "disagreements": [],
-  "effects": 113,
-  "by_trait": [],
-  "sign_test_p": null,
+  "effects": 153,
+  "by_trait": [
+   {
+    "trait": "Atrial fibrillation",
+    "cohort": "FinnGen R12",
+    "phenotype": "I9_AF",
+    "independent": false,
+    "source": "source includes FinnGen",
+    "found": 39,
+    "same_direction": 39,
+    "same_direction_p05": 39,
+    "opposite_direction_p05": 0,
+    "statuses": {
+     "not in the cohort": 1
+    },
+    "size_agreement": {
+     "n": 39,
+     "slope": 0.9923596808035529,
+     "slope_95": [
+      0.9612805791629268,
+      1.023438782444179
+     ]
+    },
+    "wilson_95": [
+     0.9103,
+     1.0
+    ],
+    "sign_test_p": 1.8189894035458565e-12
+   }
+  ],
+  "sign_test_p": 1.8189894035458565e-12,
   "code": "c0d3e41b"
  },
  {
@@ -9880,7 +10802,7 @@
    null
   ],
   "disagreements": [],
-  "effects": 113,
+  "effects": 153,
   "by_trait": [],
   "sign_test_p": null,
   "code": "c0d3e41b"
@@ -38763,13 +39685,13 @@
  {
   "check": "V7 known-answer synthetic genomes",
   "module": "metabolism_kidneys",
-  "n": 1209,
-  "agreeing": 1209,
+  "n": 1329,
+  "agreeing": 1329,
   "disagreeing": 0,
   "unknown": 0,
   "not_assessed": {},
   "wilson_95": [
-   0.9968,
+   0.9971,
    1.0
   ],
   "disagreements": [],
@@ -38779,20 +39701,22 @@
  {
   "check": "V6 direction against PGS Catalog weights",
   "module": "metabolism_kidneys",
-  "n": 1004,
-  "agreeing": 992,
-  "disagreeing": 12,
-  "unknown": 356,
+  "n": 2347,
+  "agreeing": 2282,
+  "disagreeing": 65,
+  "unknown": 446,
   "not_assessed": {
    "row: no effect size": 4,
-   "comparison: zero weight": 1,
-   "comparison: score names no other allele at a multi-allelic site": 64,
+   "comparison: zero weight": 49,
+   "comparison: score names no other allele at a multi-allelic site": 86,
+   "comparison: score direction not resolved in just-prs curation (in_review)": 14,
+   "comparison: score direction not resolved in just-prs curation (no_direction)": 6,
    "effect: variant in none of the trait's scores": 278,
    "effect: listed, but no score could be compared": 9
   },
   "wilson_95": [
-   0.9792,
-   0.9931
+   0.9649,
+   0.9782
   ],
   "disagreements": [
    {
@@ -39118,53 +40042,1624 @@
     "raw_sign": -1,
     "oriented_sign": -1,
     "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs505922",
+    "chrom": "9",
+    "start": 133273813,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS002277",
+    "pgs_name": "pPS_Insulin_secretion_1",
+    "pgs_trait": "Type 2 diabetes (based on SNPs associated with insulin secretion)",
+    "coding_source": "higher score = more genetically determined beta cell function (insulin secretion 1 cluster, HOMA-B weighted)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": null,
+      "weight": -0.0017
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs11708067",
+    "chrom": "3",
+    "start": 123346931,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS002277",
+    "pgs_name": "pPS_Insulin_secretion_1",
+    "pgs_trait": "Type 2 diabetes (based on SNPs associated with insulin secretion)",
+    "coding_source": "higher score = more genetically determined beta cell function (insulin secretion 1 cluster, HOMA-B weighted)",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 8,
+    "kind": "clumped",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": null,
+      "weight": -0.016
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs231362",
+    "chrom": "11",
+    "start": 2670241,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -1.05617e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs860262",
+    "chrom": "7",
+    "start": 28154778,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": 7.57926e-08
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2203452",
+    "chrom": "2",
+    "start": 226230042,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -2.34563e-07
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4929965",
+    "chrom": "11",
+    "start": 2176056,
+    "effect_allele": "A",
+    "site_alleles": "A/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 1.31977e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7732130",
+    "chrom": "5",
+    "start": 77139179,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 1.56362e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9808924",
+    "chrom": "3",
+    "start": 185796401,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -9.57243e-08
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs13266634",
+    "chrom": "8",
+    "start": 117172544,
+    "effect_allele": "C",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 4.66599e-09
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs77464186",
+    "chrom": "11",
+    "start": 72749353,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 9.97897e-09
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs116929578",
+    "chrom": "10",
+    "start": 113076422,
+    "effect_allele": "G",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003092",
+    "pgs_name": "ExPRSweb_T2D_2443_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 10304000,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -9.3855e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs505922",
+    "chrom": "9",
+    "start": 133273813,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -1.41318e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs860262",
+    "chrom": "7",
+    "start": 28154778,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": -5.52011e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs952472",
+    "chrom": "15",
+    "start": 77484220,
+    "effect_allele": "C",
+    "site_alleles": "A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": 2.36501e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2203452",
+    "chrom": "2",
+    "start": 226230042,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 6.80623e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2257883",
+    "chrom": "12",
+    "start": 65822382,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -7.6115e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7732130",
+    "chrom": "5",
+    "start": 77139179,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -3.01094e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9808924",
+    "chrom": "3",
+    "start": 185796401,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -4.96449e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10184004",
+    "chrom": "2",
+    "start": 164651879,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.45234e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10842991",
+    "chrom": "12",
+    "start": 27809170,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 4.85465e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17036160",
+    "chrom": "3",
+    "start": 12288284,
+    "effect_allele": "C",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.16211e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs34584161",
+    "chrom": "13",
+    "start": 26202862,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 2.47307e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs76675804",
+    "chrom": "2",
+    "start": 43384744,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 2.3484e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs77464186",
+    "chrom": "11",
+    "start": 72749353,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003102",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_MGI_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052574,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 1.406e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs860262",
+    "chrom": "7",
+    "start": 28154778,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003114",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_LASSOSUM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 555528,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": -0.0183445017659762
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2257883",
+    "chrom": "12",
+    "start": 65822382,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003114",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_LASSOSUM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 555528,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0049664371705938
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9808924",
+    "chrom": "3",
+    "start": 185796401,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003114",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_LASSOSUM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 555528,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -0.0080779668614021
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs505922",
+    "chrom": "9",
+    "start": 133273813,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -1.41308e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs860262",
+    "chrom": "7",
+    "start": 28154778,
+    "effect_allele": "C",
+    "site_alleles": "C/A/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": -5.51965e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs952472",
+    "chrom": "15",
+    "start": 77484220,
+    "effect_allele": "C",
+    "site_alleles": "A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "C",
+      "weight": 2.36482e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2203452",
+    "chrom": "2",
+    "start": 226230042,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": 6.80568e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2257883",
+    "chrom": "12",
+    "start": 65822382,
+    "effect_allele": "A",
+    "site_alleles": "G/A",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -7.61088e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs7732130",
+    "chrom": "5",
+    "start": 77139179,
+    "effect_allele": "G",
+    "site_alleles": "G/A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -3.01069e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs9808924",
+    "chrom": "3",
+    "start": 185796401,
+    "effect_allele": "A",
+    "site_alleles": "G/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "A",
+      "other_allele": "G",
+      "weight": -4.96408e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10184004",
+    "chrom": "2",
+    "start": 164651879,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.45203e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs10842991",
+    "chrom": "12",
+    "start": 27809170,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 4.85425e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17036160",
+    "chrom": "3",
+    "start": 12288284,
+    "effect_allele": "C",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.16186e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs34584161",
+    "chrom": "13",
+    "start": 26202862,
+    "effect_allele": "A",
+    "site_alleles": "A/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 2.47286e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs76675804",
+    "chrom": "2",
+    "start": 43384744,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 2.34821e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs77464186",
+    "chrom": "11",
+    "start": 72749353,
+    "effect_allele": "A",
+    "site_alleles": "A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003117",
+    "pgs_name": "ExPRSweb_T2D_30054458-GCST006867_DBSLMM_UKB_20211120",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 5052993,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "A",
+      "weight": 1.40591e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs697239",
+    "chrom": "10",
+    "start": 79187681,
+    "effect_allele": "T",
+    "site_alleles": "T/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003982",
+    "pgs_name": "dbslmm.auto.GCST004773.T2D",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1071764,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": 8.12451e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs4719433",
+    "chrom": "7",
+    "start": 15025378,
+    "effect_allele": "C",
+    "site_alleles": "T/A/C",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003982",
+    "pgs_name": "dbslmm.auto.GCST004773.T2D",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1071764,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 8.41776e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs13266634",
+    "chrom": "8",
+    "start": 117172544,
+    "effect_allele": "C",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS003982",
+    "pgs_name": "dbslmm.auto.GCST004773.T2D",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1071764,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 3.1597e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2165069",
+    "chrom": "15",
+    "start": 89863887,
+    "effect_allele": "C",
+    "site_alleles": "C/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS004838",
+    "pgs_name": "t2d_PRSmix_sas",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 6586458,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 4.49017470156202e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2203452",
+    "chrom": "2",
+    "start": 226230042,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS004838",
+    "pgs_name": "t2d_PRSmix_sas",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 6586458,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -6.08713474056809e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2165069",
+    "chrom": "15",
+    "start": 89863887,
+    "effect_allele": "C",
+    "site_alleles": "C/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS004840",
+    "pgs_name": "t2d_PRSmixPlus_sas",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 6586458,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 4.49017470156202e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs2203452",
+    "chrom": "2",
+    "start": 226230042,
+    "effect_allele": "G",
+    "site_alleles": "A/C/G",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS004840",
+    "pgs_name": "t2d_PRSmixPlus_sas",
+    "pgs_trait": "Type 2 diabetes (T2D)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 6586458,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": -6.08713474056809e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17036160",
+    "chrom": "3",
+    "start": 12288284,
+    "effect_allele": "C",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS005031",
+    "pgs_name": "Phe_250_2_prscs_METAss_amrld",
+    "pgs_trait": "Type 2 diabetes (T2D) (PheCode 250.2)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 4.305151e-06
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs17036160",
+    "chrom": "3",
+    "start": 12288284,
+    "effect_allele": "C",
+    "site_alleles": "C/A/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS005032",
+    "pgs_name": "Phe_250_2_prscs_METAss_eurld",
+    "pgs_trait": "Type 2 diabetes (T2D) (PheCode 250.2)",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1273897,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "T",
+      "other_allele": "C",
+      "weight": 1.049796e-05
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1215468",
+    "chrom": "13",
+    "start": 80133294,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS005324",
+    "pgs_name": "T2D_PRS_weighted",
+    "pgs_trait": "Type 2 Diabetes Mellitus",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1279733,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.0050107771770451
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs5215",
+    "chrom": "11",
+    "start": 17387083,
+    "effect_allele": "C",
+    "site_alleles": "C/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS005326",
+    "pgs_name": "T2D_PRS_AFR",
+    "pgs_trait": "Type 2 Diabetes Mellitus",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1214634,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "C",
+      "other_allele": "T",
+      "weight": -0.001612524
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1215468",
+    "chrom": "13",
+    "start": 80133294,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS005326",
+    "pgs_name": "T2D_PRS_AFR",
+    "pgs_trait": "Type 2 Diabetes Mellitus",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1214634,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.003532749
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
+   },
+   {
+    "rsid": "rs1215468",
+    "chrom": "13",
+    "start": 80133294,
+    "effect_allele": "A",
+    "site_alleles": "A/C/G/T",
+    "trait_efo_id": "MONDO_0005148",
+    "module_sign": 1,
+    "pgs_id": "PGS005329",
+    "pgs_name": "T2D_PRS_EUR",
+    "pgs_trait": "Type 2 Diabetes Mellitus",
+    "coding_source": "higher score = more risk of type 2 diabetes",
+    "curation_status": "resolved",
+    "weight_type": "beta",
+    "score_variants": 1112468,
+    "kind": "genome-wide",
+    "score_rows": [
+     {
+      "effect_allele": "G",
+      "other_allele": "A",
+      "weight": 0.0009836084
+     }
+    ],
+    "raw_sign": -1,
+    "oriented_sign": -1,
+    "outcome": "disagrees"
    }
   ],
-  "effects": 403,
-  "effects_compared": 116,
-  "effects_all_agree": 106,
+  "effects": 443,
+  "effects_compared": 156,
+  "effects_all_agree": 123,
   "effects_all_disagree": 0,
-  "effects_mixed": 10,
+  "effects_mixed": 33,
   "related": {
    "same_side": 0,
    "other_side": 0
   },
   "by_score_size": {
    "clumped": {
-    "agreeing": 84,
-    "n": 84
+    "agreeing": 209,
+    "n": 211
    },
    "genome-wide": {
-    "agreeing": 908,
-    "n": 920
+    "agreeing": 2073,
+    "n": 2136
    }
   },
   "effects_against_every_score": [],
   "scores_read": [
+   "PGS000020",
+   "PGS000033",
    "PGS000126",
+   "PGS000330",
    "PGS000700",
+   "PGS000712",
+   "PGS000713",
+   "PGS000848",
+   "PGS000849",
+   "PGS000850",
+   "PGS000852",
+   "PGS000853",
+   "PGS000855",
+   "PGS000856",
+   "PGS000857",
    "PGS001250",
+   "PGS001294",
+   "PGS001295",
+   "PGS001357",
+   "PGS001781",
+   "PGS001818",
    "PGS002010",
+   "PGS002026",
    "PGS002229",
+   "PGS002277",
+   "PGS002308",
+   "PGS002354",
+   "PGS002379",
+   "PGS002720",
+   "PGS002771",
+   "PGS002779",
+   "PGS002780",
+   "PGS003089",
+   "PGS003090",
+   "PGS003091",
+   "PGS003092",
+   "PGS003093",
+   "PGS003094",
+   "PGS003095",
+   "PGS003096",
+   "PGS003099",
+   "PGS003100",
+   "PGS003101",
+   "PGS003102",
+   "PGS003103",
+   "PGS003104",
+   "PGS003109",
+   "PGS003110",
+   "PGS003112",
+   "PGS003114",
+   "PGS003115",
+   "PGS003116",
+   "PGS003117",
+   "PGS003118",
+   "PGS003119",
+   "PGS003443",
+   "PGS003444",
+   "PGS003445",
    "PGS003572",
+   "PGS003867",
+   "PGS003982",
    "PGS003991",
+   "PGS003998",
    "PGS004007",
+   "PGS004014",
    "PGS004019",
+   "PGS004024",
    "PGS004033",
+   "PGS004039",
    "PGS004048",
+   "PGS004052",
    "PGS004061",
+   "PGS004068",
    "PGS004077",
+   "PGS004082",
    "PGS004091",
+   "PGS004106",
    "PGS004115",
+   "PGS004122",
    "PGS004131",
    "PGS004145",
+   "PGS004152",
    "PGS004161",
+   "PGS004223",
+   "PGS004225",
+   "PGS004226",
+   "PGS004310",
+   "PGS004311",
+   "PGS004312",
+   "PGS004313",
+   "PGS004314",
+   "PGS004323",
    "PGS004343",
    "PGS004493",
-   "PGS004563"
+   "PGS004499",
+   "PGS004563",
+   "PGS004569",
+   "PGS004615",
+   "PGS004616",
+   "PGS004617",
+   "PGS004618",
+   "PGS004619",
+   "PGS004620",
+   "PGS004837",
+   "PGS004838",
+   "PGS004839",
+   "PGS004840",
+   "PGS004870",
+   "PGS004887",
+   "PGS005021",
+   "PGS005022",
+   "PGS005023",
+   "PGS005024",
+   "PGS005025",
+   "PGS005026",
+   "PGS005027",
+   "PGS005028",
+   "PGS005029",
+   "PGS005030",
+   "PGS005031",
+   "PGS005032",
+   "PGS005033",
+   "PGS005110",
+   "PGS005111",
+   "PGS005116",
+   "PGS005117",
+   "PGS005118",
+   "PGS005147",
+   "PGS005245",
+   "PGS005324",
+   "PGS005326",
+   "PGS005327",
+   "PGS005328",
+   "PGS005329",
+   "PGS005330",
+   "PGS005353",
+   "PGS005354",
+   "PGS005355",
+   "PGS005356",
+   "PGS005357",
+   "PGS005358",
+   "PGS005359",
+   "PGS005360",
+   "PGS005361",
+   "PGS005362",
+   "PGS005363",
+   "PGS005364",
+   "PGS005365",
+   "PGS005366",
+   "PGS005367",
+   "PGS005368",
+   "PGS005369",
+   "PGS005370",
+   "PGS005371",
+   "PGS005372",
+   "PGS005373",
+   "PGS005374",
+   "PGS005375",
+   "PGS005376",
+   "PGS005377",
+   "PGS012547"
   ],
   "code": "75a2273b",
-  "disagreements_listed": 12
+  "disagreements_listed": 65
  },
  {
   "check": "V5 replication, independent cohort (FinnGen R12)",
@@ -39181,7 +41676,7 @@
    null
   ],
   "disagreements": [],
-  "effects": 403,
+  "effects": 443,
   "by_trait": [],
   "sign_test_p": null,
   "code": "c0d3e41b"
@@ -39201,7 +41696,7 @@
    null
   ],
   "disagreements": [],
-  "effects": 403,
+  "effects": 443,
   "by_trait": [],
   "sign_test_p": null,
   "code": "c0d3e41b"
@@ -39221,7 +41716,7 @@
    1.0
   ],
   "disagreements": [],
-  "effects": 403,
+  "effects": 443,
   "by_trait": [
    {
     "trait": "Kidney stones",
@@ -39248,21 +41743,47 @@
  {
   "check": "V5 replication, source study not settled (FinnGen R12, unknown independence)",
   "module": "metabolism_kidneys",
-  "n": 0,
-  "agreeing": 0,
+  "n": 40,
+  "agreeing": 40,
   "disagreeing": 0,
   "unknown": 348,
   "not_assessed": {
    "effect: no public cohort for the trait (Urate in the blood: a waste product that raises the chance of gout when it stays high)": 348
   },
   "wilson_95": [
-   null,
-   null
+   0.9124,
+   1.0
   ],
   "disagreements": [],
-  "effects": 403,
-  "by_trait": [],
-  "sign_test_p": null,
+  "effects": 443,
+  "by_trait": [
+   {
+    "trait": "Type 2 diabetes",
+    "cohort": "FinnGen R12",
+    "phenotype": "T2D",
+    "independent": false,
+    "source": "source not settled",
+    "found": 40,
+    "same_direction": 40,
+    "same_direction_p05": 40,
+    "opposite_direction_p05": 0,
+    "statuses": {},
+    "size_agreement": {
+     "n": 40,
+     "slope": 0.9325676232884086,
+     "slope_95": [
+      0.9068711817855647,
+      0.9582640647912525
+     ]
+    },
+    "wilson_95": [
+     0.9124,
+     1.0
+    ],
+    "sign_test_p": 9.094947017729282e-13
+   }
+  ],
+  "sign_test_p": 9.094947017729282e-13,
   "code": "c0d3e41b"
  },
  {
@@ -40620,8 +43141,8 @@
   "check": "V5 replication, source study includes the cohort (FinnGen R12, not independent)",
   "module": "thrombophilia",
   "n": 49,
-  "agreeing": 46,
-  "disagreeing": 3,
+  "agreeing": 47,
+  "disagreeing": 2,
   "unknown": 76,
   "not_assessed": {
    "row: no effect allele with a signed effect, in the row or its studies": 3,
@@ -40629,8 +43150,8 @@
    "comparison: not in the cohort": 1
   },
   "wilson_95": [
-   0.8348,
-   0.979
+   0.8629,
+   0.9887
   ],
   "disagreements": [
    {
@@ -40670,25 +43191,6 @@
     "cohort_beta": -0.00176962,
     "cohort_se": 0.0314767,
     "p": 0.955167
-   },
-   {
-    "rsid": "rs2394251",
-    "chrom": "6",
-    "start": 29975911,
-    "effect_allele": "C",
-    "trait": "Blood clots in the veins",
-    "cohort": "FinnGen R12",
-    "phenotype": "I9_VTE",
-    "module_sign": 1,
-    "module_effect_size": 1.042,
-    "module_effect_measure": "OR",
-    "pmids": [
-     "36154123"
-    ],
-    "module_pair": "C/G",
-    "cohort_beta": -0.0289562,
-    "cohort_se": 0.0100621,
-    "p": 0.00400535
    }
   ],
   "effects": 147,
@@ -40700,9 +43202,9 @@
     "independent": false,
     "source": "source includes FinnGen",
     "found": 49,
-    "same_direction": 46,
-    "same_direction_p05": 33,
-    "opposite_direction_p05": 1,
+    "same_direction": 47,
+    "same_direction_p05": 34,
+    "opposite_direction_p05": 0,
     "statuses": {
      "not in the cohort": 1
     },
@@ -40715,13 +43217,13 @@
      ]
     },
     "wilson_95": [
-     0.8348,
-     0.979
+     0.8629,
+     0.9887
     ],
-    "sign_test_p": 3.490541189421492e-11
+    "sign_test_p": 2.177813485104707e-12
    }
   ],
-  "sign_test_p": 3.490541189421492e-11,
+  "sign_test_p": 2.177813485104707e-12,
   "code": "c0d3e41b"
  },
  {
