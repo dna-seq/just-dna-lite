@@ -1214,11 +1214,17 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `check-report` ("steps") fails a list without it or one that differs from the manifest's `confirm_first`. Tests:
   `tests/test_action_steps.py`.
 - **What a ClinVar finding's conditions are comes from `annotation/condition_facts.py`**, one entry per condition: its
-  own mode of inheritance (GenCC by gene and disease, CC0) and how common it is (Orphanet, CC BY 4.0: credit it, and show
+  own mode of inheritance (GenCC by gene and disease, CC0) and how common it is (Orphanet, CC BY 4.0, or a paper: credit its `source`, and show
   `meaning` and `counted` with the figure). Never from the gene alone, never a section's average; unknown stays None. The opened row and At a glance
   list them through `condition_groups` (one copy is enough, two needed, not stated), the figure opening to the disease it
   was counted for; a finding with a condition one copy can cause is never a carrier result (`one_copy_can_cause`). The
   table is rebuilt by `scripts/build_condition_facts.py`. Tests: `tests/test_condition_facts.py`.
+- **The Condition column beside the odds** (`annotation/section_facts.py`; Anton, 2026-12-28: the heading naming a table's
+  condition scrolls away): how common the row's own section is, at what age, women against men, from `section_facts.tsv`
+  (just-dna-curation's `scout/leads/how-common-age-sex.tsv`, copied whole: refresh it there). Who was counted, what the
+  figure counts and the paper are in the opened row, once per position in a comparison. A section without a figure
+  says "not known", a table with no figure at all keeps the README's line above it and shows no column, and a module's
+  figure never stands on another section's row. Tests: `tests/test_section_facts.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
   empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing

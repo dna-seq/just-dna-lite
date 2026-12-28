@@ -28,6 +28,21 @@ _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii"
 GRADES = {"Definitive", "Strong", "Moderate"}
 
 
+#: Common inherited conditions Orphanet has no figure for: just-dna-curation's `scout/leads/inherited-condition-frequency.tsv`,
+#: the sequenced UK Biobank volunteers of each. They count people who carry the change, most of whom may never be ill.
+#: Only names of the whole condition: a figure for all its genes is not the figure of one ("Lynch syndrome 5").
+_UKB = "UK Biobank volunteers"
+CARRIED: dict[str, tuple[str, str, str]] = {
+    "Lynch syndrome": ("about 150 in 100,000", "Lynch syndrome", "PMID 32347951"),
+    "Hereditary nonpolyposis colon cancer": ("about 150 in 100,000", "Lynch syndrome", "PMID 32347951"),
+    "Hereditary nonpolyposis colorectal neoplasms": ("about 150 in 100,000", "Lynch syndrome", "PMID 32347951"),
+    "Hereditary breast ovarian cancer syndrome": (
+        "about 470 in 100,000", "Inherited breast and ovarian cancer (BRCA1, BRCA2)", "PMID 32347951"),
+    "Familial hypercholesterolemia": ("about 260 in 100,000", "High cholesterol inherited in one copy", "PMID 32347951"),
+    "Hypertrophic cardiomyopathy": ("about 250 in 100,000", "Inherited thick heart muscle", "PMID 34503678"),
+}
+
+
 def rows(path: str, quoting: int = csv.QUOTE_MINIMAL) -> list[dict[str, str]]:
     csv.field_size_limit(sys.maxsize)
     with open(path, encoding="utf-8", newline="") as handle:
@@ -90,15 +105,18 @@ def main(names_path: str, gencc_path: str, frequency_path: str, clinvar_dir: str
 
     kept = 0
     with gzip.GzipFile(OUT, "wb", mtime=0) as handle:
-        handle.write(b"name\tids\tmodes\thow_common\tmeaning\twhere\tcounted\n")
+        handle.write(b"name\tids\tmodes\thow_common\tmeaning\twhere\tcounted\tsource\n")
         for name, ids in sorted(ids_of.items()):
             ordered = sorted(ids)
             its_modes = sorted(set().union(*(modes.get(i, set()) for i in ordered)))
             f = frequency_for(name, ordered, frequency, named)
-            if not its_modes and f is None:
+            carried = CARRIED.get(name)
+            if not its_modes and f is None and carried is None:
                 continue
             kept += 1
-            cells = [name, ",".join(ordered), ",".join(its_modes)] + ([f["how_common"], f["meaning"], f["where"], f["condition"]] if f else [""] * 4)
+            cells = [name, ",".join(ordered), ",".join(its_modes)] + ([f["how_common"], f["meaning"], f["where"], f["condition"], "Orphanet"] if f else [""] * 5)
+            if carried:
+                cells[3:] = [carried[0], "carry the change", _UKB, carried[1], carried[2]]
             handle.write(("\t".join(c.replace("\t", " ") for c in cells) + "\n").encode())
     print(kept, "names", OUT.stat().st_size, "bytes")
 

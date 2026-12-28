@@ -35,7 +35,7 @@ def test_empty_names_and_repeats_are_left_out_and_the_order_stays() -> None:
     names = ["Usher syndrome type 1F", "not provided", " ", "See cases", "usher syndrome type 1F", "Made-up disease"]
     facts = condition_facts("PCDH15", names)
     assert [c.name for c in facts] == ["Usher syndrome type 1F", "Made-up disease"]
-    assert facts[1].model_dump(exclude={"name"}) == dict.fromkeys(("mode", "how_common", "meaning", "where", "counted"))
+    assert facts[1].model_dump(exclude={"name"}) == dict.fromkeys(("mode", "how_common", "meaning", "where", "counted", "source"))
 
 
 def test_every_frequency_says_what_it_counts_and_of_what() -> None:
@@ -43,7 +43,7 @@ def test_every_frequency_says_what_it_counts_and_of_what() -> None:
         rows = list(csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE))
     assert len({r["name"] for r in rows}) == len(rows)
     for r in rows:
-        assert bool(r["how_common"]) == bool(r["meaning"]) == bool(r["counted"]), r
+        assert bool(r["how_common"]) == bool(r["meaning"]) == bool(r["counted"]) == bool(r["source"]), r
         assert r["how_common"] or r["modes"], r
 
 
@@ -54,3 +54,10 @@ def test_a_frequency_is_the_diseases_own() -> None:
     assert dementia.counted != "Semantic dementia"
     assert malaria.how_common is None
     assert albinism.how_common and "albinism" in albinism.counted.lower()
+
+
+def test_a_figure_of_people_who_carry_a_change_says_so_and_is_not_given_to_one_gene() -> None:
+    """Carrying the change is not having the illness, and a figure for four genes together is not one gene's."""
+    whole, one_gene = condition_facts("MSH6", ["Lynch syndrome", "Lynch syndrome 5"])
+    assert (whole.meaning, whole.source) == ("carry the change", "PMID 32347951")
+    assert one_gene.source != whole.source

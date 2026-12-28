@@ -1,8 +1,11 @@
 """How common a report section's condition is (`annotation/section_facts.py`)."""
 
+from pathlib import Path
+
 import pytest
 
-from just_dna_pipelines.annotation import section_facts as sf
+from just_dna_pipelines.annotation import compare_report, report_logic, section_facts as sf
+from test_compare_report import _built, _module, _page, _row
 
 
 def test_every_figure_says_what_it_counts_in_whom_and_from_which_paper() -> None:
@@ -42,3 +45,40 @@ def test_a_module_of_one_condition_is_read_without_a_section() -> None:
 def test_not_found_is_no_figure() -> None:
     napping = sf.section_facts("sleep_rhythm_quirks", "Napping: how often people said they nap during the day")
     assert napping.how_common and napping.age is None and napping.women_men is None
+
+
+MODULE = "just_dna_seq__bones_joints_pain"
+HAND = "Dupuytren's disease: fingers that slowly curl into the palm"
+COUNT = "How many health problems add up with age"
+
+
+def _rows(categories: list[str]) -> list[dict]:
+    rows = [_row(f"rs{i}", ["A", "G"]) for i, _ in enumerate(categories, 1)]
+    for row, category in zip(rows, categories):
+        row["category"] = category
+    report_logic.apply_section_conditions(rows, MODULE)
+    return rows
+
+
+def _comparison(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, categories: list[str]) -> str:
+    built = {n: _built([_module(_rows(categories), MODULE)], {MODULE: ("1.0.0", "sha256:a")}) for n in ("a", "b")}
+    monkeypatch.setattr(compare_report.report_logic, "build_report_context", lambda modules_dir, **_: built[modules_dir.parent.name])
+    for name in built:
+        (tmp_path / name / "modules").mkdir(parents=True)
+    return _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out"))
+
+
+def test_a_comparison_shows_each_rows_own_condition_and_its_papers_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two conditions in one table: the one without a figure says so and never borrows the other's."""
+    html = _comparison(tmp_path, monkeypatch, [HAND, COUNT])
+    cells = [part.split("</td>")[0] for part in html.split('<td class="condition-cell"')[1:]]
+    known, unknown = ([c for c in cells if name in c] for name in ("<strong>Dupuytren", f"<strong>{COUNT}"))
+    assert known and all("29 in 100 at 75" in c and "rises with age" in c and "more often in men" in c for c in known)
+    assert all("how common: not known" in c and "in 100" not in c for c in unknown)
+    # Who was counted and the paper: in the opened row, once for everyone there.
+    assert html.count("Counted in: southern Sweden") == len(known)
+
+
+def test_a_table_without_any_figure_shows_no_condition_column(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    html = _comparison(tmp_path, monkeypatch, [COUNT])
+    assert '<td class="condition-cell"' not in html and '<th class="condition-head-cell"' not in html

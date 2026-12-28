@@ -16,7 +16,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel
 
 TABLE = Path(__file__).with_name("condition_facts.tsv.gz")
-#: The credit Orphanet's licence asks for, shown wherever a frequency is.
+#: The credit Orphanet's licence asks for, shown wherever a figure with ``source`` "Orphanet" is.
 FREQUENCY_SOURCE = "Orphanet (orphadata.com, CC BY 4.0)"
 MODE_SOURCE = "GenCC (thegencc.org, CC0)"
 #: What ClinVar writes where a submitter named no condition.
@@ -27,8 +27,9 @@ Mode = Literal["recessive", "dominant", "x_linked", "both"]
 
 class ConditionFacts(BaseModel):
     """One condition of a finding. ``mode`` is ``both`` where the gene's disease of this name has recessive and
-    dominant forms. ``meaning`` says what ``how_common`` counts ("have it now", "of newborns", "new cases a year") and
-    is shown with it; ``counted`` is the disease the figure is about, which may be worded otherwise than ``name``."""
+    dominant forms. ``meaning`` says what ``how_common`` counts ("have it now", "of newborns", "carry the change") and
+    is shown with it; ``counted`` is the disease the figure is about, which may be worded otherwise than ``name``;
+    ``source`` is "Orphanet" or a paper ("PMID 32347951")."""
 
     name: str
     mode: Optional[Mode] = None
@@ -36,6 +37,7 @@ class ConditionFacts(BaseModel):
     meaning: Optional[str] = None
     where: Optional[str] = None
     counted: Optional[str] = None
+    source: Optional[str] = None
 
 
 @lru_cache(maxsize=1)
@@ -63,7 +65,7 @@ def condition_facts(gene: Optional[str], names: list[str]) -> list[ConditionFact
         if name.lower() in NO_CONDITION or name.lower() in found:
             continue
         row = _table().get(name) or {}
-        common = {k: row.get(k) or None for k in ("how_common", "meaning", "where", "counted")}
+        common = {k: row.get(k) or None for k in ("how_common", "meaning", "where", "counted", "source")}
         found[name.lower()] = ConditionFacts(name=name, mode=_mode(name, gene or "", row.get("modes") or ""), **common)
     return list(found.values())
 
