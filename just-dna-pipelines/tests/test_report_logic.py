@@ -5193,14 +5193,28 @@ def test_a_findings_conditions_are_grouped_by_the_copies_each_needs_with_how_com
     assert v["higher_risk"]
     html = _render(other_modules=[_module_data([v])])
     table = html.split('<table class="condition-table">', 1)[1].split("</table>")[0]
-    order = ["One copy can be enough", "Higher risk", "Dilated cardiomyopathy 1G", "Two copies needed", "Carrier: matters for children", "type 2J", "Not stated", "TTN-related disorder"]
+    order = ["One copy can be enough", "Higher risk", "Dilated cardiomyopathy 1G", "Two copies needed", "Carrier: matters for children", "type 2J", "Other terms in ClinVar", "TTN-related disorder"]
     assert [table.index(text) for text in order] == sorted(table.index(text) for text in order)
     # The figure is Orphanet's for a disease it names otherwise, which one tap shows; the unknown ones say so.
     assert "in 1,000,000 have it now</summary>Counted for" in table and table.count(">No estimate in this report<") == 2
     assert "See cases" not in table and html.count("orphadata.com") == 1
     # The row's own label names the condition it is about, never the one that needs two copies.
     finding = html.split('<td class="finding-cell"', 1)[1].split("</td>")[0]
-    assert '<small class="risk-about">for Dilated cardiomyopathy 1G</small>' in finding
+    assert "Higher risk</span> Dilated cardiomyopathy 1G<br>" in finding and "Other terms in ClinVar are in the details" in finding
+    assert "recessive" not in finding and "TTN-related" not in finding
+    # The grouped list says it all: no "Direction: Risk" and no sentence on both patterns beside it.
+    details = html.split('<table class="condition-table">', 1)[1].split('<td class="finding-cell"')[0]
+    assert "<th>Direction</th>" not in details and "<th>Inheritance</th>" not in details
+
+
+def test_a_finding_of_one_group_keeps_its_whole_wording_and_its_direction() -> None:
+    names = "Dilated cardiomyopathy 1G"
+    v = _build_variant(_summary_row("rs1", "TTN", ["C", "T"], clin_sig="pathogenic", clinvar=True, phenotype=names,
+                                    direction="risk", conclusion="x"), {})
+    report_logic.apply_risk_order([v], True, "demo")
+    html = _render(other_modules=[_module_data([v])])
+    finding = html.split('<td class="finding-cell"', 1)[1].split("</td>")[0]
+    assert names in finding and "Other terms" not in finding and "<th>Direction</th>" in html
 
 
 def test_a_condition_one_copy_can_cause_keeps_the_finding_from_being_a_carrier_result() -> None:

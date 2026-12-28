@@ -29,7 +29,7 @@ from just_dna_format.vrs import normalize_chrom
 
 from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.section_facts import section_facts
-from just_dna_pipelines.annotation.condition_facts import FREQUENCY_SOURCE, MODE_SOURCE, condition_groups, higher_risk_conditions, one_copy_can_cause
+from just_dna_pipelines.annotation.condition_facts import FREQUENCY_SOURCE, MODE_SOURCE, condition_groups, one_copy_can_cause, specific_finding
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, open_step, position_step, step_records
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
@@ -4521,7 +4521,7 @@ def report_environment(human_links: bool = True) -> jinja2.Environment:
     # Another species' gene of the same name says nothing of how its conditions are inherited: a plain list there.
     env.filters["bold"] = bold_text
     env.filters["condition_groups"] = condition_groups if human_links else (lambda names, gene: [])
-    env.filters["higher_risk_conditions"] = higher_risk_conditions if human_links else (lambda names, gene: [])
+    env.filters["specific_finding"] = specific_finding if human_links else (lambda variant: [])
     env.globals["condition_sources"] = f"How common each condition is: the paper named beside it, else {FREQUENCY_SOURCE}. How it is inherited: {MODE_SOURCE}."
     env.globals["ancestry_cards"] = ancestry_cards
     env.globals["ancestry_account_url"] = FULL_ACCOUNT_URL

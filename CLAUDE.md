@@ -1216,7 +1216,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **What a ClinVar finding's conditions are comes from `annotation/condition_facts.py`**, one entry per condition: its
   own mode of inheritance (GenCC by gene and disease, CC0) and how common it is (Orphanet, CC BY 4.0, or a paper: credit its `source`, and show
   `meaning` and `counted` with the figure). Never from the gene alone, never a section's average; unknown stays None. The opened row and At a glance
-  list them through `condition_groups` (one copy can be enough, two needed, not stated; each with the label it gives a person with one copy, and the row's *Higher risk* names the condition it is about, `higher_risk_conditions`), the figure opening to the disease it
+  list them through `condition_groups` (one copy can be enough, two needed, not stated; each with the label it gives a person with one copy, and the row's *Higher risk* names only the condition it is about, `specific_finding`: the rest of ClinVar's terms, *Direction* and the inheritance sentence are left to the grouped list, and a comparison's opened head carries no label of its own), the figure opening to the disease it
   was counted for; a finding with a condition one copy can cause is never a carrier result (`one_copy_can_cause`). The
   table is rebuilt by `scripts/build_condition_facts.py`. Tests: `tests/test_condition_facts.py`.
 - **The Condition column beside the odds** (`annotation/section_facts.py`; Anton, 2026-12-28: the heading naming a table's

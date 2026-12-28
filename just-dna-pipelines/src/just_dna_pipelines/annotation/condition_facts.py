@@ -92,7 +92,10 @@ def condition_groups(names: list[str], gene: Optional[str]) -> list[ConditionGro
     """A finding's conditions by how many copies each needs; empty where no name names a condition."""
     facts = condition_facts(gene, names)
     groups = [ConditionGroup(mode=mode, title=title, conditions=[c for c in facts if c.mode == mode]) for mode, title in GROUP_TITLES]
-    return [g for g in groups if g.conditions]
+    found = [g for g in groups if g.conditions]
+    if len(found) > 1 and found[-1].mode is None:
+        found[-1].title = "Other terms in ClinVar: not stated how many copies each takes"
+    return found
 
 
 def higher_risk_conditions(names: list[str], gene: Optional[str]) -> list[str]:
@@ -101,6 +104,15 @@ def higher_risk_conditions(names: list[str], gene: Optional[str]) -> list[str]:
     needs two copies (just-dna-curation's model reviewer, 2026-12-28)."""
     groups = condition_groups(names, gene)
     return [c.name for g in groups if g.mode == "dominant" for c in g.conditions] if len(groups) > 1 else []
+
+
+def specific_finding(variant: dict) -> list[str]:
+    """The conditions a row's *Higher risk* is about where its variant is also listed for others; empty elsewhere. The
+    row then names these alone and its details list the rest: read on a phone, the whole list looked like one long
+    higher-risk list, recessive form included (just-dna-curation's model reviewer, 2026-12-28)."""
+    if not variant.get("higher_risk") or not variant.get("one_copy_pathogenic"):
+        return []
+    return higher_risk_conditions(variant.get("conditions") or [], variant.get("gene"))
 
 
 def one_copy_can_cause(names: list[str], gene: Optional[str]) -> bool:

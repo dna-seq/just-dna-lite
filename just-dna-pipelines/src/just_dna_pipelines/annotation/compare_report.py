@@ -25,6 +25,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_dna_pipelines.annotation import report_logic
 from just_dna_pipelines.annotation.action_steps import group_steps, step_records
 from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
+from just_dna_pipelines.annotation.condition_facts import specific_finding
 from just_dna_pipelines.annotation.glance_findings import glance_findings, glance_table
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
@@ -609,7 +610,7 @@ def genes_across_modules(modules: list[dict], pairs: list[dict], people: int) ->
             cells = []
             for slot in range(people):
                 c, filled = pos["cells"][slot], pos["filled"].get(slot)
-                cells.append({"genotype": c["genotype_str"], "finding": c.get("phenotype") or "", "restored": bool(c.get("restored")),
+                cells.append({"genotype": c["genotype_str"], "finding": "; ".join(specific_finding(c)) or c.get("phenotype") or "", "restored": bool(c.get("restored")),
                               "higher_risk": bool(c.get("higher_risk")), "carrier": bool(c.get("carrier")), "lower_risk": bool(c.get("lower_risk"))} if c is not None
                              else {"genotype": filled["genotype_str"], "finding": "", "restored": bool(filled.get("restored")),
                                    "no_entry": True} if filled else None)
