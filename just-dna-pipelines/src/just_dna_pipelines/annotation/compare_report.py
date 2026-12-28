@@ -1055,7 +1055,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "other_species": other_species,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "texts_moved": moved, "not_compared": not_compared,
-            "modules": [m["module_name"] for m in other], "per_person": separate,
+            "modules": [m["module_name"] for m in other + pgx_compare], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
             "confirm_first": step_records(confirm_first),
             "by_gene": [{"gene": g["gene"], "modules": sorted(g["modules"]),

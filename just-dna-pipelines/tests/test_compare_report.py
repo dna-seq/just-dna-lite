@@ -286,6 +286,8 @@ def test_the_description_counts_the_compared_modules_and_names_those_shown_per_p
     built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
     description = built["context"]["report_description"]
     assert description.startswith(f"{2 if only_anton else 3} modules compared side by side")
+    # The record a cohort's Reports tab counts from holds the same modules: it said 17 beside the page's 18.
+    assert built["modules"] == ["m", "n"] + ([] if only_anton else ["pharmgkb"])
     assert built["per_person"] == (["Drug Response"] if only_anton else [])
     assert ("Drug Response shown separately for each person" in description) == only_anton
     assert len(built["context"]["pgx_compare"]) == (0 if only_anton else 1)

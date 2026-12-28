@@ -389,8 +389,11 @@ body { background: var(--tint); }
 /* The file input covers its button unseen, so the keyboard reaches it and the ring shows on the button. */
 .upload-button input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
 .upload-button:focus-within { outline: 2px solid #0a6e69; outline-offset: 2px; }
-.zenodo-import { flex: 1 1 22rem; min-width: 0; margin: 0; }
-.zenodo-import .ui.action.input { width: 100%; }
+/* Its name stands beside the field, above it on a phone: inside, as a placeholder, it was cut off there. */
+.zenodo-import { flex: 1 1 22rem; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.zenodo-import > label { font-weight: 700; }
+.zenodo-import .ui.action.input { flex: 1 1 15rem; min-width: 0; }
+.zenodo-import .ui.action.input > input { min-width: 0; width: 100%; }
 .sample-species { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .sample-sources-help { margin: 8px 0 0; }
 .add-samples-part { flex: 1; margin: 4px 0 8px; font-size: 1rem; }
