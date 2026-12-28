@@ -1,7 +1,7 @@
 # The page bench
 
 `scripts/ui_bench/bench.py` opens a page of the web UI in headless Chromium, runs a few steps on it, and says how
-long each step took to show, how slowly `/ping` answered meanwhile, and what the page showed at the end. It was
+long each step took to show, how slowly `/api/status` answered meanwhile, and what the page showed at the end. It was
 built by hand eight times during the demo's freeze (2026-12-16) and twice reported a result from a page that never
 loaded; this version refuses to report anything once the page has not loaded.
 
@@ -45,13 +45,13 @@ minute; `--boot-timeout` (default 900 s) bounds it.
 | `gone:TEXT[:S]` | waits until the page no longer shows TEXT (a "building..." notice), at most S seconds |
 | `wait:S` | waits S seconds |
 
-After each step the bench keeps reading `/ping` for `--settle` seconds (default 3), and then waits for the ping still
+After each step the bench keeps reading `/api/status` for `--settle` seconds (default 3), and then waits for the ping still
 in flight, so a stall that a click starts is counted against that click even when it outlasts the settle. A ping
 that spans two steps counts in both.
 
 ## What it reports
 
-One line per step: whether it worked, when its text showed, the slowest `/ping` answer during it, and any pings
+One line per step: whether it worked, when its text showed, the slowest `/api/status` answer during it, and any pings
 that went unanswered for 60 s. `--max-ping S` also fails a step whose slowest answer took longer than S seconds:
 without it a pause that ends in an answer passes, and the freeze the demo showed on 2026-12-16 was such a pause
 (39 s on 4 cores). Then the start of the page's text. `--json` writes the same as JSON, and `--shot`
@@ -61,9 +61,9 @@ saves a screenshot of the whole page.
 |---|---|
 | 0 | every step worked and every ping was answered |
 | 1 | a step failed (its text never showed, or nothing showed the text to click), a ping went unanswered, or one took longer than `--max-ping` |
-| 4 | not assessed: no Chromium, the server never answered `/ping`, or the page never showed the `--ready` text |
+| 4 | not assessed: no Chromium, the server never answered `/api/status`, or the page never showed the `--ready` text |
 
-On exit 4 no step runs and no timing is printed. Judge a freeze fix on the rendered page, not on `/ping` alone: a
+On exit 4 no step runs and no timing is printed. Judge a freeze fix on the rendered page, not on `/api/status` alone: a
 build that shows nothing also answers pings quickly. That is why `--ready` is required, and why it must be text the
 app's state writes: the web UI's pages are prerendered, so their static text ("Try a public genome") is in the HTML
 before any script runs and shows on a dead app too. The bench reads the page's HTML first and refuses such a

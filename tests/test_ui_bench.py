@@ -55,7 +55,7 @@ class _Handler(BaseHTTPRequestHandler):
     long_stalls = 0
 
     def do_GET(self) -> None:  # noqa: N802
-        if self.path == "/ping":
+        if self.path == "/api/status":
             if _Handler.long_stalls:
                 _Handler.long_stalls -= 1
                 time.sleep(LONG_STALL_SEC)
@@ -196,7 +196,7 @@ def test_a_server_that_never_answers_is_not_assessed(tmp_path: Path) -> None:
     url = f"http://127.0.0.1:{free_port()}/"
     result = asyncio.run(bench.drive(url, "READY", [], tmp_path, boot_timeout=2.0))
     assert result.verdict is bench.Verdict.not_assessed
-    assert "/ping" in result.reason and result.steps == []
+    assert "/api/status" in result.reason and result.steps == []
 
 
 def test_the_cli_exits_4_when_nothing_could_be_measured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

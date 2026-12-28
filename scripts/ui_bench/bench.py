@@ -1,5 +1,5 @@
 """The page bench: drive a page of the web UI in headless Chromium, and say how long each step took to show, how
-slowly `/ping` answered meanwhile, and what the page showed. A page that never loaded is never measured.
+slowly `/api/status` answered meanwhile, and what the page showed. A page that never loaded is never measured.
 
     uv run python scripts/ui_bench/bench.py drive URL --ready TEXT [--step STEP]... [--shot PNG] [--json OUT]
     uv run python scripts/ui_bench/bench.py run TREE --ready TEXT [--step STEP]... [--cpus N] [--data DIR]
@@ -15,11 +15,11 @@ A STEP is one of:
   gone:TEXT[:S]   wait until the page no longer shows TEXT (a "building..." notice), at most S seconds
   wait:S          wait S seconds
 
-Every step is followed by `--settle` seconds in which `/ping` is still read, so a stall a click starts is counted
-against it. `--max-ping S` also fails a step whose slowest `/ping` answer took longer than S: without it a 39 s pause
+Every step is followed by `--settle` seconds in which `/api/status` is still read, so a stall a click starts is counted
+against it. `--max-ping S` also fails a step whose slowest `/api/status` answer took longer than S: without it a 39 s pause
 that ends in an answer passes. Exit 0 every step done and every ping answered (within S); 1 a step failed, a ping
 went unanswered or answered late; 4 not
-assessed: no Chromium, the server never answered `/ping`, or the page never showed the `--ready` text, in which case
+assessed: no Chromium, the server never answered `/api/status`, or the page never showed the `--ready` text, in which case
 no step is run and no timing is reported (a bench that reported a page that never loaded counted for nothing,
 desk #882). A `--ready` text the page's HTML already shows before any script runs is refused too (exit 4): a
 prerendered page shows it while the app behind it is dead.
@@ -108,7 +108,7 @@ class BenchResult(BaseModel):
 
 
 class Pinger:
-    """Reads `/ping` in a thread; each reading is (start, seconds, answered). One ping is in flight at a time."""
+    """Reads `/api/status` in a thread; each reading is (start, seconds, answered). One ping is in flight at a time."""
 
     def __init__(self, ping_url: str) -> None:
         self.ping_url = ping_url
@@ -163,7 +163,7 @@ def ping_once(ping_url: str, timeout: float) -> bool:
 
 def ping_url_for(url: str) -> str:
     parts = urlsplit(url)
-    return urlunsplit((parts.scheme, parts.netloc, "/ping", "", ""))
+    return urlunsplit((parts.scheme, parts.netloc, "/api/status", "", ""))
 
 
 class _VisibleText(HTMLParser):
@@ -395,7 +395,7 @@ def report(result: BenchResult, json_out: Optional[Path]) -> None:
 app = typer.Typer(add_completion=False, help="The page bench: drive a page of the web UI in headless Chromium.")
 
 READY_HELP = "Text the page shows once it has loaded; until then nothing is measured"
-MAX_PING_HELP = "Fail a step whose slowest /ping answer took longer than this many seconds"
+MAX_PING_HELP = "Fail a step whose slowest /api/status answer took longer than this many seconds"
 STEP_HELP = "click:TEXT, until:TEXT[:S] or wait:S, in order"
 
 
@@ -441,7 +441,7 @@ def run_command(tree: Path, ready: str = typer.Option(..., help=READY_HELP),
         url = f"http://127.0.0.1:{port}{path}"
         if not wait_for_ping(ping_url_for(url), boot_timeout, alive=proc):
             gone = proc.poll()
-            why = f"serve exited with {gone}" if gone is not None else f"no /ping answer in {boot_timeout:g} s"
+            why = f"serve exited with {gone}" if gone is not None else f"no /api/status answer in {boot_timeout:g} s"
             result = BenchResult(url=url, verdict=Verdict.not_assessed, reason=f"{why}; see {log}",
                                  ready_after=None, steps=[], page_text="", screenshot=None)
         else:
