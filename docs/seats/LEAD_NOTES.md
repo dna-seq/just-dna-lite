@@ -1,7 +1,7 @@
 # Lead notes
 
 The state the seat's last holder left. State, not rules: the rules are the priming, `LEAD.md` beside
-this file, and the kit's role. Rewritten to the present on 2026-12-28, about 07:10 CET.
+this file, and the kit's role. Rewritten to the present on 2026-12-29, about 06:45 CET.
 
 ## How this seat works today
 
@@ -21,32 +21,39 @@ this file, and the kit's role. Rewritten to the present on 2026-12-28, about 07:
   Drive connector takes files only from inside this clone, `.worktrees/lead-control/data/output/drive`).
 - **Reply length:** a report to the person stays about eight lines; the watchdog counts it.
 
+## Under way (folders in the runs folder on the data disk)
+
+Each step leaves its result on disk, so a stopped session continues there (the maintainer, 2026-12-29: "you must be
+resilient towards stopage and write down intermediate results as we often get out of quota").
+
+1. **Cat traits 0.1.4** (test registry): folder `cat-cohort-014`. `code/build.py` writes the survey cats' files,
+   `code/run.py` holds every place to its file, `run.log` has the result. Then post the page to the module seat in
+   `#agent-chat > cat and dog modules`. The survey has no column for the Korat change (HEXB), and its two ARSB columns
+   may be exchanged. Cat traits 0.1.3 is public.
+2. **Speed and results against VEP and ANNOVAR** (the maintainer's ask for the paper): folder `vep-annovar`, run by a
+   background agent. The rehearsal comes first; then a post in the paper topic; then timed runs on three equal nodes. The
+   ANNOVAR package and its download link stay in this account.
+3. **ClinVar modules:** the builder writes disease ids and gene validity (1eda8762). Curation builds Cardio 2.1.6 for the
+   test registry, then Cancer and Pathogenic. Production waits for the maintainer.
+4. **Regression check** of the reference-site change: folder `regression-1229`. Every count and table is the same on both
+   public genomes; the report pages differ, and `log/job2.log` says whether the template alone explains it.
+
 ## Next, in this order
 
-1. **Land the report seat's branches** when it names the commits: `plain-land` (medicine card, ancestry, carrier mark),
-   then `condition-column` (how common each condition is, how many copies it needs, short Gene types tab), then the
-   neutral mark for a common change with susceptibilities only. Then render the next family page from main, pack, upload.
-2. **Release 0.3.29.** Format 0.15 and just-prs 0.12.8 are on main. Raise the just-prs floor to 0.12.8 (the lock has it,
-   `pyproject.toml` says 0.12.7). Winternewt's items are in `LEAD_WINTERNEWT_NOTES.md`. No full click-through of the UI
-   passed on the night of 27 December (pages timed out on the slow machine, main too): repeat it first.
-   When just-prs uploads its corrected curves for PGS000318 and PGS000319 (correspondence watches), set aside the saved
-   rows that carry `percentile_caveat`: the version mark cannot see that change.
-3. **Validation for the paper** (ROADMAP RM17, "Extension for the paper"): four items promised to the writer on
-   28 December, no dates given. The six cats are done and posted (28 December).
-4. **30 December:** check again whether `skin_looks` carries the eye-colour model (ROADMAP, the validation item).
-5. **29 December:** the relatedness test on real files of mixed callers. **30 December:** the 90 % rule in the old
-   web UI's score computation. Both promised.
+1. **Release 0.3.29** waits for the maintainer (https://github.com/longevity-genie/desk/issues/286): branch
+   `release/0.3.29`, commit 9c19a4c5. On yes, tell Winternewt's lead through the secretary before anyone tags.
+2. **Relatedness test on real files of mixed callers** (promised for 29 December). **30 December:** the eye-colour model in
+   `skin_looks`; the 90 % rule in the old web UI's score computation.
+3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
+   (https://github.com/dna-seq/just-dna-compiler/issues/66).
+4. **Coat shade bar** after curation's five places; **six dogs again** with the wider dog module; the next family page.
 
 ## Animals: reports and the coat bar
 
 For the report and UI builder to pick up when the lead does not respond (decision D17). Folders are in the runs
 folder on the data disk.
 
-- **Cats: read, not annotated.** Folder `cat-cohort`: six public cats, one per breed (Siamese, Birman, Maine Coon,
-  Cornish Rex, Sphynx, Scottish Fold), from the published survey https://doi.org/10.1371/journal.pgen.1009804, 31
-  places each. `six_cats.json` lists them; `read.py` read them into `output/cats/`. **Next step:** annotate them with
-  curation's cat module (first build expected on the evening of 29 December), compare them the way `dog-cohort` does,
-  and post the page in `#just-dna-lite > other species`, where the person asked for it.
+- **Cats:** the six-breed page with Cat traits 0.1.3 is in the maintainer's Drive folder; 0.1.4 is under way (above).
 - **Dogs: done and posted**, the question wording landed as ae63754c. Folder `dog-cohort`: `rerender.py` renders the
   comparison, `press_buttons.py` clicks every button. Run it again when the wider dog module arrives.
 - **Coat shade bar, asked for by the person.** MC1R is a switch; five other places set the shade from cream to deep
@@ -64,14 +71,14 @@ folder on the data disk.
 
 ## Told to other seats, waiting on them
 
-- **report-ui-builder:** the seven-person cohort page on the 24 current modules; it posts the page itself in
-  `#just-dna-lite > comparison report`. Do not start a second one.
-- **just-dna-curation:** the cat module, then the dog module. It also has the answer on CYP2D6 and TPMT rs1142345:
-  both lie in the hard-to-read map, so a missing place there is never assumed to be the reference.
-- **correspondence:** the just-prs 0.12.8 review.
+- **just-dna-curation/module:** Cardio 2.1.6 on the test registry. CYP2D6 and TPMT rs1142345 lie in the hard-to-read
+  map, so a missing place there is never assumed to be the reference.
+- **report-ui-builder:** the paper's figure with every condition for the two public genomes.
 
 ## Open with the maintainer
 
+- **A medicine result resting partly on assumed places:** show it marked "partly inferred", as now (my recommendation), or
+  only when every place was read.
 - **Publish the European ancestry model file** (https://github.com/longevity-genie/desk/issues/276; I recommend yes;
   it closes on 2 January). On yes: upload it to `just-dna-seq/ancestry-models`, move `PUBLISHED_REVISION`, set its
   `published=` line, fetch it into an empty cache to check, then land. The page must keep saying that the class is
