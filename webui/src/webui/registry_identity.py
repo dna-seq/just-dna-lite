@@ -43,12 +43,16 @@ def derive_handle(display_name: str) -> str:
     Lowercase, map ``_`` → ``-``, drop anything outside ``[a-z0-9-]``, and append a short random
     suffix so distinct users with the same display name don't collide. Retry with a fresh suffix on
     a ``409 account_taken`` at the call site.
+
+    Never one that starts with ``test-``: a store keeps that prefix for test data, clears such accounts away with it,
+    and from registry 0.46 production refuses to make one (issue 74). A person named "Test" gets ``user-test-…``.
     """
     base = "".join(c if (c.isalnum() or c == "-") else "" for c in display_name.lower().replace("_", "-"))
     base = base.strip("-")[:24] or "user"
     if not base[0].isalnum():
         base = "u" + base
-    return f"{base}-{secrets.token_hex(3)}"
+    handle = f"{base}-{secrets.token_hex(3)}"
+    return f"user-{handle}" if handle.startswith("test-") else handle
 
 
 def set_env_var(name: str, value: str) -> None:
