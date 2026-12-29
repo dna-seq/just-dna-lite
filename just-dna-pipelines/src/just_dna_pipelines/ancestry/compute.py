@@ -118,8 +118,9 @@ def run_superpopulation(sample_dir: Path, intervals: bool) -> Outcome:
     record = sample_ancestry(sample_dir)
     code = ((record or {}).get("superpopulation") or "").strip().upper()
     if not code or code == "UNKNOWN":
-        return Outcome("not_assessed", "No continental group could be called for this file: it does not cover "
-                                       "enough of the genome, or the reference panels could not be read.")
+        return Outcome("not_assessed", "No continental group could be called for this file. It covers too little of "
+                                       "the genome, or it leaves out the places where the person matches the "
+                                       "reference, or the reference panels could not be read.")
     confidence = float((record or {}).get("confidence") or 0.0)
     return Outcome("computed", result={
         "ranked": [{"label": code, "name": group_name(SUPERPOPULATION, code),

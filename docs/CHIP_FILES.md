@@ -189,7 +189,7 @@ Measured on the three files:
 | Model | 23andMe | AncestryDNA | The genome |
 |---|---|---|---|
 | just-prs superpopulation (the report's ancestry match) | none: could not be called | none | called, confidence 0.98 |
-| `superpopulation` | not assessed: "does not cover enough of the genome" | not assessed | computed |
+| `superpopulation` | not assessed: "covers too little of the genome" | not assessed | computed |
 | `fine_population` | not assessed: 5,133 of the panel's 51,802 sites (10 %), needs 40 % | not assessed: 7,419 (14 %) | computed |
 | `gnomad_mixture` | computed; its largest share 4 points under the genome's | computed; 11 points under | computed, one group |
 
