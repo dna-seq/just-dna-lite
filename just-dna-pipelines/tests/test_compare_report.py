@@ -205,7 +205,8 @@ def test_a_result_to_confirm_stands_once_on_a_comparison_of_one_module_or_severa
     """A page of one module has no Overview, and the list was drawn only there: two people's marked results were in the
     manifest and nowhere on the page (Cholesterol and blood fats 3.0.17, 2026-12-29)."""
     def person(genotype: list[str]) -> dict:
-        marked = {**_row("rs1", genotype), "actionability": "actionable", "conclusion_concise": "Have the blood test"}
+        marked = {**_row("rs1", genotype), "row_anchor": "r1", "actionability": "actionable",
+                  "conclusion_concise": "Have the blood test"}
         mods = [_module([marked]), _module([_row("rs9", ["A", "A"])], "other")][:modules]
         built = _built(mods, {m["module_name"]: ("1.0.0", "sha256:aa") for m in mods})
         built["context"]["opening_summary"] = report_logic.build_opening_summary(None, mods, [], [], {}, {})
@@ -216,6 +217,9 @@ def test_a_result_to_confirm_stands_once_on_a_comparison_of_one_module_or_severa
     sections = re.findall(r'<section class="report-section" id="confirm-first".*?</section>', _page(path), re.S)
     assert len(sections) == 1 and "Have the blood test" in sections[0]
     assert all(f"<strong>{label}</strong>" in sections[0] for label in ("Anton", "Livia"))
+    # Each link names its person, on whom the row then opens (`linkPerson`); without it the row stayed closed on a phone.
+    links = re.findall(r"<a [^>]*revealRow[^>]*>", sections[0])
+    assert [re.search(r'data-person="([^"]+)"', link).group(1) for link in links] == ["Anton", "Livia"]
     assert [f.outcome for f in check_report(path, layout=False) if f.check == "steps"] == ["passed"]
     # And the checker holds a comparison to its own record: it passed the page that lacked the list.
     path.write_text(path.read_text(encoding="utf-8").replace('id="confirm-first"', 'id="gone"'), encoding="utf-8")
