@@ -238,9 +238,9 @@ def quality_filters_config(context: AssetExecutionContext) -> Output[dict]:
 # (`CallerConflict`) and the rows are in position order; the dropped records are written in a total order (every
 # column a sort key). 10: a human file's build is told from its rows (`build_from_rows`, GitHub issue 57): one whose
 # header names no build is no longer read as GRCh38 on trust (a GRCh37 one is lifted, an undecided one refused), a
-# header the rows contradict is refused, and the facet record keeps the counts (`build_from_rows`). A
-# materialization that records none is version 1.
-NORMALIZATION_VERSION = 10
+# header the rows contradict is refused, and the facet record keeps the counts (`build_from_rows`). 11: a site a split file
+# states as reference once per ALT is one row. A materialization that records none is version 1.
+NORMALIZATION_VERSION = 11
 
 
 class SampleStatement(BaseModel):
@@ -456,6 +456,7 @@ def user_vcf_normalized(
     metadata_dict["filtered_out_sites"] = MetadataValue.int(filtered_out_count)
     metadata_dict["split_rows_flagged"] = MetadataValue.int(result.split_rows_flagged)
     metadata_dict["split_rows_left_as_written"] = MetadataValue.int(result.split_rows_left_as_written)
+    metadata_dict["reference_rows_folded"] = MetadataValue.int(result.reference_rows_folded)
     metadata_dict["caller_conflict_sites"] = MetadataValue.int(result.caller_conflict_sites)
     metadata_dict["reference_blocks"] = MetadataValue.int(result.reference_blocks)
     metadata_dict["vcf_facet"] = MetadataValue.json(result.facet)

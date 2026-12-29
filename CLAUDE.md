@@ -2125,7 +2125,8 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   `0/1`, whose `0` is the other ALT. Normalization rejoins flagged rows into their site before filtering
   (`just_vcf.rejoin_split`), so a split file's parquet holds the unsplit file's sites; rows it cannot read
   as one site (two records of one REF and ALT, independent records sharing a slot, a no-call) stay as
-  written and are counted (`split_rows_left_as_written`). Tests: `test_split_multiallelic.py`, against the
+  written and are counted (`split_rows_left_as_written`). A site split into several `0/0` rows, which just-vcf does not
+  flag, is one row too (`_fold_reference_rows`): each row used to match, so one result was counted twice. Tests: `test_split_multiallelic.py`, against the
   same public genome written unsplit.
 - **`assets.NORMALIZATION_VERSION`** is recorded on every `user_vcf_normalized` materialization, and
   `normalized_parquet_is_current` reuses a parquet only when it equals the code's (none recorded reads as
@@ -2136,7 +2137,8 @@ disables; absent section = no filtering) is applied in `user_vcf_normalized`. A 
   8 records a VCF whose calls just-vcf reads as an array as a chip (see "Genotyping-chip files"). 9 sets aside the
   positions two callers of one file disagree on and writes the dropped records in a total order. 10 tells a human
   file's build from its rows (issue 57): a file normalized as GRCh38 only because its header named no build is
-  normalized again, and lifted or refused. Test:
+  normalized again, and lifted or refused. 11 folds a site a split file states as reference once per ALT into one row.
+  Test:
   `test_a_parquet_from_older_normalization_code_is_normalized_again`.
 
 ## Genotyping-chip files (`input_formats`)

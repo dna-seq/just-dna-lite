@@ -255,6 +255,7 @@ class NormalizationResult(BaseModel):
     filtered_out_sites: int = 0
     split_rows_flagged: int = 0
     split_rows_left_as_written: int = 0
+    reference_rows_folded: int = 0
     reference_blocks: int = 0
     lifted_from: str | None = None
     species_id: str | None = None
@@ -305,6 +306,43 @@ def _frame(calls: pl.LazyFrame) -> pl.LazyFrame:
         pl.col("ad").cast(pl.List(pl.Int32)).alias("AD"),
         pl.col("gt_alleles").list.drop_nulls().list.sort().alias("genotype"),
     )
+
+
+_SITE = ["chrom", "start", "ref"]
+
+
+def _fold_reference_rows(path: Path, compression: str) -> int:
+    """One row for a site a split file states as reference once per ALT, and how many rows went.
+
+    `A>G,T 0/0` split one row per ALT is two `0/0` rows. No ALT is called, so just-vcf flags neither as split and
+    `rejoin_split` leaves both, and each then matched a module's row: one result shown and counted twice (the
+    model reviewer, 2026-12-29). Only rows whose every called letter is their own REF are folded, never a row that
+    calls an ALT. The site keeps its place in the file, its ALTs joined, and the lowest quality, GQ and depth any of
+    its rows states; the read counts per allele are dropped, since each row counts another pair.
+    """
+    schema = pl.scan_parquet(path).collect_schema()
+    genotype = pl.col("genotype")
+    reference = (genotype.list.n_unique() == 1) & (genotype.list.first() == pl.col("ref"))
+    rows = pl.scan_parquet(path).with_columns(_copies=genotype.list.len())
+    site = [*_SITE, "_copies"]
+    repeated = rows.filter(reference).group_by(site).len().filter(pl.col("len") > 1).collect()
+    if repeated.is_empty():
+        return 0
+    marked = rows.with_row_index("_row").join(repeated.lazy().select(*site, _repeated=pl.lit(True)), on=site, how="left")
+    fold = reference & pl.col("_repeated").is_not_null()
+    joined, lowest = {"alt": "|", "rsid": ";"}, ["_row", "qual", "GQ", "DP"]
+    folded = (
+        marked.filter(fold).sort("_row").group_by(site, maintain_order=True)
+        .agg(*(pl.col(c).filter(pl.col(c) != "").unique(maintain_order=True).str.join(sep) for c, sep in joined.items()),
+             pl.col(lowest).min(),
+             pl.col([c for c in schema if c not in {*site, "AD", *joined, *lowest}]).first())
+        .with_columns(AD=pl.lit(None, dtype=schema["AD"]))
+    )
+    temp = path.with_name(f"{path.name}.folded")
+    kept = marked.filter(~fold).select("_row", *schema)
+    pl.concat([kept, folded.select("_row", *schema)]).sort("_row").drop("_row").sink_parquet(temp, compression=compression)
+    temp.replace(path)
+    return int(repeated["len"].sum()) - repeated.height
 
 
 def normalize_vcf(
@@ -759,6 +797,9 @@ def _write(
 
     temp_output_path = output_path.with_name(f"{output_path.stem}.{run_tag}.tmp{output_path.suffix}")
     lf.sink_parquet(str(temp_output_path), compression=compression)
+    folded = _fold_reference_rows(temp_output_path, compression)
+    if rows_before_filter is not None:
+        rows_before_filter -= folded  # a site counted once, so what the filter removed stays the difference
     row_count = pl.scan_parquet(str(temp_output_path)).select(pl.len()).collect().item()
 
     filtered_out_path = output_dir / FILTERED_OUT_SITES_NAME
@@ -797,6 +838,7 @@ def _write(
         filtered_out_sites=filtered_out_count,
         split_rows_flagged=flagged,
         split_rows_left_as_written=left_as_written,
+        reference_rows_folded=folded,
         reference_blocks=blocks,
         input_format=input_format,
         input_kind=input_kind,
