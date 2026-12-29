@@ -21,21 +21,23 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-29, 14:30 CET)
+## Now (2026-12-29, 15:40 CET)
 
 - **The paper's figure is finished:** final picture posted, the writer told, check-report without a failure.
 - **On main last:** in Ages and risks the condition, count and axis stay while the people scroll (bc1f013f); names and
   their columns move together, and a condition counted in one sex reads "does not apply" for the other (d1b7b351). The
   lead's two display faults from the 0.3.29 click-through are fixed on main, not in 0.3.29.
-- **Built, held for the release:** branch `no-reflex` at dbde7ef4 (local, unpushed; the old interface and its packages
-  removed; D21), merged with main up to d1b7b351. It lands only after 0.3.29 is out and both interfaces were clicked
+- **Report marks (55be06b8, on main):** a module's row flag `males_only` or `females_only` words the badge ("Higher risk
+  in males"), and a reading that failed the file's own filter reads "uncertain reading". Dog traits gets the flag in the
+  version after 0.1.2, on SLC3A1 with one copy and AMHR2 with two; the dog pages are the lead's to render.
+- **Built, held for the release:** branch `no-reflex` at dc3ddf91 (local, unpushed; the old interface and its packages
+  removed; D21), merged with main up to 55be06b8, this merge under test (job 7061185, logs `ages/shard/nrm-*.log`). It lands only after 0.3.29 is out and both interfaces were clicked
   through side by side; merge main again before. Checked in an environment without Reflex: the whole suite on 7663580f
   (failures only from the cluster: three proxy tests, no Gemini key, a missing browser library), the browser
   click-through apart, 13 of 13 steps (`ages/shard/click.sbatch`), and on dbde7ef4 `serve` and `start` for real, every
   page answering and Ctrl+C leaving nothing (`launch2.sbatch`).
 - **A fault in 0.3.29 and on main:** a first `uv run start` stopped during `bun install` breaks every later start
-  ("astro: command not found"); deleting `ui/node_modules` repairs it. Fixed in dbde7ef4 on `no-reflex` only. The lead
-  was asked whether they want it on main alone for 0.3.29; the default is after it, with the branch.
+  ("astro: command not found"); deleting `ui/node_modules` repairs it. Fixed on main (fc4b2bb7); the lead takes it into 0.3.29.
 - **Browser tests on a compute node** need the libraries in `envs/browser-libs` (`LD_LIBRARY_PATH`) and the node's own
   disk for the environment, the checkout and `BUN_INSTALL_CACHE_DIR`; from the shared disk they time out.
 - **The improvement loop with the model reviewer** goes on: they use the app as a biohacker, a bioinformatician and a
