@@ -27,6 +27,7 @@ DESIGN: dict[int, str] = {
     2000: "other_genotype",      # called, a genotype the module does not author
     3000: "quality_filtered",    # emitted, dropped by the quality filter
     4000: "no_reference_row",    # not called, module authors no hom-ref row
+    4500: "large_change",        # not called, the hom-ref row says a large deletion is absent
     5000: "ambiguous_position",  # not called, hom-ref row on an expansion member
     6000: "hard_region",         # not called, hom-ref row inside the mask
     50000: "no_nearby_call",     # not called, hom-ref row 43 kb from the nearest call
@@ -41,6 +42,7 @@ def _lead() -> pl.LazyFrame:
         (2000, ["A", "G"], 1), (2000, ["A", "A"], 1),
         (3000, ["A", "A"], 1),
         (4000, ["A", "G"], 1), (4000, ["G", "G"], 1),
+        (4500, ["A", "A"], 1), (4500, ["<DEL:926>", "A"], 1),
         (5000, ["A", "A"], 2),
         (6000, ["A", "A"], 1),
         (50000, ["A", "A"], 1),
@@ -121,7 +123,7 @@ def test_a_callset_that_cannot_restore_counts_every_absent_position_under_one_re
 
 def test_without_a_context_the_rest_is_unexplained_not_dropped() -> None:
     coverage = site_coverage(_lead(), _output(), None)
-    assert coverage["unexplained"] == coverage["sites"] - coverage["read"] == 6
+    assert coverage["unexplained"] == coverage["sites"] - coverage["read"] == 7
     assert "called" not in coverage  # without the callset's calls a calls count would understate
 
 

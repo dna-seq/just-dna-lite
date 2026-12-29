@@ -437,6 +437,24 @@ def build_restoration_context(
     )
 
 
+def _any_large_change(alleles: pl.Expr) -> pl.Expr:
+    """Whether a list of alleles holds one written as a symbol (`<DEL:926>`) or a breakend (`G]17:198982]`)."""
+    return alleles.list.eval(pl.element().str.contains(r"[<\[\]]")).list.any().fill_null(False)
+
+
+def without_large_changes(placed: pl.LazyFrame) -> pl.LazyFrame:
+    """The rows that are not about a large deletion, duplication, insertion or rearrangement (GitHub issue 63).
+
+    A file of small variants lists none of these either way, so no record at the place says nothing about them, and
+    a call nearby does not help. A row's own ``alts`` decide; where it states none, a genotype at the same place and
+    ``ref`` that names such a change does."""
+    names = placed.collect_schema().names()
+    about = _any_large_change(pl.col("genotype")).any().over("chrom", "start", "ref")
+    if "alts" in names:
+        about = pl.when(pl.col("alts").list.len() > 0).then(_any_large_change(pl.col("alts"))).otherwise(about)
+    return placed.filter(~about)
+
+
 def hom_ref_rows(lead_lf: pl.LazyFrame) -> Optional[pl.LazyFrame]:
     """The module rows whose authored genotype is the reference genotype.
 
@@ -508,7 +526,7 @@ def hom_ref_rows(lead_lf: pl.LazyFrame) -> Optional[pl.LazyFrame]:
         .select("chrom", "start")
     )
 
-    candidates = placed.join(ambiguous_sites, on=["chrom", "start"], how="anti")
+    candidates = without_large_changes(placed).join(ambiguous_sites, on=["chrom", "start"], how="anti")
     if "locus_count" in names:
         candidates = candidates.filter(pl.col("locus_count").fill_null(1) <= 1)
 
@@ -750,6 +768,7 @@ COVERAGE_REASONS: tuple[str, ...] = (
     "not_on_chip",
     "restoration_off",
     "no_reference_row",
+    "large_change",
     "ambiguous_position",
     "hard_region",
     "requires_callable",
@@ -924,13 +943,16 @@ def site_coverage(
     if not {"ref", "genotype"}.issubset(names):
         take("no_reference_row", remaining)
         return done()
-    authored_hom_ref = _sites(at_remaining.filter(
+    authored_hom_ref = at_remaining.filter(
         pl.col("ref").is_not_null()
         & (pl.col("genotype").list.len() > 0)
         & pl.col("genotype").list.eval(pl.element() == pl.element().first()).list.all()
         & (pl.col("genotype").list.first() == pl.col("ref"))
-    )).collect()
-    take("no_reference_row", remaining.join(authored_hom_ref, on=["chrom", "start"], how="anti"))
+    )
+    take("no_reference_row", remaining.join(_sites(authored_hom_ref).collect(), on=["chrom", "start"], how="anti"))
+
+    small = _sites(without_large_changes(at_remaining).join(authored_hom_ref, on=["chrom", "start", "ref", "genotype"], how="semi"))
+    take("large_change", remaining.join(small.collect(), on=["chrom", "start"], how="anti"))
 
     candidates = hom_ref_rows(at_remaining)
     candidate_rows = candidates if candidates is not None else at_remaining.head(0)

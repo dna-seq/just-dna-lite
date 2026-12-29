@@ -1185,6 +1185,9 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   boolean): ClinVar never calls the reference genotype pathogenic, so such a hom-ref row is a misspelled indel.
   Cancer 2.0.2, cardio 2.0.2 and pathogenic 2.0.0 carry 150, 65 and 403 of them (one locus, one `ref`, so
   neither guard above sees them), and restored they showed nearly every reader a pathogenic variant.
+- Not about a large change (`without_large_changes`, issue 63): a row whose `alts` hold a symbol (`<DEL:926>`) or a
+  breakend, since a file of small variants lists none of these either way; its position reads `large_change` in the
+  coverage, whatever `requires_callable` says. A one-letter change at the same place is unaffected.
 - `hom_ref_rows` returns `None` for a lead table without `ref`/coordinates (exclusion by schema).
 - **Not a genotyping-chip export** (`restoration.chip_refusal`, from the facet record's `input_kind`, else just-vcf's
   callset type `array`): the file lists what the chip tested, reference genotypes included, so a position it does

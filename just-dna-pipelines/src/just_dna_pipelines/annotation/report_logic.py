@@ -5590,6 +5590,7 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     "not_on_chip": "your file comes from a genotyping chip, which did not test this place in the DNA or gave no result there, so nothing is known here",
     "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
+    "large_change": "this is a large change in the DNA, and a file like yours usually lists only small ones, so whether you have it is not known",
     "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
     "hard_region": "this part of the DNA is hard for any test to read (it repeats), so no result here means nothing",
     "requires_callable": "your test gave no result here, and the module asks for proof this part was read before it assumes the common version",

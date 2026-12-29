@@ -416,6 +416,28 @@ class TestHomRefRowSelection:
         ).lazy()
         assert hom_ref_rows(frame).collect().height == 1
 
+    @pytest.mark.parametrize("requires_callable", [True, False, None])
+    @pytest.mark.parametrize("alts, other_genotype, restored", [
+        (["<DEL:926>"], ["<DEL:926>", "G"], False),
+        (["A", "<DEL:926>"], ["A", "G"], False),
+        (None, ["<DEL:926>", "G"], False),              # no alternates stated: the other row at the place says it
+        (["G]17:198982]"], ["G", "G]17:198982]"], False),
+        (["A"], ["<DEL:926>", "G"], True),              # a one-letter change that shares the place with a deletion
+        (["GTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"], ["A", "G"], True),
+        (None, ["A", "G"], True),
+    ], ids=["deletion", "deletion-among-others", "unstated", "breakend", "letter-beside-deletion", "written-out", "letter"])
+    def test_the_absence_of_a_large_change_is_never_restored(self, alts, other_genotype, restored, requires_callable):
+        """A file of small variants lists no large deletion either way, so no record there is no sign that the person
+        lacks it: "You do not have this deletion." was filled in 530 bases from an ordinary call (GitHub issue 63)."""
+        frame = pl.DataFrame(
+            [{"rsid": None, "chrom": "2", "start": 47475530, "ref": "G", "alts": a, "genotype": g,
+              "requires_callable": requires_callable}
+             for a, g in ((alts, ["G", "G"]), (["<DEL:926>"] if alts else None, other_genotype))],
+            schema={"rsid": pl.String, "chrom": pl.String, "start": pl.UInt32, "ref": pl.String,
+                    "alts": pl.List(pl.String), "genotype": pl.List(pl.String), "requires_callable": pl.Boolean},
+        ).lazy()
+        assert hom_ref_rows(frame).collect()["genotype"].to_list() == ([["G", "G"]] if restored else [])
+
     def test_a_column_of_unknown_callability_changes_nothing(self):
         """The whole shipped corpus: the column exists (0.5+) and every cell is null. That must be
         indistinguishable from the column being absent, or every module loses restoration."""
