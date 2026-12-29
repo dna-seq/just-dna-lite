@@ -1286,7 +1286,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   table is rebuilt by `scripts/build_condition_facts.py`. Tests: `tests/test_condition_facts.py`.
 - **The Condition column beside the odds** (`annotation/section_facts.py`; Anton, 2026-12-28: the heading naming a table's
   condition scrolls away): how common the row's own section is, at what age, women against men, from `section_facts.tsv`
-  (just-dna-curation's `scout/leads/how-common-age-sex.tsv`, copied whole: refresh it there). Who was counted, what the
+  (just-dna-curation's `scout/leads/how-common-age-sex.tsv`, copied whole: refresh it there; a section of several
+  conditions gets no line, since one condition's figure read as every row's). Who was counted, what the
   figure counts and the paper are in the opened row, once per position in a comparison. A section without a figure
   says "No estimate in this report", a table with no figure at all keeps the README's line above it and shows no column, and a module's
   figure never stands on another section's row. Tests: `tests/test_section_facts.py`.

@@ -48,6 +48,13 @@ def test_not_found_is_no_figure() -> None:
     assert napping.how_common and napping.age is None and napping.women_men is None
 
 
+def test_a_section_of_several_conditions_has_no_figure_of_one_of_them() -> None:
+    """"1 in 300" (inherited very high cholesterol) stood on LPA, APOC3 and CETP rows, none of which is about it (the
+    model reviewer, 2026-12-29). The module's own line above the table says which condition its figure is for."""
+    mixed = sf.section_facts("just_dna_curation__lipidmetabolism", "Rare strong changes to cholesterol and heart risk")
+    assert mixed.name == "Rare strong changes to cholesterol and heart risk" and mixed.how_common is None and mixed.age is None
+
+
 MODULE = "just_dna_seq__bones_joints_pain"
 HAND = "Dupuytren's disease: fingers that slowly curl into the palm"
 COUNT = "How many health problems add up with age"
