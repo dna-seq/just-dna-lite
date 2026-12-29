@@ -50,11 +50,10 @@ The regression check of the reference-site change is finished: with the old temp
 ## Next, in this order
 
 1. **Release 0.3.29** waits for the maintainer (https://github.com/longevity-genie/desk/issues/286): branch
-   `release/0.3.29`, now at b650cc6a. Four fixes were added on 29 December: typed text lost in the sample table, a first
+   `release/0.3.29`, now at a7459722 (named on the question). Four fixes were added on 29 December: typed text lost in the sample table, a first
    start that stopped, the score picker failing on a new computer (9484d7b5 on main), and one letter on X read as two
-   (8a074d79 on main). Final checks: tests run 52532203598, installer trial run 52532209382. When both pass, post the
-   commit on that question. On a yes, tell lead-winternewt through the secretary before anyone tags.
-2. **Relatedness test on real files of mixed callers** (promised for 29 December). **30 December:** the eye-colour model in
+   (8a074d79 on main). Tests and installers passed. On a yes, tell lead-winternewt through the secretary before anyone tags.
+2. The relatedness test on mixed callers is done (`kinship-callers`, docs/KINSHIP.md). **30 December:** the eye-colour model in
    `skin_looks`; the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
    (https://github.com/dna-seq/just-dna-compiler/issues/66).
