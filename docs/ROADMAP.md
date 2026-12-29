@@ -102,7 +102,7 @@ regional one until the comparison is done.
 
 ## RM29 — Relatedness between samples, and family labels on them
 
-**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). The MCP tools (`start_relatedness`, `get_relatedness`) since 27 December. Left: a test on real files of mixed callers, by 29 December.
+**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). The MCP tools (`start_relatedness`, `get_relatedness`) since 27 December. The test on real files of mixed callers is done (29 December: all 66 pairs right, [docs/KINSHIP.md](KINSHIP.md)).
 
 **State:** the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
 comparison report's table, `pipelines kinship`); the new UI's Relatedness tab and the family fields of the sample

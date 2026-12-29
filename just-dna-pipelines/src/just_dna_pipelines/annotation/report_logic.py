@@ -875,7 +875,8 @@ def _genotype_marks(genotype: list[str] | str | None, effect_allele: object) -> 
     return [{"allele": a, "effect": a == allele, "sep": sep} for a in text.split(sep)]
 
 
-_ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype")
+#: The compiler writes these to annotations.parquet only; `conclusion_concise` is a marked position's step (`action_steps`).
+_ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype", "conclusion_concise")
 _PATHOGENIC_CLIN_SIG = frozenset({"pathogenic", "likely_pathogenic"})
 _GENOTYPE_KEY = "_genotype_join_key"
 
@@ -5066,8 +5067,10 @@ def heritability_bars(name: str, kind: str, cell: str) -> list[dict]:
     for found in named:
         trait, figure = found.group(1).strip(), found.group(2).strip()
         bar = heritability_bar(name, kind, figure)
-        detail = bar.get("note", "").strip().strip("()").strip()
-        bar["note"] = trait[:1].upper() + trait[1:] + (f" ({detail})" if detail else "")
+        # A rest that opens with a bracket keeps its own: more words may follow it ("(...). Gullet cancer: about 12 %").
+        detail = bar.get("note", "").strip()
+        detail = f" {detail}" if detail.startswith("(") else f" ({detail})" if detail else ""
+        bar["note"] = trait[:1].upper() + trait[1:] + detail
         bar["trait"] = trait
         bars.append(bar)
     return bars

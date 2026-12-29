@@ -26,6 +26,7 @@ from just_dna_pipelines.annotation.restoration import unread_sites_path
 from just_dna_pipelines.lite_mcp import samples as sample_details
 from just_dna_pipelines.annotation.deferred_rows import restore_rows
 from just_dna_pipelines.annotation.grid_library import SCRIPT_SLOT, STYLE_SLOT, inline_grid_library, without_grid_library
+from just_dna_pipelines.annotation.report_check import check_report
 from just_dna_pipelines.annotation.report_logic import _build_variant, apply_directionality
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype
 
@@ -197,6 +198,32 @@ def test_the_comparison_renders_every_persons_row_and_writes_a_manifest(monkeypa
     for r in manifest["rows"]:
         for label in ("Anton", "Livia"):
             assert f'data-row="{r["row_target"]}" data-person="{label}"' in html, (r["row_target"], label)
+
+
+@pytest.mark.parametrize("modules", [1, 2])
+def test_a_result_to_confirm_stands_once_on_a_comparison_of_one_module_or_several(monkeypatch, tmp_path, modules: int) -> None:
+    """A page of one module has no Overview, and the list was drawn only there: two people's marked results were in the
+    manifest and nowhere on the page (Cholesterol and blood fats 3.0.17, 2026-12-29)."""
+    def person(genotype: list[str]) -> dict:
+        marked = {**_row("rs1", genotype), "row_anchor": "r1", "actionability": "actionable",
+                  "conclusion_concise": "Have the blood test"}
+        mods = [_module([marked]), _module([_row("rs9", ["A", "A"])], "other")][:modules]
+        built = _built(mods, {m["module_name"]: ("1.0.0", "sha256:aa") for m in mods})
+        built["context"]["opening_summary"] = report_logic.build_opening_summary(None, mods, [], [], {}, {})
+        return built
+    builts = iter([person(["A", "G"]), person(["G", "G"])])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    path = compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")
+    sections = re.findall(r'<section class="report-section" id="confirm-first".*?</section>', _page(path), re.S)
+    assert len(sections) == 1 and "Have the blood test" in sections[0]
+    assert all(f"<strong>{label}</strong>" in sections[0] for label in ("Anton", "Livia"))
+    # Each link names its person, on whom the row then opens (`linkPerson`); without it the row stayed closed on a phone.
+    links = re.findall(r"<a [^>]*revealRow[^>]*>", sections[0])
+    assert [re.search(r'data-person="([^"]+)"', link).group(1) for link in links] == ["Anton", "Livia"]
+    assert [f.outcome for f in check_report(path, layout=False) if f.check == "steps"] == ["passed"]
+    # And the checker holds a comparison to its own record: it passed the page that lacked the list.
+    path.write_text(path.read_text(encoding="utf-8").replace('id="confirm-first"', 'id="gone"'), encoding="utf-8")
+    assert [f.outcome for f in check_report(path, layout=False) if f.check == "steps"] == ["failed"]
 
 
 def _two_person_page(monkeypatch, tmp_path) -> Path:

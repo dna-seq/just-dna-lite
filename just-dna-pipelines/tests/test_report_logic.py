@@ -4092,6 +4092,20 @@ def test_a_heritability_cell_is_its_first_figure_and_a_bound_only_beside_it(cell
     assert beside in bar["note"]
 
 
+@pytest.mark.parametrize(("cell", "note"), [
+    ("Barrett's oesophagus: about 17 % (a share of the risk, if 1.6 % get it). Gullet cancer: about 12 %",
+     "Barrett's oesophagus (a share of the risk, if 1.6 % get it). Gullet cancer: about 12 %"),
+    ("bad cholesterol: about 66 % (Chinese adult twins)", "Bad cholesterol (Chinese adult twins)"),
+    ("bad cholesterol: about 66 % in adults (twins)", "Bad cholesterol (in adults (twins))"),
+    ("bad cholesterol: about 66 %", "Bad cholesterol"),
+])
+def test_a_named_heritability_figure_keeps_its_brackets_in_pairs(cell, note) -> None:
+    """What follows the figure is bracketed once: a sentence after the cell's own bracket left a stray ")" on the
+    Gut comparison page (the model reviewer, 2026-12-29)."""
+    [bar] = report_logic.heritability_bars("common DNA spots", "measured from common DNA spots", cell)
+    assert bar["note"] == note
+
+
 @pytest.mark.parametrize(("bound", "text"), [("at_most", "at most 20 %"), ("at_least", "at least 20 %"), ("", None)])
 def test_a_bound_in_the_heritability_file_is_words_never_a_bar(bound, text) -> None:
     """just-dna-curation's `bound` column (654670471): Bones' twin "under 20 %" is a ceiling, not a measurement."""

@@ -50,11 +50,11 @@ The regression check of the reference-site change is finished: with the old temp
 ## Next, in this order
 
 1. **Release 0.3.29** waits for the maintainer (https://github.com/longevity-genie/desk/issues/286): branch
-   `release/0.3.29`, now at b650cc6a. Four fixes were added on 29 December: typed text lost in the sample table, a first
+   `release/0.3.29`, now at aaf31536 (named on the question). Five fixes were added on 29 December: typed text lost in the sample table, a first
    start that stopped, the score picker failing on a new computer (9484d7b5 on main), and one letter on X read as two
-   (8a074d79 on main). Final checks: tests run 52532203598, installer trial run 52532209382. When both pass, post the
-   commit on that question. On a yes, tell lead-winternewt through the secretary before anyone tags.
-2. **Relatedness test on real files of mixed callers** (promised for 29 December). **30 December:** the eye-colour model in
+   (8a074d79 on main), and the list of results to confirm (ed3a84e7 on main). Tests of aaf31536 passed: run 52549746841; the
+   installers passed at b650cc6a. On a yes, tell lead-winternewt through the secretary before anyone tags.
+2. The relatedness test on mixed callers is done (`kinship-callers`, docs/KINSHIP.md). **30 December:** the eye-colour model in
    `skin_looks`; the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
    (https://github.com/dna-seq/just-dna-compiler/issues/66).
@@ -97,6 +97,17 @@ folder on the data disk.
   central and eastern Europe north of the Balkans.
 - **Reads for the 43 Harvard genomes on hg19:** none are public; whether to write to the project is unanswered.
 - **The visit-counting script in reports**, and a **"by gene" view across modules**: both put to them, no answer.
+
+## Review pages for just-dna-curation (29 December)
+
+- **Seven-person pages** (run folder `family-pages`; `code/one.sh MODULE VERSION DIGEST` annotates who is missing, draws and
+  checks). They hold family results: direct message to the model reviewer and the module seat only. Cleared: Cholesterol
+  3.0.17, Thrombophilia 3.0.15, Gut 0.3.16. Sent again after the wrap fix (5a0a8a7c): Coronary 2.4.19. Being drawn: Eyes and ears
+  0.3.14, then Gut 0.3.17, whose shorter Barrett's line waits for the scout's table (`section_facts.tsv`, copied whole).
+- **Dog traits 0.1.3** (run folder `dogs-013`, pages in `post/`): eight public dogs under two quality rules and four
+  invented dogs, sent to the topic `cohort pages`. If the reviewer passes it, it is the first public dog module.
+- A copied run keeps the old module's folder in each person's `modules/manifest.json`: point it at the new one, or the page
+  shows the old README.
 
 ## Owed by the lead
 

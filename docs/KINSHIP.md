@@ -134,6 +134,20 @@ share is 0.0018 to 0.0041 and all six are parent and child (kinship 0.235 to 0.2
 the three read "full siblings". These files' typical depth is 69 to 72 and their heterozygous to homozygous ratio
 1.30 to 1.80.
 
+**Whole genomes by four callers (2026-12-29).** HG002 and his parents HG003 and HG004, 30x, each called by DeepVariant
+1.0, GATK4, Strelka2 and Octopus (Google's public call sets on GRCh38): twelve files, 66 pairs, the mask applied. Every
+pair is named as it is, and every reading is clean (no lower bound).
+
+| Pairs | One caller for both files | Two callers |
+|---|---|---|
+| Parent and child | 8 of 8; kinship 0.242 to 0.249, opposite share 0.0008 to 0.0023 | 24 of 24; 0.233 to 0.246, 0.0017 to 0.0042 |
+| The two parents, unrelated | 4 of 4; −0.016 to −0.007, 0.080 to 0.082 | 12 of 12; −0.021 to −0.012, 0.081 to 0.083 |
+| One person's two files | none | 18 of 18 named the same person; 0.485 to 0.496, 0.0013 to 0.0040 |
+
+A second caller lowers a parent and child's kinship by about 0.01 at most and can double the opposite share. The largest,
+0.0042 (GATK4 beside Octopus), stays under the cut of 0.006. One family of one ancestry at one depth: siblings and more
+distant relatives by mixed callers are not measured.
+
 The two public genomes of the app's example cohort (Zenodo 18370498 and 19487816): kinship −0.028, unrelated, on
 4.3 million sites.
 
