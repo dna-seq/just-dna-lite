@@ -4270,14 +4270,32 @@ def _called(**fields: object) -> dict:
     ({"GT": "1/1", "AD": [1, 39]}, []),          # one letter twice: no share to judge
     ({"GT": "1|2", "alt": "A|T", "AD": [0, 36, 4]}, ["only 10% of the reads"]),
     ({"DP": 8, "GQ": 5, "AD": [7, 1]}, ["only 8 reads", "GQ 5", "only 12% of the reads"]),
+    ({"filter": "VQSRTrancheSNP99.90to100.00", "DP": 9}, ["low quality (VQSRTrancheSNP99.90to100.00)", "only 9 reads"]),
+    ({"filter": "."}, []),                       # no filter was applied: nothing said, so nothing low
+    ({"filter": None}, []),
     ({"DP": None, "GQ": None, "AD": None}, []),  # a field the file does not state is unknown, never low
 ], ids=["fine", "few-reads", "depth-at-limit", "low-gq", "gq-at-limit", "uneven", "share-at-limit", "hom", "two-alts",
-        "all-three", "unstated"])
+        "all-three", "failed-filter", "no-filter-applied", "filter-unstated", "unstated"])
 def test_a_reading_is_weak_only_for_what_the_caller_states(fields: dict, reasons: list[str]) -> None:
     """Anton, 2026-12-24: the caller's confidence must be shown. One reason per fact, in order, none for a gap."""
     got = report_logic.caller_confidence(_called(**fields))
     assert got is not None and len(got["weak"]) == len(reasons)
     assert all(want in said for want, said in zip(reasons, got["weak"]))
+
+
+def test_a_result_the_module_marks_for_one_sex_says_so_in_its_badge_and_chip() -> None:
+    """The model reviewer, 2026-12-29: one copy at a dog's SLC3A1 matters in males, and a female's page said "Higher
+    risk". The row stays marked and counted; only the module's own mark changes the words."""
+    marks = {"rs1": ["tier:A", "males_only"], "rs2": ["females_only"], "rs3": ["tier:A"], "rs4": ["males_only", "females_only"]}
+    rows = [_build_variant(_effect_row(r, ["G", "T"], None, None, flags=f) | {"phenotype": "Bladder stones"}, {}) for r, f in marks.items()]
+    module = _module_data(rows)
+    module["risk_rows"] = report_logic.apply_risk_order(rows, True, "synthetic")
+    assert len(module["risk_rows"]) == 4
+    html = _render(other_modules=[module])
+    said = re.findall(r'<span class="risk-badge">([^<]*)</span>', html)
+    assert sorted(said) == ["Higher risk", "Higher risk", "Higher risk in females", "Higher risk in males"]
+    assert re.findall(r"<small>(in (?:fe)?males)</small></a>", html) == ["in males", "in females"]
+    assert "matters in males only" in html
 
 
 def test_the_caller_numbers_name_each_letter_and_an_inferred_genotype_has_none() -> None:

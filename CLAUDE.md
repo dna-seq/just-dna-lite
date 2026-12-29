@@ -1586,11 +1586,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   `apply_risk_order` gives the row a green tint and a *Protective* badge, read rows only, by the module's own
   direction; in a comparison each protected person's cell is green (`side-prot`) and red wins the row's edge where
   someone else is at higher risk.
+- **A result that matters in one sex says so in its badge** (`report_logic.ONE_SEX_FLAGS`): the module's flag `males_only` or
+  `females_only` makes *Higher risk* read "Higher risk in males"; the row stays marked and counted. Never guessed from text.
 - **Each read result carries the caller's own numbers, and a weak reading is marked** (`report_logic.caller_confidence`;
   Anton, 2026-12-24: the caller's confidence must be shown). From the run's output row: QUAL, FILTER, GT, GQ, DP, AD,
   PS. Weak for fewer than `WEAK_DEPTH` (15) reads, a GQ under `WEAK_GENOTYPE_QUALITY` (20), or a two-letter result
   whose rarer letter has under `WEAK_HET_SHARE` (a quarter) of the reads of the two letters called; a field the file
-  does not state is unknown, never weak; an inferred genotype has none. The genotype cell carries *uncertain reading* ("weak" is a module's word for evidence) with
+  does not state is unknown, never weak; an inferred genotype has none. A FILTER other than PASS or `.` is weak too (only a run
+  that accepts that filter shows such a record). The genotype cell carries *uncertain reading* ("weak" is a module's word for evidence) with
   the reasons on hover, the row's Technical details one line per person (`caller_rows`, a list: a nested table was
   cut off in its cell), the run manifest the record (`rows[].caller`), and check-report holds the mark to the record
   (`_check_weak_reading`). Marks only: nothing is dropped or judged again. Not yet told apart: a man's X chromosome,
