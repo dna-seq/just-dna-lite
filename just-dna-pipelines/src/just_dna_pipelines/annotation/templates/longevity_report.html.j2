@@ -109,6 +109,8 @@ button { font: inherit; }
 .effect-bar-key { display: flex; gap: 0.75rem; align-items: flex-start; margin: 0.5rem 0; }
 .effect-bar-key .effect-bar { flex: none; margin-top: 0.3rem; }
 .effect-bar-key p { margin: 0; }
+.effect-bar-key ul { margin: 0; padding-left: 1.2rem; }
+.effect-bar-key li { margin: 0 0 0.35rem; }
 .effect-bar-key details { margin-top: 0.5rem; }
 /* On a phone the sample bar stands above its words: beside them it took half the width (the model reviewer, 2026-12-28). */
 @media (max-width: 600px) { .effect-bar-key { flex-direction: column; gap: 0.4rem; } }
@@ -3158,14 +3160,14 @@ window.addEventListener("scroll", function() {
 {% set many = comparison_labels is defined and comparison_labels %}
 {% set kinds = variants | selectattr("effect_study") | map(attribute="effect_study.kind") | unique | list %}
 <details class="section-howto effect-key-fold"><summary>How to read the effect column</summary><div class="effect-bar-key effect-study-key">
-    <p><strong>How to read the effect column.</strong> No bar is drawn in this table: each study gave its effect without
-    saying how it changes with each copy{% if "unresolved" in kinds %}, or the module could not confirm which strand the study used{% endif %}, so the figure is the study's own and
-    is not multiplied by {{ (subj.anyone ~ "'s") if many else "your" }} copies.
-    {% if "dot" in kinds %}A grey dot places the study's figure on a scale of this table's own, with no difference in the
-    middle: the study figure here that lies furthest from it reaches the edge; the words above it give the figure and which way it points.{% endif %}
-    {% if "words" in kinds %}Where the study's measure has no scale to draw, its direction is said in words.{% endif %}
-    {% if variants | selectattr("effect_reported") | list %}"Study figure" gives the study's number as a multiple of the odds or risk, or as a change on its own scale.{% endif %}
-    "2× the odds" means twice the odds of the {{ subj.many }} the study compared with; it is not {{ (subj.anyone ~ "'s") if many else "your" }} chance.</p>
+    <ul>
+    <li><strong>No bar is drawn here.</strong> Each study gave its effect without saying how it changes with each copy{% if "unresolved" in kinds %}, or the module could not confirm which strand the study used{% endif %}.</li>
+    <li><strong>The figure is the study's own</strong> and is not multiplied by {{ (subj.anyone ~ "'s") if many else "your" }} copies.</li>
+    {% if "dot" in kinds %}<li><strong>A grey dot</strong> places that figure on this table's own scale. The middle means no difference, and the figure furthest from it reaches the edge.</li>{% endif %}
+    {% if "words" in kinds %}<li><strong>Words alone</strong> give the direction where the study's measure has no scale to draw.</li>{% endif %}
+    {% if variants | selectattr("effect_reported") | list %}<li><strong>"Study figure"</strong> is the study's number, as a multiple of the odds or risk or as a change on its own scale.</li>{% endif %}
+    <li><strong>"2× the odds"</strong> means twice the odds of the {{ subj.many }} the study compared with. It is not {{ (subj.anyone ~ "'s") if many else "your" }} chance.</li>
+    </ul>
 </div></details>
 {% endmacro %}
 
@@ -3189,22 +3191,29 @@ window.addEventListener("scroll", function() {
 {% set many = comparison_labels is defined and comparison_labels %}
 <details class="section-howto effect-key-fold"><summary>How to read the effect bars</summary><div class="effect-bar-key">
     <span class="effect-bar" aria-hidden="true"><span class="effect-bar-centre"></span></span>
-    <div><p><strong>How to read the effect bars.</strong> The line in the middle is no effect. A bar shows what {{ (subj.a_one ~ "'s") if many else "your" }}
-    copies of the allele the study measured add up to: the study's effect for one copy, times the copies {{ "they have" if many else "you have" }}. {% if variants | selectattr("effect_bar") | selectattr("x_pair") | selectattr("effect_copies") | list %}Two equal letters on the X chromosome can be two copies or a man's only one, and the file does not say which: there the number and the bar show the effect per copy, and the row says so. {% endif %}Its length is relative to the strongest effect two copies could have among the rows of this table that
-    share its measure and trait, so a full bar is the largest effect in this table, and it can still be a small one.
-    {% if "risk" in toned or "protective" in toned %}Red bars raise risk and green bars lower it: as the
-    module marks the row, or, for a disease where the module marks neither, by which way {{ ("the " ~ subj.one ~ "'s") if many else "your" }} own copies move
-    the odds. Grey is neither. The longer the bar, the deeper its colour. The <em>Higher risk</em> and
-    <em>Protective</em> labels and the red or green tint of a row follow the module's own marking only, so a
-    coloured bar can stand on a row without them.{% elif variants | selectattr("higher_risk") | list or variants | selectattr("lower_risk") | list %}Every bar drawn in this table is grey: the module does not mark those rows as better or worse. The <em>Higher risk</em> and <em>Protective</em> labels stand on other rows, which the module marks and which have no bar.{% else %}This module does not call either end better, so every bar is grey.{% endif %}
+    {# Short points first, the finer rules folded: as one block nobody could read it (Anton, 2026-12-29). #}
+    <div><ul>
+    <li><strong>The middle line</strong> means no effect.</li>
+    <li><strong>A longer bar</strong> means a stronger effect, compared with the other rows of this table for the same trait. The longest can still be small.</li>
+    {% if "risk" in toned or "protective" in toned %}<li><strong>Red</strong> raises risk, <strong>green</strong> lowers it, and <strong>grey</strong> is neither.</li>
+    {% elif variants | selectattr("higher_risk") | list or variants | selectattr("lower_risk") | list %}<li><strong>Every bar here is grey:</strong> the module does not mark those rows as better or worse.</li>
+    {% else %}<li><strong>Every bar here is grey:</strong> this module does not call either end better.</li>{% endif %}
+    {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}<li><strong>A pale bar with a dashed edge</strong> is less certain: the file does not list that position, so the usual letters were assumed.</li>{% endif %}
+    <li><strong>"2× the odds"</strong> means twice the odds of the {{ subj.many }} the study compared with. It is not {{ (subj.anyone ~ "'s") if many else "your" }} chance.</li>
+    </ul>
+    <details><summary>How the bars are worked out</summary><ul>
+    <li>A bar shows the study's effect for one copy of the allele it measured, times the copies {{ (subj.a_one ~ " has") if many else "you have" }}.</li>
+    <li>A full bar is the strongest effect two copies could have among the rows of this table that share its measure and trait.</li>
+    {% if variants | selectattr("effect_bar") | selectattr("x_pair") | selectattr("effect_copies") | list %}<li>Two equal letters on the X chromosome can be two copies or a man's only one, and the file does not say which: there the number and the bar show the effect per copy, and the row says so.</li>{% endif %}
+    {% if "risk" in toned or "protective" in toned %}<li>The colour follows the module's marking of the row. For a disease where the module marks neither, it follows which way {{ ("the " ~ subj.one ~ "'s") if many else "your" }} own copies move the odds. The longer the bar, the deeper its colour.</li>
+    <li>The <em>Higher risk</em> and <em>Protective</em> labels and the tint of a row follow the module's marking only, so a coloured bar can stand on a row without them.</li>
+    {% elif variants | selectattr("higher_risk") | list or variants | selectattr("lower_risk") | list %}<li>The <em>Higher risk</em> and <em>Protective</em> labels stand on other rows, which the module marks and which have no bar.</li>{% endif %}
     {% set beta_units = variants | selectattr("effect_bar") | map(attribute="effect_bar") | rejectattr("kind", "equalto", "log-ratio") | map(attribute="key_unit") | unique | list %}
-    {% if beta_units %}A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}
-    {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}A bar
+    {% if beta_units %}<li>A + value moves toward the higher end of the scale the study's unit names, a − value toward the lower end. Units: {% for u in beta_units %}{% if u %}{{ u }}{% else %}not stated by the module (each bar is relative to the others on its trait only){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.</li>{% endif %}
+    {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("model", "equalto", "genotype") | list %}<li>A bar
     that says "for carriers" is the study's figure for {{ subj.many }} with {{ "that" if many else "your" }} genotype, compared with the {{ subj.many }}
-    the row's measure names, and is not multiplied by copies.{% endif %}
-    "2× the odds" means twice the odds of the {{ subj.many }} the study compared with; it is not {{ (subj.anyone ~ "'s") if many else "your" }} chance.
-    {% if variants | selectattr("effect_bar") | map(attribute="effect_bar") | selectattr("inferred") | list %}A pale bar with a dashed edge stands on an inferred genotype: the file does not list that position, so it
-    was taken to carry the usual letters, and the bar is a weaker reading than a solid one.{% endif %}</p>
+    the row's measure names, and is not multiplied by copies.</li>{% endif %}
+    </ul></details>
     <details><summary>Why some rows have no bar</summary><p>There is no bar where the study gave no size, where it states its effect neither per copy nor for {{ ("the " ~ subj.one ~ "'s") if many else "your" }} genotype (its
     figure is then shown as a dot or in words), or where the allele orientation
     is not confirmed{% if variants | selectattr("effect_bar") | selectattr("strand_settled") | list %}, except at a

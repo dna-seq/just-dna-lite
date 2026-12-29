@@ -1477,6 +1477,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   each person's genotype and finding, linked by `row_target`. Genes match by exact name; nothing is added up or judged,
   and a position several modules read says so on each line. Its table is not `variants`, so check-report does not count
   its lines twice; the manifest lists genes and rows under `by_gene`. Tests: `tests/test_compare_report.py`.
+- **The explanation of the effect bars is short points, closed by default, its finer rules in a second fold** (Anton,
+  2026-12-29, of one long paragraph: "super-long, not strictured to paragraphs and thus unreadable by normal users");
+  a new rule joins *How the bars are worked out*, never the first points.
 - **Each row opens on an effect bar where the module states a size** (`report_logic.apply_effect_bars`, after
   `apply_directionality`; the maintainer, 2026-12-14): copies of the effect allele × the per-copy effect (ln of
   a ratio measure, a `beta` or `log(OR)` as written, read through the format's `EFFECT_MEASURE_NULLS`), divided

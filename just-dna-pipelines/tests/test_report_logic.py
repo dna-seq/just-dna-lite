@@ -2848,7 +2848,7 @@ def test_a_trait_module_bar_is_neutral_and_the_key_says_so() -> None:
     apply_effect_bars(rows)
     assert {v["effect_bar"]["tone"] for v in rows} == {"neutral"}
     html = _render(other_modules=[data])
-    assert "every bar is grey" in html and "effect-bar-fill tone-risk" not in html
+    assert "Every bar here is grey:" in html and "effect-bar-fill tone-risk" not in html
 
 
 def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> None:
@@ -2933,7 +2933,7 @@ def test_no_dosage_bar_without_a_per_copy_model() -> None:
     assert "How to read the effect bars" not in html and "no change" not in html
     # A table with study figures and no bar still has a key for its Effect column (the lead, 2026-12-24).
     key = re.sub(r"\s+", " ", html.split("How to read the effect column</summary>")[1].split("</details>")[0])
-    assert "A grey dot places the study's figure" in key and "is not multiplied by your copies" in key
+    assert "<li><strong>A grey dot</strong> places that figure" in key and "is not multiplied by your copies" in key
 
 
 def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no_bar() -> None:
@@ -3014,6 +3014,12 @@ def test_the_bar_key_folds_its_exceptions_and_stacks_on_a_phone() -> None:
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
     shown, folded = key.split("<summary>Why some rows have no bar</summary>")
     assert "no bar where the study gave no size" in folded and "gave no size" not in shown
+    # Short points first, the finer rules in a fold of their own; all closed as the page opens (Anton, 2026-12-29).
+    points = shown.split("<details>")[0]
+    assert points.count("<li>") >= 4 and "<p>" not in points and "times the copies" not in points
+    assert max(len(re.sub(r"<[^>]+>", "", p)) for p in points.split("</li>")) < 180
+    assert "<summary>How the bars are worked out</summary>" in shown and "times the copies you have" in shown
+    assert not re.search(r'<details class="section-howto effect-key-fold"[^>]*\bopen\b', html)
     assert re.search(r"max-width: 600px\) \{ \.effect-bar-key \{ flex-direction: column", html)
 
 
@@ -3116,7 +3122,7 @@ def test_an_inferred_genotype_gets_a_bar_drawn_paler_and_marked(restored: bool) 
     cells = re.findall(r'<div class="effect-bar-cell"( data-inferred="1")?><span class="effect-bar( inferred)?"', html)
     assert cells and all((bool(a), bool(b)) == (restored, restored) for a, b in cells)
     assert ("so a weaker reading: " in html) is restored
-    assert ("A pale bar with a dashed edge stands on an inferred genotype" in html) is restored
+    assert ("A pale bar with a dashed edge</strong> is less certain" in html) is restored
 
 
 def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> None:

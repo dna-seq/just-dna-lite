@@ -680,7 +680,7 @@ def _check_shown_markup(root: Node) -> list[Finding]:
 #: "Son 2: your DNA was read here..."). Module-authored text is the module's and is not matched.
 _REPORT_YOUR = re.compile(
     r"\byour (?:DNA (?:was read here|has a version)|test (?:gave|did not)|file has more than one result"
-    r"|own copies move)|\b(?:in|not in) your report\b|A bar shows what your\b"
+    r"|own copies move)|\b(?:in|not in) your report\b|times the copies you have\b"
 )
 
 
