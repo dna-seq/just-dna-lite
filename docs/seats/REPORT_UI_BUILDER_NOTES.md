@@ -29,14 +29,11 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
   paper (6f410093).
 - **Anton's questions to the writer while Fable is out (656295293):** correspondence answers the referees and similar
   papers; this seat answered user surveys (656296578), the writer applies the wording.
-- **Stopped by the account limit about 21:15 CET on 29 December, back at 00:40.** Pick up here:
-  1. **Memory test** (`tests/test_resource_tracker.py`; it fails in a full run on main as on the branch without Reflex):
-     each measurement moved into a fresh process. Written, NOT tested, on the pushed branch `memory-test-fresh-process`. Job
-     7061944, log `memfix.log` in the runs folder `ages/shard`: three rounds must pass, then the round with only the two ends
-     measured must fail the spike cases. Then land it on main and delete the branch.
-  2. **Whole suite without Reflex** on d7df5aef (main merged up to 7967e085): job 7061945, logs `nrd-0..7.log` in the same
-     folder. Expected failures: three proxy tests, no Gemini key, the browser library, the memory test. Not pushed;
-     it lands only after 0.3.29 is out and both versions were clicked through side by side.
+- **State at 20:35 CET on 29 December** (the account may stop this session until 00:40):
+  1. The memory test is fixed on main (each measurement in a fresh process; it fails when only the two ends are measured).
+  2. Whole suite without Reflex on d7df5aef (job 7061945): five failures, none from the removal: three proxy tests, no
+     Gemini key, the browser library missing on the node. The branch is not pushed; it lands only after 0.3.29 is out and
+     both versions were clicked through side by side.
   3. The percentile against PLINK2 is the lead's measurement (Zulip 656362722); the writer waits for it.
 
 - **The paper's figure is finished:** final picture posted, the writer told, check-report without a failure.
