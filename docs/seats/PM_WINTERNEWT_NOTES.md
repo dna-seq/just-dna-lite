@@ -44,12 +44,9 @@ seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; the
   submission (873a8fe). For that day: the OwnGenome row also changes name, interface and assistant cells (survey, section 5).
 - The priming still names the pypi watcher; the table has `releases` (v-tags), running.
 
-## 0.3.29, evening of 2026-12-28
+## 0.3.29: published 2026-12-29, 21:47 CET
 
-#70 is closed, trial 52320988304 passed on all three systems. The publish question is desk #1449 (S1, deadline 30 December; silence = not published).
-Draft notes read (`docs/release_notes/v0.3.29.md`): they hold condition 4. Cut as `release/0.3.29`, tests and trial green on all
-three systems; repairs picked on 2026-12-29, head aaf31536 (tests green, installer trial asked for once more). Left: that trial, the owner's yes.
-Format libraries 0.15.2 are out; 0.3.29 does not need them.
+At aaf31536, desk #1449 taken. Page, notes and three files checked. No person has opened it from an installer yet. The tag's own trial passed on Windows and Intel Mac; Apple Silicon was still running at 22:05.
 
 ## Ancestry on files that list variants only (just-vcf's fault report), 2026-12-29
 
@@ -61,9 +58,7 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 Scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The other side's lead agrees, takes both issues, and adds: `serve` must
 run the new interface on the demo first, else the old one stays a release longer; report-ui-builder's word on the timing is to come. Format 0.16's ledger is started
-(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. The owner said "Publish" for 0.3.29 on aaf31536
-once the installer trial passes on all three systems (desk #1449); Apple Silicon was the last one running. After it is out: check the page, files and trials, rewrite the state post,
-take desk #1449.
+(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 

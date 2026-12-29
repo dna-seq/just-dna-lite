@@ -45,7 +45,7 @@ install then gets no default modules at all. So:
 
 ## 0.3.30: the old interface goes (2026-12-29; both leads agree)
 
-Written while 0.3.29 waits for its last trial. **Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
+**Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
 (D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.
 
 **Already on main, not in 0.3.29:**
@@ -66,7 +66,7 @@ Written while 0.3.29 waits for its last trial. **Proposed: one release in the we
 2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. **Done on main**, 2026-12-29, as is 3.
 3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
 4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29). **Done on main** (4337c80d).
-5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. Taken by lead-winternewt. It has to be out before the public store moves
+5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. **Done on main** (0efbecd2). It has to be out before the public store moves
    ([ledger](../adoption/just-dna-registry-0.46.md)).
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
@@ -74,7 +74,10 @@ Written while 0.3.29 waits for its last trial. **Proposed: one release in the we
 **Before the tag:** the installer trials start and check the new interface alone on all three systems; an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings; whole Tests
 green on the exact commit; an owner's yes, told that the old interface is gone.
 
-## 0.3.29: main as it is, with the new interface (proposed 2026-12-28, changed the same day)
+## 0.3.29: published 2026-12-29 (proposed 2026-12-28, changed the same day)
+
+**[Published](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.29) 2026-12-29, 21:47 CET**, at aaf31536, on winternewt's "Publish" ([desk #1449](https://github.com/fogbank-isles/desk/issues/1449)), a day early. The installer trial passed on all three systems
+before the tag; page, notes and the three downloads checked. What follows is the scope as it was.
 
 **The next release is what main holds now, the new interface included, cut on 30 December if the installer trials pass.** The first version of this section
 wanted the cut before the switch. That fell away within hours: the switch landed (7f1bb312, merged in 578831b3), and with it the installers build and carry the interface.
