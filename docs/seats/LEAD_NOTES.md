@@ -107,7 +107,14 @@ folder on the data disk.
   `code/chain.sh` waits for it, unpacks and submits `code/job.sbatch`. Both can be started again and go on from what is
   on disk; check that neither is running first. Results: `app.json` and `plink.csv`; the comparison of the two is not written yet.
 - **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
-  Compare with it on and off, and count apart the models it touches.
+  The maintainer: PLINK2 runs on the corrected files, or those models are left out. The job
+  does both (`pct_fixed`, `pct_raw`); give the 45 models without a corrected row apart.
+
+## Sex of dogs and cats from their genome (asked 29 December)
+
+- The maintainer: "if something is sex specific we show as red only the sex matches, otherwise it is just carrier for kids
+  risks". The report side is report-ui-builder's. `sample_sex.read_sex` answers for people only; test just-vcf's X measurement
+  on public dogs and cats (their own X, its shared end, thresholds) against recorded sex, and add it only if it holds.
 
 ## Review pages for just-dna-curation (29 December)
 
