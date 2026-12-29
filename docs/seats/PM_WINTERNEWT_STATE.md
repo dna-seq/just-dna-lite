@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2026-12-28, 16:30 CET)
+**just-dna-lite: where it stands** (updated 2026-12-28, 21:05 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. **Version 0.3.28 is out** since the evening of 27 December ([download](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.28)).
 
@@ -13,7 +13,7 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ⚠️ **Three polygenic scores are computed wrongly in 0.3.28**: death from any cause (PGS000318 for women, PGS000319 for men) and one for colorectal cancer (PGS000802). No standard module uses them; you meet them only if you chose them yourself. Repaired on `main` for 0.3.29.
 
 **Next**
-1. ⏳ 0.3.29, planned for 30 December: the app on format 0.15, so drug response and statin response come in their newest versions, and the three scores right ([plan](https://github.com/dna-seq/just-dna-lite/blob/main/docs/proposals/PROPOSAL_NEXT_RELEASE.md)).
-2. ⏳ The same release opens the new interface instead of the old one (decided 28 December). Your genomes and reports show there too. It waits until the installers pass their trials on all three systems ([#70](https://github.com/dna-seq/just-dna-lite/issues/70)).
+1. ⏳ 0.3.29 is ready and tested on Windows and both kinds of Mac; it waits for an owner's yes to publish ([question](https://github.com/fogbank-isles/desk/issues/1449), planned for 30 December). It brings the newest drug response and statin response, and the three scores right ([plan](https://github.com/dna-seq/just-dna-lite/blob/main/docs/proposals/PROPOSAL_NEXT_RELEASE.md)).
+2. ⏳ The same release opens the new interface instead of the old one. Your genomes and reports show there too, and the old one can still be opened for now.
 3. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
 4. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).

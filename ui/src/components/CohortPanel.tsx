@@ -36,6 +36,7 @@ import { AncestryTab } from "./AncestryTab";
 import { FamilyLabel, KinshipTab } from "./KinshipTab";
 import { RunsTab } from "./Runs";
 import { AnnotatedTables } from "./AnnotatedTables";
+import { cohortNeeds, needSentence } from "./cohortNeeds";
 import { dateFormat, NewAnalysisButton, NewAnalysisPanel, ReportItem, sampleReportItem, TabButton, type AnalysisItem } from "./SampleView";
 
 /** How many comparisons the Reports tab lists before *Show older*. */
@@ -258,10 +259,14 @@ export function CohortView(props: ViewProps) {
 
   const sharedWords = () => comparedWords(shared().filter(props.moduleMerged).length,
                                          shared().filter((m) => !props.moduleMerged(m)).map(props.moduleTitle));
+  const needs = (atLeast: number): string | undefined => {
+    const need = cohortNeeds(allIds().length, pending().length, gone().length, atLeast);
+    return need && needSentence(need);
+  };
   const compareBlocker = (): string | undefined => {
     if (props.readOnly) return "Turned off on this public demo: a comparison holds a CPU for minutes.";
     if (props.cohort === null) return "Make this example your own cohort first (About cohort), then compare.";
-    if (members().length < 2) return "Add at least two samples on this machine to compare them (About cohort, Add samples).";
+    if (needs(2)) return needs(2);
     if (lacking("annotation_modules").length > 0)
       return `No modules exist yet for the species of ${namedWithSpecies(lacking("annotation_modules"))}, so there is nothing to compare.`;
     if (speciesIds().length > 1) return "The samples are not of one species: a comparison needs samples of one species.";
@@ -292,11 +297,13 @@ export function CohortView(props: ViewProps) {
       title: "Choose annotation modules",
       description: lacking("annotation_modules").length > 0 && canAnnotate().length > 0
         ? `Pick modules and run them on ${samplesWord(canAnnotate().length)}; not on ${namedWithSpecies(lacking("annotation_modules"))}: no modules exist for that species.`
+        : members().length > 0 && members().length < allIds().length
+        ? `Pick modules and run them on the ${samplesWord(members().length)} on this machine.`
         : "Pick modules and run them on every sample in the cohort.",
       tab: "Reports",
       open: picking(),
       disabled: props.readOnly ? "Turned off on this public demo: its reports were written beforehand."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : needs(1) ? needs(1)
         : canAnnotate().length === 0 ? `No modules exist yet for the species of ${namedWithSpecies(members())}.`
         : undefined,
       run: () => setPicking(!picking()),
@@ -309,7 +316,7 @@ export function CohortView(props: ViewProps) {
         : "The same scores for each sample, side by side.",
       tab: "Polygenic scores",
       disabled: props.cohort === null ? "Make this example your own cohort first (About cohort), then score it."
-        : members().length === 0 ? "Add samples first (About cohort, Add samples)."
+        : needs(1) ? needs(1)
         : lacking("prs").length === members().length ? `No polygenic scores exist yet for the species of ${namedWithSpecies(members())}.`
         : undefined,
       run: () => {
@@ -796,11 +803,19 @@ function AboutCohort(props: ViewProps & {
             <td>
               <Show when={props.shared.length > 0}
                     fallback={
-                      <span class="muted">
-                        {props.members.length < 2
-                          ? "Add at least two samples to compare them."
-                          : "None yet: New analysis, Choose annotation modules, runs some on everyone."}
-                      </span>
+                      <Show when={cohortNeeds(props.allIds.length, props.pending.length, props.gone.length, 2)}
+                            fallback={<span class="muted">None yet: New analysis, Choose annotation modules, runs some on everyone.</span>}>
+                        {(need) => (
+                          <span class="muted cohort-need">
+                            {need().words}.{" "}
+                            <Show when={need().step === "download" && !props.readOnly}>
+                              <button type="button" class="link-button" disabled={props.downloading} onClick={() => props.onDownload()}>
+                                {props.downloading ? "Downloading…" : `Download ${props.pending.length === 1 ? "it" : "them"}`}
+                              </button>
+                            </Show>
+                          </span>
+                        )}
+                      </Show>
                     }>
                 <details class="shared-modules">
                   <summary>
@@ -832,7 +847,7 @@ function AboutCohort(props: ViewProps & {
           </div>
         )}
       </Show>
-      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Upload files below, or add samples already on this machine.</p>}>
+      <Show when={props.allIds.length > 0} fallback={<p class="muted">No sample yet. Upload files, or add samples from the list below.</p>}>
         <div class="table-scroll-x">
         <table class="ui very basic table members-table phone-labelled">
           <thead>
@@ -961,7 +976,7 @@ function AboutCohort(props: ViewProps & {
                            return joined ? ` to ${cohort?.name || "this cohort"}` : null;
                          }} />
           <div class="add-samples-head">
-            <h4 class="add-samples-part">Already on this machine</h4>
+            <h4 class="add-samples-part">Samples you can add</h4>
             <div class="ui small icon input">
               <input ref={search} type="search" placeholder="Search a name or folder" aria-label="Search the samples to add"
                      value={query()} onInput={(event) => setQuery(event.currentTarget.value)} />
@@ -969,6 +984,8 @@ function AboutCohort(props: ViewProps & {
             </div>
           </div>
           <Show when={candidates().length > 0 || toFetch().length > 0} fallback={<p class="muted">No other sample{query() ? ` matches “${query()}”` : " on this machine or to download"}.</p>}>
+            <Show when={candidates().length > 0}>
+            <h5 class="add-samples-where"><i class="folder icon" aria-hidden="true" />On this machine</h5>
             <ul class="add-list">
               <For each={candidates()}>
                 {(sample) => {
@@ -1011,12 +1028,17 @@ function AboutCohort(props: ViewProps & {
                   );
                 }}
               </For>
+            </ul>
+            </Show>
+            <Show when={toFetch().length > 0}>
+            <h5 class="add-samples-where"><i class="cloud download icon" aria-hidden="true" />Public genomes, to download first</h5>
+            <ul class="add-list">
               <For each={toFetch()}>
                 {({ genome, id }) => (
                   <li class="add-download">
                     <span class="add-name">
                       <b>{genome.label}</b>{" "}
-                      <span class="ui mini basic orange label"><i class="cloud download icon" aria-hidden="true" />Public genome, to download</span>{" "}
+                      <span class="ui mini basic orange label"><i class="cloud download icon" aria-hidden="true" />To download</span>{" "}
                       <span class="muted">{genome.filename} · {genome.reference_genome} · {genome.license}. It joins the cohort now; Download above fetches it from Zenodo.</span>
                     </span>
                     <button type="button" class="ui mini teal button" disabled={busy()} onClick={() => void add(id)}>
@@ -1026,6 +1048,7 @@ function AboutCohort(props: ViewProps & {
                 )}
               </For>
             </ul>
+            </Show>
           </Show>
         </div>
       </Show>

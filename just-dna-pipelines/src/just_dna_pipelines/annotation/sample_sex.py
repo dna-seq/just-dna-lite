@@ -9,7 +9,8 @@ Chromosome Y is left out on purpose. This works on the normalized parquet, whose
 shallow calls, and what stays on a woman's Y is reads that belong elsewhere at full depth: one two-X genome's Y read
 0.37 of chromosome 20's depth in its VCF and 1.23 after the filter, which is "XXY". So a person with XXY reads Female here and one with a single X and no Y reads Male, which the page says.
 
-The answer is shown where no sex was given and is never saved over one, and no analysis reads it.
+The answer is shown where no sex was given and is never saved over one. No analysis reads it; the report's *Ages and
+risks* does, for a condition counted in one sex alone (`age_risk.known_sexes`).
 """
 
 from __future__ import annotations

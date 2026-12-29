@@ -144,6 +144,19 @@ def test_a_person_whose_results_another_build_read_is_named_above_the_table(monk
     assert [m["person"] for m in moved["m"]] == ["Anton"]
 
 
+@pytest.mark.parametrize(("label", "more", "shown"), [
+    ("Prostate cancer: 2 G (1.13× odds/copy)", {}, "Prostate cancer: 2 G"),
+    ("Prostate cancer: 2 G (1.1× odds/copy)", {}, "Prostate cancer: 2 G"),                      # the same size, rounded
+    ("Prostate cancer: 2 G (1.31× odds/copy)", {}, "Prostate cancer: 2 G (1.31× odds/copy)"),   # another figure: kept
+    ("Prostate cancer: 2 G (1.13× odds/copy)", {"study_only": False}, "Prostate cancer: 2 G (1.13× odds/copy)"),
+    ("Prostate cancer: 2 G (1.13× odds/copy)", {"measure_note": {"stated": False}}, "Prostate cancer: 2 G (1.13× odds/copy)"),
+    ("Prostate cancer: 0 G copies", {}, "Prostate cancer: 0 G copies"),
+])
+def test_the_studys_figure_stands_in_its_own_column_and_not_in_every_persons_cell(label: str, more: dict, shown: str) -> None:
+    row = {"phenotype": label, "study_only": True, "effect_size": 1.126, "measure_note": {"stated": True, "ratio": True}, **more}
+    assert compare_report.finding_beside_the_measure(row) == shown
+
+
 def test_the_studies_under_a_position_name_whom_they_are_for_where_someones_are_left_out() -> None:
     """Another build of the module read Anton's result: the installed build's studies are Livia's alone."""
     def cell(slot: int, label: str, **more) -> dict:
@@ -286,6 +299,8 @@ def test_the_description_counts_the_compared_modules_and_names_those_shown_per_p
     built = compare_report.build_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"])
     description = built["context"]["report_description"]
     assert description.startswith(f"{2 if only_anton else 3} modules compared side by side")
+    # The record a cohort's Reports tab counts from holds the same modules: it said 17 beside the page's 18.
+    assert built["modules"] == ["m", "n"] + ([] if only_anton else ["pharmgkb"])
     assert built["per_person"] == (["Drug Response"] if only_anton else [])
     assert ("Drug Response shown separately for each person" in description) == only_anton
     assert len(built["context"]["pgx_compare"]) == (0 if only_anton else 1)
@@ -677,7 +692,7 @@ def test_the_versions_a_medicine_test_knows_stand_above_everyones_results(monkey
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(feed))
     flat = " ".join(_page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / "out")).split())
     limit = flat.index("only these versions of CYP2C19: *1, *2, *17. It cannot see any other version")
-    assert limit < flat.index('compare-scores gene-pairs">') < flat.index('<details class="person-fold">')
+    assert limit < flat.index('compare-scores gene-pairs keep-first">') < flat.index('<details class="person-fold">')
 
 
 NO_QUESTION = {"found": True, "genes": "not applicable", "spots": "not applicable", "meaning": "A tested pair, no share of a trait."}
@@ -706,7 +721,7 @@ def test_a_gene_pair_section_stands_above_everyones_results_and_each_link_reache
     # A README's bold is bold, its other signs stay text, and what heritability does not apply to is said once.
     assert html.count("One enzyme <strong>clears</strong> it, a &lt; b.") == 1
     assert html.count("Heritability does not apply to these sections.") == 1 and "apply to this section" not in html
-    assert html.index("One enzyme <strong>") < html.index('class="ui compare-scores gene-pairs"')
+    assert html.index("One enzyme <strong>") < html.index('class="ui compare-scores gene-pairs keep-first"')
     ids = set(re.findall(r'id="([^"]+)"', html))
     for slot, name in enumerate(("Anton", "Livia")):
         for gene in ("SLCO1B1", "CYP2C9"):
@@ -1216,6 +1231,76 @@ def test_a_person_without_a_row_is_shown_with_their_own_file_at_that_position(tm
     assert by_rsid["rs2"]["missing"] == {1: "Livia: " + report_logic.coverage_reason_text("restoration_off", person=True)}
 
 
+def _cat_place(ref: str, genotype: list[str], finding: str) -> dict:
+    v = _placed(f"B1:100:{ref}", genotype, "B1", 100, ref)
+    return {**v, "phenotype": finding}
+
+
+def test_one_place_tested_in_two_ways_gives_each_animal_its_own_result_in_both_rows() -> None:
+    """Cat traits 0.1.2 (the model reviewer, 2026-12-29): one cat's file writes GA>T (a letter deleted) and the other's
+    G>T (the common change), both shown as T/T. Each row said the other cat had "no result in the module", and the two
+    were counted as the same genotype."""
+    coon = _module([_cat_place("GA", ["T", "T"], "Deleted letter twice")])
+    doll = _module([_cat_place("G", ["T", "T"], "Common change only: two copies")])
+    fills = [{("B1", 100): SiteGenotype("called", "T/T", other_ref="GA")},
+             {("B1", 100): SiteGenotype("called", "T/T", other_ref="G")}]
+    merged = compare_report.merge_module([coon, doll], ["Coon", "Doll"], None, fills)
+    first, second = merged["positions"]
+    assert [p["kind"] for p in (first, second)] == ["one", "one"] and not first["filled"] and not second["filled"]
+    assert first["label"].startswith("Read for Coon; tested differently for Doll")
+    assert first["elsewhere"][1]["finding"] == "Common change only: two copies"
+    assert first["elsewhere"][1]["row_target"] == second["row_target"] and second["elsewhere"][0]["row_target"] == first["row_target"]
+    assert [g["kind"] for g in first["detail_groups"]] == ["row", "elsewhere"]
+    assert compare_report.read_differences(merged, 2) == {"differ": 0, "comparable": 0}
+
+
+def test_the_page_links_the_other_row_s_result_instead_of_saying_there_is_none(monkeypatch, tmp_path) -> None:
+    builts = iter([_built([_module([_cat_place(ref, ["T", "T"], finding)], "a")], {"a": ("1.0.0", "sha256:aa")})
+                   for ref, finding in (("GA", "Deleted letter twice"), ("G", "Common change only: two copies"))])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Coon", "Doll"], tmp_path / "out"))
+    found = re.findall(r'Tested differently:</small> <a class="row-link" data-person="([^"]+)" href="#([^"]+)"[^>]*>([^<]+)</a>', html)
+    # The link names its animal: the grid's cells do not, and the row then opened without its conclusion.
+    assert {(person, finding) for person, _, finding in found} == {("Coon", "Deleted letter twice"), ("Doll", "Common change only: two copies")}
+    links = [(target, finding) for _, target, finding in found]
+    assert sorted(finding for _, finding in links) == ["Common change only: two copies", "Deleted letter twice"]
+    assert all(html.count(f'id="{target}"') == 1 for target, _ in links)
+    assert "no result in the module" not in html
+
+
+def test_equal_letters_over_other_reference_letters_are_not_the_same_genotype() -> None:
+    """The file has no row of its own here: its T/T over GA is another change than the row's T/T over G."""
+    doll = _module([_cat_place("G", ["T", "T"], "Common change only: two copies")])
+    fills = [{}, {("B1", 100): SiteGenotype("called", "T/T", other_ref="GA")}]
+    pos = compare_report.merge_module([doll, _module([])], ["Doll", "Coon"], None, fills)["positions"][0]
+    assert pos["kind"] == "differ" and pos["filled"][1]["other_ref"] == "GA"
+
+
+@pytest.mark.parametrize(("ref", "genotype", "asked", "expected"), [
+    ("GA", ["TA", "TA"], "G", SiteGenotype("called", "T/T", other_ref="GA", respelled=True)),
+    ("GA", ["GA", "TA"], "G", SiteGenotype("called", "G/T", other_ref="GA", respelled=True)),
+    ("GA", ["T", "T"], "G", SiteGenotype("called", "T/T", other_ref="GA")),        # a letter deleted: no G letter to give
+    ("G", ["T", "T"], "GA", SiteGenotype("called", "T/T", other_ref="G")),         # never extended: A was not read
+])
+def test_a_record_over_other_reference_letters_is_named_as_such(tmp_path, ref, genotype, asked, expected) -> None:
+    _calls_at_one_site(tmp_path / "cat", [(ref, "T", genotype)])
+    assert compare_report.site_genotypes(tmp_path / "cat", {("1", 100): asked})[("1", 100)] == expected
+
+
+def test_an_empty_or_half_empty_entry_is_no_reading_in_a_comparison(tmp_path: Path) -> None:
+    """`./1` holds one letter and was shown as that person's one-letter genotype."""
+    records = [(100, "./.", []), (200, "./1", ["G"]), (300, "./1", ["G"]), (300, "0/1", ["A", "G"]), (400, "1", ["G"])]
+    pl.DataFrame({"chrom": ["1"] * len(records), "start": [r[0] for r in records], "ref": ["A"] * len(records),
+                  "alt": ["G"] * len(records), "GT": [r[1] for r in records], "genotype": [r[2] for r in records]},
+                 schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String, "GT": pl.String,
+                         "genotype": pl.List(pl.String)}).write_parquet(tmp_path / "user_vcf_normalized.parquet")
+    got = compare_report.site_genotypes(tmp_path, {("1", s): "A" for s in (100, 200, 300, 400)})
+    assert got == {("1", 100): SiteGenotype("none", reason="no_reading"),
+                   ("1", 200): SiteGenotype("none", reason="no_reading"),
+                   ("1", 300): SiteGenotype("called", "A/G"),      # another record there does read it
+                   ("1", 400): SiteGenotype("called", "G")}        # one copy, as on a man's X: complete
+
+
 @pytest.mark.parametrize("absence_means", ["blocks", "weak_reference"])
 def test_a_place_read_too_poorly_is_said_so_when_nothing_is_inferred_for_the_file(tmp_path: Path, absence_means: str) -> None:
     """The Labrador's medicine-sensitivity cell said "their test gave no result here", while the count above it said
@@ -1683,10 +1768,10 @@ def test_the_overview_draws_both_heat_maps_on_many_colour_scales(monkeypatch, tm
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
     labels = ["Anton", "Livia", "Mia"]
     html = _page(compare_report.write_comparison([tmp_path / n for n in labels], labels, tmp_path / "out"))
-    heat = html.split('<table class="heatmap">')[1].split("</table>")[0]
+    heat = html.split('<table class="heatmap keep-first">')[1].split("</table>")[0]
     assert heat.count('class="heat-cell') == 6 and heat.count("heat-plain") == 3       # the trait module is grey
     assert 'title="Anton: 1 results read from the file, 1 of them higher risk"' in heat
-    pairs = html.split('<table class="heatmap heat-pairs">')[1].split("</table>")[0]      # three people: the matrix
+    pairs = html.split('<table class="heatmap heat-pairs keep-first">')[1].split("</table>")[0]      # three people: the matrix
     assert pairs.count('class="heat-self"') == 3 and "Livia and Mia: 0 of 2 positions read from both files differ" in pairs
     # each scale runs over several hues from its first stop to its last, and says which text colour reads on it
     for scale in (compare_report.RISK_SCALE, compare_report.DIFFERENCE_SCALE):

@@ -125,7 +125,9 @@ def _record_for(tr: Node, cells: list[Node], rsid: str, genotype: str,
     if len(candidates) == 1:
         return candidates[0]
     finding = next((_squash(c.text()) for c in cells if "finding-cell" in c.classes()), "").removeprefix("If assumed: ")
-    return next((r for r in candidates if (r.get("result") or "") == finding), candidates[0])
+    # A comparison's cell leaves out a figure the position's own column gives (`compare_report.finding_beside_the_measure`).
+    return next((r for r in candidates if (r.get("result") or "") == finding),
+                next((r for r in candidates if finding and (r.get("result") or "").startswith(f"{finding} (")), candidates[0]))
 
 
 def _row_key(cells: list[Node]) -> tuple[str, str]:
@@ -680,7 +682,7 @@ def _check_shown_markup(root: Node) -> list[Finding]:
 #: "Son 2: your DNA was read here..."). Module-authored text is the module's and is not matched.
 _REPORT_YOUR = re.compile(
     r"\byour (?:DNA (?:was read here|has a version)|test (?:gave|did not)|file has more than one result"
-    r"|own copies move)|\b(?:in|not in) your report\b|A bar shows what your\b"
+    r"|own copies move)|\b(?:in|not in) your report\b|times the copies you have\b"
 )
 
 

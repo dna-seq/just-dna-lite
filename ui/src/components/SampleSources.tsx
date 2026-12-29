@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, For, Show } from "solid-js";
+import { createEffect, createResource, createSignal, createUniqueId, For, Show } from "solid-js";
 import {
   ApiError, followJob, importFromZenodo, listSpecies, uploadSample, type SampleInfo, type Species,
 } from "../api/client";
@@ -22,6 +22,7 @@ export function SampleSources(props: {
   /** Called once per batch; its answer ends the message ("and to the cohort"), null when that part failed. */
   onPlaced: (placed: PlacedSample[]) => Promise<string | null>;
 }) {
+  const zenodoField = createUniqueId();
   const [known] = createResource(listSpecies);
   const species = (): Species[] => (known.error ? [] : (known() ?? []));
   const [chosen, setChosen] = createSignal<string | null>(null);
@@ -108,9 +109,10 @@ export function SampleSources(props: {
                  }} />
         </label>
         <form class="zenodo-import" onSubmit={(event) => { event.preventDefault(); void importRecord(); }}>
+          <label for={zenodoField}>Zenodo link</label>
           <div class="ui action input">
-            <input type="text" aria-label="Import from Zenodo: a record's address, DOI or number"
-                   placeholder="Import from Zenodo: address, DOI or number"
+            <input type="text" id={zenodoField} title="A Zenodo record's address, DOI or number"
+                   placeholder="or DOI"
                    value={record()} disabled={importing() !== null}
                    onInput={(event) => setRecord(event.currentTarget.value)} />
             <button type="submit" class="ui basic teal button" classList={{ loading: importing() !== null }}

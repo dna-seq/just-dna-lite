@@ -42,7 +42,7 @@
         {% for t in m.plain %}<p>{{ t }}</p>{% endfor %}
         {% for t in m.said %}<p>{{ t }}</p>{% endfor %}
         {% if m.table %}
-        <div class="anc-table"><table>
+        <div class="anc-table"><table class="keep-first">
             <thead><tr><th scope="col"></th>{% for pp in m.people %}<th scope="col">{{ pp.label if several else "Result" }}</th>{% endfor %}</tr></thead>
             <tbody>
             {% for line in m.table %}<tr{% if line.part %} class="anc-part"{% endif %}><th scope="row">{{ line.head }}</th>{% for cell in line.cells %}<td>{{ cell }}</td>{% endfor %}</tr>

@@ -107,19 +107,27 @@ def _compare(record: JobRecord, instance: DagsterInstance) -> None:
     still differs is marked in its section of the page, never an error."""
     request = record.comparison
     record.run_id = str(uuid.uuid4())
-    record.step = f"Writing the report of {len(request.labels)} people"
+    writing = f"Writing the report of {len(request.labels)} people"
+    record.step = writing
     save_job(record)
+
+    def heard(done: int, total: int, unit: str, doing: Optional[str] = None) -> None:
+        if unit == "people":  # the run is everyone's, so how far it is stands in the job's step
+            record.step = f"{writing}: {done} of {total} read, now {doing}"
+            save_job(record)
+
     partition_key = comparison_partition_key(request.user, [s.sample_id or s.requested for s in record.samples])
     try:
         if not instance.has_dynamic_partition(user_comparison_partitions.name, partition_key):
             instance.add_dynamic_partitions(user_comparison_partitions.name, [partition_key])
-        result = defs.resolve_job_def(COMPARISON_JOB).execute_in_process(
-            run_config=comparison_run_config(request.sample_dirs, request.labels, request.out_dir, request.user),
-            instance=instance,
-            run_id=record.run_id,
-            raise_on_error=False,
-            tags={"dagster/partition": partition_key, "source": "api"},
-        )
+        with listen_to_progress(heard):
+            result = defs.resolve_job_def(COMPARISON_JOB).execute_in_process(
+                run_config=comparison_run_config(request.sample_dirs, request.labels, request.out_dir, request.user),
+                instance=instance,
+                run_id=record.run_id,
+                raise_on_error=False,
+                tags={"dagster/partition": partition_key, "source": "api"},
+            )
     except Exception as exc:  # noqa: BLE001 - a config error raises before a run exists; the job says why
         traceback.print_exc()
         record.status = "failed"

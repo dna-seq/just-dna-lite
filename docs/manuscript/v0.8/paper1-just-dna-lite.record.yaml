@@ -41,7 +41,9 @@ conditions:
   cell-genomics:
     technology-bar:
       met: partly
-      evidence: "Section 4.1 compares annotation only with the authors' own Generation I (128- to 181-fold faster on the
+      # Corrected 2026-12-28 (Anton): Generation I is a set of modules for OakVar, a framework derived from OpenCRAVAT, so
+      # Section 4.1 is a comparison with an existing tool. One tool is compared; VEP and ANNOVAR are not timed.
+      evidence: "Section 4.1 compares annotation with OakVar running the authors' Generation I modules (128- to 181-fold faster on the
         two call sets it ran on), and Section 4.2 compares just-prs with PLINK2 (the scores agree; the timing is in
         Supplementary S3). Missing: a comparison of annotation with the established tools the Introduction names,
         ANNOVAR and VEP, on which an improvement over existing methods would rest. Section 4.5 (module validation, new

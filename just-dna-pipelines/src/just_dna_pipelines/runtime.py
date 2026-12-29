@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Dict, Optional, Any
 from just_dna_pipelines.models import ResourceReport
 
+import fsspec.config
 from eliot import start_action
 from dotenv import load_dotenv
 
@@ -61,7 +62,18 @@ def load_env(override: bool = False) -> Optional[str]:
     """Load this checkout's ``.env`` (see :func:`_load_env_file`), then set the defaults a ``.env`` may override."""
     loaded = _load_env_file(override)
     os.environ.setdefault(PRS_CATALOG_MAX_AGE_ENV, "0")
+    honour_proxy_in_fsspec()
     return loaded
+
+
+def honour_proxy_in_fsspec() -> None:
+    """Make every fsspec HTTP read of this process follow ``http_proxy`` / ``https_proxy``, a library's too.
+
+    aiohttp ignores them unless told, so behind a proxy just-prs could not read the PGS Catalog's sheets (2026-12-28).
+    A setting already made, or one a caller passes, wins.
+    """
+    for protocol in ("http", "https"):
+        fsspec.config.conf.setdefault(protocol, {}).setdefault("client_kwargs", {}).setdefault("trust_env", True)
 
 
 def _load_env_file(override: bool = False) -> Optional[str]:

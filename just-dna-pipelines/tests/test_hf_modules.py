@@ -1395,3 +1395,45 @@ def test_pharm_rows_for_one_call_come_out_in_their_identity_order(tmp_path):
     assert matched == 4
     expected = sorted(zip(drugs, categories, ["4", "3", "2", "1"]))
     assert list(zip(rows["drug"], rows["phenotype_category"], rows["annotation_id"])) == expected
+
+
+class TestOneAbsenceWrittenTwice:
+    """A module that reads one place as `G>T` and as `GA>TA,T`, and a file with a record for each (a cat's FGF5)."""
+
+    @staticmethod
+    def _matched(tmp_path, records, wide_alts=("TA", "T")):
+        from just_dna_pipelines.annotation.hf_logic import annotate_vcf_with_module_weights
+
+        lead = tmp_path / "weights.parquet"
+        pl.DataFrame({
+            "module": ["coat"] * 5, "chrom": ["B1"] * 5, "start": [100] * 5,
+            "ref": ["G", "G", "G", "GA", "GA"],
+            "alts": [["T"], ["T"], ["T"], list(wide_alts), list(wide_alts)],
+            "genotype": [["G", "G"], ["G", "T"], ["T", "T"], ["GA", "GA"], ["G", "GA"]],
+        }).write_parquet(lead)
+        info = ModuleInfo(name="coat", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+        vcf = pl.LazyFrame({
+            "chrom": ["B1"] * len(records), "start": [100] * len(records), "ref": [r[0] for r in records],
+            "alt": [r[1] for r in records], "genotype": [list(r[2]) for r in records],
+        })
+        out, count, _ = annotate_vcf_with_module_weights(vcf, "coat", tmp_path / "out.parquet", module_info=info)
+        rows = pl.read_parquet(out)
+        matched = rows.filter(pl.col("module").is_not_null())
+        assert count == matched.height
+        return sorted(tuple(g) for g in matched["genotype"].to_list()), rows
+
+    def test_two_reference_records_of_one_place_are_one_result(self, tmp_path):
+        found, _ = self._matched(tmp_path, [("G", "T", ("G", "G")), ("GA", "G", ("GA", "GA"))])
+        assert found == [("GA", "GA")]
+
+    def test_the_narrow_row_stays_when_it_is_the_only_one_or_says_something_else(self, tmp_path):
+        assert self._matched(tmp_path, [("G", "T", ("G", "G"))])[0] == [("G", "G")]
+        # a called change is never covered by a reference row
+        assert self._matched(tmp_path, [("G", "T", ("G", "T")), ("GA", "G", ("GA", "GA"))])[0] == [("G", "T"), ("GA", "GA")]
+        # another change that merely starts at the same base is a finding of its own
+        both = [("G", "T", ("G", "G")), ("GA", "G", ("GA", "GA"))]
+        assert self._matched(tmp_path, both, wide_alts=("G",))[0] == [("G", "G"), ("GA", "GA")]
+
+    def test_another_record_at_the_place_is_not_dropped_with_it(self, tmp_path):
+        _, rows = self._matched(tmp_path, [("G", "T", ("G", "G")), ("GA", "G", ("GA", "GA")), ("G", "C", ("C", "G"))])
+        assert ("G", "C", ["C", "G"]) in rows.select("ref", "alt", "genotype").rows()

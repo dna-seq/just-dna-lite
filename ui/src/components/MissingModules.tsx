@@ -33,14 +33,18 @@ export function MissingModules(props: { onInstalled?: () => void; changes?: numb
       <div class="missing-modules" role="status">
         <Notice icon="puzzle piece" kind="warning">
           <p>
-            <b>{list().length === 1 ? "One of the app's standard modules is" : `${list().length} of the app's standard modules are`} not installed: </b>
-            {list().map((m) => m.title).join(", ")}. The app could not install {list().length === 1 ? "it" : "them"} when it started. A report made now leaves {list().length === 1 ? "it" : "them"} out.
+            <b>{list().length === 1 ? "One of the app's standard modules is" : `${list().length} of the app's standard modules are`} not installed.</b>
+            {" "}A report made now leaves {list().length === 1 ? "it" : "them"} out.
           </p>
           <Show when={problem()}><p>{problem()}</p></Show>
           <button type="button" class="ui small teal button" classList={{ loading: step() !== null }} disabled={step() !== null} onClick={() => void install()}>
             <i class="download icon" aria-hidden="true" />Install {list().length === 1 ? "it" : "them"} now
           </button>
           <Show when={step()}><span class="muted"> {step()}</span></Show>
+          <details class="missing-names">
+            <summary>{list().length === 1 ? "Which one" : "Which ones"}</summary>
+            <p>{list().map((m) => m.title).join(", ")}. The app could not install {list().length === 1 ? "it" : "them"} when it started.</p>
+          </details>
         </Notice>
       </div>
     </Show>

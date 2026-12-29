@@ -16,7 +16,7 @@ from dagster import (
     asset,
 )
 
-from just_dna_pipelines.annotation.age_risk import birth_dates
+from just_dna_pipelines.annotation.age_risk import birth_dates, known_sexes
 from just_dna_pipelines.annotation.ancestry_assets import user_ancestry
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation.configs import ReportConfig
@@ -110,6 +110,7 @@ def user_longevity_report(
             sample_name=sample_name,
             pgs_ids=list(config.pgs_ids),
             birth_date=birth_dates([modules_dir.parent], samples)[0],
+            sex=known_sexes([modules_dir.parent], samples)[0],
         )
 
     # Compute report size

@@ -271,9 +271,11 @@ body { background: var(--tint); }
 }
 .new-analysis-item:hover:not(:disabled), .new-analysis-item:focus-visible { background: #f3f4f5; }
 .new-analysis-item.open { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); background: #f6fffd; }
-.new-analysis-item:disabled { opacity: 0.55; cursor: default; }
+/* Off, but its reason is what the person needs to read: the text stays dark, the icon and the border say it is off. */
+.new-analysis-item:disabled { background: #f7f7f7; border-style: dashed; color: #333; cursor: default; }
 .new-analysis-item > .icon { font-size: 1.5rem; color: var(--teal); }
-.new-analysis-item small { display: block; color: #767676; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }
+.new-analysis-item:disabled > .icon { color: #9a9a9a; }
+.new-analysis-item small { display: block; color: #4a4a4a; margin-top: 2px; line-height: 1.35; font-size: 0.9rem; }
 
 /* The cohort sidebar (docs/ui_mockups/cohort_open.html; Anton's go, 2026-12-21): New cohort on top, My cohorts and
    Example cohorts as cards, the Sample editor button at the foot. The open card joins the panel by the same teal
@@ -387,11 +389,15 @@ body { background: var(--tint); }
 /* The file input covers its button unseen, so the keyboard reaches it and the ring shows on the button. */
 .upload-button input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
 .upload-button:focus-within { outline: 2px solid #0a6e69; outline-offset: 2px; }
-.zenodo-import { flex: 1 1 22rem; min-width: 0; margin: 0; }
-.zenodo-import .ui.action.input { width: 100%; }
+/* Its name stands beside the field, above it on a phone: inside, as a placeholder, it was cut off there. */
+.zenodo-import { flex: 1 1 22rem; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.zenodo-import > label { font-weight: 700; }
+.zenodo-import .ui.action.input { flex: 1 1 15rem; min-width: 0; }
+.zenodo-import .ui.action.input > input { min-width: 0; width: 100%; }
 .sample-species { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .sample-sources-help { margin: 8px 0 0; }
 .add-samples-part { flex: 1; margin: 4px 0 8px; font-size: 1rem; }
+.add-samples-where { margin: 0.9rem 0 0.3rem; font-size: 0.95rem; }
 .editor-delete.ui.button { margin: 0; flex-shrink: 0; }
 
 /* The cohort's Polygenic scores tab: add by id, filter, tick to rerun, one column per sample with a percentile bar. */
@@ -403,7 +409,9 @@ body { background: var(--tint); }
 .prs-tools .ui.button { margin: 0; }
 .prs-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 4px 0 8px; }
 .prs-reading select { max-width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #cbd5de; border-radius: 4px; background: #fff; }
-.prs-not-yet.ui.message { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+/* Fomantic keeps a visible message a block whatever is asked, so the button spaces itself. */
+.prs-not-yet .ui.button { margin: 4px 14px 4px 0; }
+.prs-not-yet span { margin-right: 14px; }
 .prs-table-wrap { overflow-x: auto; }
 .prs-table.ui.table th.tick, .prs-table.ui.table td.tick { width: 2.2rem; }
 .prs-table tr.ticked td { background: #eef7f6; }
@@ -1052,4 +1060,4 @@ body:has(.faq-page) { background: #f9fafb; }
 }
 
 /* The notice that some of the app's standard modules are not installed. */
-.missing-modules { margin-bottom: 1rem; }
+.missing-modules { margin-bottom: 1rem; } .missing-names { margin-top: 0.5rem; } .missing-names > summary { cursor: pointer; }

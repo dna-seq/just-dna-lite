@@ -1,20 +1,46 @@
-# England, primary-care and hospital records of 3.9 million people, 2010 to 2015: Kuan et al. 2019, PMID 31650125, CC BY 4.0. Taken from just-dna-curation 6e02f5936, scout/leads/condition-age-sex.tsv. studies_counted: what the genetic studies counted where it is not the recorded condition.
-condition	trait_ids	england_term	studies_counted	per_100000	age_median	age_q1	age_q3
-Acne	MONDO_0011438	Acne		7340	18.0	15	26
-Broken wrist	HP_0003961	Fracture – Wrist	any fracture of the forearm	3200	29.0	12	60
-Migraine	MONDO_0005277	Migraine		6970	32.0	20	44
-Irritable bowel syndrome	MONDO_0005052	Irritable Bowel Syndrome		6070	37.0	27	51
-Kidney and urinary stones	MONDO_0008171	Urolithiasis		2400	45.0	33	58
-Carpal tunnel syndrome	MONDO_0007275	Carpal Tunnel Syndrome		3700	50.0	39	62
-Gallstones	MONDO_0005346	Cholelithiasis		3440	55.0	41	68
-Melanoma	MONDO_0005012	Primary Malignancy – Melanoma		520	57.0	42.75	70
-Deep vein clot	EFO_0004286	Venous thrombolism (Excl PE)	venous clots, those in the lung included	1530	58.0	41	72
-Osteoarthritis	MONDO_0005178	Osteoarthritis		12720	61.0	53	71
-Barrett's oesophagus	MONDO_0013662	Barrett's Oesophagus	Barrett's oesophagus or cancer of the gullet	530	64.0	54	74
-Heart attack	MONDO_0005010	Myocardial Infarction	coronary artery disease	2990	65.0	55	76
-Diverticular disease	EFO_0009959	Diverticular Disease		4620	67.0	57	75
-Glaucoma	MONDO_0005338	Glaucoma	open-angle glaucoma	1820	68.0	58	77
-Rough sun patches (actinic keratosis)	MONDO_0005173	Actinic keratosis		2730	68.0	59	76
-Parkinson's disease	MONDO_0005180	Parkinson's Disease		470	74.0	66	81
-Stroke from a clot	MONDO_0005098|MONDO_1060198	Ischaemic Stroke	any stroke, from a clot or a bleed	1340	74.0	63	83
-Broken hip	MONDO_0005327	Fracture – Hip		1230	80.0	68	87
+# just-dna-curation 69e3ee21b, index/condition_facts.csv, by scripts/build_condition_ages.py. England: Kuan et al. 2019, PMID 31650125, CC BY 4.0. Finland: hospital registers, median age at first event, Risteys (risteys.finngen.fi), kept only where England has no age.
+condition	trait_ids	note	per_100000	age_median	age_q1	age_q3	finland_women	finland_men
+Osteoarthritis	MONDO_0005178		12720	61.0	53	71		
+Osteoarthritis of the hip	MONDO_0006629						68.21	64.83
+Osteoarthritis of the knee	MONDO_0005416						62.59	58.36
+Long-lasting back pain	EFO_0022861	ages: any low back pain seen in hospital					50.57	46.51
+Migraine	MONDO_0005277		6970	32.0	20	44		
+Carpal tunnel syndrome	MONDO_0007275		3700	50.0	39	62		
+Breaking any bone	MONDO_0005315							
+Broken wrist or forearm	HP_0003961	ages and count: the wrist alone	3200	29.0	12	60		
+Broken hip	MONDO_0005327		1230	80.0	68	87		
+Weak grip in later life	HP_0033466							
+Trigger finger	EFO_0010822						56.01	54.94
+Dupuytren's disease	EFO_0004229						55.27	58.10
+Alzheimer's disease	EFO_0000249|MONDO_0004975	ages and count: any dementia	2090	83.0	77	88		
+Parkinson's disease	MONDO_0005180		470	74.0	66	81		
+Stroke, any kind	MONDO_0005098	ages: without one kind of bleed					75.42	68.53
+Stroke from a clot	MONDO_1060198|MONDO_0005490|EFO_1001504		1340	74.0	63	83		
+Stroke from a clot in the heart	EFO_1001976						74.92	69.08
+Prostate cancer	MONDO_0008315	men only		71.0	64	77		
+Coronary heart disease	MONDO_0005010	ages and count: heart attack	2990	65.0	55	76		
+Atrial fibrillation	MONDO_0004981		4330	74.0	65	82		
+Blood clots in the veins	EFO_0004286	ages and count: without clots in the lung	1530	58.0	41	72		
+Type 2 diabetes	MONDO_0005148		6000	61.0	51	70		
+Kidney stones	MONDO_0008171	ages and count: any urinary stone	2400	45.0	33	58		
+Glaucoma	MONDO_0005338	studies counted open-angle glaucoma	1820	68.0	58	77		
+Keratoconus	MONDO_0015486						41.09	34.82
+Fuchs corneal dystrophy	MONDO_0005321	ages: any inherited disease of the cornea					67.91	63.14
+Otosclerosis	MONDO_0005349						45.55	45.69
+Vertigo	HP_0002321						60.84	58.76
+Barrett's oesophagus	MONDO_0013662	studies counted cancer of the gullet too	530	64.0	54	74		
+Eosinophilic oesophagitis	MONDO_0005361							
+Gallstones	MONDO_0005346		3440	55.0	41	68		
+Diverticular disease	EFO_0009959		4620	67.0	57	75		
+Haemorrhoids	MONDO_0004872						45.30	43.92
+Groin hernia	HP_0000023	ages and count: any hernia of the belly wall	7570	46.0	23	62		
+Irritable bowel syndrome	MONDO_0005052		6070	37.0	27	51		
+Primary biliary cholangitis	MONDO_0005388	ages and count: any autoimmune liver disease	70	57.0	45	68		
+Liver scarring from alcohol	MONDO_0006644	ages and count: any liver disease from alcohol	330	52.0	43	61		
+Acne	MONDO_0011438		7340	18.0	15	26		
+Eczema (atopic dermatitis)	MONDO_0004980	ages and count: any dermatitis	25430	24.0	3	47		
+Hand eczema	EFO_0022959							
+Rough sun patches (actinic keratosis)	MONDO_0005173		2730	68.0	59	76		
+Melanoma	MONDO_0005012		520	57.0	42.75	70		
+Insomnia	EFO_0007876						46.40	44.44
+Restless legs	MONDO_0005391						65.40	62.88

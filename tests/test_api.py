@@ -900,6 +900,36 @@ def test_the_download_worker_places_each_genome_and_names_the_one_that_failed(ho
     assert examples.pending_public_samples("alice", catalog.list_samples().samples).keys() == {ids[1]}
 
 
+def test_cohorts_are_made_changed_and_read_without_opening_dagster(
+    client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each request read every sample's details from Dagster twice to learn the sample ids: 8 to 12 s on a shared
+    disk for an empty cohort (2026-12-28)."""
+    for user, name in (("alice", "child.vcf"), ("bob", "père.vcf.gz")):
+        (home / "input" / user).mkdir(parents=True, exist_ok=True)
+        (home / "input" / user / name).write_bytes(b"")
+    listed = [(s.sample_id, s.user, s.sample) for s in catalog.list_samples().samples]
+    assert len(listed) == 2
+
+    def opened(*_: object, **__: object) -> None:
+        raise AssertionError("a cohort request read sample details from Dagster")
+
+    monkeypatch.setattr(catalog, "read_details_many", opened)
+    url = "/api/users/alice/cohorts"
+    assert client.post(url, json={"name": "empty"}).status_code == 201
+    made = client.post(url, json={"name": "two", "members": ["alice/child", "bob/père"]})
+    assert made.status_code == 201 and made.json()["missing"] == []
+    one = f"{url}/{made.json()['cohort_id']}"
+    assert client.patch(one, json={"members": ["bob/père"]}).json()["members"] == ["bob/père"]
+    assert client.post(url, json={"name": "x", "members": ["alice/nobody"]}).status_code == 400
+    assert [tuple(r) for r in catalog.sample_refs()] == listed
+    (home / "input" / "bob" / "père.vcf.gz").unlink()
+    assert client.get(one).json()["missing"] == ["bob/père"]
+    assert len(client.get(url).json()["cohorts"]) == 2
+    example = client.get("/api/users/alice/example-cohorts").json()[0]
+    assert client.post(f"{url}/from-example/{example['example_id']}").status_code == 201
+
+
 @pytest.mark.parametrize("text", [
     "https://zenodo.org/records/18370498", "zenodo.org/records/18370498/", "https://zenodo.org/record/18370498",
     "https://zenodo.org/records/18370498?preview=1", "https://zenodo.org/api/records/18370498",
@@ -1993,6 +2023,20 @@ def test_a_comparison_that_breaks_says_what_broke_and_not_dagster_s_wrapper(
     done = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.0.0")).job_id), instance)
     assert (done.status, done.error) == ("failed", "RuntimeError: the lead table is unreadable")
     assert instance.get_run_by_id(done.run_id).status == DagsterRunStatus.FAILURE
+
+
+def test_a_comparison_says_whose_results_it_is_reading(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seven people take minutes: the job's step names how many are read and who is next (the model reviewer, 2026-12-28)."""
+    builts = iter([_view_model([("rs1", ["A", "G"])], "1.0.0"), _view_model([("rs1", ["G", "G"])], "1.0.0")])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    steps: list[str | None] = []
+    save = compare_worker.save_job
+    monkeypatch.setattr(compare_worker, "save_job", lambda record: (steps.append(record.step), save(record))[1])
+    done = compare_worker.run_comparison(jobs.job_dir(_comparison_job(home, ("1.0.0", "1.0.0")).job_id),
+                                         DagsterInstance.ephemeral())
+    assert done.status == "succeeded"
+    assert [s.split(": ")[1] for s in dict.fromkeys(steps) if s and ": " in s] == [
+        "0 of 2 read, now Anton", "1 of 2 read, now Livia", "2 of 2 read, now putting them side by side"]
 
 
 def test_a_comparison_no_run_was_made_for_names_none(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

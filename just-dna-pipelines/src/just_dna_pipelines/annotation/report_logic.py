@@ -68,6 +68,7 @@ from just_dna_pipelines.annotation.restoration import (
     FLANK_COLUMN,
     VCF_FACET_NAME,
     build_unknown,
+    no_complete_genotype_expr,
     reference_genotype_expr,
     unread_sites_path,
 )
@@ -253,6 +254,9 @@ def uncovered_calls(
         # failed to cover: it is the common version, counted in the section's coverage (`reference_genotype`),
         # never listed here. Listed, a chip's report held thousands of them per module.
         calls = calls.filter(~reference_genotype_expr())
+    if calls.schema.get("genotype") == pl.List(pl.String):
+        # An empty or half-empty genotype (`./.`, `./1`) is no call; coverage counts it as `no_reading`.
+        calls = calls.filter(~no_complete_genotype_expr(calls.schema))
     if not calls.height:
         return []
     authored: dict[tuple[str, int], dict] = {}
@@ -4816,7 +4820,8 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     return title, description
 
 
-_TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*(.+?):\*\*\s*(.*)$")
+_TRAIT_ITEM = re.compile(r"^[-*]\s+\*\*")
+_TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*((?:(?!\*\*).)+):\*\*\s*(.*)$")
 _EXPANSION = re.compile(r"\s*\([^()]*\)\s*$")
 _TRAIT_LIST_HEADINGS = ("What each trait is", "What each section is")
 
@@ -4828,21 +4833,24 @@ def readme_trait_entries(module_dir: Optional[Path]) -> dict[str, str]:
     per-trait field: a bold list label ending in a colon, with wrapped prose (skin_looks 0.4.1). The list may be
     headed "What each section is" instead, where a module's sections are not all traits (lipidmetabolism 3.0.4).
     """
+    items: list[str] = []
+    open_item = False
+    for line in (line for heading in _TRAIT_LIST_HEADINGS for line in [*readme_section_lines(module_dir, heading), ""]):
+        # The label itself may wrap (cat_traits 0.1.2), so the lines are joined before the label is looked for: read line
+        # by line, such an entry was lost and its text was added to the entry above.
+        if _TRAIT_ITEM.match(line.strip()):
+            items.append(line.strip())
+            open_item = True
+        elif open_item and line.strip() and line.startswith((" ", "\t")):
+            items[-1] = f"{items[-1]} {line.strip()}"
+        else:
+            open_item = False
     entries: dict[str, str] = {}
-    label = None
-    lines = [line for heading in _TRAIT_LIST_HEADINGS for line in [*readme_section_lines(module_dir, heading), ""]]
-    for line in lines:
-        entry = _TRAIT_ENTRY.match(line.strip())
-        if entry:
-            label = entry.group(1).strip()
-            # Shown without its label, so it opens as a sentence ("years of schooling. Six spots, ..." stood under
-            # the heading "How long people stayed in education": the module seat's reviewer, 2026-12-24).
-            prose = entry.group(2).strip()
-            entries[label] = prose[:1].upper() + prose[1:]
-        elif label is not None and line.strip() and line.startswith((" ", "\t")):
-            entries[label] = f"{entries[label]} {line.strip()}"
-        elif not line.strip():
-            label = None
+    for entry in filter(None, map(_TRAIT_ENTRY.match, items)):
+        # Shown without its label, so it opens as a sentence ("years of schooling. Six spots, ..." stood under
+        # the heading "How long people stayed in education": the module seat's reviewer, 2026-12-24).
+        prose = entry.group(2).strip()
+        entries[entry.group(1).strip()] = prose[:1].upper() + prose[1:]
     return entries
 
 
@@ -5551,6 +5559,7 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     # No "call", "position", "quality filter" or "map".
     # A reference genotype the file states (a chip's most common row) with no module row for it.
     "reference_genotype": "your DNA was read here and shows the common version, and the module describes only other versions",
+    "no_reading": "your file has an entry here without a complete reading",
     "other_genotype": "your DNA has a version of this variant that the module has no information about",
     "nearby_indel_unresolved": "your file has a change of the same kind a few letters away, and it could not be told whether it is this one",
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
@@ -6701,10 +6710,11 @@ def generate_longevity_report(
     sample_name: str = "",
     pgs_ids: Optional[list[str]] = None,
     birth_date: str = "",
+    sex: str = "",
 ) -> Path:
     """Generate a sample's HTML report from its annotated parquet files (`build_report_context`), with its run
-    manifest beside it. ``birth_date`` (ISO, "" when not given) draws the person's age in *Ages and risks*. Returns
-    the report's path."""
+    manifest beside it. ``birth_date`` (ISO, "" when not given) draws the person's age in *Ages and risks*, where
+    ``sex`` ("male", "female", "" unknown) leaves out what is counted in the other sex alone. Returns the report's path."""
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
@@ -6712,7 +6722,7 @@ def generate_longevity_report(
         for section in built["sections"]:
             section["score_summaries"] = score_summaries([section.get("pgs_scores") or []], ["You"])
         if not built["other_species"]:
-            built["context"]["ages"] = ages_view([(sample_name, built["context"]["other_modules"], birth_date)], date.today())
+            built["context"]["ages"] = ages_view([(sample_name, built["context"]["other_modules"], birth_date)], date.today(), sexes=[sex])
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")

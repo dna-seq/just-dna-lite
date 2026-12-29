@@ -38,6 +38,7 @@ from just_dna_pipelines.prs_files import (
     ScoreBasis,
     normalize_pgs_ids,
     prs_chunk_size,
+    shared_catalog,
 )
 from just_dna_pipelines.sample_ancestry import ancestry_text
 
@@ -364,7 +365,7 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str, restore
     chip does not list was not tested, and restored as the reference it would read as a genotype the person
     has, with a match rate near 100 % over a score the chip covers a fraction of. *restore* False leaves a whole
     genome's missing positions out of the sum too (`ScoreBasis.as_read`)."""
-    catalog = PRSCatalog(cache_dir=resolve_cache_dir())
+    catalog = shared_catalog(PRSCatalog, resolve_cache_dir())
     partial = partial_file(normalized)
     batch = catalog.compute_prs_batch(
         normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
@@ -676,7 +677,7 @@ def score_trait_ids(pgs_ids: list[str]) -> dict[str, list[str]]:
     if not pgs_ids:
         return {}
     try:
-        table = (PRSCatalog(cache_dir=resolve_cache_dir()).scores().lazy().select("pgs_id", "trait_efo_id")
+        table = (shared_catalog(PRSCatalog, resolve_cache_dir()).scores().lazy().select("pgs_id", "trait_efo_id")
                  .filter(pl.col("pgs_id").is_in(pgs_ids)).collect())
     except Exception as exc:  # noqa: BLE001 - without it the scores keep their own section
         log_message(message_type="module_prs:score_traits_unread", error=f"{type(exc).__name__}: {exc}")

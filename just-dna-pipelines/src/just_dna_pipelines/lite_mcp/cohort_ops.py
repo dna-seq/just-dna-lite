@@ -128,7 +128,7 @@ def check_members(members: list[str], user: str) -> list[str]:
     repeated = sorted({m for m in members if members.count(m) > 1})
     if repeated:
         raise Invalid(f"Listed more than once: {', '.join(repeated)}")
-    listed = catalog.list_samples().samples
+    listed = catalog.sample_refs()
     known = {s.sample_id for s in listed} | set(examples.pending_public_samples(user, listed))
     unknown = [m for m in members if m not in known]
     if unknown:
@@ -147,7 +147,7 @@ def _text(value: Optional[str], limit: int, what: str) -> Optional[str]:
 
 def with_downloads(user: str, state: CohortState) -> CohortState:
     """The state with each cohort's members that are public genomes not on this machine yet, and those gone."""
-    listed = catalog.list_samples().samples
+    listed = catalog.sample_refs()
     return examples.with_download_state(state, examples.pending_public_samples(user, listed),
                                         {s.sample_id for s in listed})
 
@@ -241,7 +241,7 @@ def restore_previous(user: str) -> CohortState:
 
 def list_example_cohorts(user: str) -> list[examples.ExampleCohortView]:
     """The configured example cohorts, each member on this machine (its sample id) or not downloaded yet."""
-    return examples.example_cohorts(plain_component(user, "user"), catalog.list_samples().samples)
+    return examples.example_cohorts(plain_component(user, "user"), catalog.sample_refs())
 
 
 def add_example_cohort(user: str, example_id: str) -> Cohort:
@@ -251,7 +251,7 @@ def add_example_cohort(user: str, example_id: str) -> Cohort:
         examples.find_example(example_id)
     except UnknownExample as exc:
         raise NotFound(f"No example cohort {example_id!r}") from exc
-    view = next(v for v in examples.example_cohorts(user, catalog.list_samples().samples) if v.example_id == example_id)
+    view = next(v for v in examples.example_cohorts(user, catalog.sample_refs()) if v.example_id == example_id)
     return _served(user, cohorts.create_cohort(user, view.name, [m.sample_id for m in view.members], view.description))
 
 
@@ -262,7 +262,7 @@ def start_download(user: str, sample_ids: list[str]) -> JobRecord:
         raise Invalid("Name at least one sample to download")
     if len(set(sample_ids)) != len(sample_ids):
         raise Invalid("A sample is listed more than once")
-    pending = examples.pending_public_samples(user, catalog.list_samples().samples)
+    pending = examples.pending_public_samples(user, catalog.sample_refs())
     unknown = [s for s in sample_ids if s not in pending]
     if unknown:
         raise Invalid(f"Not a public genome {user} lacks: {', '.join(unknown)}. See a cohort's not_downloaded.")

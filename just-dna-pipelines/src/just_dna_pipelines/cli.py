@@ -31,6 +31,7 @@ from just_dna_pipelines.lite_mcp.samples import sample_id_of
 from just_dna_pipelines.module_store import install_default_modules
 from just_dna_pipelines.annotation.annotation_runner import ensure_dagster_home
 from just_dna_pipelines.annotation.compare_report import write_comparison
+from just_dna_pipelines.annotation.run_progress import listen_to_progress
 from just_dna_pipelines.annotation.compare_update import has_results, plan_updates
 from just_dna_pipelines.annotation.hf_modules import MODULE_INFOS
 from just_dna_pipelines.prs_files import normalize_pgs_ids
@@ -338,7 +339,8 @@ def compare_report_command(
         raise typer.BadParameter(str(exc), param_hint="--pgs") from exc
     if not allow_mismatch:
         _settle_versions(samples, labels)
-    path = write_comparison(samples, labels, target, pgs_ids=pgs_ids)
+    with listen_to_progress(lambda done, total, unit, doing=None: console.print(f"{done} of {total} {unit} read, now {doing}")):
+        path = write_comparison(samples, labels, target, pgs_ids=pgs_ids)
     console.print(f"[green]Comparison written:[/green] {path}")
 
 

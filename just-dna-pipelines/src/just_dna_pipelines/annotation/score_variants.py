@@ -15,6 +15,7 @@ from just_prs.prs_catalog import PRSCatalog
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.module_prs import _genotypes, partial_file
+from just_dna_pipelines.prs_files import shared_catalog
 from just_dna_pipelines.runtime import load_env
 
 #: What just-prs's join reads of a genotype file.
@@ -38,7 +39,7 @@ def write_score_variants(asked: ScoreVariantsRequest) -> float:
 
     The genotypes are handed over as just-prs names them: given the parquet itself it looks for ``pos``, which
     polars-bio calls ``start``, and fails."""
-    catalog = PRSCatalog(cache_dir=resolve_cache_dir())
+    catalog = shared_catalog(PRSCatalog, resolve_cache_dir())
     restore = asked.restore and not partial_file(asked.normalized)
     genotypes = _genotypes(asked.normalized)
     names = genotypes.collect_schema().names()

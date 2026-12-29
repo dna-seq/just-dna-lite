@@ -114,6 +114,9 @@ export function PrsByTrait(props: {
         {(trait) => {
           const scores = () => trait.pgs_ids.map((id) => byId().get(id)).filter((s): s is CohortPrsScore => s !== undefined);
           const isOpen = () => open() === trait.label;
+          /** Nobody has one of these scores as they are being read now: nothing to sum up or draw, which is not the
+           * same as a score without a reference population. */
+          const nothingScored = () => props.prs.members.every((m) => personSummary(scores(), m).scored === 0);
           const direction = () => [...new Set(scores().map((s) => s.higher_percentile_means).filter(Boolean))];
           return (
             <div class="prs-trait" classList={{ open: isOpen() }} role="listitem">
@@ -141,11 +144,15 @@ export function PrsByTrait(props: {
                 </For>
               </button>
               <Show when={isOpen()}>
-                <Show when={props.summary}>
-                  {(summary) => <TraitSummary pgsIds={trait.pgs_ids} models={props.models} summary={summary()} label={props.label} ordinal={props.ordinal} />}
+                <Show when={!nothingScored()} fallback={
+                  <Notice icon="info circle" kind="info"><p>{trait.pgs_ids.length === 1 ? "This score has" : "These scores have"} not been
+                    computed{props.reading?.against || props.reading?.asRead ? " in the way chosen above" : ""} yet, so there is nothing to show here.</p></Notice>}>
+                  <Show when={props.summary}>
+                    {(summary) => <TraitSummary pgsIds={trait.pgs_ids} models={props.models} summary={summary()} label={props.label} ordinal={props.ordinal} />}
+                  </Show>
+                  <TraitChart pgsIds={trait.pgs_ids} chart={props.chart} />
+                  <ExplainScore scores={scores()} members={props.prs.members} label={props.label} reading={props.reading} />
                 </Show>
-                <TraitChart pgsIds={trait.pgs_ids} chart={props.chart} />
-                <ExplainScore scores={scores()} members={props.prs.members} label={props.label} reading={props.reading} />
               </Show>
             </div>
           );

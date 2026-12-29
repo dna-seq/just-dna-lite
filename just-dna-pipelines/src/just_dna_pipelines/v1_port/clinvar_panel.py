@@ -404,7 +404,7 @@ def draft_studies(
 
 
 def _module_spec_yaml(
-    name: str, genes: list[str], release: dict[str, object], record_count: int
+    name: str, genes: list[str], release: dict[str, object], record_count: int, version: Optional[str] = None
 ) -> str:
     """``module_spec.yaml`` for a ClinVar module.
 
@@ -426,7 +426,9 @@ def _module_spec_yaml(
             # From docs/V1_PARITY.md's "Republish as" column, via the registry, rather than a literal:
             # the panels were rebuilt on the 0.5 snapshot route and republish as 2.0.0, so a
             # hardcoded 1.0.0 published a major rebuild under the version of the route it replaced.
-            "version": REGISTRY[name].version,
+            # `version` is the one asked for: it has to stand here before enrichment, because the checks
+            # enrichment records are bound to this file, and changing it afterwards drops them all.
+            "version": version or REGISTRY[name].version,
         },
         # Without this the compiler substitutes the format's own placeholder defaults, and every row
         # of a mechanically-drafted panel asserted `curator: ai-module-creator` and
@@ -482,6 +484,8 @@ REBUILD_CLEARS: tuple[str, ...] = (
     # The assertion pass merges into an existing table and never clobbers it, so a rebuild that
     # kept the old one would carry the previous release's review stars forward.
     "clinical_assertions.csv", "clinical_assertions.parquet",
+    # Merged into in the same way, so a kept one would carry a curation the submitter has since changed.
+    "gene_validity.csv", "gene_validity.parquet",
     # Enricher 0.13 (RM560) records the drafted rows here and reads the file back to append, so a
     # kept one would carry the previous run's rows into this build's verification record (#51).
     DRAFT_ROWS_CSV,
@@ -504,6 +508,7 @@ def build_clinvar_module(
     max_citations: int = MAX_CITATIONS,
     alias_remaps: Optional[dict[str, str]] = None,
     unresolved_symbols: Optional[list[str]] = None,
+    version: Optional[str] = None,
 ) -> PanelBuild:
     """Draft, fill and record one ClinVar module into ``out_dir``.
 
@@ -543,7 +548,7 @@ def build_clinvar_module(
     collapse_note = _identity_collapse_note(records)
     release = snapshot_release(snapshot)
     (out_dir / "module_spec.yaml").write_text(
-        _module_spec_yaml(name, genes, release, len(records)), encoding="utf-8"
+        _module_spec_yaml(name, genes, release, len(records), version), encoding="utf-8"
     )
 
     result: ClinVarDraftResult = draft_gene_panel(
@@ -599,7 +604,9 @@ def _write_log(out_dir: Path, build: PanelBuild, release: dict[str, object], sna
     lines = [
         f"module: {build.name}",
         "route: just-dna-enricher clinvar_draft.draft_gene_panel (0.5 snapshot)",
-        f"snapshot: {snapshot}",
+        # The snapshot by its dataset name: the log travels with the published module, and a folder of the
+        # machine that built it is of no use to a reader.
+        f"snapshot: {release.get('dataset', snapshot.name)}",
         f"clinvar_release: {release.get('clinvar_file_date', '?')}",
         f"clinvar_source_sha256: sha256:{release.get('source_sha256', '?')}",
         "citations_source_sha256: sha256:"

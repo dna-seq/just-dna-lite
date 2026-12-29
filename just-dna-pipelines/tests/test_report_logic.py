@@ -2517,6 +2517,16 @@ def test_a_called_genotype_the_module_does_not_cover_is_listed_not_dropped(tmp_p
     assert "<code>G/T</code>" in html
 
 
+@pytest.mark.parametrize("gt, alleles, listed", [
+    ("./.", [], False), ("./1", ["G"], False), ("1/2", ["G", "T"], True), ("2", ["T"], True)])
+def test_an_incomplete_genotype_is_not_listed_as_a_call(gt: str, alleles: list[str], listed: bool) -> None:
+    """A half-empty `./1` holds one letter and was listed as called, not covered; an empty one as a blank."""
+    rows = pl.DataFrame({"chrom": ["1"], "start": [200], "ref": ["C"], "GT": [gt], "genotype": [alleles],
+                         "module": [None], "genotype_evidence": ["called"]},
+                        schema_overrides={"start": pl.UInt32, "module": pl.String, "genotype": pl.List(pl.String)})
+    assert bool(report_logic.uncovered_calls(rows, "m", None)) is listed
+
+
 def test_no_uncovered_list_without_coordinates(tmp_path: Path) -> None:
     sample = tmp_path / "m_weights.parquet"
     pl.DataFrame({"rsid": ["rs1"], "genotype": ["A/G"], "module": [None], "genotype_evidence": ["called"]},
@@ -2838,7 +2848,7 @@ def test_a_trait_module_bar_is_neutral_and_the_key_says_so() -> None:
     apply_effect_bars(rows)
     assert {v["effect_bar"]["tone"] for v in rows} == {"neutral"}
     html = _render(other_modules=[data])
-    assert "every bar is grey" in html and "effect-bar-fill tone-risk" not in html
+    assert "Every bar here is grey:" in html and "effect-bar-fill tone-risk" not in html
 
 
 def test_the_bar_is_the_first_column_and_the_database_fields_are_folded() -> None:
@@ -2923,7 +2933,7 @@ def test_no_dosage_bar_without_a_per_copy_model() -> None:
     assert "How to read the effect bars" not in html and "no change" not in html
     # A table with study figures and no bar still has a key for its Effect column (the lead, 2026-12-24).
     key = re.sub(r"\s+", " ", html.split("How to read the effect column</summary>")[1].split("</details>")[0])
-    assert "A grey dot places the study's figure" in key and "is not multiplied by your copies" in key
+    assert "<li><strong>A grey dot</strong> places that figure" in key and "is not multiplied by your copies" in key
 
 
 def test_a_poor_per_copy_model_flag_shows_the_study_value_with_its_caveat_and_no_bar() -> None:
@@ -2994,6 +3004,23 @@ def test_the_collapsed_row_shows_a_short_unit_and_the_key_names_it() -> None:
     key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
     # the key names the whole unit without its dose clause, as *How it was measured* does (the lead, 2026-12-24)
     assert "Units: personality trait score." in key and "pmid-" not in key
+
+
+def test_the_bar_key_folds_its_exceptions_and_stacks_on_a_phone() -> None:
+    """On a phone the sample bar took half the width beside a long text (the model reviewer, 2026-12-28)."""
+    v = _build_variant(_effect_row("rs1", ["C", "T"], 0.1, "beta", direction="neutral", unit="cm per copy"), {})
+    apply_effect_bars([v])
+    html = _render(other_modules=[_module_data([v])])
+    key = html.split('class="effect-bar-key"')[1].split("</div>")[0]
+    shown, folded = key.split("<summary>Why some rows have no bar</summary>")
+    assert "no bar where the study gave no size" in folded and "gave no size" not in shown
+    # Short points first, the finer rules in a fold of their own; all closed as the page opens (Anton, 2026-12-29).
+    points = shown.split("<details>")[0]
+    assert points.count("<li>") >= 4 and "<p>" not in points and "times the copies" not in points
+    assert max(len(re.sub(r"<[^>]+>", "", p)) for p in points.split("</li>")) < 180
+    assert "<summary>How the bars are worked out</summary>" in shown and "times the copies you have" in shown
+    assert not re.search(r'<details class="section-howto effect-key-fold"[^>]*\bopen\b', html)
+    assert re.search(r"max-width: 600px\) \{ \.effect-bar-key \{ flex-direction: column", html)
 
 
 def test_the_key_names_a_unit_with_commas_whole() -> None:
@@ -3095,7 +3122,7 @@ def test_an_inferred_genotype_gets_a_bar_drawn_paler_and_marked(restored: bool) 
     cells = re.findall(r'<div class="effect-bar-cell"( data-inferred="1")?><span class="effect-bar( inferred)?"', html)
     assert cells and all((bool(a), bool(b)) == (restored, restored) for a, b in cells)
     assert ("so a weaker reading: " in html) is restored
-    assert ("A pale bar with a dashed edge stands on an inferred genotype" in html) is restored
+    assert ("A pale bar with a dashed edge</strong> is less certain" in html) is restored
 
 
 def test_a_scale_keeps_its_named_ends_and_shows_under_the_effect_header() -> None:
@@ -3612,6 +3639,29 @@ def test_the_what_each_trait_is_list_gives_each_trait_its_text(tmp_path, categor
     wrapped prose; the category matched exactly first, then allowing an expansion such as (IBS)."""
     (tmp_path / "README.md").write_text(_TRAIT_LIST_README, encoding="utf-8")
     assert report_logic.readme_trait_text(tmp_path, [category]) == expected
+
+
+def test_a_label_that_wraps_is_an_entry_of_its_own(tmp_path) -> None:
+    """cat_traits 0.1.2: a bold label over two lines was lost and its text ended up under the entry above. An item whose
+    bold words are no label ("**Note** ... **that:**") and a plain item give nothing and add nothing."""
+    (tmp_path / "README.md").write_text("""# Cat
+
+## What each trait is
+
+- **Bladder stones:** stones of cystine.
+- **Anaemia: red blood cells break down early, in bouts that can be mild or
+  severe:** a change in PKLR breaks an
+  enzyme.
+- **Note** this list is short, and
+  **that:** is all.
+- A plain item
+  that wraps.
+""", encoding="utf-8")
+    assert report_logic.readme_trait_entries(tmp_path) == {
+        "Bladder stones": "Stones of cystine.",
+        "Anaemia: red blood cells break down early, in bouts that can be mild or severe":
+            "A change in PKLR breaks an enzyme.",
+    }
 
 
 def test_a_what_each_section_is_list_is_read_the_same_way(tmp_path) -> None:

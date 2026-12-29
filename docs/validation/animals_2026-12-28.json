@@ -135,7 +135,7 @@
    "copies": 3942,
    "others_changed": 16,
    "others_copies": 18130,
-   "p": 1.4772598246821327e-108,
+   "p": 1.4772598246821325e-108,
    "rank": 1,
    "breeds": 77,
    "holds": true,
@@ -320,5 +320,710 @@
  "calls_same": 55116,
  "calls": 55116,
  "blank": 64,
- "german_rex": []
+ "german_rex": [],
+ "dogs": [
+  {
+   "site": "11:34222854:T:A",
+   "file_site": [
+    "11",
+    "33317810",
+    ".",
+    "T",
+    "A"
+   ],
+   "same": 0,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: filter GATKstd, depth 10 or more": 160,
+    "file reads it, app sets it aside: depth under 10": 58,
+    "file has no reading": 1
+   },
+   "genotypes": {},
+   "by_breed": {}
+  },
+  {
+   "site": "11:34231698:C:T",
+   "file_site": [
+    "11",
+    "33326685",
+    ".",
+    "C",
+    "T"
+   ],
+   "same": 0,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: filter GATKstd, depth 10 or more": 183,
+    "file reads it, app sets it aside: depth under 10": 35,
+    "file has no reading": 1
+   },
+   "genotypes": {},
+   "by_breed": {}
+  },
+  {
+   "site": "11:34231739:ACCT:A",
+   "file_site": [
+    "11",
+    "33326726",
+    ".",
+    "ACCT",
+    "A"
+   ],
+   "same": 181,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: depth under 10": 37,
+    "file has no reading": 1
+   },
+   "genotypes": {
+    "ACCT/ACCT": 166,
+    "A/ACCT": 6,
+    "A/A": 9
+   },
+   "by_breed": {
+    "Australian Cattle Dog": {
+     "ACCT/ACCT": 2
+    },
+    "Australian Shepherd": {
+     "ACCT/ACCT": 1
+    },
+    "Basenji": {
+     "ACCT/ACCT": 6
+    },
+    "Beagle": {
+     "A/ACCT": 1
+    },
+    "Black Russian Terrier": {
+     "ACCT/ACCT": 1
+    },
+    "Border Collie": {
+     "ACCT/ACCT": 5
+    },
+    "Border Terrier": {
+     "ACCT/ACCT": 1
+    },
+    "Bull Mastiff": {
+     "A/ACCT": 1
+    },
+    "Cairn": {
+     "ACCT/ACCT": 1
+    },
+    "Cavalier": {
+     "ACCT/ACCT": 3
+    },
+    "Chihuahua": {
+     "ACCT/ACCT": 1
+    },
+    "Chow Chow": {
+     "ACCT/ACCT": 1
+    },
+    "Curly Coated Retriever": {
+     "ACCT/ACCT": 1
+    },
+    "Dachshund": {
+     "ACCT/ACCT": 2
+    },
+    "Eurasier": {
+     "ACCT/ACCT": 1
+    },
+    "German Shepherd": {
+     "ACCT/ACCT": 3
+    },
+    "Golden Retriever": {
+     "ACCT/ACCT": 2
+    },
+    "Great Dane": {
+     "ACCT/ACCT": 1
+    },
+    "Greyhound": {
+     "ACCT/ACCT": 1
+    },
+    "Husky": {
+     "ACCT/ACCT": 1
+    },
+    "Indigenous": {
+     "ACCT/ACCT": 4
+    },
+    "Jack Russell": {
+     "ACCT/ACCT": 1
+    },
+    "Labrador": {
+     "ACCT/ACCT": 4
+    },
+    "Lagotto": {
+     "A/A": 2
+    },
+    "Leonberger": {
+     "ACCT/ACCT": 1
+    },
+    "Malamute": {
+     "ACCT/ACCT": 1
+    },
+    "Malinois": {
+     "ACCT/ACCT": 3
+    },
+    "Poodle": {
+     "ACCT/ACCT": 1
+    },
+    "Rhodesian": {
+     "ACCT/ACCT": 1
+    },
+    "Shetland Sheepdog": {
+     "ACCT/ACCT": 2
+    },
+    "Spitz": {
+     "ACCT/ACCT": 1
+    },
+    "Weimaraner": {
+     "A/A": 1
+    },
+    "Welsh Corgi": {
+     "ACCT/ACCT": 1
+    },
+    "West Highland": {
+     "ACCT/ACCT": 1
+    },
+    "Wolf": {
+     "ACCT/ACCT": 8
+    },
+    "breed not named": {
+     "ACCT/ACCT": 103,
+     "A/ACCT": 4,
+     "A/A": 6
+    }
+   }
+  },
+  {
+   "site": "14:13491106:GCTAT:G",
+   "file_site": [
+    "14",
+    "13726593",
+    ".",
+    "GCTAT",
+    "G"
+   ],
+   "same": 141,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: depth under 10": 77,
+    "file has no reading": 1
+   },
+   "genotypes": {
+    "GCTAT/GCTAT": 141
+   },
+   "by_breed": {
+    "Australian Cattle Dog": {
+     "GCTAT/GCTAT": 2
+    },
+    "Australian Shepherd": {
+     "GCTAT/GCTAT": 1
+    },
+    "Basenji": {
+     "GCTAT/GCTAT": 6
+    },
+    "Black Russian Terrier": {
+     "GCTAT/GCTAT": 1
+    },
+    "Border Collie": {
+     "GCTAT/GCTAT": 5
+    },
+    "Border Terrier": {
+     "GCTAT/GCTAT": 1
+    },
+    "Bull Mastiff": {
+     "GCTAT/GCTAT": 1
+    },
+    "Cairn": {
+     "GCTAT/GCTAT": 1
+    },
+    "Cavalier": {
+     "GCTAT/GCTAT": 3
+    },
+    "Chihuahua": {
+     "GCTAT/GCTAT": 1
+    },
+    "Chow Chow": {
+     "GCTAT/GCTAT": 1
+    },
+    "Curly Coated Retriever": {
+     "GCTAT/GCTAT": 1
+    },
+    "Dachshund": {
+     "GCTAT/GCTAT": 2
+    },
+    "German Shepherd": {
+     "GCTAT/GCTAT": 3
+    },
+    "Golden Retriever": {
+     "GCTAT/GCTAT": 2
+    },
+    "Great Dane": {
+     "GCTAT/GCTAT": 1
+    },
+    "Greyhound": {
+     "GCTAT/GCTAT": 1
+    },
+    "Husky": {
+     "GCTAT/GCTAT": 1
+    },
+    "Indigenous": {
+     "GCTAT/GCTAT": 1
+    },
+    "Jack Russell": {
+     "GCTAT/GCTAT": 1
+    },
+    "Labrador": {
+     "GCTAT/GCTAT": 3
+    },
+    "Lagotto": {
+     "GCTAT/GCTAT": 2
+    },
+    "Landseer": {
+     "GCTAT/GCTAT": 1
+    },
+    "Leonberger": {
+     "GCTAT/GCTAT": 1
+    },
+    "Malamute": {
+     "GCTAT/GCTAT": 1
+    },
+    "Malinois": {
+     "GCTAT/GCTAT": 3
+    },
+    "Poodle": {
+     "GCTAT/GCTAT": 1
+    },
+    "Rhodesian": {
+     "GCTAT/GCTAT": 1
+    },
+    "Shetland Sheepdog": {
+     "GCTAT/GCTAT": 2
+    },
+    "Spitz": {
+     "GCTAT/GCTAT": 1
+    },
+    "Weimaraner": {
+     "GCTAT/GCTAT": 1
+    },
+    "Welsh Corgi": {
+     "GCTAT/GCTAT": 1
+    },
+    "West Highland": {
+     "GCTAT/GCTAT": 1
+    },
+    "Wolf": {
+     "GCTAT/GCTAT": 8
+    },
+    "breed not named": {
+     "GCTAT/GCTAT": 78
+    }
+   }
+  },
+  {
+   "site": "16:57082945:T:TGGG",
+   "file_site": [
+    "16",
+    "58965448",
+    ".",
+    "TCCC",
+    "T"
+   ],
+   "same": 174,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: depth under 10": 44,
+    "file has no reading": 1
+   },
+   "genotypes": {
+    "TGGG/TGGG": 120,
+    "T/TGGG": 32,
+    "T/T": 22
+   },
+   "by_breed": {
+    "Australian Cattle Dog": {
+     "TGGG/TGGG": 2
+    },
+    "Australian Shepherd": {
+     "TGGG/TGGG": 1
+    },
+    "Basenji": {
+     "TGGG/TGGG": 6
+    },
+    "Beagle": {
+     "TGGG/TGGG": 1
+    },
+    "Black Russian Terrier": {
+     "T/T": 1
+    },
+    "Border Collie": {
+     "TGGG/TGGG": 6
+    },
+    "Border Terrier": {
+     "TGGG/TGGG": 1
+    },
+    "Bull Mastiff": {
+     "TGGG/TGGG": 1
+    },
+    "Cairn": {
+     "TGGG/TGGG": 1
+    },
+    "Cavalier": {
+     "TGGG/TGGG": 3
+    },
+    "Chihuahua": {
+     "TGGG/TGGG": 1
+    },
+    "Chow Chow": {
+     "T/TGGG": 1
+    },
+    "Curly Coated Retriever": {
+     "T/T": 1
+    },
+    "Dachshund": {
+     "TGGG/TGGG": 2
+    },
+    "German Shepherd": {
+     "TGGG/TGGG": 3
+    },
+    "Golden Retriever": {
+     "TGGG/TGGG": 1,
+     "T/T": 1
+    },
+    "Great Dane": {
+     "TGGG/TGGG": 1
+    },
+    "Greyhound": {
+     "T/TGGG": 1
+    },
+    "Husky": {
+     "TGGG/TGGG": 1
+    },
+    "Indigenous": {
+     "TGGG/TGGG": 3
+    },
+    "Jack Russell": {
+     "TGGG/TGGG": 1
+    },
+    "Labrador": {
+     "T/TGGG": 1,
+     "T/T": 2
+    },
+    "Lagotto": {
+     "T/T": 2
+    },
+    "Landseer": {
+     "T/T": 1
+    },
+    "Leonberger": {
+     "TGGG/TGGG": 1
+    },
+    "Malamute": {
+     "TGGG/TGGG": 1
+    },
+    "Malinois": {
+     "TGGG/TGGG": 3
+    },
+    "Poodle": {
+     "T/T": 1
+    },
+    "Rhodesian": {
+     "TGGG/TGGG": 1
+    },
+    "Shetland Sheepdog": {
+     "TGGG/TGGG": 2
+    },
+    "Spitz": {
+     "T/TGGG": 1
+    },
+    "Weimaraner": {
+     "T/T": 1
+    },
+    "Welsh Corgi": {
+     "TGGG/TGGG": 1
+    },
+    "West Highland": {
+     "T/TGGG": 1
+    },
+    "Wolf": {
+     "TGGG/TGGG": 7,
+     "T/TGGG": 1
+    },
+    "breed not named": {
+     "TGGG/TGGG": 69,
+     "T/TGGG": 26,
+     "T/T": 12
+    }
+   }
+  },
+  {
+   "site": "3:70212531:G:T",
+   "file_site": [
+    "3",
+    "69456869",
+    ".",
+    "G",
+    "T"
+   ],
+   "same": 133,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: depth under 10": 80,
+    "file has no reading": 6
+   },
+   "genotypes": {
+    "G/G": 130,
+    "G/T": 3
+   },
+   "by_breed": {
+    "Australian Cattle Dog": {
+     "G/G": 2
+    },
+    "Australian Shepherd": {
+     "G/G": 1
+    },
+    "Basenji": {
+     "G/G": 6
+    },
+    "Black Russian Terrier": {
+     "G/T": 1
+    },
+    "Border Collie": {
+     "G/G": 5
+    },
+    "Border Terrier": {
+     "G/G": 1
+    },
+    "Bull Mastiff": {
+     "G/G": 1
+    },
+    "Cairn": {
+     "G/G": 1
+    },
+    "Cavalier": {
+     "G/G": 2
+    },
+    "Chihuahua": {
+     "G/G": 1
+    },
+    "Chow Chow": {
+     "G/G": 1
+    },
+    "Curly Coated Retriever": {
+     "G/G": 1
+    },
+    "Dachshund": {
+     "G/G": 2
+    },
+    "German Shepherd": {
+     "G/G": 3
+    },
+    "Golden Retriever": {
+     "G/G": 2
+    },
+    "Great Dane": {
+     "G/G": 1
+    },
+    "Greyhound": {
+     "G/G": 1
+    },
+    "Husky": {
+     "G/G": 1
+    },
+    "Indigenous": {
+     "G/G": 2,
+     "G/T": 1
+    },
+    "Jack Russell": {
+     "G/G": 1
+    },
+    "Labrador": {
+     "G/G": 4
+    },
+    "Lagotto": {
+     "G/G": 2
+    },
+    "Landseer": {
+     "G/G": 1
+    },
+    "Leonberger": {
+     "G/G": 1
+    },
+    "Malamute": {
+     "G/G": 1
+    },
+    "Malinois": {
+     "G/G": 3
+    },
+    "Poodle": {
+     "G/G": 1
+    },
+    "Rhodesian": {
+     "G/G": 1
+    },
+    "Shetland Sheepdog": {
+     "G/G": 2
+    },
+    "Spitz": {
+     "G/G": 1
+    },
+    "Weimaraner": {
+     "G/T": 1
+    },
+    "Welsh Corgi": {
+     "G/G": 1
+    },
+    "West Highland": {
+     "G/G": 1
+    },
+    "Wolf": {
+     "G/G": 7
+    },
+    "breed not named": {
+     "G/G": 69
+    }
+   }
+  },
+  {
+   "site": "3:92747179:T:TACTTCAGG",
+   "file_sites": 0
+  },
+  {
+   "site": "3:92747208:C:T",
+   "file_sites": 0
+  },
+  {
+   "site": "3:92747217:CTGT:C",
+   "file_sites": 0
+  },
+  {
+   "site": "5:63922309:A:G",
+   "file_site": [
+    "5",
+    "63694334",
+    ".",
+    "G",
+    "A"
+   ],
+   "same": 142,
+   "different": 0,
+   "not_compared": {
+    "file reads it, app sets it aside: depth under 10": 73,
+    "file has no reading": 4
+   },
+   "genotypes": {
+    "G/G": 95,
+    "A/G": 23,
+    "A/A": 24
+   },
+   "by_breed": {
+    "Australian Cattle Dog": {
+     "G/G": 2
+    },
+    "Australian Shepherd": {
+     "G/G": 1
+    },
+    "Basenji": {
+     "G/G": 6
+    },
+    "Black Russian Terrier": {
+     "G/G": 1
+    },
+    "Border Collie": {
+     "G/G": 5
+    },
+    "Border Terrier": {
+     "G/G": 1
+    },
+    "Bull Mastiff": {
+     "G/G": 1
+    },
+    "Cairn": {
+     "G/G": 1
+    },
+    "Cavalier": {
+     "A/A": 2,
+     "A/G": 1
+    },
+    "Chihuahua": {
+     "A/G": 1
+    },
+    "Chow Chow": {
+     "A/G": 1
+    },
+    "Curly Coated Retriever": {
+     "G/G": 1
+    },
+    "Dachshund": {
+     "G/G": 2
+    },
+    "German Shepherd": {
+     "G/G": 3
+    },
+    "Golden Retriever": {
+     "A/A": 1
+    },
+    "Great Dane": {
+     "G/G": 1
+    },
+    "Greyhound": {
+     "G/G": 1
+    },
+    "Husky": {
+     "G/G": 1
+    },
+    "Indigenous": {
+     "A/A": 1,
+     "A/G": 1
+    },
+    "Jack Russell": {
+     "G/G": 1
+    },
+    "Labrador": {
+     "A/G": 2,
+     "G/G": 1,
+     "A/A": 1
+    },
+    "Lagotto": {
+     "A/G": 1,
+     "G/G": 1
+    },
+    "Malamute": {
+     "G/G": 1
+    },
+    "Malinois": {
+     "G/G": 3
+    },
+    "Poodle": {
+     "A/A": 1
+    },
+    "Rhodesian": {
+     "G/G": 1
+    },
+    "Shetland Sheepdog": {
+     "G/G": 2
+    },
+    "Spitz": {
+     "A/G": 1
+    },
+    "Weimaraner": {
+     "G/G": 1
+    },
+    "Welsh Corgi": {
+     "G/G": 1
+    },
+    "West Highland": {
+     "A/A": 1
+    },
+    "Wolf": {
+     "G/G": 5,
+     "A/G": 1
+    },
+    "breed not named": {
+     "A/G": 14,
+     "G/G": 51,
+     "A/A": 17
+    }
+   }
+  }
+ ]
 }

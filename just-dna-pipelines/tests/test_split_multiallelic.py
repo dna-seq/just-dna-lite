@@ -139,3 +139,37 @@ def test_records_that_are_not_one_site_stay_as_written(tmp_path: Path, records) 
     rows = _rows(tmp_path, records)
     assert rows.height == len(records)
     assert sorted(rows["alt"].to_list()) == sorted(alt for _, alt, _ in records)
+
+
+def _written(tmp_path: Path, body: list[str]) -> pl.DataFrame:
+    vcf = tmp_path / "reference.vcf"
+    vcf.write_text(VCF_HEADER.replace("#CHROM", '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">\n'
+                                                '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Quality">\n#CHROM')
+                   + "\n".join(line.replace(" ", "\t") for line in body) + "\n", encoding="utf-8")
+    result, frame = _normalized(vcf, tmp_path / "out")
+    assert result.row_count == frame.height
+    assert result.reference_rows_folded == len(body) - frame.height
+    return frame
+
+
+def test_a_site_split_into_reference_rows_is_one_row_in_its_place(tmp_path: Path) -> None:
+    """`GA>TA,T 0/0` split is two `0/0` rows; both matched a module's row, so one result was counted twice."""
+    frame = _written(tmp_path, [
+        "chr2 5 rs1 C T 50 PASS . GT:DP:GQ 0/1:30:99",
+        "chr1 10 rs2 GA TA 50 PASS . GT:DP:GQ 0/0:31:60",
+        "chr1 10 rs3 GA T 40 PASS . GT:DP:GQ 0/0:29:70",
+        "chr1 20 . A G 50 PASS . GT:DP:GQ 0/0:30:99",
+    ])
+    assert frame.select("chrom", "start", "ref", "alt", "rsid", "genotype", "GT", "qual", "DP", "GQ").rows() == [
+        ("1", 10, "GA", "T|TA", "rs3;rs2", ["GA", "GA"], "0/0", 40.0, 29, 60),
+        ("1", 20, "A", "G", "", ["A", "A"], "0/0", 50.0, 30, 99),
+        ("2", 5, "C", "T", "rs1", ["C", "T"], "0/1", 50.0, 30, 99),
+    ]
+
+
+def test_only_rows_that_call_nothing_but_their_reference_are_folded(tmp_path: Path) -> None:
+    """Another REF is another statement, a no-call states nothing, and one row is left as it is, reads included."""
+    body = ["chr1 10 . GA TA 50 PASS . GT:DP:GQ 0/0:30:99", "chr1 10 . G T 50 PASS . GT:DP:GQ 0/0:30:99",
+            "chr1 30 . A G 50 PASS . GT:DP:GQ ./.:3:0", "chr1 30 . A T 50 PASS . GT:DP:GQ ./.:3:0"]
+    assert sorted(_written(tmp_path, body).select("ref", "alt", "genotype").rows()) == [
+        ("A", "G", []), ("A", "T", []), ("G", "T", ["G", "G"]), ("GA", "TA", ["GA", "GA"])]

@@ -132,6 +132,10 @@ def v1_clinvar(
     compile_artifacts: bool = typer.Option(
         True, "--compile/--no-compile", help="Compile parquet artifacts from resolution.csv."
     ),
+    version: Optional[str] = typer.Option(
+        None, "--version", help="The version to build as. Set it here, never in the spec afterwards: the recorded "
+        "checks are bound to the spec and are dropped when it changes.",
+    ),
 ) -> None:
     """Build the ClinVar-backed modules on the 0.5 enricher machinery (snapshot, not raw VCF)."""
     from just_dna_pipelines.v1_port.clinvar_runner import build_clinvar_modules
@@ -143,6 +147,10 @@ def v1_clinvar(
         console.print(f"[red]Unknown module {module!r}. Known: {', '.join(CLINVAR_MODULES)}[/red]")
         raise typer.Exit(2)
 
+    if all_modules and version is not None:
+        console.print("[red]--version names one module's version: give --module with it.[/red]")
+        raise typer.Exit(2)
+
     names = list(CLINVAR_MODULES) if all_modules else [module]
     results = build_clinvar_modules(
         names,
@@ -151,11 +159,12 @@ def v1_clinvar(
         min_review_stars=min_review_stars,
         do_enrich=enrich_spec,
         do_compile=compile_artifacts,
+        version=version,
         console=console,
     )
 
     table = Table(title="ClinVar module builds")
-    for col in ("Module", "Genes", "Records", "Variants", "Studies", "Resolved", "Compiled"):
+    for col in ("Module", "Genes", "Records", "Variants", "Condition ids", "Gene validity", "Studies", "Resolved", "Compiled"):
         table.add_column(col)
     failures = 0
     for r in results:
@@ -166,6 +175,8 @@ def v1_clinvar(
             f"{r.build.genes_matched}/{r.build.genes_requested}",
             f"{r.build.clinvar_records:,}",
             f"{r.build.variant_rows:,}",
+            f"{r.rows_with_condition_id:,}",
+            f"{r.gene_validity_rows:,}",
             f"{r.build.study_rows:,}",
             f"{r.resolved_rows:,}" if r.resolved_rows else "[yellow]no[/yellow]",
             "[green]yes[/green]" if r.compiled else "[red]no[/red]",

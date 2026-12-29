@@ -521,7 +521,7 @@
     {% if once %}<p class="heritability-label" data-heritability="not-applicable"><strong>Heritability does not apply to {% if not_asked | length == tbl.sections | length %}these sections{% else %}{{ not_asked | length }} of these sections{% endif %}.</strong> {{ not_asked[0] }}{% if not_asked[0] and not_asked[0][-1] not in ".!?" %}.{% endif %}</p>{% endif %}
     {% if tbl.limits %}{{ versions_limit(tbl.limits) }}{% endif %}
     <div class="table-shell"><div class="table-scroll">
-    <table class="ui compare-scores gene-pairs">
+    <table class="ui compare-scores gene-pairs keep-first">
         <thead><tr><th>Gene</th><th>Medicine and setting</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>
         <tbody>
             {% for row in tbl.rows %}

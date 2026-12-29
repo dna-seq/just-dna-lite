@@ -925,9 +925,9 @@ def test_a_place_the_dogs_file_does_not_list_is_said_so_place_by_place_never_as_
     text = " ".join(html.split())
     assert "No annotated variants were found" not in text
     assert "None of this module's places was read from this file. That is not a result" in text
-    for offset in (200, 900):
-        assert f"Chromosome {near.chrom}, position {near.pos + offset:,}: the file does not list this place." in text
-    assert text.count("For a dog (Canis lupus familiaris) genome nothing is inferred at a place the file leaves out, so this is not a result") == 3
+    # Every place is named, the reason once for all of them (it stood again beside each place until 2026-12-28).
+    assert f"Chromosome {near.chrom}: {near.pos + 200:,}; {near.pos + 900:,}." in text
+    assert text.count("For a dog (Canis lupus familiaris) genome nothing is inferred at a place the file leaves out, so this is not a result") == 1
     assert "says nothing about this animal" in text and "your test gave no result here" not in text
 
 

@@ -20,7 +20,7 @@
             <td data-label="Positions">{{ g.positions }}</td>
         </tr>
         <tr class="variant-detail" id="{{ did }}" hidden><td colspan="4">
-            <table class="ui celled compact table gene-lines"><thead><tr><th>Module</th><th>Position</th>{% for label in comparison_labels %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+            <table class="ui celled compact table gene-lines keep-first"><thead><tr><th>Module</th><th>Position</th>{% for label in comparison_labels %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
             {% for x in g.lines %}<tr>
                 <td>{{ x.module }}{% if x.trait %}<br><small>{{ x.trait }}</small>{% endif %}</td>
                 <td>{% if x.kind == "pair" %}several positions read together{% else %}{% if x.row %}<a href="#{{ x.row }}" onclick="revealRow(event, '{{ x.row }}')" title="Open this row in its module's tab">{{ x.rsid or (x.site[0] ~ ":" ~ x.site[1]) }}</a>{% else %}{{ x.rsid }}{% endif %}{% if x.tier %}<br><small>evidence tier {{ x.tier }}</small>{% endif %}{% if x.shared > 1 %}<br><small>the same position in {{ x.shared }} modules</small>{% endif %}{% endif %}</td>

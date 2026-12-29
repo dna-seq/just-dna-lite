@@ -31,13 +31,14 @@ from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, unread_sites_path
+from just_dna_pipelines.annotation.run_progress import report_progress
 from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.kinship import stored_pair, with_labels
 from just_dna_pipelines.lite_mcp import samples as sample_details
-from just_dna_pipelines.annotation.age_risk import ages_view, birth_dates
+from just_dna_pipelines.annotation.age_risk import ages_view, birth_dates, known_sexes
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
 # inferred genotype, then a position read for only some people, then agreement.
@@ -54,9 +55,17 @@ def _same_genotype_key(genotype_str: str) -> tuple[str, ...]:
     return tuple(sorted(report_logic._genotype_alleles(genotype_str or "")))
 
 
-def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, str]:
+def _genotype_identity(row: dict) -> tuple:
+    """A row's genotype for comparing: its letters, and the reference letters they are written over where the file's
+    record has others than the row (`SiteGenotype.other_ref`), since equal letters are then another change."""
+    return _same_genotype_key(row.get("genotype_str") or ""), row.get("other_ref") or ""
+
+
+def compare_kind(rows: list[Optional[dict]], labels: list[str], differently: tuple[str, ...] = ()) -> tuple[str, str]:
     """How the people's rows at one position compare, and its words: a missing row is "read for some only", equal
-    genotypes "same" (noting an inferred one), else "different", split by whether every genotype was read."""
+    genotypes "same" (noting an inferred one), else "different", split by whether every genotype was read.
+    ``differently`` names those whose own result at the place stands in another row (`result_elsewhere`)."""
+    only = f"; tested differently for {_join_words(list(differently))}" if differently else " only"
     present = [(r, label) for r, label in zip(rows, labels) if r is not None]
     if len(present) < len(rows):
         # "Read" names only genotypes read from the file; an inferred one is said apart (the lead, 2026-12-24: MAP3K11
@@ -64,11 +73,11 @@ def compare_kind(rows: list[Optional[dict]], labels: list[str]) -> tuple[str, st
         read = [label for r, label in present if not r.get("restored")]
         inferred = [label for r, label in present if r.get("restored")]
         if not inferred:
-            return "one", "Read for " + ", ".join(read) + " only"
+            return "one", "Read for " + ", ".join(read) + only
         if not read:
-            return "one", "Inferred for " + ", ".join(inferred) + " only, read for no one"
-        return "one", "Read for " + ", ".join(read) + " only; inferred for " + ", ".join(inferred)
-    genotypes = {_same_genotype_key(r.get("genotype_str") or "") for r, _ in present}
+            return "one", "Inferred for " + ", ".join(inferred) + only + ", read for no one"
+        return "one", "Read for " + ", ".join(read) + only + "; inferred for " + ", ".join(inferred)
+    genotypes = {_genotype_identity(r) for r, _ in present}
     all_read = not any(r.get("restored") for r, _ in present)
     if len(genotypes) == 1:
         none_read = all(r.get("restored") for r, _ in present)
@@ -189,6 +198,12 @@ def _with_person_anchors(value: object, renames: dict[str, str]) -> object:
 _GLANCE_ROW_KINDS = ("clinvar", "strong", "inferred_strong", "steps")
 
 
+def merged_rows(merged: list[dict]) -> dict[tuple[str, str], str]:
+    """The comparison's own address of each person's row, by module name and the row's `row_anchor`."""
+    return {(mod["module_name"], cell["row_anchor"]): pos["row_target"] for mod in merged for pos in mod["positions"]
+            for cell in pos["cells"] if cell is not None and cell.get("row_anchor")}
+
+
 def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: list[dict]) -> None:
     """Point each person's At a glance entries at the comparison's own rows, and say who else has each variant.
 
@@ -197,12 +212,7 @@ def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: 
     module is not merged) and ``also``, the other people whose summary names the same variant in the same list, each
     with the row to open (Livia, 2026-12-24: "who else has it ... for all variants in that table"). A drug's link
     leads to its first row in the one drug table (``drug_row``)."""
-    row_of: dict[tuple[str, str], str] = {}
-    for mod in merged:
-        for pos in mod["positions"]:
-            for cell in pos["cells"]:
-                if cell is not None and cell.get("row_anchor"):
-                    row_of[(mod["module_name"], cell["row_anchor"])] = pos["row_target"]
+    row_of = merged_rows(merged)
     drug_row: dict[tuple[str, str], str] = {}
     for mod in pgx_compare:
         for pos in mod["positions"]:
@@ -224,6 +234,19 @@ def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: 
             for d in (summary.get("s") or {}).get(kind) or []:
                 d["drug_anchor"] = None
                 d["drug_row"] = drug_row.get((d["anchor"], str(d["drug"]).lower()))
+
+
+def result_elsewhere(anchor: dict, own_rows: list[dict], fill: Optional[SiteGenotype]) -> Optional[dict]:
+    """The person's own row at ``anchor``'s place when the module tests that place in two ways and their file fits the
+    other one: a one-letter record is read by the row over G, a two-letter record by the row over GA. The row over the
+    letters their file does not use said "no result in the module" beside a result two rows down, each row for the
+    other cat (Cat traits 0.1.2, the model reviewer, 2026-12-29). None where the file was read over these letters."""
+    if fill is not None and fill.status != "none" and not fill.other_ref:
+        return None
+    site, ref = _site(anchor), anchor.get("ref")
+    if site is None or not ref:
+        return None
+    return next((r for r in own_rows if not r.get("restored") and r.get("ref") and r["ref"] != ref and _site(r) == site), None)
 
 
 def merge_module(mods: list[dict], labels: list[str],
@@ -253,7 +276,13 @@ def merge_module(mods: list[dict], labels: list[str],
         site = _site(anchor)
         filled: dict[int, dict] = {}
         no_reading: dict[int, str] = {}
+        elsewhere: dict[int, dict] = {}
         for slot, rows in enumerate(rows_each):
+            own = None if rows else result_elsewhere(anchor, mods[slot]["variants"], (fills[slot] if fills else {}).get(site))
+            if own is not None:
+                elsewhere[slot] = {"finding": "; ".join(specific_finding(own)) or own.get("phenotype") or own.get("genotype_str") or "",
+                                   "own": id(own), "row_target": None}
+                continue
             if rows or not fills or site is None or site not in fills[slot]:
                 continue
             g = fills[slot][site]
@@ -261,7 +290,10 @@ def merge_module(mods: list[dict], labels: list[str],
                 no_reading[slot] = g.reason
             else:
                 filled[slot] = {"genotype_str": g.genotype_str, "restored": g.status == "inferred", "status": g.status}
-        kind, text = compare_kind([r[0] if r else filled.get(slot) for slot, r in enumerate(rows_each)], labels)
+                if g.other_ref and not g.respelled:
+                    filled[slot]["other_ref"] = g.other_ref
+        kind, text = compare_kind([r[0] if r else filled.get(slot) for slot, r in enumerate(rows_each)], labels,
+                                  tuple(labels[slot] for slot in elsewhere))
         missing: dict[int, str] = {}
         if kind == "one":
             # Why the others have no reading here (MULTI_SAMPLE_REPORT blocker 3): their file's own answer where it
@@ -269,6 +301,8 @@ def merge_module(mods: list[dict], labels: list[str],
             missing = {slot: (f"{labels[slot]}: {report_logic.coverage_reason_text(no_reading[slot], person=True)}"
                               if slot in no_reading else _missing_words(anchor, slot, labels[slot], unread))
                        for slot, rows in enumerate(rows_each) if not rows and slot not in filled}
+            missing.update({slot: f"{labels[slot]}: tested differently, see the other row for this place: {e['finding']}"
+                            for slot, e in elsewhere.items()})
             text += ". " + "; ".join(missing.values())
         group = [(row, slot, labels[slot]) for slot, rows in enumerate(rows_each) for row in rows]
         inline = not all(row.get("restored") for row, _, _ in group)
@@ -276,7 +310,8 @@ def merge_module(mods: list[dict], labels: list[str],
         for n, (row, slot, label) in enumerate(group):
             row.update(sample_label=label, sample_slot=slot, pair_inline=inline, pair_first=n == 0,
                        compare_kind=kind, compare_label=text if n == 0 else "", compare_text=text,
-                       compare_key=f"{k}#{line_of[id(row)]}", compare_missing=missing, compare_filled=filled)
+                       compare_key=f"{k}#{line_of[id(row)]}", compare_missing=missing, compare_filled=filled,
+                       compare_elsewhere=elsewhere)
         blocks.append((COMPARE_ORDER[kind], group))
     blocks.sort(key=lambda b: b[0])
     merged = [row for _, group in blocks for row, _, _ in group]
@@ -310,6 +345,11 @@ def merge_module(mods: list[dict], labels: list[str],
         for cell in pos["cells"]:
             if cell is not None:
                 cell["row_target"] = pos["row_target"]
+    # A result in another row of the same place is linked, once every row has its address.
+    address = {id(cell): pos["row_target"] for pos in positions for cell in pos["cells"] if cell is not None}
+    for pos in positions:
+        for e in pos["elsewhere"].values():
+            e["row_target"] = address.get(e["own"])
     # A trait none of whose positions gave anyone a result still gets its place in the index.
     absent = unread_for_everyone(mods, labels, unread or [None] * len(labels),
                                  report_logic.module_places(str(mods[0].get("module_name")), module_info),
@@ -498,6 +538,25 @@ def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
     return sorted(merged.values(), key=lambda r: (str(r["lead"].get("trait") or "").lower(), r["pgs_id"]))
 
 
+_LABEL_FIGURE = re.compile(r"\s*\((\d+(?:\.\d+)?)×[^()]*\b(?:odds|risk)\b[^()]*\)$")
+
+
+def finding_beside_the_measure(variant: dict) -> str:
+    """A person's Finding without the study's figure at its end ("Prostate cancer: 2 G (1.13× odds/copy)") where the
+    position's *How it was measured* already gives it: the figure stood once more in every person's cell, 170 times on
+    one page (just-dna-curation's model reviewer, 2026-12-28). Only a row asking for the study's figure only, and only
+    where the label's number is the row's own size rounded; anything else stays as the module wrote it."""
+    text = str(variant.get("phenotype") or "")
+    found, note = _LABEL_FIGURE.search(text), variant.get("measure_note") or {}
+    size = variant.get("effect_size")
+    if not found or not variant.get("study_only") or not (note.get("stated") and note.get("ratio")) \
+            or not isinstance(size, (int, float)):
+        return text
+    digits = len(found.group(1).partition(".")[2])
+    same = abs(float(found.group(1)) - float(size)) <= 0.5 * 10 ** -digits + 1e-9
+    return text[:found.start()] if same and found.start() else text
+
+
 def compare_positions(variants: list[dict], people: int, labels: Optional[list[str]] = None) -> list[dict]:
     """The merged rows as one record per position, a cell per person (``None`` where that person has no row), for the
     comparison table: shared columns once, a column group per person (the maintainer, 2026-12-21: "I assume we have
@@ -510,7 +569,9 @@ def compare_positions(variants: list[dict], people: int, labels: Optional[list[s
             pos = positions[v["compare_key"]] = {"key": v["compare_key"], "cells": [None] * people, "lead": v,
                                                  "kind": v["compare_kind"], "label": v["compare_text"],
                                                  "missing": v.get("compare_missing") or {},
-                                                 "filled": v.get("compare_filled") or {}}
+                                                 "filled": v.get("compare_filled") or {},
+                                                 "elsewhere": v.get("compare_elsewhere") or {}}
+        v["finding_shown"] = finding_beside_the_measure(v)
         pos["cells"][v["sample_slot"]] = v
     for pos in positions.values():
         present = [c for c in pos["cells"] if c is not None]
@@ -540,14 +601,18 @@ def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
     for slot, cell in enumerate(pos["cells"]):
         label = (cell or {}).get("sample_label") or (labels[slot] if slot < len(labels) else f"Person {slot + 1}")
         fill = (pos.get("filled") or {}).get(slot)
+        other = (pos.get("elsewhere") or {}).get(slot)
         if cell is not None:
             key: tuple = ("row", cell.get("genotype_str"), bool(cell.get("restored")), cell.get("conclusion"),
                           cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"), bool(cell.get("texts_withheld")))
             made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk")), "carrier": bool(cell.get("carrier")),
                     "lower_risk": bool(cell.get("lower_risk"))}
         elif fill:
-            key = ("filled", fill.get("genotype_str"), bool(fill.get("restored")))
+            key = ("filled", fill.get("genotype_str"), bool(fill.get("restored")), fill.get("other_ref"))
             made = {"kind": "filled", "fill": fill}
+        elif other:
+            key = ("elsewhere", other["finding"], other["row_target"])
+            made = {"kind": "elsewhere", "elsewhere": other}
         else:
             text = (pos.get("missing") or {}).get(slot) or f"No result for {label}"
             # The reason without the name it opens with, so people with one reason share a line.
@@ -863,13 +928,13 @@ def section_heat(module: dict, people: int) -> list[dict]:
     return cells
 
 
-def read_genotype(pos: dict, slot: int) -> Optional[tuple[str, ...]]:
+def read_genotype(pos: dict, slot: int) -> Optional[tuple]:
     """One person's genotype at a position as their file reads it: their row, else their file's own genotype where
     the module has no entry for it; None when it is inferred or not read. An assumed genotype is no measurement."""
     cell = pos["cells"][slot] or (pos.get("filled") or {}).get(slot)
     if not cell or cell.get("restored"):
         return None
-    return _same_genotype_key(cell.get("genotype_str") or "")
+    return _genotype_identity(cell)
 
 
 def read_differences(module: dict, people: int) -> dict:
@@ -925,8 +990,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none)."""
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")
-    builts = [report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids)
-              for d, label in zip(sample_dirs, labels)]
+    builts = []
+    for d, label in zip(sample_dirs, labels):
+        report_progress(len(builts), len(labels), "people", label)
+        builts.append(report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids))
+    report_progress(len(labels), len(labels), "people", "putting them side by side")
     mismatched = check_module_versions(builts, labels)
     moved = moved_texts(builts, labels)
     ctxs = [b["context"] for b in builts]
@@ -1021,7 +1089,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     confirm_first = group_steps(summaries)
     # Each person's own rows, as their single report has them, never the merged ones.
     ages = None if other_species else ages_view(
-        list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today())
+        list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today(),
+        merged_rows(other), known_sexes(sample_dirs, sample_details))
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
@@ -1055,7 +1124,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "other_species": other_species,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "texts_moved": moved, "not_compared": not_compared,
-            "modules": [m["module_name"] for m in other], "per_person": separate,
+            "modules": [m["module_name"] for m in other + pgx_compare], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
             "confirm_first": step_records(confirm_first),
             "by_gene": [{"gene": g["gene"], "modules": sorted(g["modules"]),

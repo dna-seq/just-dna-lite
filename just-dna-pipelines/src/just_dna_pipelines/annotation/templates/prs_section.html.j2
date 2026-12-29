@@ -21,7 +21,7 @@
     {% for t in prs_compare %}
     <h3 class="module-group" id="prs-trait-{{ loop.index }}">{{ t.trait }} · {{ t.scores | length }} score{% if t.scores | length != 1 %}s{% endif %}</h3>
     <div class="table-shell"><div class="table-scroll">
-    <table class="ui prs-scores compare-scores">
+    <table class="ui prs-scores compare-scores keep-first">
         <thead><tr><th>Score</th><th>What a higher score means</th>{% for label in comparison_labels %}<th class="score-person">{{ label }}</th>{% endfor %}</tr></thead>
         <tbody>
             {% for record in t.scores %}{% set s = record.lead %}

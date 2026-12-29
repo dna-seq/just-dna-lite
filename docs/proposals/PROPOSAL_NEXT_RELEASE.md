@@ -53,7 +53,8 @@ Both leads agree to 30 December.
 
 - the app itself on format 0.15 (4e8d1206), so *Drug Response* and *Statin response* come in their newest versions
 - just-prs 0.12.8: earlier ones compute PGS000318 and PGS000319 (death from any cause, women and men) and PGS000802 (colorectal cancer) wrongly. 0.3.28 has 0.12.7. No default
-  module uses them (all 19 read); a person meets them only by choosing them. Main sets saved ones aside (f557bdc1)
+  module uses them (all 19 read); a person meets them only by choosing them. Main sets saved ones aside (f557bdc1).
+  Computing the first two again repairs the score; their percentile stays approximate, since the published curve was still computed the old way
 - a common change listed only as a susceptibility no longer reads as higher risk; each condition says how it is inherited and how common it is
 - **the new interface opens by default** (D21), on port 3007; the old one stays as `start-old`
 
@@ -61,12 +62,15 @@ Both leads agree to 30 December.
 
 **Before the tag:**
 
-1. [#70](https://github.com/dna-seq/just-dna-lite/issues/70): the Intel Mac build finds its bun, and the trials pass on all three systems with 19 of 19 modules and none passed over.
+1. **Met for 170d0154, to be repeated on the commit that is tagged:** [#70](https://github.com/dna-seq/just-dna-lite/issues/70) is closed, and the [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52320988304) passed
+   on all three systems with 19 of 19 modules and none passed over, each app using the interface it came with.
 2. The commit's whole Tests run is green, the browser click-through among it.
 3. **Done:** [#71](https://github.com/dna-seq/just-dna-lite/issues/71) (423155e1).
 4. Release notes say: the interface changed, and genomes and reports are still there; the in-app module creator is only in the old one; how to open the old one **from an installed app**, as whole
-   commands, since `uv` is not on such a computer's path and `uv run start-old` fails there; the three scores, compute them again; installed modules are not updated by themselves, naming the two.
-5. An owner's yes, told that the interface changes.
+   commands, since `uv` is not on such a computer's path and `uv run start-old` fails there (tried on all three systems); the three scores, compute them again; installed modules are not updated by themselves, naming the two.
+5. An owner's yes, told that the interface changes: asked on [desk #1449](https://github.com/fogbank-isles/desk/issues/1449), 2026-12-28, with the number. On silence it is prepared, not published.
+
+**Cut 2026-12-28:** branch `release/0.3.29`, from 64f25553. On 6acf22aa conditions 1 to 4 are met: [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/52364904280), [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52364909553) on all three systems, Apple Silicon included, the old interface opened on each. The commit to tag is 9c19a4c5, one sentence of the notes later. Only 5 is open. It stays on format 0.15.0, registry 0.45.1 and just-prs 0.12.8: the patches published that day change nothing it needs.
 
 **If the trials do not pass by 30 December,** the cut is the commit before the switch with the later fixes picked onto it (the other side's lead). 0.3.28 works with the store, so waiting a few days
 costs little and is the better choice if only the interface holds it.
