@@ -55,6 +55,11 @@ class SiteGenotype:
     status: str
     genotype_str: str = ""
     reason: str = ""
+    #: The reference letters of the file's own record, where they are not the ones asked about: its genotype is then
+    #: spelled against other letters, so T/T over GA (a letter deleted) is not T/T over G (two copies of a change).
+    other_ref: str = ""
+    #: The genotype was written over from ``other_ref`` into the letters asked about, so it compares by its letters.
+    respelled: bool = False
 
 
 def _with_module_contigs(lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -71,6 +76,32 @@ def _called_genotype(alleles: Optional[list[str]], gt: Optional[str]) -> str:
         return ""
     phased = bool(gt) and "|" in str(gt)
     return "|".join(letters) if phased else "/".join(sorted(letters))
+
+
+def _shortened(ref: str, letters: str, asked: str) -> str:
+    """A genotype written over the longer ``ref``, in the shorter letters ``asked``, or "" where it cannot be: TA/TA
+    over GA is T/T over G. Never the other way: a record over G does not say what the next letter is."""
+    extra = ref[len(asked):] if asked and ref.startswith(asked) else ""
+    sep = "|" if "|" in letters else "/"
+    alleles = letters.split(sep)
+    if not extra or not all(a.endswith(extra) and len(a) > len(extra) for a in alleles):
+        return ""
+    cut = [a[:-len(extra)] for a in alleles]
+    return sep.join(cut if sep == "|" else sorted(cut))
+
+
+def _read_at(records: list[tuple[str, str]], asked: str) -> SiteGenotype:
+    """One answer from a file's records at a position: those over the letters asked about, else the others, named."""
+    same = {letters for ref, letters in records if asked and ref == asked}
+    if len(same) == 1:
+        return SiteGenotype("called", same.pop())
+    if same or len(set(records)) != 1:
+        return SiteGenotype("none", reason="conflicting_calls")
+    ref, letters = records[0]
+    if not asked or not ref:
+        return SiteGenotype("called", letters)
+    short = _shortened(ref, letters, asked)
+    return SiteGenotype("called", short or letters, other_ref=ref, respelled=bool(short))
 
 
 def site_genotypes(sample_dir: Path, sites: dict[Site, str],
@@ -105,10 +136,7 @@ def site_genotypes(sample_dir: Path, sites: dict[Site, str],
             found.setdefault((chrom, int(start)), []).append((str(ref or ""), letters))
     out: dict[Site, SiteGenotype] = {}
     for site, records in found.items():
-        same_ref = [letters for ref, letters in records if sites.get(site) and ref == sites[site]]
-        answers = set(same_ref or [letters for _, letters in records])
-        out[site] = (SiteGenotype("called", answers.pop()) if len(answers) == 1
-                     else SiteGenotype("none", reason="conflicting_calls"))
+        out[site] = _read_at(records, sites.get(site) or "")
     out.update({s: SiteGenotype("none", reason="no_reading") for s in incomplete & sites.keys() if s not in out})
     absent = {s: ref for s, ref in sites.items() if s not in out}
     if not absent:

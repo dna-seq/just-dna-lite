@@ -1365,7 +1365,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   numbered its own from 1); Evidence names whose ancestry the studies include, once when it is everyone's; the merged rows' effect bars are rescaled on one scale, so equal lengths mean
   equal effects across people. A position read for some people only names why each other person has no row there, from
   their run's `{module}_unread_sites.parquet` (`restoration.site_coverage(..., reasons_path=)`, written by the engine beside
-  each output; the web UI's output list skips it); a run from before it says "not recorded why". A position no
+  each output; the web UI's output list skips it); a run from before it says "not recorded why". **A place the
+  module tests in two ways gives each person their own result in both rows** (`result_elsewhere`; the long-haired cats,
+  2026-12-29: a file writing G>T fits the row over `G`, one writing GA>T the row over `GA`, both printed T/T, and each row
+  said the other cat had no result): the cell reads *Tested differently* and links the person's own row. Letters written
+  over other reference letters are never the same genotype (`SiteGenotype.other_ref`); a longer record is shortened to the
+  asked letters where its extra letters are unchanged, never lengthened. An unfilled table says its rows are loading. A position no
   person has a row at stands under its trait's table in a fold, *Positions no one's file gave a result for (N)*
   (`unread_for_everyone`, from the module's lead table through `report_logic.module_places`): gene, rsID, tier, phenotype and
   each person's reason; the heading and the trait index count it apart. At most `UNREAD_LISTED` (300) are listed, strongest
