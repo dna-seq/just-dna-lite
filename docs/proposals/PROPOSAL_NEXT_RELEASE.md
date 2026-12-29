@@ -61,10 +61,11 @@ Written while 0.3.29 waits for its last trial. **Proposed: one release in the we
 1. **The old interface and its packages are removed** (branch `no-reflex`, held by report-ui-builder until 0.3.29 is out). It is safe once each of its features was clicked in both
    interfaces and what is missing is written down, as D21 asks. The in-app module creator goes with it: the notes say so, and point authors to the just-module-creator plugin.
    **And `uv run serve` runs the new one**, in public demo mode too, tried on the demo server: today `serve` still starts the old interface (`webui.run:serve`). If that is not
-   ready, the old interface stays one release longer and the rest goes out. (The other side's lead, 2026-12-29.)
-2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. Taken by the other side's lead, with 3.
+   ready, the old interface stays one release longer and the rest goes out. (The other side's lead, 2026-12-29. On the branch `serve` starts the new one, `--immutable` in demo
+   mode; report-ui-builder clicks through the demo mode before it lands, and agrees to the week.)
+2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. **Done on main**, 2026-12-29, as is 3.
 3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
-4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29; report-ui-builder). In it if it is on main in time.
+4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29). **Done on main** (4337c80d).
 5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. Taken by lead-winternewt. It has to be out before the public store moves
    ([ledger](../adoption/just-dna-registry-0.46.md)).
 
