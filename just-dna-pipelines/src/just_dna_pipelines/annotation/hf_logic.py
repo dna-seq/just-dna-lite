@@ -287,6 +287,36 @@ def _lead_join_strategy(lead_lf: pl.LazyFrame) -> tuple[str, str]:
     )
 
 
+def _covered_reference_rows(annotated_lf: pl.LazyFrame, module_name: str) -> pl.DataFrame:
+    """The matched reference rows (`chrom`, `start`, `ref`, `genotype`) that a wider matched reference row already states.
+
+    A module may read one place both ways a file can write it: `G>T` alone, and `GA>TA,T` with the deletion beside
+    it (a cat's FGF5). A file that writes `G>T 0/0` and `GA>G 0/0` as two records matches both, and one absence
+    was shown and counted twice. The narrower row goes only when the wider one is about the same change: its `ref`
+    begins with the narrower `ref`, and its alternates hold each of the narrower row's, spelled in the longer `ref`.
+    A deletion and a single change that merely start at one base are two findings, and both stay.
+    """
+    names = annotated_lf.collect_schema().names()
+    if "alts" not in names:
+        return pl.DataFrame(schema={"chrom": pl.String, "start": pl.Int64, "ref": pl.String, "genotype": pl.List(pl.String)})
+    letters = pl.col("genotype").list
+    rows = (
+        annotated_lf.filter(pl.col("alts").is_not_null() & pl.col(f"ref_{module_name}").is_not_null()
+                            & (letters.n_unique() == 1) & (letters.first() == pl.col("ref")))
+        .select("chrom", "start", "ref", "genotype", "alts").unique().collect()
+    )
+    wide = rows.select("chrom", "start", wide_ref="ref", wide_alts="alts")
+    pairs = rows.join(wide, on=["chrom", "start"]).filter(
+        (pl.col("wide_ref").str.len_chars() > pl.col("ref").str.len_chars())
+        & pl.col("wide_ref").str.starts_with(pl.col("ref"))
+    )
+    covered = [
+        all(alt + wide_ref[len(ref):] in wide_alts for alt in alts)
+        for ref, alts, wide_ref, wide_alts in pairs.select("ref", "alts", "wide_ref", "wide_alts").iter_rows()
+    ]
+    return pairs.filter(pl.Series(covered, dtype=pl.Boolean)).select("chrom", "start", "ref", "genotype").unique()
+
+
 def annotate_vcf_with_module_weights(
     vcf_lf: pl.LazyFrame,
     module_name: str,
@@ -503,6 +533,10 @@ def annotate_vcf_with_module_weights(
                     ),
                 )
             annotated_lf = annotated_lf.filter(ref_agrees)
+            covered = _covered_reference_rows(annotated_lf, module_name)
+            if covered.height:
+                action.log(message_type="info", step="reference_rows_covered", module=module_name, num_covered=covered.height)
+                annotated_lf = annotated_lf.join(covered.lazy(), on=covered.columns, how="anti")
 
         # Mark every row the caller actually supplied, so the restored rows appended below are
         # distinguishable from them in the parquet itself and not only in the report.

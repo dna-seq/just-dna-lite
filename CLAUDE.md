@@ -962,6 +962,11 @@ was lost in the report, not here.
   infer reference where only a dropped record is the event. Tests:
   `just-dna-pipelines/tests/test_indel_respelling.py` (the proof held against thousands of seeded pairs applied to
   a made-up reference), `tests/test_regression_snapshot.py`.
+- **One absence written twice is read once** (`hf_logic._covered_reference_rows`, 2026-12-29): a file that writes
+  `G>T 0/0` and `GA>G 0/0` as two records meets a module that reads the place both as `G>T` and as `GA>TA,T`; the
+  narrower reference row goes when the wider one's alternates hold its own. Two records where a change **is** called are
+  never joined (which copy carries which needs phase): the module's narrow row then speaks for its one change alone.
+  Tests: `test_hf_modules.py::TestOneAbsenceWrittenTwice`.
 - **Contigs go through `just_dna_format.vrs.normalize_chrom`**, mapped over distinct contigs as one
   vectorized replace. A `^chr` strip turns `chrM` into `M` and silently drops all mtDNA.
 - **The rsid join explodes semicolon-separated VCF IDs** (`_vcf_rsid_join_keys` → `_rsid_join_key`,
