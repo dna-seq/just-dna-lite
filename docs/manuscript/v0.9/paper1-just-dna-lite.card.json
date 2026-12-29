@@ -1,0 +1,684 @@
+{
+  "schema_version": 1,
+  "kind": "manuscript-skills card",
+  "manuscript": "paper1-just-dna-lite.md",
+  "title": "Just-DNA-Lite: a Local-First, Open-Source Platform for Personal Genome Annotation and Polygenic Risk Scoring",
+  "google_doc": {
+    "round": "0.9",
+    "url": "https://docs.google.com/document/d/1yxJ3BgvjNwu0TLYO5Zlw4vTltBG4psuIFjku2U0OMYM/edit"
+  },
+  "run": "reviews/20261228T234558Z-e6c7a819",
+  "plugin": "0.103.0",
+  "updated_at": "2026-12-29T20:57:45.305026+00:00",
+  "dashboard": "paper1-just-dna-lite.dashboard.html",
+  "corrected": "paper1-just-dna-lite.proposed.20261229.md",
+  "counts": {
+    "open": 80,
+    "open_rule": "confirmed or candidate problems left open, less those the re-check (numbers.json) found fixed",
+    "by_severity": {
+      "info": 10,
+      "major": 31,
+      "minor": 39
+    },
+    "by_category": {
+      "Claims and evidence": 19,
+      "Comprehension": 5,
+      "Ethics, privacy and scope": 2,
+      "Figures and tables": 9,
+      "Journal fit": 2,
+      "Journal requirements": 3,
+      "Methods and reproducibility": 10,
+      "Misplaced detail": 1,
+      "Numbers and statistics": 2,
+      "References": 4,
+      "Reporting and availability": 5,
+      "Story and structure": 4,
+      "Submission package": 11,
+      "Text versus code": 2,
+      "Writing and clarity": 1
+    },
+    "decisions_open": 37
+  },
+  "findings": [
+    {
+      "id": "AM-21",
+      "category": "Claims and evidence",
+      "section": "Introduction",
+      "severity": "minor",
+      "summary": "The paper raises a point against its own claim and leaves it unanswered",
+      "decision": false
+    },
+    {
+      "id": "CA-1",
+      "category": "Submission package",
+      "section": "Title and authors (the commented place is no longer in the Doc)",
+      "severity": "minor",
+      "summary": "C150 (G Fue): Suggestion, see email Thu, 29 Oct 2026 06:21:35 +0100",
+      "decision": true
+    },
+    {
+      "id": "CA-2",
+      "category": "Story and structure",
+      "section": "Abstract",
+      "severity": "major",
+      "summary": "C125 (Livia Zaharia): so maybe it is a good ideea to mention in…",
+      "decision": true
+    },
+    {
+      "id": "CA-3",
+      "category": "Story and structure",
+      "section": "1.1 Background and Significance",
+      "severity": "info",
+      "summary": "C128 (Livia Zaharia): would it be weird if i called it The problem?",
+      "decision": true
+    },
+    {
+      "id": "CA-4",
+      "category": "Submission package",
+      "section": "2.1 Annotation Pipeline",
+      "severity": "major",
+      "summary": "C64 (G Fue): Here and the following I see that my understanding is…",
+      "decision": true
+    },
+    {
+      "id": "CA-5",
+      "category": "Story and structure",
+      "section": "3.2 Polygenic Risk Scores",
+      "severity": "major",
+      "summary": "C139 (Livia Zaharia): and another general ideea- present first the simple structure then…",
+      "decision": false
+    },
+    {
+      "id": "CA-8",
+      "category": "Claims and evidence",
+      "section": "4.3 PGS Catalog Coverage",
+      "severity": "major",
+      "summary": "C108 (G Fue): again, opaque. For a reviewer, the question becomes: Can the…",
+      "decision": true
+    },
+    {
+      "id": "CA-9",
+      "category": "Submission package",
+      "section": "Contribution Statements",
+      "severity": "minor",
+      "summary": "C115 (G Fue): some journals require that done in the standardized way...",
+      "decision": true
+    },
+    {
+      "id": "CA-10",
+      "category": "Submission package",
+      "section": "Contribution Statements",
+      "severity": "major",
+      "summary": "C116 (G Fue): that alone isnt co-authorship by most definitions; add that every…",
+      "decision": true
+    },
+    {
+      "id": "CA-11",
+      "category": "Submission package",
+      "section": "Just-DNA-Lite: a Local-First, Open-Source Platform for Personal Genome Annotation and Polygenic Risk Scoring",
+      "severity": "minor",
+      "summary": "C118 (v0.6 changes workbook, Open points for the authors): Carried from v0.6 C39 (still open in v0.7). Anton's SecvADN…",
+      "decision": true
+    },
+    {
+      "id": "CA-12",
+      "category": "Submission package",
+      "section": "Just-DNA-Lite: a Local-First, Open-Source Platform for Personal Genome Annotation and Polygenic Risk Scoring",
+      "severity": "minor",
+      "summary": "C119 (v0.6 changes workbook, Open points for the authors): Carried from v0.6 C40 (still open in v0.7). Karmazin keeps…",
+      "decision": true
+    },
+    {
+      "id": "CA-13",
+      "category": "Submission package",
+      "section": "Contribution Statements",
+      "severity": "minor",
+      "summary": "C120 (v0.6 changes workbook, Open points for the authors): Carried from v0.6 C41 (still open in v0.7). Spelling: the…",
+      "decision": true
+    },
+    {
+      "id": "CA-14",
+      "category": "Ethics, privacy and scope",
+      "section": "3.4 Growing the Module Ecosystem",
+      "severity": "minor",
+      "summary": "C123 (v0.6 changes workbook, Open points for the authors): Carried from v0.6 C44 (still open in v0.7). Module examples…",
+      "decision": true
+    },
+    {
+      "id": "CA-16",
+      "category": "Writing and clarity",
+      "section": "5.6 Conclusion",
+      "severity": "minor",
+      "summary": "S30 (Livia Zaharia): Suggested edits: insert “ and citizen scientists or just genomic…",
+      "decision": true
+    },
+    {
+      "id": "FG-1",
+      "category": "Figures and tables",
+      "section": "1.2 Overview of Just-DNA-Lite (Figure 1)",
+      "severity": "major",
+      "summary": "Figure 1's screenshot text prints at about 3.5 to 5 pt at the page width",
+      "decision": false
+    },
+    {
+      "id": "FG-7",
+      "category": "Figures and tables",
+      "section": "2.2 Annotation Modules as Data (Figure 3)",
+      "severity": "minor",
+      "summary": "Figure 3 repeats panel a of Figure 2 in another style and leaves out the enricher",
+      "decision": true
+    },
+    {
+      "id": "FG-9",
+      "category": "Figures and tables",
+      "section": "4.5 Module Validation",
+      "severity": "minor",
+      "summary": "The gene-version comparison and the ancestry accuracy are given only as numbers in paragraphs",
+      "decision": true
+    },
+    {
+      "id": "FG-10",
+      "category": "Figures and tables",
+      "section": "4.2 PRS Computation (Table 3)",
+      "severity": "info",
+      "summary": "Table 3 is three rows, two of them identical, and gives Pearson r to two precisions",
+      "decision": false
+    },
+    {
+      "id": "FG-12",
+      "category": "Figures and tables",
+      "section": "3.2 Polygenic Risk Scores (Figure 5)",
+      "severity": "minor",
+      "summary": "In Figure 5 the name labels cover the percentile labels, and the two people share one grey",
+      "decision": false
+    },
+    {
+      "id": "FG-13",
+      "category": "Figures and tables",
+      "section": "Table 1 and Figure 5",
+      "severity": "info",
+      "summary": "The captions of Table 1 (393 words) and Figure 5 (376 words) carry provenance a reader skips",
+      "decision": false
+    },
+    {
+      "id": "FG-15",
+      "category": "Figures and tables",
+      "section": "Graphical abstract (draft, not in the manuscript)",
+      "severity": "minor",
+      "summary": "The draft graphical abstract is titled Just-DNA-Seq and shows a pipeline the paper does not describe",
+      "decision": true
+    },
+    {
+      "id": "IM-1",
+      "category": "Comprehension",
+      "section": "1.2 Overview of Just-DNA-Lite",
+      "severity": "minor",
+      "summary": "A term the reader meets before the paper defines it (audited reference distribution)",
+      "decision": false
+    },
+    {
+      "id": "IM-14",
+      "category": "Comprehension",
+      "section": "3.2 Polygenic Risk Scores",
+      "severity": "minor",
+      "summary": "A number given without its reason",
+      "decision": false
+    },
+    {
+      "id": "IM-18",
+      "category": "Comprehension",
+      "section": "4. Benchmarking and Validation",
+      "severity": "minor",
+      "summary": "A sentence a reader outside the field could not parse",
+      "decision": false
+    },
+    {
+      "id": "IM-25",
+      "category": "Comprehension",
+      "section": "4.5 Module Validation",
+      "severity": "minor",
+      "summary": "A number given without its reason",
+      "decision": false
+    },
+    {
+      "id": "IM-29",
+      "category": "Comprehension",
+      "section": "4.6 Checks Against Public Genomes",
+      "severity": "minor",
+      "summary": "A number given without its reason",
+      "decision": false
+    },
+    {
+      "id": "IC-4",
+      "category": "Methods and reproducibility",
+      "section": "3. Table 1; 3.1; 4.1; 4.5; Figures 1 and 5",
+      "severity": "major",
+      "summary": "The default modules and the software are described, validated, timed and illustrated at different dates and versions, and Table 1 is not the newest",
+      "decision": true
+    },
+    {
+      "id": "IC-13",
+      "category": "Text versus code",
+      "section": "Supplementary S15",
+      "severity": "minor",
+      "summary": "S15 says scoring tells a whole genome by record count alone; the code measures more",
+      "decision": false
+    },
+    {
+      "id": "IC-16",
+      "category": "Misplaced detail",
+      "section": "5.4 Limitations, Input format",
+      "severity": "minor",
+      "summary": "Results on chip input, exomes, liftover and build detection first appear in the Limitations (Section 5.4) and in no Results section",
+      "decision": false
+    },
+    {
+      "id": "IC-17",
+      "category": "Methods and reproducibility",
+      "section": "2.1; 3.2.2; 5.4; Supplementary S5, S15, S16",
+      "severity": "minor",
+      "summary": "Many thresholds are given without saying where their values come from",
+      "decision": true
+    },
+    {
+      "id": "IC-19",
+      "category": "Claims and evidence",
+      "section": "4.1 Annotation Speed",
+      "severity": "major",
+      "summary": "No annotator in general use (Ensembl VEP, ANNOVAR) is run on the same genome; speed is compared only with the authors' earlier system",
+      "decision": true
+    },
+    {
+      "id": "IC-20",
+      "category": "Submission package",
+      "section": "Front matter; Data Availability; Ethics Statement; Supplementary S13",
+      "severity": "minor",
+      "summary": "Draft leftovers to clear before the files are uploaded",
+      "decision": false
+    },
+    {
+      "id": "IC-21",
+      "category": "Figures and tables",
+      "section": "Supplementary numbering",
+      "severity": "minor",
+      "summary": "Supplementary numbering has gaps and does not follow the order of first citation (no S14, no Figure S4, Figure S5 outside the document); Table S7 is wider than the page",
+      "decision": false
+    },
+    {
+      "id": "JA-2",
+      "category": "Journal requirements",
+      "section": "Sections 1 to 5",
+      "severity": "major",
+      "summary": "The body is about three times the length three of the four journals take, with ten display items and a box against their seven; Section 4 alone holds about 8,100 words",
+      "decision": true
+    },
+    {
+      "id": "JA-3",
+      "category": "Journal requirements",
+      "section": "Abstract",
+      "severity": "major",
+      "summary": "The Abstract is 382 words in four paragraphs; every journal asks for one paragraph",
+      "decision": true
+    },
+    {
+      "id": "JA-8",
+      "category": "Submission package",
+      "section": "The four cover letters",
+      "severity": "major",
+      "summary": "The letters wait for three facts only the authors have",
+      "decision": true
+    },
+    {
+      "id": "JA-9",
+      "category": "Submission package",
+      "section": "Front matter",
+      "severity": "info",
+      "summary": "Two affiliations have no city or country",
+      "decision": false
+    },
+    {
+      "id": "JA-10",
+      "category": "Journal requirements",
+      "section": "Figures 2 to 4 and the closing statements",
+      "severity": "info",
+      "summary": "What only some of the four ask waits for the choice",
+      "decision": false
+    },
+    {
+      "id": "JA-L-nar-1",
+      "category": "Submission package",
+      "section": "The cover letter to Nucleic Acids Research",
+      "severity": "info",
+      "summary": "Each of the four cover letters has room for a related recent paper from the journal",
+      "decision": false
+    },
+    {
+      "id": "JS-1",
+      "category": "Journal fit",
+      "section": "4.1 Annotation Speed",
+      "severity": "major",
+      "summary": "The paper does not yet meet the stated bar of a Methods article at Nucleic Acids Research, the first choice: it names no new method with a measured advantage over existing tools",
+      "decision": true
+    },
+    {
+      "id": "JS-5",
+      "category": "Journal fit",
+      "section": "Title page",
+      "severity": "minor",
+      "summary": "The fees run from USD 3,240 to USD 8,900, and the recorded discounts need a corresponding author in Rostock",
+      "decision": true
+    },
+    {
+      "id": "PR-1",
+      "category": "Claims and evidence",
+      "section": "4.2 PRS Computation; Figure 5; Supplementary S15",
+      "severity": "major",
+      "summary": "The percentile a user reads is never checked against a known answer or another tool.",
+      "decision": true
+    },
+    {
+      "id": "PR-2",
+      "category": "Methods and reproducibility",
+      "section": "3.2 A prepared catalogue; 4.3",
+      "severity": "major",
+      "summary": "The audit that releases 6,117 reference distributions cannot be repeated or interpreted.",
+      "decision": true
+    },
+    {
+      "id": "PR-3",
+      "category": "Methods and reproducibility",
+      "section": "2.1 step 2 (Normalization); Supplementary Table S18a",
+      "severity": "major",
+      "summary": "One quality threshold is applied to every caller, and its cost in calls is not measured.",
+      "decision": true
+    },
+    {
+      "id": "PR-4",
+      "category": "Claims and evidence",
+      "section": "3.2 A reference population; 5.4",
+      "severity": "major",
+      "summary": "A normal curve per continental group is not tested against observed ranks or finer ancestry.",
+      "decision": true
+    },
+    {
+      "id": "PR-5",
+      "category": "Claims and evidence",
+      "section": "4.4; 3.2.2; Supplementary S16; Figure S3",
+      "severity": "major",
+      "summary": "The classifier that picks every percentile's reference group was tested only inside its panel.",
+      "decision": true
+    },
+    {
+      "id": "PR-6",
+      "category": "Claims and evidence",
+      "section": "2.1 last paragraph; Supplementary S12; Figure 1b",
+      "severity": "major",
+      "summary": "The error rate of inferred reference genotypes is not measured against a truth set.",
+      "decision": true
+    },
+    {
+      "id": "PR-7",
+      "category": "Claims and evidence",
+      "section": "4.5 Known-answer genomes; Table 4; 5.6",
+      "severity": "major",
+      "summary": "The 908,417 of 908,417 result is a round trip on synthetic files in the module's own spelling.",
+      "decision": true
+    },
+    {
+      "id": "PR-8",
+      "category": "Claims and evidence",
+      "section": "1.2 Key features; 3.3; 4.5; Supplementary Table S4",
+      "severity": "major",
+      "summary": "The AI-drafted default modules have no measured error rate.",
+      "decision": true
+    },
+    {
+      "id": "PR-9",
+      "category": "Claims and evidence",
+      "section": "4.5 Direction against the PGS Catalog; Table 4; 3.2",
+      "severity": "major",
+      "summary": "The direction check compares AI-built modules with scores oriented by an unreviewed AI curation.",
+      "decision": true
+    },
+    {
+      "id": "PR-11",
+      "category": "Claims and evidence",
+      "section": "4.5 Pairs of gene versions; Table 1; 2.3",
+      "severity": "major",
+      "summary": "A person with an unlisted CYP2C19 version is read as if it were absent.",
+      "decision": true
+    },
+    {
+      "id": "PR-12",
+      "category": "Methods and reproducibility",
+      "section": "Table 1; 3.3; Supplementary Table S4; 5.4 Input format",
+      "severity": "major",
+      "summary": "Which ClinVar records the three ClinVar modules keep is not stated.",
+      "decision": false
+    },
+    {
+      "id": "PR-13",
+      "category": "Claims and evidence",
+      "section": "2.3 Relatedness within a cohort",
+      "severity": "major",
+      "summary": "'Every fault in a file lowers the estimate and none raises it' is asserted without proof.",
+      "decision": false
+    },
+    {
+      "id": "PR-14",
+      "category": "Text versus code",
+      "section": "Supplementary S16, last sentence; 3.2.2; S18",
+      "severity": "major",
+      "summary": "S16 says unlisted sites count as used; the text and S18 report no call for partial files.",
+      "decision": false
+    },
+    {
+      "id": "PR-16",
+      "category": "Methods and reproducibility",
+      "section": "3.2.2; 4.4; Figure S3; 1.2 Key features",
+      "severity": "major",
+      "summary": "Two ancestry models with results in Section 4.4 and a place in the Key features cannot be downloaded by a reader",
+      "decision": true
+    },
+    {
+      "id": "PR-17",
+      "category": "Claims and evidence",
+      "section": "Abstract; 1.1; Box 1; 3.4; 5.3",
+      "severity": "major",
+      "summary": "Use 'without programming expertise' and modules 'with no coding involved' rest on no user.",
+      "decision": true
+    },
+    {
+      "id": "PR-18",
+      "category": "Claims and evidence",
+      "section": "1.1 third paragraph; Supplementary Table S7",
+      "severity": "major",
+      "summary": "The priority claim is a conjunction of four documented features with uneven grading.",
+      "decision": false
+    },
+    {
+      "id": "PR-19",
+      "category": "Claims and evidence",
+      "section": "Figure 5; 3.2 Quality labels and the trait view; Supplementary S15",
+      "severity": "major",
+      "summary": "The interface names a 'most reliable model' that the text says is unvalidated.",
+      "decision": true
+    },
+    {
+      "id": "PR-21",
+      "category": "Claims and evidence",
+      "section": "1.2 Key features; 3.5; 3.2.1; Figure 2b; Abstract",
+      "severity": "minor",
+      "summary": "Several listed features have no experiment of their own.",
+      "decision": false
+    },
+    {
+      "id": "PR-22",
+      "category": "Methods and reproducibility",
+      "section": "3.1; Table 1 legend; Supplementary Table S4 (Longevity genetics); S13",
+      "severity": "minor",
+      "summary": "How the worked longevity module's 171 variants were chosen is not stated.",
+      "decision": false
+    },
+    {
+      "id": "PR-23",
+      "category": "Claims and evidence",
+      "section": "4.6 One person as a genome, an exome and a chip; 5.4",
+      "severity": "minor",
+      "summary": "The 90% rule for partial files passes percentiles that are far from the genome's.",
+      "decision": false
+    },
+    {
+      "id": "PR-24",
+      "category": "Numbers and statistics",
+      "section": "4.6; Table 5",
+      "severity": "minor",
+      "summary": "Three details of the public-genome checks cannot be reconstructed.",
+      "decision": false
+    },
+    {
+      "id": "PR-25",
+      "category": "Figures and tables",
+      "section": "Figure 1b; 2.3; 4.5",
+      "severity": "minor",
+      "summary": "The effect bar's scale is not defined, and linked rows are counted as separate results.",
+      "decision": false
+    },
+    {
+      "id": "PR-26",
+      "category": "Methods and reproducibility",
+      "section": "3.2 Matching a score to the genome; Table S5",
+      "severity": "minor",
+      "summary": "The scoring formula does not cover files with dosage-specific weights.",
+      "decision": false
+    },
+    {
+      "id": "PR-27",
+      "category": "Methods and reproducibility",
+      "section": "2.2; Figure 3; supplement",
+      "severity": "minor",
+      "summary": "No complete example takes an authored module to a verified report row.",
+      "decision": false
+    },
+    {
+      "id": "PR-28",
+      "category": "Methods and reproducibility",
+      "section": "2.1 VCF ingestion",
+      "severity": "minor",
+      "summary": "Which sites count when two genotype columns are taken as one person is not defined.",
+      "decision": false
+    },
+    {
+      "id": "PR-29",
+      "category": "Claims and evidence",
+      "section": "4.4 last paragraph",
+      "severity": "info",
+      "summary": "The Neanderthal averages keep the published order but are not set beside published values.",
+      "decision": false
+    },
+    {
+      "id": "PR-30",
+      "category": "Ethics, privacy and scope",
+      "section": "3 first paragraph; 2.3 What a report puts first",
+      "severity": "major",
+      "summary": "'They do not perform clinical interpretation' sits beside reports that open on results calling for a step.",
+      "decision": true
+    },
+    {
+      "id": "PR-31",
+      "category": "Claims and evidence",
+      "section": "Abstract, third paragraph",
+      "severity": "minor",
+      "summary": "The Abstract says just-prs computes the Catalog's scores without the approximated ones.",
+      "decision": false
+    },
+    {
+      "id": "PR-35",
+      "category": "Story and structure",
+      "section": "5.4 Limitations; 5 Discussion",
+      "severity": "minor",
+      "summary": "The Limitations do not say which other tool to use where this one falls short.",
+      "decision": false
+    },
+    {
+      "id": "PR-36",
+      "category": "Reporting and availability",
+      "section": "Code Availability; 3.4",
+      "severity": "info",
+      "summary": "Every reported run is on Linux, and the tests and upkeep of the services are not described.",
+      "decision": false
+    },
+    {
+      "id": "PR-38",
+      "category": "Reporting and availability",
+      "section": "Data Availability; Code Availability",
+      "severity": "major",
+      "summary": "No archived release or deposit with a persistent identifier holds the software and derived data, and the validation code is later than the newest tag",
+      "decision": false
+    },
+    {
+      "id": "PR-39",
+      "category": "Reporting and availability",
+      "section": "Supplementary Table S4; Table 1; Data Availability",
+      "severity": "minor",
+      "summary": "The licence of each shipped data product is not stated.",
+      "decision": false
+    },
+    {
+      "id": "RF-2",
+      "category": "References",
+      "section": "4.2 PRS Computation",
+      "severity": "minor",
+      "summary": "The PLINK paper is cited for what PLINK2's scoring computes, which it does not describe",
+      "decision": false
+    },
+    {
+      "id": "RF-4",
+      "category": "References",
+      "section": "3.2.2 Ancestry Inference",
+      "severity": "info",
+      "summary": "Two resources are used in a later release than the cited paper describes",
+      "decision": false
+    },
+    {
+      "id": "RF-5",
+      "category": "References",
+      "section": "Bibliography",
+      "severity": "minor",
+      "summary": "The Bibliography is not in one alphabetical order",
+      "decision": false
+    },
+    {
+      "id": "RF-6",
+      "category": "References",
+      "section": "4.4 Ancestry Classification",
+      "severity": "minor",
+      "summary": "The paper says Haak et al. 2015 give their ancestry shares only as a figure, which the text read does not establish",
+      "decision": false
+    },
+    {
+      "id": "RP-7",
+      "category": "Numbers and statistics",
+      "section": "4.4 Ancestry Classification",
+      "severity": "minor",
+      "summary": "Held-out accuracies of the population model are percentages without counts",
+      "decision": false
+    },
+    {
+      "id": "RP-11",
+      "category": "Reporting and availability",
+      "section": "Supplementary S4",
+      "severity": "minor",
+      "summary": "Four of the 25 validated modules have no sources table in the supplement",
+      "decision": false
+    },
+    {
+      "id": "RP-13",
+      "category": "Reporting and availability",
+      "section": "3.1 Longevity Variants Module (example)",
+      "severity": "info",
+      "summary": "The longevity-loci repository has no licence file",
+      "decision": false
+    }
+  ]
+}
