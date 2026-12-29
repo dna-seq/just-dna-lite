@@ -5067,8 +5067,10 @@ def heritability_bars(name: str, kind: str, cell: str) -> list[dict]:
     for found in named:
         trait, figure = found.group(1).strip(), found.group(2).strip()
         bar = heritability_bar(name, kind, figure)
-        detail = bar.get("note", "").strip().strip("()").strip()
-        bar["note"] = trait[:1].upper() + trait[1:] + (f" ({detail})" if detail else "")
+        # A rest that opens with a bracket keeps its own: more words may follow it ("(...). Gullet cancer: about 12 %").
+        detail = bar.get("note", "").strip()
+        detail = f" {detail}" if detail.startswith("(") else f" ({detail})" if detail else ""
+        bar["note"] = trait[:1].upper() + trait[1:] + detail
         bar["trait"] = trait
         bars.append(bar)
     return bars
