@@ -23,14 +23,10 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 
 ## Now (2026-12-29, 17:30 CET)
 
-- **The app's scores against PLINK2 (Anton's go, Zulip 656285181), running 2026-12-29 17:45.** The app's own scoring
-  call (just-prs 0.12.8) on the paper's 100 scores and Anton's genome, against the PLINK2 scores recorded on 11 October
-  2026 (PLINK2 v2.0.0-a.6.33, PASS records, chromosomes 1 to 22, absent places not counted). First run: 88 of 100
-  scored (12 downloads failed), 25 differ from the paper's just-prs 0.10.2 scores, largest difference 1.37. Likely
-  cause, being tested: just-prs now corrects letters listed for the opposite strand, so the paper's "No strand flipping
-  is applied" (Sections 3.2 and 4.2) would be out of date. Second run, correction on and off, all 100: job 7061824, in the
-  account's runs folder `ages/plink-app` (`flip_scores.csv`, `job2.log`). Then: post the numbers and the exact wording for the writer
-  under that message (said in 656295132).
+- **The app's scores against PLINK2 are measured (Anton's go, Zulip 656285181).** With just-prs's strand correction off,
+  today's app gives the paper's 100 scores exactly; the correction, on by default since, moves 32 of them. Evidence and table:
+  `docs/manuscript/benchmarks/2026-12-29-app-against-plink2/`. The wording for Sections 3.2, 3.2.1 and 4.2 is posted for
+  the writer, who edits the paper.
 - **Anton's questions to the writer while Fable is out (656295293):** correspondence answers the referees and similar
   papers; this seat answered user surveys (656296578), the writer applies the wording.
 - **The memory test** (`test_a_spike_below_the_process_record_is_sampled_and_the_older_record_not_claimed`) fails in a
