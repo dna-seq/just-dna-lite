@@ -29,11 +29,12 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
   paper (6f410093).
 - **Anton's questions to the writer while Fable is out (656295293):** correspondence answers the referees and similar
   papers; this seat answered user surveys (656296578), the writer applies the wording.
-- **State at 20:35 CET on 29 December** (the account may stop this session until 00:40):
-  1. The memory test is fixed on main (each measurement in a fresh process; it fails when only the two ends are measured).
-  2. Whole suite without Reflex on d7df5aef (job 7061945): five failures, none from the removal: three proxy tests, no
-     Gemini key, the browser library missing on the node. The branch is not pushed; it lands only after 0.3.29 is out and
-     both versions were clicked through side by side.
+- **State at 21:20 CET on 29 December** (the account stop was called off):
+  1. Landed: the memory test in a fresh process; results that matter in one sex are red only in that sex (4337c80d).
+     Cancer risk's next version has to carry `males_only` on its 40 prostate places before real reports change.
+  2. The branch without Reflex at d7df5aef: full suite and the browser click-through (job 7062039) passed. Before it lands:
+     0.3.29 out, newer main merged, both versions clicked through side by side, and `uv run serve --immutable` clicked
+     through (the lead's condition, 656381552). The proposed release is the week of 5 January.
   3. The percentile against PLINK2 is the lead's measurement (Zulip 656362722); the writer waits for it.
 
 - **The paper's figure is finished:** final picture posted, the writer told, check-report without a failure.
