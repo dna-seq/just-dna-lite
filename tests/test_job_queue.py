@@ -475,6 +475,29 @@ def test_a_person_whose_step_a_stop_interrupted_is_stopped_not_failed(home: Path
     assert [(s.status, s.error) for s in stopped.samples] == [("failed", "its own reason"), ("canceled", None), ("canceled", None)]
 
 
+def test_a_stop_returns_only_once_a_worker_that_had_to_be_killed_is_gone(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A worker that ignores the request to stop is killed, which takes a moment on a busy machine. The stop returned
+    before that: the job was written as stopped while its worker lived (the report seat, 2026-12-29)."""
+    record = _prs_record(home, "one")
+    record.status = "running"
+    jobs.save_job(record)
+    deaf = subprocess.Popen(
+        [sys.executable, "-c", "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(120)"],
+        stdout=subprocess.PIPE)
+    assert deaf.stdout.readline().strip() == b"1"                       # it ignores the request from here on
+    alive_when_written: list[bool] = []
+    write, kill = turn.write_record, psutil.Process.kill
+    monkeypatch.setattr(turn, "may_signal", lambda directory, raw: psutil.Process(deaf.pid))
+    monkeypatch.setattr(psutil.Process, "kill", lambda proc: threading.Timer(1.0, kill, [proc]).start())
+    monkeypatch.setattr(turn, "write_record", lambda *args: (alive_when_written.append(psutil.pid_exists(deaf.pid)), write(*args)))
+    try:
+        assert jobs.cancel_job(record.job_id).status == "canceled"
+    finally:
+        deaf.kill()
+        deaf.wait(timeout=10)
+    assert alive_when_written == [False]
+
+
 def test_the_waiting_process_loads_none_of_the_heavy_libraries() -> None:
     """A job that waits must cost almost nothing: what waits is `lite_mcp.turn`, which imports the standard
     library and psutil only."""
