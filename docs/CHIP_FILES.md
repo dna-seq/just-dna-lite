@@ -82,9 +82,9 @@ What each file lost on the way (measured):
   label cannot vouch for without a stated length: MT": two mitochondrial sequences go by the name of build 37,
   and the file does not say which it uses. Upstream's to settle; see "Upstream".
 - **One copy.** 23andMe writes one letter where a man has one copy (X, Y); AncestryDNA writes the same letter
-  twice. Each is kept as written. A one-letter row matches no module row, which states two letters, as a VCF's
-  haploid call does not either: on a 23andMe file a man's X results are missing from every module, on an
-  AncestryDNA file they read as two copies. Not solved.
+  twice. Each is kept as written in the sample's table, and a module's row is found from either form
+  (`hf_logic._as_module_writes_one_copy`, 2026-12-29); until then a man's X results were missing from every module
+  on a 23andMe file. Gene-pair results (`phenotype_caller`) still need two letters.
 - **The quality filter** has nothing to judge on a chip, which states no FILTER, depth or quality: the FILTER list
   is not applied, and the thresholds abstain where a record states nothing (`unstated_metrics: keep`). All
   585,016 and 652,643 rows were kept, and counted as `kept_depth_unstated` and `kept_qual_unstated`. Measured.
