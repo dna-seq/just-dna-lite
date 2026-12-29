@@ -49,11 +49,10 @@ The regression check of the reference-site change is finished: with the old temp
 
 ## Next, in this order
 
-1. **Release 0.3.29:** Winternewt's lead tagged aaf31536 on 29 December, after the installer trial passed. The release build
-   (https://github.com/dna-seq/just-dna-lite/actions/runs/52600391768) lost its Apple Silicon machine and is on its second attempt.
-   It is out only when `gh release view v0.3.29` says so. **The next one, 0.3.30**, is planned for the week of 5 January without
-   the old interface (`docs/proposals/PROPOSAL_NEXT_RELEASE.md`). Issues 60, 63 and 73 are done for it; issue 74 comes as a
-   branch from pm-winternewt for this seat to land. `serve` in public demo mode is report-ui-builder's to click through first.
+1. **Release 0.3.29 is published** (29 December, three installers; desk question 286 closed). **The next one, 0.3.30**, is planned
+   for the week of 5 January without the old interface (`docs/proposals/PROPOSAL_NEXT_RELEASE.md`). Issues 60, 63, 73 and 74 are
+   done for it. `serve` in public demo mode is report-ui-builder's to click through first. The whole-cohort report the maintainer
+   asked for on 29 December is report-ui-builder's (run folder `cohort-1229`): 22 modules, the ten old ones left out.
 2. The relatedness test on mixed callers is done (`kinship-callers`, docs/KINSHIP.md). **30 December:** the eye-colour model in
    `skin_looks`; the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
@@ -106,8 +105,10 @@ folder on the data disk.
   panel and Anton's genome; its percentile among the European people is compared with the app's default one.
 - **Where:** run folder `percentile-plink2`. `code/fetch.sh` downloads the panel (log `panel/fetch.log`, ends in DONE);
   `code/chain.sh` waits for it, unpacks and submits `code/job.sbatch`. Both can be started again and go on from what is
-  on disk; check that neither is running first. Results: `app.json` and `plink.csv`; the comparison of the two is not written yet.
-  Job 7062036 waited for a machine at 21:15 on 29 December (4 cores, 6 hours).
+  on disk; check that neither is running first. Results: `app.json` and `plink.csv`; `code/compare.py` compares them.
+  **Job 7062251 runs since about 22:20 on 29 December** (partition `test`, 3 hours at
+  most; submit `code/job.sbatch` there again if it was cut off, it goes on from what is on disk). When `job.log` ends in END 0:
+  run `code/compare.py` with a Python that has polars, then post the result in the paper topic for the maintainer and the writer.
 - **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
   The maintainer: PLINK2 runs on the corrected files, or those models are left out. The job
   does both (`pct_fixed`, `pct_raw`); give the 45 models without a corrected row apart.
