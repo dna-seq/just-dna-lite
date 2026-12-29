@@ -1264,6 +1264,66 @@ class TestOneBadModuleDoesNotSinkTheRun:
         assert pl.read_parquet(out_dir / "good_weights.parquet")["weight"].to_list() == [1.5]
 
 
+class TestOneCopyIsOneStatement:
+    """A chromosome a person has one copy of: a file writes the call as `1` or `1/1`, a module as one letter or two.
+    A man's `1` on X matched no module, and a mitochondrial `1/1` none either (just-dna-curation, 2026-12-29)."""
+
+    #: chrom, start, the file's GT and its letters, the module's letters, the letters read (None: no result)
+    CASES = [
+        ("X", 100, "1", ["T"], ["T", "T"], ["T", "T"]),           # a man's X in a file that writes one letter
+        ("X", 200, "1/1", ["T", "T"], ["T", "T"], ["T", "T"]),    # the same man in a file that writes two
+        ("X", 300, "0", ["C"], ["C", "C"], ["C", "C"]),
+        ("MT", 400, "1/1", ["T", "T"], ["T"], ["T"]),             # our mitochondrial rows hold one letter
+        ("Y", 500, "1", ["T"], ["T", "T"], ["T", "T"]),
+        ("X", 600, "./1", ["T"], ["T", "T"], None),               # half missing is no reading
+        ("X", 700, "0/1", ["C", "T"], ["T", "T"], None),
+        ("X", 800, "1", ["T"], ["C", "T"], None),
+        ("7", 900, "1", ["T"], ["T", "T"], None),                 # one letter where a person has two copies
+    ]
+
+    @pytest.mark.parametrize("by", ["position", "rsid"])
+    def test_one_copy_matches_however_each_side_writes_it(self, tmp_path, by):
+        from just_dna_pipelines.annotation.hf_logic import annotate_vcf_with_module_weights
+
+        chrom, start, gt, letters, authored, _ = map(list, zip(*self.CASES))
+        rsid = [f"rs{s}" for s in start]
+        placed = by == "position"
+        lead = tmp_path / "weights.parquet"
+        pl.DataFrame({
+            "module": ["panel"] * len(start), "rsid": rsid,
+            "chrom": chrom if placed else [None] * len(start), "start": start if placed else [None] * len(start),
+            "ref": ["C"] * len(start), "genotype": authored, "conclusion": rsid,
+        }, schema_overrides={"chrom": pl.String, "start": pl.Int64}).write_parquet(lead)
+        info = ModuleInfo(name="panel", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+        vcf = pl.LazyFrame({"chrom": chrom, "start": start, "rsid": rsid, "ref": ["C"] * len(start),
+                            "alt": ["T"] * len(start), "GT": gt, "genotype": letters})
+        out, matched, _ = annotate_vcf_with_module_weights(vcf, "panel", tmp_path / "out.parquet", module_info=info)
+        result = pl.read_parquet(out)
+        read = result.filter(pl.col("conclusion").is_not_null())
+        assert {r["start"]: r["genotype"] for r in read.iter_rows(named=True)} == {
+            c[1]: c[5] for c in self.CASES if c[5] is not None}
+        assert matched == read.height
+        # The file's own call stays beside it, and a call that met no row keeps its own letters.
+        assert dict(result.select("start", "GT").iter_rows()) == dict(zip(start, gt))
+        kept = result.filter(pl.col("conclusion").is_null())
+        assert {r["start"]: r["genotype"] for r in kept.iter_rows(named=True)} == {
+            c[1]: c[3] for c in self.CASES if c[5] is None}
+
+    def test_a_module_that_writes_both_forms_is_read_by_the_files_own(self, tmp_path):
+        from just_dna_pipelines.annotation.hf_logic import annotate_vcf_with_module_weights
+
+        lead = tmp_path / "weights.parquet"
+        pl.DataFrame({"module": ["panel"] * 2, "rsid": ["rs1"] * 2, "chrom": ["X"] * 2, "start": [100] * 2,
+                      "ref": ["C"] * 2, "genotype": [["T"], ["T", "T"]], "conclusion": ["one copy", "two copies"],
+                      }).write_parquet(lead)
+        info = ModuleInfo(name="panel", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+        for gt, letters, expected in (("1", ["T"], "one copy"), ("1/1", ["T", "T"], "two copies")):
+            vcf = pl.LazyFrame({"chrom": ["X"], "start": [100], "rsid": ["rs1"], "ref": ["C"], "alt": ["T"],
+                                "GT": [gt], "genotype": [letters]})
+            out, _, _ = annotate_vcf_with_module_weights(vcf, "panel", tmp_path / "out.parquet", module_info=info)
+            assert pl.read_parquet(out)["conclusion"].to_list() == [expected]
+
+
 class TestPositionJoinRequiresRefAgreement:
     """Genotype lists hold allele strings, so a shared ALT alone can collide two variants."""
 

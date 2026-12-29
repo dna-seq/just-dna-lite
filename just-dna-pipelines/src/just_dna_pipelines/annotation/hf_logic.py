@@ -63,6 +63,7 @@ from just_dna_pipelines.annotation.restoration import (
     absence_refusal,
     build_restoration_context,
     chip_refusal,
+    no_complete_genotype_expr,
     restored_rows,
     site_coverage,
 )
@@ -287,6 +288,39 @@ def _lead_join_strategy(lead_lf: pl.LazyFrame) -> tuple[str, str]:
     )
 
 
+#: Chromosomes a person or an animal can have one copy of. A file writes such a call as one letter (`1`) or as two
+#: equal ones (`1/1`), and a module as either: our X rows hold two letters, our mitochondrial rows one.
+_ONE_COPY_CONTIGS = ("X", "Y", "MT")
+
+
+def _as_module_writes_one_copy(vcf_lf: pl.LazyFrame, weights_lf: pl.LazyFrame, keys: list[str]) -> pl.LazyFrame:
+    """The sample's one-copy calls in the number of letters the module writes at the same place.
+
+    `A` and `A/A` on X, Y or MT are one statement, but the joins compare the genotype lists whole, so a man's
+    `1` on X met no row of any module, and a mitochondrial `1/1` none that holds one letter (just-dna-curation's
+    module seat, 2026-12-29). Only the `genotype` compared and shown is written the module's way; the file's own
+    `GT` stays beside it. Left as it is: a call with a copy missing (`./1`), two different letters, any other
+    chromosome, and a letter the module writes both ways at one place, where the file's own form finds its row.
+    """
+    one_letter = pl.col("genotype").list.n_unique() == 1
+    authored = (
+        weights_lf.filter(one_letter & pl.all_horizontal(pl.col(k).is_not_null() for k in keys))
+        .group_by(*keys, pl.col("genotype").list.first().alias("_copy_letter"))
+        .agg(pl.col("genotype").unique().alias("_authored"))
+        .filter(pl.col("_authored").list.len() == 1)
+        .select(*keys, "_copy_letter", pl.col("_authored").list.first())
+    )
+    eligible = (
+        pl.col("chrom").is_in(_ONE_COPY_CONTIGS) & one_letter & ~no_complete_genotype_expr(vcf_lf.collect_schema())
+    ).fill_null(False)
+    return (
+        vcf_lf.with_columns(pl.when(eligible).then(pl.col("genotype").list.first()).alias("_copy_letter"))
+        .join(authored, on=[*keys, "_copy_letter"], how="left")
+        .with_columns(pl.coalesce("_authored", "genotype").alias("genotype"))
+        .drop("_copy_letter", "_authored")
+    )
+
+
 def _covered_reference_rows(annotated_lf: pl.LazyFrame, module_name: str) -> pl.DataFrame:
     """The matched reference rows (`chrom`, `start`, `ref`, `genotype`) that a wider matched reference row already states.
 
@@ -430,6 +464,9 @@ def annotate_vcf_with_module_weights(
             vcf_keyed = _vcf_rsid_join_keys(vcf_lf)
             module_rsids = weights_lf.select(pl.col("rsid").alias(_RSID_KEY)).unique()
             vcf_filtered = vcf_keyed.join(module_rsids, on=_RSID_KEY, how="semi")
+            vcf_filtered = _as_module_writes_one_copy(
+                vcf_filtered, weights_lf.with_columns(pl.col("rsid").alias(_RSID_KEY)), [_RSID_KEY]
+            )
 
             annotated_lf = vcf_filtered.join(
                 weights_lf,
@@ -490,6 +527,7 @@ def annotate_vcf_with_module_weights(
                 on=["chrom", "start"],
                 how="semi"
             )
+            vcf_filtered = _as_module_writes_one_copy(vcf_filtered, weights_lf, ["chrom", "start"])
 
             # Join on position + genotype. The genotype lists hold allele *strings*, not GT
             # indices, so matching them already requires the alleles themselves to agree — but

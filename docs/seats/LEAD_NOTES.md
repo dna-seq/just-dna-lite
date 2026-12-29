@@ -32,10 +32,10 @@ resilient towards stopage and write down intermediate results as we often get ou
    three whole nodes, 32 and 8 threads; `code/plans/timed.N.txt` is read when a node starts, `results/timed.done.N` lists
    finished lines). Each node first tries 32 threads on chromosome 22, not counted. OpenCRAVAT is not in the plan yet: one
    timed run on one genome was the idea. The ANNOVAR package and its download link stay in this account.
-2. **Dog traits on real dogs**, for just-dna-curation's module seat: 0.1.1 is posted (`dogs-011`), 0.1.2 runs in `dogs-012`
-   (eight dogs; `run-rule.log`, `run-flagged.log`, pages under `output-*`). Of its eight new places only ANO6 has a public
-   carrier (DS064). Report-ui-builder makes the badge name the sex and marks readings the file's own filter did not pass:
-   render the pages with that change, and the invented page too (`dogs-011/code/invented.py`).
+2. **Dog traits on real dogs**: 0.1.2 is drawn for eight dogs and posted (`dogs-012/post`), and the model reviewer passed it.
+   Only ANO6 of its new places has a carrier. When the module seat publishes the version after 0.1.2 (genotypes that
+   matter in one sex), draw both pages again (`dogs-012/code/run.py`, then `draw.py`) and the invented page
+   (`dogs-011/code/invented.py`).
 3. **A change written in pieces** (PNPLA1 in the Golden Retriever, three insertions side by side) is shown as not read. The
    module seat asks whether the app can join such pieces. Not started; joining is certain only when all pieces are on both
    copies or are phased.
@@ -50,9 +50,10 @@ The regression check of the reference-site change is finished: with the old temp
 ## Next, in this order
 
 1. **Release 0.3.29** waits for the maintainer (https://github.com/longevity-genie/desk/issues/286): branch
-   `release/0.3.29`, now at 1127ed25 (two fixes added on 29 December: typed text lost in the sample table, a first start
-   stopped halfway). Tests are run 52523661928, the installer trial run 52523666936; once both are green, name the new
-   commit on the desk question. On yes, tell Winternewt's lead through the secretary before anyone tags.
+   `release/0.3.29`, now at b650cc6a. Four fixes were added on 29 December: typed text lost in the sample table, a first
+   start that stopped, the score picker failing on a new computer (9484d7b5 on main), and one letter on X read as two
+   (8a074d79 on main). Final checks: tests run 52532203598, installer trial run 52532209382. When both pass, post the
+   commit on that question. On a yes, tell lead-winternewt through the secretary before anyone tags.
 2. **Relatedness test on real files of mixed callers** (promised for 29 December). **30 December:** the eye-colour model in
    `skin_looks`; the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table

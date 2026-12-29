@@ -14,6 +14,7 @@ import threading
 from collections.abc import Callable
 from typing import Literal, Optional, get_args
 
+import httpx
 import polars as pl
 from just_prs import resolve_cache_dir
 from just_prs.prs_catalog import PRSCatalog
@@ -47,14 +48,39 @@ class PrsScorePage(BaseModel):
     scores: list[PrsScoreRow]
 
 
+class CatalogUnavailable(RuntimeError):
+    """The catalog's files are not on this computer and could not be downloaded; the message is for the person."""
+
+
+def _with_reference(built: PRSCatalog) -> frozenset[str]:
+    """The ids with a reference distribution. The file is downloaded when this computer has none: the previous
+    interface fetched it as it started, and nothing else does before the first score is computed (2026-12-29)."""
+    try:
+        frame = built.reference_distributions(REFERENCE_PANEL, allow_network=False)
+    except FileNotFoundError:
+        frame = built.reference_distributions(REFERENCE_PANEL)
+    ids = frozenset(frame.select("pgs_id").unique().collect()["pgs_id"].to_list())
+    if not ids:  # just-prs answers a failed download with an empty table
+        raise FileNotFoundError("the reference distributions could not be downloaded")
+    return ids
+
+
 def catalog() -> tuple[PRSCatalog, frozenset[str]]:
-    """The process's catalog and the ids with a reference distribution, built once."""
+    """The process's catalog and the ids with a reference distribution, built once; a failure is never kept, so the
+    next request tries again."""
     global _CATALOG, _WITH_REFERENCE
     with _LOCK:
         if _CATALOG is None or _WITH_REFERENCE is None:
             built = PRSCatalog(cache_dir=resolve_cache_dir())
-            ids = built.reference_distributions(REFERENCE_PANEL, allow_network=False).select("pgs_id").unique().collect()
-            _CATALOG, _WITH_REFERENCE = built, frozenset(ids["pgs_id"].to_list())
+            try:
+                ids = _with_reference(built)
+                built.search("", genome_build=GENOME_BUILD).select(pl.len()).collect()  # fetches the list of scores
+            except (OSError, httpx.HTTPError) as exc:
+                raise CatalogUnavailable(
+                    "The list of polygenic scores is not on this computer yet and could not be downloaded (from "
+                    "huggingface.co or ftp.ebi.ac.uk). Check the internet connection and open the list again."
+                ) from exc
+            _CATALOG, _WITH_REFERENCE = built, ids
         return _CATALOG, _WITH_REFERENCE
 
 
