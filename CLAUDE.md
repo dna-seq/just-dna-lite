@@ -937,6 +937,12 @@ was lost in the report, not here.
   together.
 - **The position join requires `ref` agreement** where the module states one. Without it `G>A` matched
   `GTGTCT>A` at the same locus (6 of 9 "pathogenic" findings on one sample were that).
+- **One copy is one statement, however each side writes it** (`hf_logic._as_module_writes_one_copy`, 2026-12-29): on X, Y
+  and MT `A` and `A/A` meet, in both joins, since callers write a man's X as `1` or `1/1` while our X rows hold two letters
+  and our mitochondrial rows one. The output's `genotype` takes the module's form (the report joins on it), `GT` stays the
+  file's. `./1` is no reading, and a module that writes both forms at a place is read by the file's own. Until then a man's
+  `1` on X met no row, and a mitochondrial `1/1` none. The phenotype caller is still diploid only. Tests:
+  `test_hf_modules.py::TestOneCopyIsOneStatement`.
 - **An indel the file spells at another position is read at the module's** (`annotation/indel_spelling.py`,
   2026-12-25). Inside a repeat one deletion has several spellings (the dog's ABCB1 deletion: `14:13726593 GCTAT>G`
   left-aligned, `14:13726595 TATCT>T` two bases on), and position plus `ref` saw one of them: the carrier read as
@@ -2198,8 +2204,8 @@ files, and what a chip costs: [docs/CHIP_FILES.md](docs/CHIP_FILES.md).
   nothing is judged. just-vcf's own strand check needs 200 heterozygous rows.
 - **A chip-named upload is capped** (`samples.MAX_CHIP_UPLOAD_BYTES`, 200 MB; a VCF is not), and the Reflex handlers
   place an upload and list a folder in a thread, since a chip-named file's content is read there.
-- **One letter where a file has one copy** (X and Y of a male file on 23andMe; AncestryDNA writes the same letter twice) stays one letter, as a VCF's
-  haploid call does, and matches no module row, which authors two. Not solved; said in docs/CHIP_FILES.md.
+- **One letter where a file has one copy** (X and Y of a male file on 23andMe; AncestryDNA writes the same letter twice)
+  stays one letter in the parquet, and meets a module's row by the rule below ("One copy is one statement").
 - **Restoration is off** (`restoration.chip_refusal`, see "Reference-genotype restoration"), and coverage has two
   reasons for a chip: `not_on_chip` (the chip did not test the position, or gave no result there) and
   `reference_genotype` (the file reads the reference genotype and the module has no row for it, the norm on a
