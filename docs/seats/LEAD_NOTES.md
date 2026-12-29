@@ -97,13 +97,25 @@ folder on the data disk.
 - **Reads for the 43 Harvard genomes on hg19:** none are public; whether to write to the project is unanswered.
 - **The visit-counting script in reports**, and a **"by gene" view across modules**: both put to them, no answer.
 
+## Percentiles against PLINK2 (started 29 December, for the paper)
+
+- **Why:** the referees say the percentile a reader sees was never checked against another tool, and the writer holds the
+  Section 4.2 paragraph for this result. Post it in `#just-dna-lite > paper`, whichever way it comes out.
+- **What:** the 69 of the paper's 100 benchmark models that have a reference distribution. PLINK2 scores the 1000 Genomes
+  panel and Anton's genome; its percentile among the European people is compared with the app's default one.
+- **Where:** run folder `percentile-plink2`. `code/fetch.sh` downloads the panel (log `panel/fetch.log`, ends in DONE);
+  `code/chain.sh` waits for it, unpacks and submits `code/job.sbatch`. Both can be started again and go on from what is
+  on disk; check that neither is running first. Results: `app.json` and `plink.csv`; the comparison of the two is not written yet.
+- **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
+  Compare with it on and off, and count apart the models it touches.
+
 ## Review pages for just-dna-curation (29 December)
 
 - **Seven-person pages** (run folder `family-pages`; `code/one.sh MODULE VERSION DIGEST` annotates who is missing, draws and
   checks). They hold family results: direct message to the model reviewer and the module seat only. All cleared: Cholesterol
   3.0.17, Thrombophilia 3.0.15, Coronary 2.4.19, Eyes and ears 0.3.14, Gut 0.3.17, Skin 0.4.14. The scout's shorter
   Barrett's line is still to be copied into `section_facts.tsv` when its table has it.
-- **Dog traits:** 0.1.3 is public. 0.1.4 (run folder `dogs-014`, pages in `post/`) was sent for review on 29 December: eight
+- **Dog traits:** 0.1.3 is public. 0.1.4 (run folder `dogs-014`, pages in `post/`) passed review and is public: eight
   public dogs, five public dogs that carry the new changes, three invented dogs. `code/sites.py` fetches a new version's
   places for the 219 public dogs; `code/run.py rule` takes about 35 minutes.
 - A copied run keeps the old module's folder in each person's `modules/manifest.json`: point it at the new one, or the page
