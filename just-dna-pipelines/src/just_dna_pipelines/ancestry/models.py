@@ -480,7 +480,8 @@ FINE_POPULATION = AncestryModel(
         "placement, not guessed."
     ),
     kind="population",
-    version=1,
+    # 2: no answer from a file that shows almost only sites differing from the reference (issue 72).
+    version=2,
     groups=tuple(group.model_copy(update={"region": broad}) for broad, groups in FINE_POPULATIONS.items()
                  for group in groups),
     reference=Reference(
