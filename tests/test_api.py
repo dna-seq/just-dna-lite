@@ -43,6 +43,7 @@ from just_dna_compiler.compiler import compile_module
 import typer
 from typer.testing import CliRunner
 
+from just_prs.prs_catalog import PRSCatalog
 from just_dna_pipelines.lite_mcp import cohort_ops, cohort_prs, cohorts, examples, prs_catalog, sample_qc
 from just_dna_lite.api import sample_files, table_filters
 from just_dna_pipelines import input_formats
@@ -1573,11 +1574,66 @@ def test_the_sample_listing_names_each_file_s_analysed_and_declared_build_its_li
 
 
 def _prs_catalog_or_skip() -> tuple:
-    """just-prs's catalog as the routes read it; a machine with no just-prs cache (GitHub's runner) has none to compare."""
+    """just-prs's catalog as the routes read it, downloaded where this machine has none; skipped without a network."""
     try:
         return prs_catalog.catalog()
-    except FileNotFoundError as missing:
-        pytest.skip(f"no just-prs cache on this machine: {missing}")
+    except prs_catalog.CatalogUnavailable as missing:
+        pytest.skip(str(missing))
+
+
+def test_the_score_picker_works_on_a_computer_that_never_scored_anything(
+        client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The picker read the reference distributions without ever downloading them, so on a new computer it answered
+    500 until something had been scored (2026-12-29). Now it fetches them; without a network it says so in words,
+    and the next request tries again. just-prs is the real one, with its two downloads replaced."""
+    online, pulls = False, []
+
+    def pull(catalog: PRSCatalog, panel: str) -> Optional[Path]:
+        pulls.append(online)
+        if not online:
+            return None
+        catalog.percentiles_dir.mkdir(parents=True, exist_ok=True)
+        target = catalog.percentiles_dir / f"{panel}_distributions.parquet"
+        pl.DataFrame({"pgs_id": ["PGS000001"], "superpopulation": ["EUR"], "mean": [0.0], "std": [1.0], "n": [500],
+                      "median": [0.0], "p5": [-1.6], "p25": [-0.7], "p75": [0.7], "p95": [1.6]}).write_parquet(target)
+        return target
+
+    listed = pl.DataFrame({
+        "pgs_id": ["PGS000001", "PGS000002"], "name": ["one", "two"], "trait_reported": ["Height", "Height"],
+        "trait_efo": ["body height", "body height"], "concept_label": ["", ""], "n_variants": [10, 20],
+        "quality_label": ["High", "High"], "curation_status": ["", ""], "higher_percentile_means": ["", ""]})
+    monkeypatch.setenv("PRS_CACHE_DIR", str(tmp_path / "never-used"))
+    monkeypatch.setattr(PRSCatalog, "_pull_reference", pull)
+    monkeypatch.setattr(PRSCatalog, "search", lambda self, query, genome_build: listed.lazy())
+    for name in ("_CATALOG", "_WITH_REFERENCE", "_DISTRIBUTIONS"):
+        monkeypatch.setattr(prs_catalog, name, None)
+
+    for route in ("/api/prs/scores", "/api/prs/traits"):
+        refused = client.get(route)
+        assert refused.status_code == 503
+        assert "could not be downloaded" in refused.json()["detail"] and str(tmp_path) not in refused.text
+    online = True
+    found = client.get("/api/prs/scores")
+    assert found.status_code == 200
+    assert {s["pgs_id"]: s["percentile_available"] for s in found.json()["scores"]} == {"PGS000001": True, "PGS000002": False}
+    assert client.get("/api/prs/scores").status_code == 200
+    assert pulls.count(True) == 1 and pulls.count(False) == 2
+
+
+def test_an_unreachable_score_list_is_said_and_never_kept(
+        client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list of scores comes from another server than the distributions: its failure reads the same."""
+    monkeypatch.setattr(prs_catalog, "_with_reference", lambda built: frozenset({"PGS000001"}))
+
+    def unreachable(self: PRSCatalog, query: str, genome_build: str) -> pl.LazyFrame:
+        raise FileNotFoundError("https://ftp.ebi.ac.uk/pub/databases/spot/pgs/metadata/pgs_all_metadata_scores.csv")
+
+    monkeypatch.setattr(PRSCatalog, "search", unreachable)
+    for name in ("_CATALOG", "_WITH_REFERENCE"):
+        monkeypatch.setattr(prs_catalog, name, None)
+    refused = client.get("/api/prs/scores")
+    assert refused.status_code == 503 and "Check the internet connection" in refused.json()["detail"]
+    assert prs_catalog._CATALOG is None
 
 
 def test_the_score_picker_searches_the_catalog_as_the_prs_tab_does(client: TestClient) -> None:

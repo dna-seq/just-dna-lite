@@ -28,9 +28,9 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Optional
 
 from eliot import log_message
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field, ValidationError
@@ -443,6 +443,11 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         version=server._version("just-dna-lite") or "0",
         lifespan=_lifespan,
     )
+
+    @app.exception_handler(prs_catalog.CatalogUnavailable)
+    def catalog_unavailable(_request: Request, exc: prs_catalog.CatalogUnavailable) -> JSONResponse:
+        """The score catalog's files could not be downloaded: a sentence for the page, on every route that reads them."""
+        return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     @app.get("/api/status", tags=["status"], operation_id="getStatus")
     def get_status() -> ApiStatus:

@@ -183,6 +183,12 @@ it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
 Tests: `tests/test_api.py`.
 
+**The score catalog fetches its own files** (2026-12-29): `prs_catalog.catalog()` downloads the reference distributions
+where this computer has none (about 25 s with the list of scores). It once read them with `allow_network=False` alone, which
+only worked where the old interface or a finished score had fetched them: on a new computer the picker answered 500. A failed
+download is `CatalogUnavailable`, a 503 whose sentence the page shows, and is never kept. Tests: `tests/test_api.py`
+(`test_the_score_picker_works_on_a_computer_that_never_scored_anything`).
+
 **Scores by trait** (Anton, 2026-12-22: the old PRS tab let him pick scores by trait with a chart and summary cards):
 `GET /api/prs/traits?query=&group_by=concept|ontology|reported&limit=&offset=` groups the catalog as the PRS tab's By trait
 table does (`prs_catalog.search_traits`: the curated concept, else the EFO term, else the reported trait; rebuilt from
