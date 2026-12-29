@@ -177,6 +177,11 @@ def run_fine_population(sample_dir: Path, intervals: bool) -> Outcome:
         return Outcome("not_assessed", (
             f"Only {dosage.n_used:,} of the panel's {dosage.n_panel:,} sites ({coverage:.0%}) could be read from "
             f"this file; the placement needs {fine.MIN_SITE_COVERAGE:.0%}.{why}"))
+    if dosage.reference_share < fine.MIN_REFERENCE_SHARE:
+        return Outcome("not_assessed", (
+            f"Almost every one of the {dosage.n_used:,} sites this file shows is one where the person differs from the "
+            f"reference genome, and the file does not say what the sites it leaves out are. Those sites alone would "
+            f"point to a wrong population, so no placement is made."))
     prediction = fine.classify(model, fine.project_dosage(panel.pca, dosage.dosage, model.dim))
     return Outcome("computed", result=fine_result(prediction, dosage, model.distance_threshold))
 
