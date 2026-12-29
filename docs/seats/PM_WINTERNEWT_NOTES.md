@@ -51,6 +51,12 @@ Draft notes read (`docs/release_notes/v0.3.29.md`): they hold condition 4. Cut a
 three systems; the commit to tag is 9c19a4c5. Left: the owner's yes.
 Format libraries 0.15.2 are out; 0.3.29 does not need them.
 
+## Ancestry on files that list variants only (just-vcf's fault report), 2026-12-29
+
+Checked on made-up people: the app gives no ancestry for an ordinary gVCF or for a file with under 40 % of the panel's sites, so 0.3.29 is not held. One rare
+shape gets through: [#72](https://github.com/dna-seq/just-dna-lite/issues/72). just-vcf's 0.2.3 or 0.3.0 with its fix waits on its own desk question #1494.
+0.3.29: tests are green on 9c19a4c5 too, the commit to tag; desk #1449 had no answer at 06:50 CET.
+
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
