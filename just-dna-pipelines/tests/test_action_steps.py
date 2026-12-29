@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Optional
 
+import polars as pl
 import pytest
 
 from just_dna_pipelines.annotation import report_logic
@@ -307,3 +308,17 @@ def test_linking_the_people_of_a_comparison_leaves_a_medicines_advice_as_written
     html = report_logic.report_environment().get_template("confirm_first_section.html.j2").render(confirm_first=group_steps(people))
     assert "This result alone does not justify a higher dose." in html
     assert "genotype_str" not in html and "label&#39;" not in html
+
+
+def test_a_position_s_own_step_reaches_the_list_from_the_module_s_annotations_table() -> None:
+    """The compiler writes `conclusion_concise` to annotations.parquet and never to weights.parquet: left out of the
+    join, every marked position read "Show this result to a doctor" (Cholesterol and blood fats 3.0.17, 2026-12-29)."""
+    step = "Have lipoprotein(a) measured once"
+    weights = pl.DataFrame({"rsid": ["rs1", "rs1"], "variant_key": ["rs1", "rs1"], "genotype": [["A", "G"], ["A", "A"]],
+                            "phased": [False, False], "actionability": ["actionable", None], "direction": ["risk", "neutral"]})
+    texts = pl.DataFrame({"variant_key": ["rs1", "rs1"], "genotype": ["A/G", "A/A"], "gene": ["LPA", "LPA"],
+                          "phenotype": ["one G", "no G"], "conclusion_concise": [step, None]})
+    rows = report_logic._join_annotations(weights.lazy(), texts.lazy(), "lipids").collect().to_dicts()
+    variants = [_build_variant({**r, "module": "lipids", "genotype_evidence": "called"}, {}) for r in rows]
+    steps = report_logic.build_opening_summary(None, [_module(variants)], [], [], {}, {})["steps"]
+    assert [(s["genotype_str"], s["step"]) for s in steps] == [("A/G", step)]
