@@ -433,7 +433,8 @@ SUPERPOPULATION = AncestryModel(
         "already use to say whether a study's population includes the reader's."
     ),
     kind="population",
-    version=1,
+    # 2: no answer from a file that leaves out its reference calls (just-prs 0.12.11, issue 72).
+    version=2,
     groups=tuple(group.model_copy(update={"region": group.id}) for group in SUPERPOPULATIONS),
     reference=Reference(
         name="1000 Genomes, and HGDP + 1000 Genomes (just-prs's reference panels)",

@@ -37,7 +37,7 @@ dependencies = [
     "just-dna-compiler>=0.15.0",
     "just-dna-enricher>=0.15.1",
     "just-dna-format>=0.15.0",
-    "just-prs>=0.12.8",
+    "just-prs>=0.12.11",
     # The VCF reader (RM15): loading, split multi-allelic rejoin, the GRCh37 to GRCh38 liftover and the
     # build gate. Replaced our own `io.py`.
     "just-vcf>=0.2.2",

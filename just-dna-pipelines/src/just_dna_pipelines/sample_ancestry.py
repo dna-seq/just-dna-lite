@@ -31,7 +31,8 @@ MIN_ANCESTRY_CONFIDENCE = 0.8
 # a file that does not cover the genome, where it once named an ancestry with confidence.
 # Version 3 keeps the source panel for the finer match. 4: just-vcf 0.2.2 no longer pulls a file that misses panel
 # sites toward the panel's centre (its RM346), so such a file can get another answer (GitHub issue 58).
-SAMPLE_ANCESTRY_VERSION = 4
+# 5: just-prs 0.12.11 makes no call from a file that leaves out its reference calls (GitHub issue 72).
+SAMPLE_ANCESTRY_VERSION = 5
 
 # The 1000 Genomes super-population codes the format's `ancestry` column uses, in words.
 ANCESTRY_WORDS: dict[str, str] = {

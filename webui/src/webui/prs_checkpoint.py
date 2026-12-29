@@ -64,9 +64,11 @@ READABLE_FORMATS = frozenset({
 #: and only their older saved rows are set aside. The published curves of PGS000318 and PGS000319 still add the rows up.
 #: 0.12.10 / 0.5.6 against 0.12.8 / 0.5.6: no genome was scored again, because the scoring code is identical. The published
 #: packages differ in the reader of modules' prediction models, the tables just-prs publishes and the retry of a broken download.
+#: 0.12.11 / 0.5.6 against 0.12.10 / 0.5.6: no genome was scored again. The published packages differ in two files, the
+#: ancestry call and the command line's words about it; a file that leaves out its reference calls now gets no group.
 REVIEWED_LIBRARIES = frozenset({
     ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"), ("0.5.4", "0.12.6"),
-    ("0.5.6", "0.12.7"), ("0.5.6", "0.12.8"), ("0.5.6", "0.12.10"),
+    ("0.5.6", "0.12.7"), ("0.5.6", "0.12.8"), ("0.5.6", "0.12.10"), ("0.5.6", "0.12.11"),
 })
 
 
