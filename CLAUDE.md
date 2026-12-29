@@ -1491,7 +1491,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   no age found, said in the row; then each person's strongest variant by the report's own bar (so against carrying no copy, which the tab says; the
   paper divides by a population's average), and a dotted line at the age of whoever's details carry the optional
   `birth_date` (`SampleDetails`, YYYY-MM-DD, a past day). The page prints ages, never a birth date, and nothing else reads
-  it. No bar is said as what it is: no odds raised, a dosage model not stated, no result. **The condition, its count and
+  it. No bar is said as what it is: no odds raised, a dosage model not stated, no result. A condition counted in one sex alone
+  (prostate cancer) reads "does not apply: men only" for the other (`known_sexes`: the saved sex, else what the genome
+  shows; an unknown sex keeps the result). **The condition, its count and
   its age axis stay and only the people scroll** (Anton, 2026-12-28: "freeze non-sample parts in cohorts like people often
   do in google spreadsheets"): sticky opaque cells with shared offsets, `setupAges` sizing the columns so that whole people
   fit, *Back* and *More people* moving by whole columns (`scrollTogether`, shared with At a glance). It turns into cards by

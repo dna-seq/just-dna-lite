@@ -30,6 +30,7 @@
             {% for c in r.cells %}<span class="ages-cell {{ c.status }}" data-label="{{ ages.labels[loop.index0] if several else 'Strongest variant' }}"{% if several %} data-person="{{ ages.labels[loop.index0] }}"{% endif %}>
                 {% if c.status == "shown" %}<span><a href="#{{ c.row or "module-" ~ c.module }}"{% if c.row %} onclick="revealRow(event, '{{ c.row }}')"{% endif %} title="Open {% if c.row %}this result in {% endif %}{{ c.module_title }}">{{ c.gene or c.rsid }}</a> <strong>{{ c.genotype }}</strong>{% if c.inferred %} <span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% endif %}</span><small>{{ c.text }}</small>
                 {% elif c.status == "none" %}<small>none that raises the odds</small>
+                {% elif c.status == "other_sex" %}<small>does not apply: {{ r.note }}</small>
                 {% elif c.status == "not_stated" %}<small>the studies do not say how the odds change with each copy</small>
                 {% else %}<small>no result</small>{% endif %}</span>{% endfor %}
         </div>{% endfor %}{% endfor %}

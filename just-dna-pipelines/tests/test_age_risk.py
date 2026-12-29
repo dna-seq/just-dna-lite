@@ -2,12 +2,18 @@
 
 import math
 from datetime import date, timedelta
+from pathlib import Path
+from types import SimpleNamespace
 
+import polars as pl
 import pytest
 from pydantic import ValidationError
 
-from just_dna_pipelines.annotation.age_risk import AXIS_END, GROUPS, age_on, ages_view, condition_ages, place, strongest
+from just_dna_pipelines.annotation import age_risk
+from just_dna_pipelines.annotation.age_risk import AXIS_END, GROUPS, age_on, ages_view, condition_ages, known_sexes, place, strongest
 from just_dna_pipelines.annotation.report_logic import apply_effect_bars, report_environment
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
+from just_dna_pipelines.annotation.sample_sex import SexReading
 from just_dna_pipelines.lite_mcp.samples import SampleDetailsChange
 
 TODAY = date(2026, 12, 28)
@@ -146,3 +152,29 @@ def test_a_birth_date_can_be_given_cleared_or_left_alone() -> None:
     assert SampleDetailsChange(birth_date=" 1990-03-04 ").birth_date == "1990-03-04"
     assert SampleDetailsChange(birth_date="").birth_date == ""
     assert SampleDetailsChange(sex="Female").birth_date is None
+
+
+def test_a_condition_counted_in_one_sex_is_not_shown_as_the_other_s_result() -> None:
+    prostate = next(c for c in condition_ages() if c.condition == "Prostate cancer")
+    rows = [row(next(iter(prostate.trait_ids)), 1.4, "C/T"), row("MONDO_0005277", 1.5, "C/T"), row("MONDO_0005346", 1.2, "C/T")]
+    people = [("A", [module(*rows)], ""), ("B", [module(*rows)], ""), ("C", [module(*rows)], "")]
+    view = ages_view(people, TODAY, sexes=["male", "female", ""])
+    cells = {r["condition"]: [c["status"] for c in r["cells"]] for r in view["rows"]}
+    assert cells["Prostate cancer"] == ["shown", "other_sex", "shown"], "an unknown sex keeps the result"
+    assert cells["Migraine"] == ["shown"] * 3
+    assert "Prostate cancer" not in [r["condition"] for r in ages_view(people[1:2], TODAY, sexes=["female"])["rows"]]
+    page = report_environment().get_template("ages_section.html.j2").render(ages=view, comparison_labels=["A", "B", "C"])
+    assert page.count("does not apply: men only") == 1
+
+
+def test_a_saved_sex_comes_before_the_genome_s(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folders = [tmp_path / name for name in ("given", "other_word", "read", "no_file")]
+    for folder in folders[:3]:
+        folder.mkdir()
+        pl.DataFrame({c: ["1"] for c in ("chrom", "start", "ref", "alt", "GT", "DP")}).write_parquet(folder / "user_vcf_normalized.parquet")
+        (folder / VCF_FACET_NAME).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(age_risk, "read_sex", lambda normalized, facet: SexReading(sex="Male"))
+    details = SimpleNamespace(
+        sample_id_of=lambda folder: folder.name,
+        read_details_many=lambda ids: {i: SimpleNamespace(sex={"given": "Female", "other_word": "Other"}.get(i)) for i in ids})
+    assert known_sexes(folders, details) == ["female", "", "male", ""]

@@ -6710,10 +6710,11 @@ def generate_longevity_report(
     sample_name: str = "",
     pgs_ids: Optional[list[str]] = None,
     birth_date: str = "",
+    sex: str = "",
 ) -> Path:
     """Generate a sample's HTML report from its annotated parquet files (`build_report_context`), with its run
-    manifest beside it. ``birth_date`` (ISO, "" when not given) draws the person's age in *Ages and risks*. Returns
-    the report's path."""
+    manifest beside it. ``birth_date`` (ISO, "" when not given) draws the person's age in *Ages and risks*, where
+    ``sex`` ("male", "female", "" unknown) leaves out what is counted in the other sex alone. Returns the report's path."""
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
         built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
         environment = report_environment(human_links=not built["other_species"])
@@ -6721,7 +6722,7 @@ def generate_longevity_report(
         for section in built["sections"]:
             section["score_summaries"] = score_summaries([section.get("pgs_scores") or []], ["You"])
         if not built["other_species"]:
-            built["context"]["ages"] = ages_view([(sample_name, built["context"]["other_modules"], birth_date)], date.today())
+            built["context"]["ages"] = ages_view([(sample_name, built["context"]["other_modules"], birth_date)], date.today(), sexes=[sex])
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(strip_indentation(html), encoding="utf-8")

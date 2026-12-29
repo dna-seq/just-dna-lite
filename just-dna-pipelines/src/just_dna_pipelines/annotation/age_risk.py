@@ -15,12 +15,17 @@ optional; the page prints the age only.
 """
 
 import csv
+import json
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
+import polars as pl
 from pydantic import BaseModel
+
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
+from just_dna_pipelines.annotation.sample_sex import read_sex
 
 TABLE = Path(__file__).with_name("condition_ages.tsv")
 #: The age axis, in years.
@@ -28,6 +33,8 @@ AXIS_END = 90
 SOURCE_PMID = "31650125"
 #: The groups of rows, in the order shown.
 GROUPS = ("england", "finland", "none")
+#: A note naming the one sex a condition is counted in, and that sex as a sample's details spell it.
+ONE_SEX = {"men only": "male", "women only": "female"}
 #: One condition alone is no timeline.
 MIN_CONDITIONS = 2
 
@@ -52,6 +59,11 @@ class ConditionAges(BaseModel):
         if self.age_median is not None:
             return "england"
         return "none" if self.finland_women is None and self.finland_men is None else "finland"
+
+    @property
+    def only_in(self) -> str:
+        """The one sex the condition is counted in, "" for both."""
+        return ONE_SEX.get(self.note, "")
 
     @property
     def order(self) -> tuple[int, float, str]:
@@ -121,12 +133,13 @@ def _marks(condition: ConditionAges) -> dict:
 
 
 def ages_view(people: list[tuple[str, list[dict], str]], today: date,
-              rows_at: Optional[dict[tuple[str, str], str]] = None) -> Optional[dict]:
+              rows_at: Optional[dict[tuple[str, str], str]] = None, sexes: Optional[list[str]] = None) -> Optional[dict]:
     """The tab's rows, or None where fewer than `MIN_CONDITIONS` conditions have a result for anyone.
 
     ``people`` holds a label, the person's module sections (`build_report_context`'s ``other_modules``) and their birth
     date ("" when none was given). ``rows_at`` is a comparison's own address of each row, by module and the row's
     `row_anchor`: a person's single report numbers its rows otherwise, and a link to an address the page lacks opens nothing.
+    ``sexes`` holds each person's (`known_sexes`): a condition counted in the other sex alone is ``other_sex``, with no figure.
     """
     rows: list[dict] = []
     each = [[{**v, "module_name": m["module_name"], "module_title": m["display_name"],
@@ -136,6 +149,10 @@ def ages_view(people: list[tuple[str, list[dict], str]], today: date,
         cells = [strongest([v for v in variants if _terms(v) & condition.trait_ids]) for variants in each]
         if all(cell["status"] == "no_result" for cell in cells):
             continue
+        if condition.only_in and sexes:
+            cells = [{"status": "other_sex"} if sex and sex != condition.only_in else cell for cell, sex in zip(cells, sexes, strict=True)]
+            if all(cell["status"] in ("no_result", "other_sex") for cell in cells):
+                continue
         rows.append({"condition": condition.condition, "note": condition.note, "source": condition.source,
                      "per_100000": condition.per_100000, "cells": cells, **_marks(condition)})
     if len(rows) < MIN_CONDITIONS:
@@ -153,3 +170,23 @@ def birth_dates(sample_dirs: list[Path], sample_details: object) -> list[str]:
     ids = [sample_details.sample_id_of(folder) for folder in sample_dirs]
     saved = sample_details.read_details_many([i for i in dict.fromkeys(ids) if i])
     return [saved[i].birth_date if i else "" for i in ids]
+
+
+def known_sexes(sample_dirs: list[Path], sample_details: object) -> list[str]:
+    """Each folder's sex, "male" or "female": the one saved with the sample, else what its genome shows
+    (`sample_sex.read_sex`), "" where neither says."""
+    ids = [sample_details.sample_id_of(folder) for folder in sample_dirs]
+    saved = sample_details.read_details_many([i for i in dict.fromkeys(ids) if i])
+    return [_sex(folder, (saved[i].sex or "") if i else "") for folder, i in zip(sample_dirs, ids)]
+
+
+def _sex(folder: Path, given: str) -> str:
+    if given.strip():
+        word = given.strip().lower()
+        return word if word in ONE_SEX.values() else ""  # another word the person chose is not overruled by the genome
+    normalized, facet = folder / "user_vcf_normalized.parquet", folder / VCF_FACET_NAME
+    if not (normalized.is_file() and facet.is_file()):
+        return ""
+    if not {"chrom", "start", "ref", "alt", "GT", "DP"} <= set(pl.scan_parquet(normalized).collect_schema().names()):
+        return ""
+    return (read_sex(normalized, json.loads(facet.read_text(encoding="utf-8"))).sex or "").lower()

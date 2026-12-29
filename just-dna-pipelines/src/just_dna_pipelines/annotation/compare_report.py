@@ -38,7 +38,7 @@ from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_geno
 from just_dna_pipelines.annotation.resources import get_user_output_dir
 from just_dna_pipelines.kinship import stored_pair, with_labels
 from just_dna_pipelines.lite_mcp import samples as sample_details
-from just_dna_pipelines.annotation.age_risk import ages_view, birth_dates
+from just_dna_pipelines.annotation.age_risk import ages_view, birth_dates, known_sexes
 
 # Pairs are ordered by what a reader compares first: a difference read from both files, then one resting on an
 # inferred genotype, then a position read for only some people, then agreement.
@@ -1090,7 +1090,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     # Each person's own rows, as their single report has them, never the merged ones.
     ages = None if other_species else ages_view(
         list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today(),
-        merged_rows(other))
+        merged_rows(other), known_sexes(sample_dirs, sample_details))
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
