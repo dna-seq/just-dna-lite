@@ -92,12 +92,14 @@ coauthors:
     '0.9':
       base: ec189dee
       released: '2026-12-29'
-      # round folder on Drive: https://drive.google.com/drive/folders/1O0VNOK8xw83N-JZy_pWNAkxDxDCWvag9 (letters to editors: https://drive.google.com/drive/folders/1A57HKOj27erj2YMSpJHNrgj-zwEH6uqc)
       docs:
         '1. Just-DNA-Lite: a Local-First, Open-Source Platform for Personal Genome Annotation and Polygenic Risk Scoring (v0.9)': https://docs.google.com/document/d/1yxJ3BgvjNwu0TLYO5Zlw4vTltBG4psuIFjku2U0OMYM/edit
         '1. Supplementary Data: Just-DNA-Lite (v0.9)': https://docs.google.com/document/d/1Gumd69jp0VBMiUvD7IXQWrc22jqVJgywz0RIeSnLhNk/edit
         Supplementary Table S4. Module sources (v0.9): https://docs.google.com/document/d/1fIU2Jgl7Q0Y7_Em9XWnPqRcDAgRMQymtFQNcADK1A_k/edit
         Supplementary Table S5. PGS Catalog coverage of just-prs (v0.9): https://docs.google.com/document/d/1XuTNFaRLHBgptR1mjHufujjAowtDg80kIX1sQW5X80w/edit
         1. Changes from v0.8 to v0.9: https://docs.google.com/spreadsheets/d/1G-2gjRC44DTPejvWxLWksVU-OIwHjTPqY86hEuPf3Dk/edit
+      circulated:
+      - date: '2026-12-29'
+        commit: 98e536e7
 other_models:
 - codex/gpt-6.1-sol
