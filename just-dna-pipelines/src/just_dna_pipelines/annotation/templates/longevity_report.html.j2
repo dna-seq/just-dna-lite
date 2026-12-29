@@ -1432,6 +1432,7 @@ function setupGlanceTable() {
 /* A table's part that scrolls sideways, the strip with its heads, the bar at the window's foot and the two buttons go
    together; `size`, when given, sets the columns' widths first. */
 function scrollTogether(scroller, head, bar, cue, line, size) {
+    let placed = 0;
     const measure = function() {
         if (size) size();
         bar.firstChild.style.width = scroller.scrollWidth + "px";
@@ -1440,8 +1441,14 @@ function scrollTogether(scroller, head, bar, cue, line, size) {
     };
     scroller.addEventListener("scroll", function() {
         head.scrollLeft = scroller.scrollLeft;
+        placed = head.scrollLeft;
         if (bar.scrollLeft !== scroller.scrollLeft) bar.scrollLeft = scroller.scrollLeft;
         cue(scroller);
+    }, {passive: true});
+    // the browser's own search moves the heads alone to show a name past the edge: the rows follow, so every name stays
+    // over its own column; where the heads can go no further than the rows, what was set here is not a move
+    head.addEventListener("scroll", function() {
+        if (Math.abs(head.scrollLeft - placed) > 1) scroller.scrollLeft = placed = head.scrollLeft;
     }, {passive: true});
     bar.addEventListener("scroll", function() { if (scroller.scrollLeft !== bar.scrollLeft) scroller.scrollLeft = bar.scrollLeft; });
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(scroller);
