@@ -1,13 +1,14 @@
 """The Ensembl join adds the split release's column groups, not only rsIDs (RM5, enricher RM437).
 
 A group joins the core on `(chrom, row_idx)`. The offline tests build a core and its groups in a
-temporary directory; the cache test runs the real join on the enricher's attested snapshot and
+temporary directory and run both jobs' logic on it, spellings and several alternatives included; the cache test runs the real join on the enricher's attested snapshot and
 skips, with the reason, where a group is not pulled at the core's release.
 """
 
 from __future__ import annotations
 
 import logging
+import random
 from pathlib import Path
 
 import duckdb
@@ -18,7 +19,7 @@ from just_dna_pipelines.runtime import load_env
 
 load_env()
 
-from just_dna_pipelines.annotation import duckdb_assets, logic
+from just_dna_pipelines.annotation import duckdb_assets, ensembl_lookup, logic
 from just_dna_pipelines.annotation.configs import (
     ENSEMBL_DEFAULT_GROUPS,
     TEMP_DIR_VARIABLES,
@@ -27,77 +28,121 @@ from just_dna_pipelines.annotation.configs import (
 )
 from just_dna_pipelines.annotation.logic import (
     ENSEMBL_ROW_KEY,
-    SAMPLE_ROW,
     annotate_vcf_with_duckdb,
     annotate_vcf_with_ensembl,
     ensembl_group_dirs,
-    join_ensembl_groups,
-    merge_matches_per_sample_row,
 )
 from just_dna_pipelines.annotation.duckdb_assets import build_duckdb_from_parquet
 from just_dna_pipelines.annotation.resources import get_default_ensembl_cache_dir
 
-CORE = pl.DataFrame({
-    "chrom": ["1", "1", "1", "2"],
-    "start": [100, 200, 300, 100],
-    "ref": ["A", "C", "G", "T"],
-    "alt": ["G", "T", "A", "C"],
-    "id": ["rs1", "rs2", "rs3", "rs4"],
-    ENSEMBL_ROW_KEY: [0, 1, 2, 0],
-}, schema_overrides={"start": pl.UInt32, ENSEMBL_ROW_KEY: pl.Int32})
+U32 = {"start": pl.UInt32, ENSEMBL_ROW_KEY: pl.UInt32}
 
 
-def _write_group(root: Path, name: str, frame: pl.DataFrame) -> Path:
-    group_dir = root / name
-    group_dir.mkdir(parents=True)
-    for (chrom,), part in frame.partition_by("chrom", as_dict=True).items():
-        part.write_parquet(group_dir / f"homo_sapiens-chr{chrom}.parquet")
-    return group_dir
+def _snapshot(root: Path, core: list[tuple], groups: dict[str, pl.DataFrame], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A made-up Ensembl list: *core* rows are (chrom, start, ref, alt, id, row_idx)."""
+    frame = pl.DataFrame(core, orient="row", schema=["chrom", "start", "ref", "alt", "id", ENSEMBL_ROW_KEY], schema_overrides=U32)
+    dirs = {}
+    for name, table in {"data": frame, **groups}.items():
+        dirs[name] = root / (name if name == "data" else f"groups/{name}")
+        dirs[name].mkdir(parents=True)
+        for (chrom,), part in table.partition_by("chrom", as_dict=True).items():
+            part.write_parquet(dirs[name] / f"homo_sapiens-chr{chrom}.parquet")
+    dirs.pop("data")
+    monkeypatch.setattr(logic, "ensembl_group_dirs", lambda cache, names: (dirs, {}))
+    return root
 
 
-def test_each_group_lands_on_its_core_row_and_a_silent_group_leaves_nulls(tmp_path: Path) -> None:
-    clinical = pl.DataFrame({  # sparse: says nothing about chr1 row 1 or chr2 row 0
-        "chrom": ["1", "1"], ENSEMBL_ROW_KEY: [0, 2], "clin_sig": ["pathogenic", "benign"],
-    }, schema_overrides={ENSEMBL_ROW_KEY: pl.Int32})
-    consequence = pl.DataFrame({
-        "chrom": ["1", "1", "1", "2"], ENSEMBL_ROW_KEY: [0, 1, 2, 0],
-        "consequence": ["missense_variant", "intron_variant", "synonymous_variant", "stop_gained"],
-    }, schema_overrides={ENSEMBL_ROW_KEY: pl.Int32})
-    dirs = {"clinical": _write_group(tmp_path, "clinical", clinical),
-            "consequence": _write_group(tmp_path, "consequence", consequence)}
-    sample = pl.DataFrame({
-        "chrom": ["1", "1", "2", "1"], "start": [100, 200, 100, 999], "ref": ["A", "C", "T", "A"],
-        "alt": ["G", "T", "C", "C"],
-    }, schema_overrides={"start": pl.UInt32})
-    matched = sample.lazy().join(CORE.lazy(), on=["chrom", "start", "ref", "alt"], how="left")
+def _annotate(cache: Path, tmp_path: Path, rows: list[tuple], engine: str = "duckdb", **extra: list) -> list[dict]:
+    """The sample's rows (chrom, start, ref, alt) as the job writes them."""
+    sample = tmp_path / "user_vcf_normalized.parquet"
+    pl.DataFrame(rows, orient="row", schema=["chrom", "start", "ref", "alt"], schema_overrides={"start": pl.UInt32}).with_columns(
+        [pl.Series(name, values) for name, values in extra.items()]).write_parquet(sample)
+    out, _ = _run(engine, sample, tmp_path / f"{engine}.parquet", cache=cache)
+    assert sorted(p.name for p in tmp_path.glob(".*")) == []
+    return pl.read_parquet(out).to_dicts()
 
-    out = join_ensembl_groups(matched, dirs, {"1", "2"}).collect().sort("chrom", "start")
 
-    assert out.height == sample.height  # left joins never add or drop a sample row
-    by_site = {(r["chrom"], r["start"]): r for r in out.iter_rows(named=True)}
-    assert by_site[("1", 100)]["clin_sig"] == "pathogenic"
-    assert by_site[("1", 100)]["consequence"] == "missense_variant"
-    assert by_site[("1", 200)]["clin_sig"] is None and by_site[("1", 200)]["consequence"] == "intron_variant"
+@pytest.mark.parametrize("engine", ["folder", "duckdb"])
+def test_each_group_lands_on_its_core_row_and_a_silent_group_leaves_nulls(tmp_path: Path, monkeypatch, engine: str) -> None:
+    cache = _snapshot(tmp_path / "ensembl", [
+        ("1", 100, "A", "G", "rs1", 0), ("1", 200, "C", "T", "rs2", 1), ("1", 300, "G", "A", "rs3", 2), ("2", 100, "T", "C", "rs4", 0),
+    ], {
+        "clinical": pl.DataFrame({"chrom": ["1", "1"], ENSEMBL_ROW_KEY: [0, 2], "clin_sig": ["pathogenic", "benign"]}),
+        "consequence": pl.DataFrame({"chrom": ["1", "1", "1", "2"], ENSEMBL_ROW_KEY: [0, 1, 2, 0], "impact": ["HIGH", "LOW", "LOW", "HIGH"],
+                                     "consequence": ["missense_variant", "intron_variant", "synonymous_variant", "stop_gained"]}),
+    }, monkeypatch)
+    rows = [("1", 100, "A", "G"), ("1", 200, "C", "T"), ("2", 100, "T", "C"), ("1", 999, "A", "C"), ("GL000008.2", 5, "A", "C")]
+    out = _annotate(cache, tmp_path, rows, engine, impact=["from the VCF"] * 5)
+    assert [(r["chrom"], r["start"], r["ref"], r["alt"]) for r in out] == rows  # never a row more or less, in order
+    assert [r["consequence"] for r in out] == ["missense_variant", "intron_variant", "stop_gained", None, None]
     # chr2 row 0 is not chr1 row 0: the key is (chrom, row_idx), never row_idx alone
-    assert by_site[("2", 100)]["consequence"] == "stop_gained" and by_site[("2", 100)]["clin_sig"] is None
-    # a site the core does not hold has no row_idx and gets nothing from any group
-    assert by_site[("1", 999)]["consequence"] is None and by_site[("1", 999)]["clin_sig"] is None
+    assert [r["clin_sig"] for r in out] == ["pathogenic", None, None, None, None]
+    # a column the sample already has is kept, Ensembl's beside it
+    assert {r["impact"] for r in out} == {"from the VCF"} and [r["impact_ensembl"] for r in out] == ["HIGH", "LOW", "HIGH", None, None]
 
 
-def test_only_the_samples_chromosomes_are_read_and_a_clash_is_suffixed(tmp_path: Path) -> None:
-    group = pl.DataFrame({
-        "chrom": ["1", "2"], ENSEMBL_ROW_KEY: [0, 0], "impact": ["HIGH", "LOW"],
-    }, schema_overrides={ENSEMBL_ROW_KEY: pl.Int32})
-    dirs = {"consequence": _write_group(tmp_path, "consequence", group)}
-    (dirs["consequence"] / "homo_sapiens-chr2.parquet").write_bytes(b"not a parquet")  # must not be read
-    matched = pl.DataFrame({
-        "chrom": ["1"], ENSEMBL_ROW_KEY: [0], "impact": ["from the VCF"],
-    }, schema_overrides={ENSEMBL_ROW_KEY: pl.Int32}).lazy()
+def test_a_change_is_found_however_it_is_spelled_and_another_is_not(tmp_path: Path, monkeypatch) -> None:
+    """Ensembl writes a deletion with the whole repeat, a caller the short form (VEP comparison, 2026-12-29)."""
+    core = [("1", 100, "ATTTTT", "ATTTT", "rs_one_t", 0), ("1", 100, "ATTTTT", "ATTT", "rs_two_t", 1),
+            ("1", 100, "ATTTTT", "ATTTTTT", "rs_t_more", 2), ("1", 200, "TG", "TA", "rs_padded", 3), ("1", 300, "C", "CAG", "rs_ins", 4),
+            ("1", 400, "TACATAC", "TACATAG", "rs_deep", 5)]
+    cache = _snapshot(tmp_path / "ensembl", core, {}, monkeypatch)
+    asked = {
+        (100, "AT", "A"): "rs_one_t", (100, "ATT", "AT"): "rs_one_t", (100, "ATTTTT", "ATTTT"): "rs_one_t",
+        (100, "ATT", "A"): "rs_two_t", (100, "A", "AT"): "rs_t_more", (201, "G", "A"): "rs_padded", (300, "CT", "CAGT"): "rs_ins",
+        (406, "C", "G"): "rs_deep", (405, "AC", "AG"): "rs_deep",
+        (100, "ATTT", "A"): None, (100, "A", "AG"): None, (101, "T", "A"): None, (300, "C", "CAT"): None, (299, "C", "CAG"): None,
+    }
+    out = _annotate(cache, tmp_path, [("1", *change) for change in asked])
+    assert {(r["start"], r["ref"], r["alt"]): r["id"] for r in out} == asked
 
-    out = join_ensembl_groups(matched, dirs, {"1"}).collect()
 
-    assert out["impact"].to_list() == ["from the VCF"]
-    assert out["impact_ensembl"].to_list() == ["HIGH"]
+def test_a_record_with_several_alternatives_says_what_each_one_is(tmp_path: Path, monkeypatch) -> None:
+    """None of 63,566 such records of one genome had an answer: `G|T` was looked for as one alternative."""
+    cache = _snapshot(tmp_path / "ensembl", [
+        ("1", 100, "C", "G", "rs1", 0), ("1", 100, "C", "T", "rs1", 1), ("1", 200, "GAAA", "GAA", "rs2", 2), ("1", 200, "GAAA", "GA", "rs2", 3),
+        ("1", 200, "GAAA", "GA", "rs3", 4),
+    ], {
+        "consequence": pl.DataFrame({"chrom": ["1"] * 4, ENSEMBL_ROW_KEY: [0, 1, 2, 3], "consequence": ["missense_variant", "stop_gained", "intron_variant", "splice_donor_variant"]}),
+        "frequency": pl.DataFrame({"chrom": ["1"] * 3, ENSEMBL_ROW_KEY: [0, 1, 3], "af": [0.25, 0.5, 0.125], "ac": [None, 7, None]},
+                                  schema_overrides={"af": pl.Float32}),
+    }, monkeypatch)
+    out = _annotate(cache, tmp_path, [
+        ("1", 100, "C", "G|T"), ("1", 100, "C", "T|G"), ("1", 100, "C", "A|T"), ("1", 100, "C", "G"), ("1", 100, "C", "T|<*>"),
+        ("1", 200, "GAA", "GA|G"), ("1", 100, "C", "A|CC"), ("1", 100, "C", "<*>"),
+    ])
+    assert [r["consequence"] for r in out] == [
+        "missense_variant|stop_gained", "stop_gained|missense_variant", "|stop_gained", "missense_variant", "stop_gained",
+        "intron_variant|splice_donor_variant", None, None]
+    assert [r["id"] for r in out] == ["rs1|rs1", "rs1|rs1", "|rs1", "rs1", "rs1", "rs2|rs2;rs3", None, None]
+    # one number would be read as both alternatives'
+    assert [r["af"] for r in out] == [None, None, None, 0.25, 0.5, None, None, None]
+    assert [r["numbers_by_alternative"] for r in out] == [
+        "af:0.25|0.5/ac:|7", "af:0.5|0.25/ac:7|", "af:|0.5/ac:|7", None, None, "af:|0.125", None, None]
+
+
+def test_one_row_per_sample_row_with_every_id_and_value_kept(tmp_path: Path, monkeypatch) -> None:
+    """Issue 40: an allele with two dbSNP ids came out as two rows. A site the sample lists twice stays two rows."""
+    cache = _snapshot(tmp_path / "ensembl", [
+        ("12", 50, "C", "T", "rs6486789", 0), ("12", 50, "C", "T", "rs2136879841", 1), ("12", 70, "T", "A", "rs9", 2),
+    ], {"clinical": pl.DataFrame({"chrom": ["12"] * 3, ENSEMBL_ROW_KEY: [0, 1, 2], "phenotypes": ["trait A", None, "x"], "af": [0.25, 0.5, 0.125]})}, monkeypatch)
+    out = _annotate(cache, tmp_path, [("12", 50, "C", "T"), ("12", 60, "A", "G"), ("12", 70, "T", "A"), ("12", 70, "T", "A")])
+    assert [(r["id"], r["phenotypes"], r["af"]) for r in out] == [
+        ("rs2136879841;rs6486789", "trait A", 0.5), (None, None, None), ("rs9", "x", 0.125), ("rs9", "x", 0.125)]
+
+
+def test_the_two_ways_of_cutting_a_change_agree() -> None:
+    """`trimmed` (the report's badges) and its SQL twin (the jobs), on seeded repeats and random letters."""
+    rng = random.Random(20261229)
+    word = lambda: "".join(rng.choice("AT") for _ in range(rng.randint(1, 9)))
+    changes = [(rng.randint(1, 500), word(), word()) for _ in range(4000)]
+    con = duckdb.connect()
+    con.register("changes", pl.DataFrame(changes, orient="row", schema=["start", "ref", "alt"]).to_arrow())
+    cut = con.execute(ensembl_lookup._trimmed_sql("changes", "start, ref, alt")).fetchall()
+    assert {row[:3]: row[3:] for row in cut} == {change: ensembl_lookup.trimmed(*change) for change in changes}
+    for start, ref, alt in changes[:500]:  # cutting never changes what the record does to the sequence
+        s, r, a = ensembl_lookup.trimmed(start, ref, alt)
+        assert alt == ref[:s - start] + a + ref[s - start + len(r):]
 
 
 def test_a_group_never_pulled_is_left_out_with_the_enrichers_reason(tmp_path: Path) -> None:
@@ -110,22 +155,23 @@ CACHE = get_default_ensembl_cache_dir()
 READY, MISSING = ensembl_group_dirs(CACHE, list(ENSEMBL_DEFAULT_GROUPS)) if CACHE.is_dir() else ({}, {})
 
 
-def _run(engine: str, sample_path: Path, out: Path, duckdb_config: DuckDBConfig | None = None) -> tuple[Path, dict]:
+def _run(engine: str, sample_path: Path, out: Path, duckdb_config: DuckDBConfig | None = None,
+         cache: Path = CACHE) -> tuple[Path, dict]:
     config = AnnotationConfig(vcf_path=str(sample_path), output_path=str(out), duckdb_config=duckdb_config)
     logger = logging.getLogger(__name__)
-    if engine == "polars":
-        return annotate_vcf_with_ensembl(logger, sample_path, CACHE, config, "test", normalized_parquet=sample_path)
-    catalog, _ = build_duckdb_from_parquet(CACHE, out.with_suffix(".duckdb"))
+    if engine == "folder":
+        return annotate_vcf_with_ensembl(logger, sample_path, cache, config, "test", normalized_parquet=sample_path)
+    catalog, _ = build_duckdb_from_parquet(cache, out.with_suffix(".duckdb"))
     return annotate_vcf_with_duckdb(
-        logger, sample_path, catalog, config, "test", normalized_parquet=sample_path, ensembl_cache=CACHE,
+        logger, sample_path, catalog, config, "test", normalized_parquet=sample_path, ensembl_cache=cache,
     )
 
 
 @pytest.mark.skipif(not READY, reason=f"no Ensembl group pulled at the core's release in {CACHE}: {MISSING}")
-@pytest.mark.parametrize("engine", ["polars", "duckdb"])
+@pytest.mark.parametrize("engine", ["folder", "duckdb"])
 def test_the_real_join_adds_each_ready_group_and_agrees_with_the_group_file(tmp_path: Path, engine: str) -> None:
     """chr22's first core rows, written as a normalized parquet, through the real asset logic
-    (`user_annotated_vcf` is the Polars engine; both Ensembl jobs run the DuckDB one)."""
+    (`user_annotated_vcf` reads the cache folder, both Ensembl jobs the DuckDB catalog)."""
     chrom_rows = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr22.parquet")
     with_two_ids = (  # alleles the release lists under more than one dbSNP id, one row of each
         chrom_rows.filter(pl.len().over("start", "ref", "alt") > 1)
@@ -139,18 +185,25 @@ def test_the_real_join_adds_each_ready_group_and_agrees_with_the_group_file(tmp_
     out_path, metadata = _run(engine, sample_path, tmp_path / "out.parquet")
     out = pl.read_parquet(out_path)
 
-    assert ENSEMBL_ROW_KEY not in out.columns and SAMPLE_ROW not in out.columns
+    assert not {ENSEMBL_ROW_KEY, ensembl_lookup.SAMPLE_ROW, ensembl_lookup.ALLELE, ensembl_lookup.SEQUENCES} & set(out.columns)
     assert metadata["ensembl_groups_joined"].value == ", ".join(READY)
     # One output row per sample row (issue 40), in the sample's order.
     assert out.height == core.height
     assert out.select("start", "ref", "alt").equals(core.select("start", "ref", "alt"))
 
-    # Ground truth, computed here: every chr22 core row with the sample's alleles, each group's
+    # Ground truth, computed here: every chr22 core row that is one of the sample's changes (the list spells some twice,
+    # each under an id of its own), each group's
     # columns on it by row_idx, then merged per allele (texts: sorted distinct joined by ";";
-    # numbers: max), the rule both engines apply when an allele carries several dbSNP ids.
+    # numbers: max), the rule the lookup applies when an allele carries several dbSNP ids.
     key = ["start", "ref", "alt"]
-    matched = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr22.parquet").join(
-        core.lazy().select(key).unique(), on=key, how="semi").collect()
+    listed = pl.scan_parquet(CACHE / "data" / "homo_sapiens-chr22.parquet").filter(
+        pl.col("start") <= core["start"].max() + 1).collect()
+    rows_of: dict[tuple, list[int]] = {}
+    for *change, row in listed.select(*key, ENSEMBL_ROW_KEY).iter_rows():
+        rows_of.setdefault(ensembl_lookup.trimmed(*change), []).append(row)
+    matched = pl.DataFrame(
+        [(*change, row) for change in core.select(key).unique().iter_rows() for row in rows_of[ensembl_lookup.trimmed(*change)]],
+        orient="row", schema={**{c: core.schema[c] for c in key}, ENSEMBL_ROW_KEY: core.schema[ENSEMBL_ROW_KEY]})
     assert matched.group_by(key).len()["len"].max() > 1, "the slice should hold an allele with two ids"
     for group, group_dir in READY.items():
         truth = pl.scan_parquet(group_dir / "homo_sapiens-chr22.parquet").drop("chrom").collect()
@@ -164,7 +217,8 @@ def test_the_real_join_adds_each_ready_group_and_agrees_with_the_group_file(tmp_
         ])
         expected = core.select(key).join(merged, on=key, how="left", maintain_order="left")
         got = out.select(*key, *value_columns)
-        assert got.equals(expected.select(got.columns)), group
+        differing = [pair for pair in zip(got.iter_rows(), expected.select(got.columns).iter_rows()) if pair[0] != pair[1]]
+        assert differing == [], group
 
 
 #: A DuckDB cap under which the join below must spill: checked in the test itself, which runs it once
@@ -217,29 +271,3 @@ def test_the_duckdb_join_under_a_tight_cap_spills_beside_its_output_and_cleans_u
     assert spill.parent == capped_dir and spill.name.startswith(".duckdb_spill_")
     assert not spill.exists()
     assert sorted(path.name for path in capped_dir.iterdir()) == ["out.duckdb", "out.parquet"]  # the catalog, the result
-
-
-def test_one_row_per_sample_row_with_every_id_and_value_kept() -> None:
-    """Issue 40: an allele with two dbSNP ids came out as two rows. A site the sample lists twice
-    stays two rows: the merge is by sample row, never by site."""
-    joined = pl.DataFrame({
-        SAMPLE_ROW: [0, 0, 1, 2, 2],
-        "chrom": ["12", "12", "1", "1", "1"], "start": [121630066, 121630066, 5, 7, 7],
-        "genotype": ["C/C", "C/C", "A/G", "T/T", "T/T"],
-        "id": ["rs6486789", "rs2136879841", None, "rs9", "rs9"],
-        "phenotypes": ["trait A", None, None, "x", "x"],
-        "af_gnomad_genomes": [0.25, 0.5, None, 0.1, 0.1],
-    }, schema_overrides={SAMPLE_ROW: pl.UInt32})
-    sample_columns = [SAMPLE_ROW, "chrom", "start", "genotype"]
-
-    out = merge_matches_per_sample_row(joined.lazy(), sample_columns).collect()
-
-    assert out.height == joined[SAMPLE_ROW].n_unique()
-    assert out["id"].to_list() == ["rs2136879841;rs6486789", None, "rs9"]
-    assert out["phenotypes"].to_list() == ["trait A", None, "x"]
-    assert out["af_gnomad_genomes"].to_list() == [0.5, None, 0.1]
-    assert out.columns == [c for c in joined.columns if c != SAMPLE_ROW]
-
-    twice = pl.DataFrame({SAMPLE_ROW: [0, 1], "chrom": ["1", "1"], "start": [5, 5], "id": ["rs1", "rs1"]},
-                         schema_overrides={SAMPLE_ROW: pl.UInt32})
-    assert merge_matches_per_sample_row(twice.lazy(), [SAMPLE_ROW, "chrom", "start"]).collect().height == 2

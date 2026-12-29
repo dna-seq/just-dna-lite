@@ -854,15 +854,22 @@ does not call it.
   call `ensure_snapshot`. The split core carries `chrom, start, ref, alt, id, row_idx`, one row per ALT.
   Its column groups (enricher 0.9, RM437) are pulled by `ensembl_annotations`
   (`configs.ENSEMBL_DEFAULT_GROUPS`: `consequence`, `clinical`, `predictors`, `frequency`, all Ensembl-licensed;
-  `cadd` is non-commercial and left out, `declared_use` stays `unstated`) and joined by both engines on
-  `(chrom, row_idx)` after the core join (`logic.join_ensembl_groups` and the DuckDB query, which reads the group
-  files directly; the catalog's view stays the core's). Reach a group through `logic.ensembl_group_dirs`
+  `cadd` is non-commercial and left out, `declared_use` stays `unstated`) and joined on
+  `(chrom, row_idx)` after the core lookup (the group files are read directly; the catalog's view stays the core's).
+  Reach a group through `logic.ensembl_group_dirs`
   (`locations.ensembl_group_dir`, which refuses a group from another release); a group not ready is left out with
-  its reason in the run's metadata, never joined by path. Both Ensembl jobs run the DuckDB engine. The output
-  has one row per sample row (issue 40): an allele the release lists under several dbSNP ids is merged per
-  column (texts distinct, sorted, joined with `;`; numbers by max; `logic.merge_matches_per_sample_row` and the
-  DuckDB `_merge_expr`), keyed by a sample-row number so a VCF that repeats a site keeps both rows. Tests:
-  `just-dna-pipelines/tests/test_ensembl_groups.py`.
+  its reason in the run's metadata, never joined by path. **There is one engine, DuckDB**
+  (`logic.annotate_vcf_with_duckdb`): `annotate_vcf_with_ensembl` runs it on a throwaway catalog of the cache folder.
+  **A change is looked up as a change, never as text** (`annotation/ensembl_lookup.py`, 2026-12-29): each alternative
+  of a record by itself (`alt` is joined with `|`), both sides cut to the change alone (shared letters at the end,
+  then at the start, one kept), since Ensembl writes `ATTTTT>ATTTT` where a caller writes `AT>A`. As text, 44 % of one
+  genome's insertions and deletions and every record of several alternatives came out unannotated, 11 % of its
+  variants; VEP found them. The report's badges and frequencies (`variant_biology`) ask through `core_rows_of`, the
+  same rule. The output has one row per sample row (issue 40): an allele the release lists several times is merged per
+  column (texts distinct, sorted, joined with `;`; numbers by max; `_merge_expr`), keyed by a sample-row number so a
+  VCF that repeats a site keeps both rows. A record of several alternatives has each one's text in the order of `alt`,
+  joined with `|`; its number columns are null and the figures stand in `numbers_by_alternative`
+  (`af_gnomad_genomes:0.21|0.003/revel:|0.4`). Tests: `just-dna-pipelines/tests/test_ensembl_groups.py`.
 - `draft_gene_panel` aborts on ClinVar's malformed 9-digit PMIDs; `v1_port/clinvar_panel.py` passes
   `max_citations=0` and drafts its own filtered `studies.csv`. Its genotype fill and study rows key
   each variant the way the drafted `variants.csv` does (rsID or coordinate), read back from the draft,

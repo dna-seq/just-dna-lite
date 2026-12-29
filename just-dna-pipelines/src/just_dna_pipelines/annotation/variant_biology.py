@@ -19,6 +19,7 @@ from eliot import log_message
 from just_dna_enricher.locations import default_ensembl_cache_dir
 from just_dna_format.vrs import normalize_chrom
 
+from just_dna_pipelines.annotation.ensembl_lookup import core_rows_of
 from just_dna_pipelines.annotation.logic import ensembl_group_dirs
 from just_dna_pipelines.runtime import load_env
 
@@ -123,8 +124,9 @@ def consequences_at(
     """Ensembl's prediction for each (chrom, start, ref, alt) asked, keyed the same way; absent when not found.
 
     ``start`` is the 1-based position, as the module's lead table and the snapshot's core hold it. One allele
-    per key: a multi-allelic site's alleles can differ in consequence, so ``alt`` is matched exactly, and ``ref`` too:
-    TGTATG>T and TG>T start at one place and leave one letter, yet are two deletions. A locus with no ``ref`` takes the
+    per key: a multi-allelic site's alleles can differ in consequence, so ``ref`` and ``alt`` are matched as one
+    change, however the snapshot spells it (`ensembl_lookup.trimmed`): TGTATG>T and TG>T start at one place and leave
+    one letter, yet are two deletions, while ATTTTT>ATTTT is AT>A. A locus with no ``ref`` takes the
     most severe of what is listed there, the first in the snapshot's order among equals.
     """
     cache = ensembl_cache or default_ensembl_cache_dir(load_dotenv_file=False)
@@ -156,12 +158,7 @@ def consequences_at(
         if not new:
             continue
         here = pl.DataFrame(new, orient="row", schema=wanted.schema)
-        starts = here["start"].unique().sort()
-        core = (pl.scan_parquet(core_file)
-                .filter(pl.col("start").is_between(starts[0], starts[-1]) & pl.col("start").is_in(starts.to_list()))
-                .rename({"ref": "listed_ref"}).join(here.lazy(), on=["chrom", "start", "alt"], how="inner")
-                .filter((pl.col("ref") == "") | (pl.col("ref") == pl.col("listed_ref")))
-                .select("chrom", "start", "ref", "alt", "row_idx").collect())
+        core = core_rows_of(core_file, here)
         if core.is_empty():
             _ANSWERED.update({(read_from, key): None for key in new})
             continue
@@ -213,7 +210,7 @@ def frequencies_on_this_machine(ensembl_cache: Optional[Path] = None) -> bool:
 
 
 def allele_frequencies(loci: list[Locus], ensembl_cache: Optional[Path] = None) -> dict[Locus, float]:
-    """The share of chromosomes in gnomAD's genomes carrying each exact change (chrom, start, ref, alt), from the
+    """The share of chromosomes in gnomAD's genomes carrying each change (chrom, start, ref, alt), from the
     snapshot's `frequency` group; absent when the snapshot, the change or its figure is not on this machine."""
     cache = ensembl_cache or default_ensembl_cache_dir(load_dotenv_file=False)
     groups, missing = ensembl_group_dirs(cache, ["frequency"]) if loci else ({}, {})
@@ -231,9 +228,7 @@ def allele_frequencies(loci: list[Locus], ensembl_cache: Optional[Path] = None) 
         if not core_file.exists() or not frequency_file.exists():
             continue
         here = wanted.filter(pl.col("chrom") == chrom)
-        core = (pl.scan_parquet(core_file).filter(pl.col("start").is_in(here["start"].unique().to_list()))
-                .join(here.lazy(), on=["chrom", "start", "ref", "alt"], how="inner")
-                .select("chrom", "start", "ref", "alt", "row_idx").collect())
+        core = core_rows_of(core_file, here)
         if core.is_empty():
             continue
         rows = (pl.scan_parquet(frequency_file).filter(pl.col("row_idx").is_in(core["row_idx"].unique().to_list()))
