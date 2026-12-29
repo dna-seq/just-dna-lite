@@ -558,6 +558,19 @@ def _evidence_rank(level: str | None) -> int:
     return len(_EVIDENCE_ORDER) - _EVIDENCE_ORDER.index(normalized)
 
 
+#: A row the module marks as mattering in one sex, and how its *Higher risk* badge goes on. Said as a condition, never
+#: worked out for the reader: the badge claimed a risk for a female that no study had shown (the model reviewer on
+#: Dog traits' SLC3A1, 2026-12-29). A module that says it only in its text is not guessed at.
+ONE_SEX_FLAGS: dict[str, str] = {"males_only": "in males", "females_only": "in females"}
+
+
+def _flag_one_sex(flags: object) -> str:
+    """"in males", "in females" from a row's `flags`, or "" when the module marks neither (or both)."""
+    items = flags if isinstance(flags, (list, tuple)) else ([flags] if isinstance(flags, str) else [])
+    said = {ONE_SEX_FLAGS[tag] for tag in items if tag in ONE_SEX_FLAGS}
+    return said.pop() if len(said) == 1 else ""
+
+
 def _flag_tier(flags: object) -> str:
     """The module's evidence tier from a row's `tier:X` flag, or "" when it states none."""
     items = flags if isinstance(flags, (list, tuple)) else ([flags] if isinstance(flags, str) else [])
@@ -1344,6 +1357,8 @@ _FLAG_WORDS: dict[str, str] = {
     "phased": "depends on which copy of the chromosome carries each allele",
     "pleiotropic": "affects more than one trait",
     "eur_only_evidence": "the evidence comes from studies of people of European ancestry only",
+    "males_only": "matters in males only",
+    "females_only": "matters in females only",
     "limited_panel": "the test reads only some of the places that define this result",
     "strand_unconfirmed": "which DNA strand the study wrote its allele on is not confirmed",
     "dosage_model_poor": "the study's per-copy model fits this variant poorly",
@@ -3065,7 +3080,9 @@ def caller_confidence(row: dict) -> Optional[dict]:
     None for an inferred genotype (there is no record to quote) and for a row carrying none of the fields.
     ``weak`` lists each reason in plain words: few reads (`WEAK_DEPTH`), a low genotype quality
     (`WEAK_GENOTYPE_QUALITY`), or a two-letter result whose rarer letter has under `WEAK_HET_SHARE` of the reads
-    of the two letters called. A field the file does not state is None and never weak: unknown is not low.
+    of the two letters called, or a FILTER the file's own caller did not pass (the default quality filter drops such a
+    record, so only a run that accepts that filter shows one: seven public dogs' SOD1 read as an ordinary reading, the
+    model reviewer, 2026-12-29). A field the file does not state is None and never weak: unknown is not low.
     """
     if row.get(EVIDENCE_COLUMN) == EVIDENCE_RESTORED:
         return None
@@ -3079,6 +3096,8 @@ def caller_confidence(row: dict) -> Optional[dict]:
     per_letter = [{"letter": letters[i] if i < len(letters) and letters[i] else f"letter {i + 1}", "reads": n}
                   for i, n in enumerate(reads)]
     weak: list[str] = []
+    if filt and filt.upper() not in ("PASS", "."):
+        weak.append(f"the file itself marks this reading as low quality ({filt})")
     if depth is not None and depth < WEAK_DEPTH:
         weak.append(f"only {int(depth)} reads cover this position (under {WEAK_DEPTH})")
     if gq is not None and gq < WEAK_GENOTYPE_QUALITY:
@@ -3148,6 +3167,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         "direction": _effective_direction(direction, state, weight),
         "conclusion": row.get("conclusion", "") or "",
         "tier": _flag_tier(row.get("flags")),
+        "one_sex": _flag_one_sex(row.get("flags")),
         "category": (row.get("category") or "").strip() if isinstance(row.get("category"), str) else "",
         # The module's one-line result for this genotype (`annotations.phenotype`, e.g. "Two C: slightly
         # more napping"): the report voice's first layer, shown in the table's Result column (RM14).

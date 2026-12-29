@@ -519,6 +519,26 @@ def test_positions_have_a_cell_per_person_and_one_risk_anchor_each() -> None:
     assert positions[1]["missing"] == {1: "Livia: not recorded why"} and positions[0]["missing"] == {}
 
 
+def test_a_one_sex_mark_stays_with_its_own_genotype_in_a_comparison(monkeypatch, tmp_path) -> None:
+    """The model reviewer's check, 2026-12-29: at a dog's SLC3A1 one copy matters in males, two copies in both sexes and
+    no copy in neither. The mark is read from each genotype's own line, never for the whole place."""
+    def row(genotype: list[str], direction: str, flags: list[str]) -> dict:
+        return _build_variant({"rsid": "rs1", "gene": "SLC3A1", "genotype": genotype, "module": "m", "weight": 0.0,
+                               "state": "significant", "direction": direction, "phenotype": "Bladder stones",
+                               "flags": flags}, {})
+    people = [_module([row(["A", "G"], "risk", ["tier:A", "males_only"])]), _module([row(["A", "A"], "risk", ["tier:A"])]),
+              _module([row(["G", "G"], "neutral", ["tier:A"])])]
+    for module in people:
+        module["risk_rows"] = report_logic.apply_risk_order(module["variants"], True, "m")
+    builts = iter([_built([module], {"m": ("1.0.0", "sha256:aa")}) for module in people])
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+    names = ["One copy", "Two copies", "No copy"]
+    html = _page(compare_report.write_comparison([tmp_path / n for n in "abc"], names, tmp_path / "out"))
+    said = {int(slot): re.findall(r'<span class="risk-badge">([^<]*)</span>', cell)
+            for slot, cell in re.findall(r'<td class="finding-cell person-(\d+)"(.*?)</td>', html, re.S)}
+    assert said == {0: ["Higher risk in males"], 1: ["Higher risk"], 2: []}
+
+
 @pytest.mark.parametrize(("matches", "expected"), [
     (["included", "included"], ["✓ includes Anton and Livia's ancestry (EUR)"]),
     (["included", "not_included"], ["✓ includes Anton's ancestry (EUR)", "⚠ no study in Livia's ancestry (EUR)"]),
