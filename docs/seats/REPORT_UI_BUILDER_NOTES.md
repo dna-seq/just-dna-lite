@@ -25,14 +25,15 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 
 - **First, the paper's figure with all 44 conditions** (Anton: "For the paper all conditions should be visible on the
   figure, not only top"). The chart is built; Anton's and Livia's genomes still have to be annotated for it. Run folder
-  `ages-all` under the account's runs: Slurm 7058782 (two genomes, `run-0.log`, `run-1.log`), then 7058783 (the page,
-  `pair.log` says `RENDER 0`, output in `page/`). Both wait in partition `test`, account `cluster`, 3 hours at most, 32 GB.
+  `ages-all` under the account's runs: Slurm 7060709 (two genomes, `run-0.log`, `run-1.log`, running
+  since 07:18), then 7060710 (the page, `pair.log` says `RENDER 0`, output in `page/`), partition `test`.
   Then: take the picture, look at it, post it in `paper figures`, tell the writer where the page is.
 - **On main last:** a "Tested differently" link names its animal, so it opens that animal's own conclusion (6d7b54fd).
   The model reviewer clicked all five links on phone and desktop and closed the finding.
 - **Built, not on main:** branch `parity-scores` (every condition in the ages chart, the study figure once per position,
-  unlisted places once under their reason, no 0th percentile). Its report tests are Slurm 7058787; when the log ends
-  `END 0`, merge main and push. Branch `ages-frozen` (the first columns of Ages and risks stay in place) goes on top.
+  unlisted places once under their reason, no 0th percentile). Rebased on main on 29 December (the branch
+  before it is kept as `parity-scores-before-1229`); its tests are Slurm 7060715 to 7060718, logs `ages/shard/par-*.log`.
+  When all four end `END 0`, push. Branch `ages-frozen` (the first columns of Ages and risks stay in place) goes on top.
 - **Built, held for the release:** branch `no-reflex` (the old interface and its packages removed; D21). It lands only
   after 0.3.29 is out and both interfaces were clicked through side by side. Test parts 2 to 7 are Slurm 7058775, the
   repaired part 0 is 7058968.
@@ -43,6 +44,7 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
   figures without a bar, the chart axis, comparisons brought to the installed modules, and the ages tab once it lands.
 - **Slurm:** `requeue` gave a start five days away for any length of job; `test` takes jobs up to 3 hours. `scontrol`
   takes memory as megabytes (`MinMemoryNode=32768`), and a request over a node's free memory waits without saying so.
+  A changed job keeps its first `MinCPUsNode`, so cancel and submit again: the new one started within a minute.
 
 ## Earlier (2026-12-27, 19:45 CET)
 
