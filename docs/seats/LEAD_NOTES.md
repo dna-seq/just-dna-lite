@@ -1,7 +1,7 @@
 # Lead notes
 
 The state the seat's last holder left. State, not rules: the rules are the priming, `LEAD.md` beside
-this file, and the kit's role. Rewritten to the present on 2026-12-29, about 13:05 CET.
+this file, and the kit's role. Rewritten to the present on 2026-12-29, about 14:25 CET.
 
 ## How this seat works today
 
@@ -27,17 +27,21 @@ Each step leaves its result on disk, so a stopped session continues there (the m
 resilient towards stopage and write down intermediate results as we often get out of quota").
 
 1. **Speed and results against VEP and ANNOVAR** (the maintainer's ask for the paper): folder `vep-annovar`
-   (`REPORT.md`, `results.json`). The rehearsal is done and posted. Before any timed run: land the Ensembl lookup fix,
-   refresh the app copy in `appbase/app`, rerun `code/compare.py` (it splits the values of several alternatives). Then
-   three exclusive equal nodes, 32 and 8 threads. The ANNOVAR package and its download link stay in this account.
-2. **Ensembl lookup fix** (insertions and deletions written another way than Ensembl writes them, and records with several
-   alternatives): folder `ensembl-lookup`; `out/whole.log` compares new and old code on a whole genome.
-3. **Dog traits 0.1.1 on real dogs**, asked for by just-dna-curation's module seat: folder `dogs-011`. No public dog carries
-   the bladder-stone change (SLC3A1), so `code/invented.py` makes a page of two invented dogs, marked as such. The run found
-   that chromosomes 27 to 38 were lost in the conversion from CanFam3.1 (`contigs_to_rewrite`).
+   (`REPORT.md` opens on the present state). The Ensembl lookup is fixed on main (87af73ac): the app annotates 99.85 % of the
+   alleles VEP does on a whole genome, 88.9 % before. The timed runs wait in the queue as job 7061173 (`code/timed.sbatch`,
+   three whole nodes, 32 and 8 threads; `code/plans/timed.N.txt` is read when a node starts, `results/timed.done.N` lists
+   finished lines). Each node first tries 32 threads on chromosome 22, not counted. OpenCRAVAT is not in the plan yet: one
+   timed run on one genome was the idea. The ANNOVAR package and its download link stay in this account.
+2. **Dog traits on real dogs**, for just-dna-curation's module seat: 0.1.1 is posted (`dogs-011`), 0.1.2 runs in `dogs-012`
+   (eight dogs; `run-rule.log`, `run-flagged.log`, pages under `output-*`). Of its eight new places only ANO6 has a public
+   carrier (DS064). Report-ui-builder makes the badge name the sex and marks readings the file's own filter did not pass:
+   render the pages with that change, and the invented page too (`dogs-011/code/invented.py`).
+3. **A change written in pieces** (PNPLA1 in the Golden Retriever, three insertions side by side) is shown as not read. The
+   module seat asks whether the app can join such pieces. Not started; joining is certain only when all pieces are on both
+   copies or are phased.
 4. **ClinVar modules:** Cardio 2.1.6, Cancer 2.1.5 and Pathogenic 2.0.5 on the test registry are checked (folder
-   `clinvar-names2`). Production waits for the maintainer: https://github.com/longevity-genie/desk/issues/291. Pathogenic
-   also waits for curation's word on rs1800896, which the new version no longer lists.
+   `clinvar-names2`). Production waits for the maintainer: https://github.com/longevity-genie/desk/issues/291. Curation
+   confirmed the one open check: ClinVar itself changed rs1800896 to an uncertain risk allele.
 5. **Medicine rule** (show a gene result resting partly on assumed places, or not):
    https://github.com/longevity-genie/desk/issues/292. Nothing changes until it is answered.
 
@@ -46,7 +50,9 @@ The regression check of the reference-site change is finished: with the old temp
 ## Next, in this order
 
 1. **Release 0.3.29** waits for the maintainer (https://github.com/longevity-genie/desk/issues/286): branch
-   `release/0.3.29`, commit 9c19a4c5. On yes, tell Winternewt's lead through the secretary before anyone tags.
+   `release/0.3.29`, now at 1127ed25 (two fixes added on 29 December: typed text lost in the sample table, a first start
+   stopped halfway). Tests are run 52523661928, the installer trial run 52523666936; once both are green, name the new
+   commit on the desk question. On yes, tell Winternewt's lead through the secretary before anyone tags.
 2. **Relatedness test on real files of mixed callers** (promised for 29 December). **30 December:** the eye-colour model in
    `skin_looks`; the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
@@ -76,7 +82,7 @@ folder on the data disk.
 
 ## Told to other seats, waiting on them
 
-- **just-dna-curation/module:** why Pathogenic 2.0.5 lacks rs1800896. CYP2D6 and TPMT rs1142345 lie in the hard-to-read
+- **just-dna-curation/module:** CYP2D6 and TPMT rs1142345 lie in the hard-to-read
   map, so a missing place there is never assumed to be the reference.
 - **report-ui-builder:** the paper's figure with every condition for the two public genomes.
 
