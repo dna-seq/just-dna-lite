@@ -62,9 +62,11 @@ READABLE_FORMATS = frozenset({
 #: PGS000802 on both genomes and PGS000318 and PGS000319 on Anton's (83.8 to 81.3 at most); two more scores differ by one in
 #: the sixth decimal. Those three are the only GRCh38 files of our mirror (5,337) with such rows, so the row format stays 1
 #: and only their older saved rows are set aside. The published curves of PGS000318 and PGS000319 still add the rows up.
+#: 0.12.10 / 0.5.6 against 0.12.8 / 0.5.6: no genome was scored again, because the scoring code is identical. The published
+#: packages differ in the reader of modules' prediction models, the tables just-prs publishes and the retry of a broken download.
 REVIEWED_LIBRARIES = frozenset({
     ("0.5.0", "0.12.0"), ("0.5.1", "0.12.1"), ("0.5.2", "0.12.2"), ("0.5.4", "0.12.5"), ("0.5.4", "0.12.6"),
-    ("0.5.6", "0.12.7"), ("0.5.6", "0.12.8"),
+    ("0.5.6", "0.12.7"), ("0.5.6", "0.12.8"), ("0.5.6", "0.12.10"),
 })
 
 
