@@ -12,6 +12,7 @@ constants, not restated here; records are written as JSON files, as normalizatio
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -32,8 +33,9 @@ from just_dna_pipelines.annotation.builds import (
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.species import SPECIES, resolve_species
 
-REFERENCE_GENOMES = {s.scientific_name: list(s.assemblies) for s in SPECIES}
-SPECIES_OPTIONS = [*REFERENCE_GENOMES, "Other"]
+# The species the sample form offers with their assemblies, and its own "Other", which has none.
+REFERENCE_GENOMES = {**{s.scientific_name: list(s.assemblies) for s in SPECIES}, "Other": ["custom"]}
+FORM_OPTIONS = Path(__file__).resolve().parents[1] / "ui" / "src" / "components" / "sampleOptions.ts"
 
 OTHER_HUMAN_BUILDS = [b for b in REFERENCE_GENOMES[HUMAN] if b != TARGET_BUILD]
 LIFTABLE = sorted(LIFTABLE_BUILDS)
@@ -117,7 +119,9 @@ def test_another_species_is_refused_whatever_its_build_and_says_no_modules_exist
 def test_the_form_s_species_are_all_known_but_its_own_other() -> None:
     found = {s: resolve_species(s).status for s in REFERENCE_GENOMES}
     assert found.pop("Other") == "other" and set(found.values()) == {"recognised"}
-    assert set(REFERENCE_GENOMES) == set(SPECIES_OPTIONS)
+    offered = re.search(r"export const SPECIES = (\[.*?\]);", FORM_OPTIONS.read_text(encoding="utf-8"), re.DOTALL)
+    assert offered, "the form's species list moved"
+    assert set(json.loads(offered[1])) <= set(REFERENCE_GENOMES)
 
 
 def test_text_the_vocabulary_does_not_hold_is_refused_by_name() -> None:
