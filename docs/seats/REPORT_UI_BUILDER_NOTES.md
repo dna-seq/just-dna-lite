@@ -21,7 +21,7 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-29, 15:40 CET)
+## Now (2026-12-29, 17:30 CET)
 
 - **The paper's figure is finished:** final picture posted, the writer told, check-report without a failure.
 - **On main last:** in Ages and risks the condition, count and axis stay while the people scroll (bc1f013f); names and
@@ -30,12 +30,16 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 - **Report marks (55be06b8, on main):** a module's row flag `males_only` or `females_only` words the badge ("Higher risk
   in males"), and a reading that failed the file's own filter reads "uncertain reading". Dog traits gets the flag in the
   version after 0.1.2, on SLC3A1 with one copy and AMHR2 with two; the dog pages are the lead's to render.
-- **Built, held for the release:** branch `no-reflex` at dc3ddf91 (local, unpushed; the old interface and its packages
-  removed; D21), merged with main up to 55be06b8, this merge under test (job 7061185, logs `ages/shard/nrm-*.log`). It lands only after 0.3.29 is out and both interfaces were clicked
-  through side by side; merge main again before. Checked in an environment without Reflex: the whole suite on 7663580f
-  (failures only from the cluster: three proxy tests, no Gemini key, a missing browser library), the browser
-  click-through apart, 13 of 13 steps (`ages/shard/click.sbatch`), and on dbde7ef4 `serve` and `start` for real, every
-  page answering and Ctrl+C leaving nothing (`launch2.sbatch`).
+- **Built, held for the release:** branch `no-reflex` at 33982ae9 (local, unpushed; the old interface and its packages
+  removed; D21), merged with main up to 718630e8. It lands only after 0.3.29 is out and both interfaces were clicked
+  through side by side; merge main again before (the lead's ed3a84e7 changed the comparison since). Tested without
+  Reflex: the whole suite on 33982ae9 fails only in three proxy tests, one without a Gemini key, the browser test on a
+  node without its library, and `test_a_spike_below_the_process_record...` (memory; passes alone, fails in the full run;
+  being compared with main). The browser click-through apart, 13 of 13 steps on 03562fef (`ages/shard/click.sbatch`).
+- **Score picker on an empty installation:** says it is loading and lists the traits after 21 s (`ages/shard/first.sbatch`,
+  with the lead's 9484d7b5).
+- **Stopping a job:** `cancel_job` did not wait for a killed worker (3 of 9 rounds failed on main); the lead landed the
+  fix with a test (718630e8). Not in 0.3.29.
 - **A fault in 0.3.29 and on main:** a first `uv run start` stopped during `bun install` breaks every later start
   ("astro: command not found"); deleting `ui/node_modules` repairs it. Fixed on main (fc4b2bb7); the lead takes it into 0.3.29.
 - **Browser tests on a compute node** need the libraries in `envs/browser-libs` (`LD_LIBRARY_PATH`) and the node's own
