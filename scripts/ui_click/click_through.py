@@ -1100,10 +1100,12 @@ def step_catalog(walk: Walk) -> str:
         check(walk.store_unreachable, "a 502 from /api/store/ behind the page's “The store could not be read”", "no such answer was seen")
         store_words = "the store was unreachable (502), which the page said"
     else:
-        store = walk.get("/api/store/modules?q=&page=1&per_page=50")
-        check(cards.count() == len(store["items"]), f"a card for each of the store's {len(store['items'])} modules on the page", cards.count())
+        # The page opens on the modules for people (`?species=all` shows every one), so it is held to those alone. Asked for
+        # every module, this step failed on the day the store got its first cat module.
+        store = walk.get("/api/store/modules?q=&page=1&per_page=50&species=homo_sapiens")
+        check(cards.count() == len(store["items"]), f"a card for each of the store's {len(store['items'])} human modules on the page", cards.count())
         total = banner.locator("strong").inner_text().strip()
-        check(total == str(store["total"]), f"the banner to count the store's {store['total']} modules", total)
+        check(total == str(store["total"]), f"the banner to count the store's {store['total']} human modules", total)
         search = page.get_by_label("Search the store")
         search.fill("zzzz-no-such-module")
         # The search waits on the store's own answer, as long as the first listing may take, and the page is then held to
