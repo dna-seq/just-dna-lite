@@ -3641,6 +3641,29 @@ def test_the_what_each_trait_is_list_gives_each_trait_its_text(tmp_path, categor
     assert report_logic.readme_trait_text(tmp_path, [category]) == expected
 
 
+def test_a_label_that_wraps_is_an_entry_of_its_own(tmp_path) -> None:
+    """cat_traits 0.1.2: a bold label over two lines was lost and its text ended up under the entry above. An item whose
+    bold words are no label ("**Note** ... **that:**") and a plain item give nothing and add nothing."""
+    (tmp_path / "README.md").write_text("""# Cat
+
+## What each trait is
+
+- **Bladder stones:** stones of cystine.
+- **Anaemia: red blood cells break down early, in bouts that can be mild or
+  severe:** a change in PKLR breaks an
+  enzyme.
+- **Note** this list is short, and
+  **that:** is all.
+- A plain item
+  that wraps.
+""", encoding="utf-8")
+    assert report_logic.readme_trait_entries(tmp_path) == {
+        "Bladder stones": "Stones of cystine.",
+        "Anaemia: red blood cells break down early, in bouts that can be mild or severe":
+            "A change in PKLR breaks an enzyme.",
+    }
+
+
 def test_a_what_each_section_is_list_is_read_the_same_way(tmp_path) -> None:
     """lipidmetabolism 3.0.4 heads its list "What each section is"; a label may hold a colon of its own."""
     readme = _TRAIT_LIST_README.replace("## What each trait is", "## What each section is").replace(

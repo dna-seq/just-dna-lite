@@ -4820,7 +4820,8 @@ def module_display(module_name: str, info: Optional[ModuleInfo]) -> tuple[str, s
     return title, description
 
 
-_TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*(.+?):\*\*\s*(.*)$")
+_TRAIT_ITEM = re.compile(r"^[-*]\s+\*\*")
+_TRAIT_ENTRY = re.compile(r"^[-*]\s+\*\*((?:(?!\*\*).)+):\*\*\s*(.*)$")
 _EXPANSION = re.compile(r"\s*\([^()]*\)\s*$")
 _TRAIT_LIST_HEADINGS = ("What each trait is", "What each section is")
 
@@ -4832,21 +4833,24 @@ def readme_trait_entries(module_dir: Optional[Path]) -> dict[str, str]:
     per-trait field: a bold list label ending in a colon, with wrapped prose (skin_looks 0.4.1). The list may be
     headed "What each section is" instead, where a module's sections are not all traits (lipidmetabolism 3.0.4).
     """
+    items: list[str] = []
+    open_item = False
+    for line in (line for heading in _TRAIT_LIST_HEADINGS for line in [*readme_section_lines(module_dir, heading), ""]):
+        # The label itself may wrap (cat_traits 0.1.2), so the lines are joined before the label is looked for: read line
+        # by line, such an entry was lost and its text was added to the entry above.
+        if _TRAIT_ITEM.match(line.strip()):
+            items.append(line.strip())
+            open_item = True
+        elif open_item and line.strip() and line.startswith((" ", "\t")):
+            items[-1] = f"{items[-1]} {line.strip()}"
+        else:
+            open_item = False
     entries: dict[str, str] = {}
-    label = None
-    lines = [line for heading in _TRAIT_LIST_HEADINGS for line in [*readme_section_lines(module_dir, heading), ""]]
-    for line in lines:
-        entry = _TRAIT_ENTRY.match(line.strip())
-        if entry:
-            label = entry.group(1).strip()
-            # Shown without its label, so it opens as a sentence ("years of schooling. Six spots, ..." stood under
-            # the heading "How long people stayed in education": the module seat's reviewer, 2026-12-24).
-            prose = entry.group(2).strip()
-            entries[label] = prose[:1].upper() + prose[1:]
-        elif label is not None and line.strip() and line.startswith((" ", "\t")):
-            entries[label] = f"{entries[label]} {line.strip()}"
-        elif not line.strip():
-            label = None
+    for entry in filter(None, map(_TRAIT_ENTRY.match, items)):
+        # Shown without its label, so it opens as a sentence ("years of schooling. Six spots, ..." stood under
+        # the heading "How long people stayed in education": the module seat's reviewer, 2026-12-24).
+        prose = entry.group(2).strip()
+        entries[entry.group(1).strip()] = prose[:1].upper() + prose[1:]
     return entries
 
 
