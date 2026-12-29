@@ -43,7 +43,7 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## 0.3.30: the old interface goes (draft 2026-12-29, for the leads)
+## 0.3.30: the old interface goes (2026-12-29; the other side's lead agrees, lead-winternewt is asked)
 
 Written while 0.3.29 waits for its last trial. **Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
 (D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.
@@ -60,8 +60,11 @@ Written while 0.3.29 waits for its last trial. **Proposed: one release in the we
 
 1. **The old interface and its packages are removed** (branch `no-reflex`, held by report-ui-builder until 0.3.29 is out). It is safe once each of its features was clicked in both
    interfaces and what is missing is written down, as D21 asks. The in-app module creator goes with it: the notes say so, and point authors to the just-module-creator plugin.
-2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module.
+   **And `uv run serve` runs the new one**, in public demo mode too, tried on the demo server: today `serve` still starts the old interface (`webui.run:serve`). If that is not
+   ready, the old interface stays one release longer and the rest goes out. (The other side's lead, 2026-12-29.)
+2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. Taken by the other side's lead, with 3.
 3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
+4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29; report-ui-builder). In it if it is on main in time.
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
 

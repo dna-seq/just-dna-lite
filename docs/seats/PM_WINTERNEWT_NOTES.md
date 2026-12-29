@@ -59,7 +59,9 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 ## Next: 0.3.30
 
-Draft scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The owner said "Publish" for 0.3.29 on aaf31536
+Scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The other side's lead agrees, takes both issues, and adds: `serve` must
+run the new interface on the demo first, else the old one stays a release longer; report-ui-builder's word on the timing is to come. Format 0.16's ledger is started
+(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. The owner said "Publish" for 0.3.29 on aaf31536
 once the installer trial passes on all three systems (desk #1449); Apple Silicon was the last one running. After it is out: check the page, files and trials, rewrite the state post,
 take desk #1449.
 
