@@ -43,6 +43,31 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
+## 0.3.30: the old interface goes (draft 2026-12-29, for the leads)
+
+Written while 0.3.29 waits for its last trial. **Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
+(D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.
+
+**Already on main, not in 0.3.29:**
+
+- ancestry: no answer for a file that shows only where the person differs from the reference ([#72](https://github.com/dna-seq/just-dna-lite/issues/72), 4fc8a881; [#73](https://github.com/dna-seq/just-dna-lite/issues/73), 3d60a076)
+- reports: a result that matters in one sex says so (55be06b8); one condition's frequency no longer stands on every row of a mixed section (beba689d); an absence written as two records
+  counts once (0f38a0ac); more conditions in Ages and risks, Finland's figures apart from England's (537bc002)
+- the app: cohorts open without starting Dagster (f4a8e47a); a stopped job really ends (718630e8)
+- the format libraries at 0.15.3, just-prs 0.12.11 and the registry client 0.45.2
+
+**To add:**
+
+1. **The old interface and its packages are removed** (branch `no-reflex`, held by report-ui-builder until 0.3.29 is out). It is safe once each of its features was clicked in both
+   interfaces and what is missing is written down, as D21 asks. The in-app module creator goes with it: the notes say so, and point authors to the just-module-creator plugin.
+2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module.
+3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
+
+**Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
+
+**Before the tag:** the installer trials start and check the new interface alone on all three systems; an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings; whole Tests
+green on the exact commit; an owner's yes, told that the old interface is gone.
+
 ## 0.3.29: main as it is, with the new interface (proposed 2026-12-28, changed the same day)
 
 **The next release is what main holds now, the new interface included, cut on 30 December if the installer trials pass.** The first version of this section

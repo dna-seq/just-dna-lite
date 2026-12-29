@@ -57,6 +57,12 @@ Checked on made-up people: the app gives no ancestry for an ordinary gVCF or for
 shape got through: [#72](https://github.com/dna-seq/just-dna-lite/issues/72), fixed on main the same day (4fc8a881). just-vcf's 0.2.3 or 0.3.0 with its fix waits on its own desk question #1494.
 Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is done (66 of 66 pairs right).
 
+## Next: 0.3.30
+
+Draft scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The owner said "Publish" for 0.3.29 on aaf31536
+once the installer trial passes on all three systems (desk #1449); Apple Silicon was the last one running. After it is out: check the page, files and trials, rewrite the state post,
+take desk #1449.
+
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
