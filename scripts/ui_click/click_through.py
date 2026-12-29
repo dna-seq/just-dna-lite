@@ -42,6 +42,7 @@ from playwright.sync_api import (
     Locator,
     Page,
     Response,
+    Route,
     TimeoutError as PlaywrightTimeout,
     WebError,
     sync_playwright,
@@ -483,9 +484,21 @@ def step_new_files(walk: Walk) -> str:
           "the species filled in and not saved", (species.locator("option:checked").inner_text(), species.input_value()))
     details = f"/api/samples/{quote(walk.settings.user)}/{before}/details"
     check(walk.get(details)["species"] == "", "nothing saved in the details by it", walk.get(details)["species"])
+    # The first save is held until the next field is being typed: its answer must not empty what is typed there.
+    held: list[Route] = []
+    page.route(re.compile(r"/details$"), lambda route: held.append(route) if route.request.method == "PATCH" else route.continue_())
     page.get_by_label(f"Sex of {before}").select_option("Female")
     notes = page.get_by_label(f"Notes of {before}")
     notes.fill("Grüße")
+    for _ in range(50):
+        if held:
+            break
+        page.wait_for_timeout(100)
+    check(len(held) == 1, "the first edit sent and not answered yet while the next is typed", len(held))
+    held[0].continue_()
+    walk.see(page.locator(".field-saved").first, "the first edit to be saved")
+    page.unroute(re.compile(r"/details$"))
+    check(notes.input_value() == "Grüße", "the text being typed to stay when another field was saved", notes.input_value())
     notes.press("Tab")
     page.wait_for_function("document.querySelectorAll('.field-saved').length === 2", timeout=SEE_TIMEOUT_MS)
     saved = walk.get(details)
