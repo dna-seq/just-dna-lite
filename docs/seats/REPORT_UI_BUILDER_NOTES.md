@@ -21,30 +21,27 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-29, 06:30 CET)
+## Now (2026-12-29, 11:00 CET)
 
-- **First, the paper's figure with all 44 conditions** (Anton: "For the paper all conditions should be visible on the
-  figure, not only top"). The chart is built; Anton's and Livia's genomes still have to be annotated for it. Run folder
-  `ages-all` under the account's runs: Slurm 7060709 (two genomes, `run-0.log`, `run-1.log`, running
-  since 07:18), then 7060710 (the page, `pair.log` says `RENDER 0`, output in `page/`), partition `test`.
-  Then: take the picture, look at it, post it in `paper figures`, tell the writer where the page is.
-- **On main last:** a "Tested differently" link names its animal, so it opens that animal's own conclusion (6d7b54fd).
-  The model reviewer clicked all five links on phone and desktop and closed the finding.
-- **Built, not on main:** branch `parity-scores` (every condition in the ages chart, the study figure once per position,
-  unlisted places once under their reason, no 0th percentile). Rebased on main on 29 December (the branch
-  before it is kept as `parity-scores-before-1229`); its tests are Slurm 7060715 to 7060718, logs `ages/shard/par-*.log`.
-  When all four end `END 0`, push. Branch `ages-frozen` (the first columns of Ages and risks stay in place) goes on top.
+- **First, the final picture for the paper's figure.** All 44 conditions with Anton's and Livia's results were posted in
+  `paper figures`; Livia's prostate cancer cell was promised to say it does not apply to her. The code is on main
+  (0f0d726b). The final page is Slurm 7060968: run folder `ages-all` under the account's runs, `final.sbatch`,
+  `final.log`, output `page-final/`. Then: take the picture (`final_pic.sh` in the session's scratchpad, or any
+  full-element picture of `#ages-and-risks`), look at it, post it in `paper figures`, tell the writer it is the final one.
+- **On main last:** in Ages and risks the condition, count and axis stay while the people scroll (bc1f013f); names and
+  their columns move together, and a condition counted in one sex reads "does not apply" for the other (d1b7b351). The
+  lead's two display faults from the 0.3.29 click-through are fixed on main, not in 0.3.29.
 - **Built, held for the release:** branch `no-reflex` (the old interface and its packages removed; D21). It lands only
-  after 0.3.29 is out and both interfaces were clicked through side by side. Test parts 2 to 7 are Slurm 7058775, the
-  repaired part 0 is 7058968.
+  after 0.3.29 is out and both interfaces were clicked through side by side. Its full tests on 6050cf7a are Slurm 7060980
+  (8 parts, logs `ages/shard/nrt-*.log`). Main has moved since: merge it before landing.
 - **The improvement loop with the model reviewer** goes on: they use the app as a biohacker, a bioinformatician and a
-  medical geneticist, I fix, they check that nothing got worse. No change for bioethical, legal or gatekeeping reasons
-  without Anton's review.
+  medical geneticist, I fix, they check that nothing got worse. The repeated study figure is closed. No change for
+  bioethical, legal or gatekeeping reasons without Anton's review.
 - **Pictures owed in report steps:** one text per section, heritability, the source line, the animal evidence key, study
-  figures without a bar, the chart axis, comparisons brought to the installed modules, and the ages tab once it lands.
-- **Slurm:** `requeue` gave a start five days away for any length of job; `test` takes jobs up to 3 hours. `scontrol`
-  takes memory as megabytes (`MinMemoryNode=32768`), and a request over a node's free memory waits without saying so.
-  A changed job keeps its first `MinCPUsNode`, so cancel and submit again: the new one started within a minute.
+  figures without a bar and once per position, the chart axis, comparisons brought to the installed modules.
+- **Later, with the lead:** condition ages move into the module format; the lead owns the reading code, I own the tab.
+- **Slurm:** `requeue` can wait for days; `test` with account `cluster` takes jobs up to 3 hours and starts at once.
+  A changed job keeps its first `MinCPUsNode`, so cancel and submit again.
 
 ## Earlier (2026-12-27, 19:45 CET)
 
