@@ -48,14 +48,14 @@ seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; the
 
 #70 is closed, trial 52320988304 passed on all three systems. The publish question is desk #1449 (S1, deadline 30 December; silence = not published).
 Draft notes read (`docs/release_notes/v0.3.29.md`): they hold condition 4. Cut as `release/0.3.29`, tests and trial green on all
-three systems; the commit to tag is 9c19a4c5. Left: the owner's yes.
+three systems; repairs picked on 2026-12-29, head aaf31536 (tests green, installer trial asked for once more). Left: that trial, the owner's yes.
 Format libraries 0.15.2 are out; 0.3.29 does not need them.
 
 ## Ancestry on files that list variants only (just-vcf's fault report), 2026-12-29
 
 Checked on made-up people: the app gives no ancestry for an ordinary gVCF or for a file with under 40 % of the panel's sites, so 0.3.29 is not held. One rare
-shape gets through: [#72](https://github.com/dna-seq/just-dna-lite/issues/72). just-vcf's 0.2.3 or 0.3.0 with its fix waits on its own desk question #1494.
-0.3.29: tests are green on 9c19a4c5 too, the commit to tag; desk #1449 had no answer at 06:50 CET.
+shape got through: [#72](https://github.com/dna-seq/just-dna-lite/issues/72), fixed on main the same day (4fc8a881). just-vcf's 0.2.3 or 0.3.0 with its fix waits on its own desk question #1494.
+Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is done (66 of 66 pairs right).
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
