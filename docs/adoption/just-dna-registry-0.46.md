@@ -1,0 +1,14 @@
+# Adoption ledger: just-dna-registry 0.46 (preview)
+
+Upstream note: just-dna-registry `docs/INTEGRATION_0_46.md` on its branch `0.46`, read at afb5e96 by correspondence-winternewt on 2026-12-29, the day it was
+opened. **Not released, no date**; it takes format 0.16 only if that is dated before 10 January 2027. Read it again at the release. Ledger kept by
+`pm-winternewt` under D10. A row is closed when it names its commit and test, or why not.
+
+**Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update.
+
+| # | Upstream item | State | What it means here |
+|---|---|---|---|
+| 1 | Production refuses a new account handle, organisation or organisation namespace starting with `test-` (422 `test_data_on_prod`) unless `allow_test_data` is sent | open, for 0.3.30 | our `derive_handle` makes such a handle from the name "Test" or "Test-Lab", and making an account then fails with the store's raw text. Never derive one: [#74](https://github.com/dna-seq/just-dna-lite/issues/74) |
+| 2 | The same rule for a personal namespace | met | we ask `requires_allow_test_data` first |
+| 3 | The same rule for `registry_org_cli` | open, small | it prints the refusal and has no flag to pass; only a maintainer runs it |
+| 4 | Accounts that already exist | not affected | the rule is for new ones. The store's cleanup of test data goes by the same prefix, today already |

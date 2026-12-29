@@ -65,6 +65,8 @@ Written while 0.3.29 waits for its last trial. **Proposed: one release in the we
 2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. Taken by the other side's lead, with 3.
 3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
 4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29; report-ui-builder). In it if it is on main in time.
+5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. Small, and it has to be out before the public store moves
+   ([ledger](../adoption/just-dna-registry-0.46.md)).
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
 

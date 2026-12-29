@@ -1,6 +1,6 @@
 # Adoption ledger: just-dna-format, compiler and enricher 0.16.0 (preview)
 
-Upstream note: just-dna-compiler `docs/INTEGRATION_0_16.md` on its branch `0.16`, read at 65959520 on 2026-12-29, the day it was opened. **It still grows and
+Upstream note: just-dna-compiler `docs/INTEGRATION_0_16.md` on its branch `0.16`, read at 65959520 on 2026-12-29, the day it was opened, and on to 26897d35 that evening (nothing new for the app but two more kinds in row 5's table). **It still grows and
 has no date**: read it again at the cut and add what is new. First read against our code by correspondence-winternewt, who also runs the probe once the
 planned items are merged; the rows below were checked again on main that evening. Ledger kept by `pm-winternewt` under D10. A row is closed when it names its
 commit and test, or why not.
