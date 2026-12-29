@@ -58,9 +58,8 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 Scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The other side's lead agrees, takes both issues, and adds: `serve` must
 run the new interface on the demo first, else the old one stays a release longer; report-ui-builder's word on the timing is to come. Format 0.16's ledger is started
-(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed. main's Tests are red since 87f40374 (#60): the name `whose` is used twice in
-the gene question of `report_logic.py`; both leads told 2026-12-29, 23:10. lead-winternewt repaired it in f6fe8970; whether the later tests pass was
-still open at 23:20 ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/52624830773)). Ledgers: format 0.16 (row 2, heritability, breaks silently), registry 0.46 (row 1 met on main; ETA 10 January).
+(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed. main's Tests were red from 87f40374 (#60) and pass
+again, all three jobs, since f6fe8970 (lead-winternewt's repair; [run](https://github.com/dna-seq/just-dna-lite/actions/runs/52624830773)). Ledgers: format 0.16 (row 2, heritability, breaks silently), registry 0.46 (row 1 met on main; ETA 10 January).
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
