@@ -1,6 +1,6 @@
 {
  "figure": "figure-1-cohort-interface.png",
- "captured": "2026-12-28T18:39:09+00:00",
+ "captured": "2026-12-29T05:29:29+00:00",
  "commit": "a17bd9b240868a5ce721ec3893a7982abcdfdfdf",
  "samples": {
   "antonkulaga": "Anton Kulaga, Zenodo 18370498, CC0",
@@ -35,10 +35,10 @@
    "panel": "a",
    "title": "A cohort open in the web interface",
    "clip_css_px": [
-    1400,
-    902
+    1090,
+    843
    ],
-   "pt_per_css_px": 0.36,
+   "pt_per_css_px": 0.463,
    "marks": [
     "Cohorts. Genomes grouped under a name, with an example built in",
     "New analysis. Annotates, scores or compares every member",
