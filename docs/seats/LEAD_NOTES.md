@@ -114,10 +114,10 @@ folder on the data disk.
 
 ## Sex of dogs and cats from their genome (asked 29 December)
 
-- **Dogs: done** (`sample_sex._dog`). The run folder `animal-sex` holds the 219 public dogs' depths (`dogs2.json`), the rule's test
+- **Dogs: done** (`sample_sex.ANIMAL_RULES`). The run folder `animal-sex` holds the 219 public dogs' depths (`dogs2.json`), the rule's test
   (`code/rule.py`, also thinned to lower depths). Two dogs recorded as female, LJ2 and LJ8, show one X on both measures.
   The 14 whole dog genomes of EVA PRJEB81786 have a recorded sex but no X in their files, so the app says too few calls.
-- **Cats: being tested.** EVA PRJEB87525 holds four related cats, two of each sex, with X (`code/cats.sh`, `code/cats.py`).
+- **Cats: done** on the four cats of EVA PRJEB87525, two of each sex (`code/cats.sh`, `code/cats2.py`): 4 of 4 as recorded.
 
 ## Review pages for just-dna-curation (29 December)
 

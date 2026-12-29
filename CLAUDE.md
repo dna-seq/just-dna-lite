@@ -1636,9 +1636,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   drawn as a bar, named among the largest effects, in At a glance's top tier or as a step to confirm, and is *Carrier: matters
   for children* where the read genotype holds the studied version (never a man's mitochondrial DNA). A `study_estimate_only`
   row stays uncoloured for the sex it matters in. The flag alone decides, never the module's text. The run manifest says it
-  as `matters_only_in`. The genome's own answer comes from `sample_sex.read_sex`: people by just-vcf's thresholds, dogs by the
-  depth of X past its shared end against chromosome 20 (`_dog`, cuts set on 219 public dogs; under 20 reads two X's are never
-  claimed, since the depth filter lifts a single X). Cats and every other animal are not answered until one of known sex was read.
+  as `matters_only_in`. The genome's own answer comes from `sample_sex.read_sex`: people by just-vcf's thresholds, dogs and
+  cats by the depth of X past its shared end against their other chromosomes (`ANIMAL_RULES`: the cuts come from 219 public
+  dogs and from four cats of recorded sex; under 20 reads two X's are never claimed, since the depth filter lifts a single
+  X). Every other animal is not answered until one of known sex was read.
 - **Each read result carries the caller's own numbers, and a weak reading is marked** (`report_logic.caller_confidence`;
   Anton, 2026-12-24: the caller's confidence must be shown). From the run's output row: QUAL, FILTER, GT, GQ, DP, AD,
   PS. Weak for fewer than `WEAK_DEPTH` (15) reads, a GQ under `WEAK_GENOTYPE_QUALITY` (20), or a two-letter result

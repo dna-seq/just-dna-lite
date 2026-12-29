@@ -12,12 +12,14 @@ shallow calls, and what stays on a woman's Y is reads that belong elsewhere at f
 The answer is shown where no sex was given and is never saved over one. No analysis reads it; the report's *Ages and
 risks* does, for a condition counted in one sex alone (`age_risk.known_sexes`), and so does a result that matters in one.
 
-A dog is read by depth alone (`_dog`): X past its shared end against chromosome 20. The cuts were set on the 219 public
+A dog or a cat is read by depth alone (`_by_depth`, `ANIMAL_RULES`). A dog: X past its shared end against chromosome 20. The cuts were set on the 219 public
 dogs of EVA PRJEB24066, run through this app's depth filter: with chromosome 20 read 20 times or more, one X gave at
 most 0.72 and two gave at least 0.95, and nothing lay between. Eleven of them have a recorded sex that could be matched
 by name; nine agree, and the two that do not (LJ2, LJ8, recorded female) show one X by depth and by their few
-heterozygous calls. The heterozygous share is no line of its own in a dog: inbred females reach 0.01. No other animal
-has been tested, so none is answered.
+heterozygous calls. The heterozygous share is no line of its own in a dog: inbred females reach 0.01.
+A cat: X past 9 Mb against all its other chromosomes. The four whole genomes of EVA PRJEB87525 (Russian Blues read 38 to
+46 times, two of each recorded sex) gave 0.52 and 0.53 for the males, 0.93 and 0.94 for the females, all as recorded; four
+related cats of one breed are few, so the cuts leave a wide gap unanswered. No other animal has been tested.
 """
 
 from __future__ import annotations
@@ -32,11 +34,27 @@ from pydantic import BaseModel
 
 from just_dna_pipelines.species import HUMAN_ID
 
-DOG_ID = "canis_lupus_familiaris"
-DOG_X_FROM = 7_000_000             # X's shared end with Y stops near 6.6 Mb
-DOG_ONE_X_MAX, DOG_TWO_X_MIN, DOG_TWO_X_MAX = 0.80, 0.90, 1.25
-DOG_MIN_DEPTH = 20                 # under it the depth filter lifts a single X towards two (0.89 at 15 to 20)
-DOG_MIN_SITES = 1_000
+
+class XDepthRule(BaseModel):
+    """How an animal's X is read by depth alone: its mean past `x_from` over that of the reference chromosomes."""
+
+    x_from: int                    # X's shared end with Y lies before it
+    reference: tuple[str, ...]
+    one_x_max: float
+    two_x_min: float
+    two_x_max: float = 1.25
+    min_depth: int = 20            # under it the depth filter lifts a single X towards two (a dog's to 0.89 at 15 to 20)
+    min_sites: int = 1_000         # on X
+    min_reference_sites: int       # what only a whole genome lists there: just-vcf names no callset type for most animals
+
+
+ANIMAL_RULES: dict[str, XDepthRule] = {
+    "canis_lupus_familiaris": XDepthRule(x_from=7_000_000, reference=("20",), one_x_max=0.80, two_x_min=0.90,
+                                        min_reference_sites=20_000),
+    "felis_catus": XDepthRule(
+        x_from=9_000_000, one_x_max=0.70, two_x_min=0.85, min_reference_sites=500_000,
+        reference=("A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2", "D3", "D4", "E1", "E2", "E3", "F1", "F2")),
+}
 
 
 class SexReading(BaseModel):
@@ -70,22 +88,22 @@ def _calls(normalized: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def _dog(normalized: Path, facet: Mapping[str, Any]) -> SexReading:
-    """A dog's sex from the depth of its X against chromosome 20."""
-    if facet.get("callset_type") != CallsetType.WGS.value:
-        return SexReading(basis="Read for whole genomes of dogs only.")
-    x = (pl.col("chrom") == "X") & (pl.col("start") >= DOG_X_FROM)
-    auto = pl.col("chrom") == DEPTH_REFERENCE_CHROM
+def _by_depth(normalized: Path, facet: Mapping[str, Any], rule: XDepthRule) -> SexReading:
+    """An animal's sex from the depth of its X against its other chromosomes."""
+    if facet.get("callset_type") not in (None, CallsetType.WGS.value):
+        return SexReading(basis="Read for an animal's whole genome only.")
+    x = (pl.col("chrom") == "X") & (pl.col("start") >= rule.x_from)
+    auto = pl.col("chrom").is_in(rule.reference)
     found = (pl.scan_parquet(normalized).filter((x | auto) & pl.col("DP").is_not_null())
              .select(x_n=x.sum(), auto_n=auto.sum(), x_dp=pl.col("DP").filter(x).mean(),
                      auto_dp=pl.col("DP").filter(auto).mean(),
                      one_letter=(x & ~pl.col("GT").str.contains(r"[/|]")).sum()).collect().row(0, named=True))
-    if min(found["x_n"], found["auto_n"]) < DOG_MIN_SITES:
-        return SexReading(basis="The file has too few calls with a read depth on chromosome X or 20 to tell.")
+    if found["x_n"] < rule.min_sites or found["auto_n"] < rule.min_reference_sites:
+        return SexReading(basis="The file has too few calls with a read depth on chromosome X or the others to tell.")
     ratio = found["x_dp"] / found["auto_dp"]
-    if ratio <= DOG_ONE_X_MAX:
+    if ratio <= rule.one_x_max:
         return SexReading(sex="Male", basis="Read from chromosome X: the file shows one copy.")
-    if (DOG_TWO_X_MIN <= ratio <= DOG_TWO_X_MAX and found["auto_dp"] >= DOG_MIN_DEPTH
+    if (rule.two_x_min <= ratio <= rule.two_x_max and found["auto_dp"] >= rule.min_depth
             and found["one_letter"] <= found["x_n"] / 2):
         return SexReading(sex="Female", basis="Read from chromosome X: the file shows two copies.")
     return SexReading(basis="The file does not settle how many X chromosomes there are.")
@@ -93,10 +111,11 @@ def _dog(normalized: Path, facet: Mapping[str, Any]) -> SexReading:
 
 def read_sex(normalized: Path, facet: Mapping[str, Any]) -> SexReading:
     """The sex the sample's normalized file shows. `facet` is the record normalization keeps beside it."""
-    if facet.get("species") == DOG_ID:
-        return _dog(normalized, facet)
+    rule = ANIMAL_RULES.get(facet.get("species") or "")
+    if rule is not None:
+        return _by_depth(normalized, facet, rule)
     if facet.get("species") not in (None, HUMAN_ID):
-        return SexReading(basis="Read for people and dogs only.")
+        return SexReading(basis="Read for people, dogs and cats only.")
     kind = CallsetType(facet["callset_type"]) if facet.get("callset_type") else None
     lf = pl.scan_parquet(normalized)
     if kind is not CallsetType.ARRAY:
