@@ -7,6 +7,7 @@ import hashlib
 import io
 import os
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -114,6 +115,34 @@ def test_the_build_runs_bun_install_then_build_and_reports_a_failure(tmp_path: P
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a shell script stands in for bun")
+def test_an_install_stopped_halfway_is_run_again_at_the_next_start(tmp_path: Path, monkeypatch) -> None:
+    """Stopped by Ctrl+C during the first `bun install`, the app found a node_modules folder, skipped the install and
+    ended with "astro: command not found" at every start (2026-12-29, on a computer with a slow disk)."""
+    ui = _ui(tmp_path, built=False, modules=False)
+    monkeypatch.setattr("just_dna_lite.ui_build.find_bun", lambda: Path("/fake/bun"))
+    calls: list[str] = []
+    stop = True
+
+    def bun(argv: list[str], cwd: Path, **_: object) -> subprocess.CompletedProcess[bytes]:
+        calls.append(argv[1])
+        if argv[1] == "install":
+            (ui / "node_modules").mkdir(exist_ok=True)
+            if stop:
+                raise KeyboardInterrupt
+        else:
+            (ui / "dist").mkdir(exist_ok=True)
+            (ui / "dist" / "index.html").write_text("built")
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr("just_dna_lite.ui_build.subprocess.run", bun)
+    with pytest.raises(KeyboardInterrupt):
+        ensure_ui_build(ui)
+    stop = False
+    ensure_ui_build(ui)
+    assert calls == ["install", "install", "run"]
+    assert not install_is_stale(ui), "a finished install is not run again"
+
+
 def test_a_build_script_that_calls_bun_by_name_finds_the_one_in_use(tmp_path: Path, monkeypatch) -> None:
     """The Intel Mac installer build, 2026-12-28: bun was fetched, no other was on the PATH, and `bun run build` runs a
     script that starts with `bun scripts/...`. Really run, on a PATH that holds no bun."""

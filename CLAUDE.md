@@ -12,7 +12,7 @@ and `just-prs` are sometimes added to the workspace; both are **read-only**. Che
 - `uv run start` from the repo root starts everything (`uv run dagster` for pipelines only): Dagster, the MCP server and
   the API (3007, `--port`), which serves the cohort interface (`ui/`; docs/DECISIONS.md, D21, 2026-12-28; `start-next` is
   the same command). `just_dna_lite.ui_build.ensure_ui_build` runs `bun install` / `bun run build` only when `ui/` is newer
-  than `ui/dist`; without bun it fetches the pinned one into `ui/.bun`, held to its published SHA-256 (`BUN_DOWNLOADS`;
+  than `ui/dist` (an install stopped halfway is run again: `ui_build.INSTALL_UNFINISHED`); without bun it fetches the pinned one into `ui/.bun`, held to its published SHA-256 (`BUN_DOWNLOADS`;
   raise version and checksums together). `ui_build.py` is standard library only: the installers' workflow and the
   Containerfile run it as a script before anything is installed, so a person's computer builds nothing. A server this
   checkout left on the port is replaced (`process.reap_api_leftover`); any other program there is refused by name of the
