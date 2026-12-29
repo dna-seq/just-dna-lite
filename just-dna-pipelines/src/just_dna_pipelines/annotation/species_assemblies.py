@@ -465,6 +465,21 @@ def conflated_contigs(species_id: str, contig_map: Sequence[Mapping]) -> dict[st
     }
 
 
+def contigs_to_rewrite(species_id: str, contig_map: Sequence[Mapping]) -> list[str]:
+    """The file's contig names to write with `chr` before it is read for the species.
+
+    Those just-vcf merges into another chromosome (`conflated_contigs`), and every bare number past the human ones: it
+    keeps a dog's `27` as `27` and the reference's `chr27` as `chr27`, so the lift found no such chromosome and left all
+    its rows behind (a public dog file, 2026-12-29: chromosomes 27 to 38, with SOD1 and VWF on them).
+    """
+    if not has_table(species_id):
+        return []
+    known = set(CHROMOSOMES[species_id])
+    sources = {str(entry["source"]) for entry in contig_map}
+    past_human = {name for name in sources if name in known and name.isdigit() and int(name) > 22}
+    return sorted(past_human | set(conflated_contigs(species_id, contig_map)))
+
+
 class NotATextVcf(ValueError):
     """The file is a BCF: binary, so its header and contig names cannot be read or rewritten as text."""
 

@@ -192,6 +192,28 @@ def test_a_dog_file_on_canfam3_1_is_lifted_to_the_analysis_build(tmp_path: Path,
     assert "lifted from CanFam3.1" in absence_refusal(result.facet_path)
 
 
+def test_a_bare_chromosome_past_the_human_ones_is_lifted_too(tmp_path: Path) -> None:
+    """just-vcf keeps `31` and the reference's `chr31` apart, so chromosomes 27 to 38 of a public dog file, the SOD1
+    change among them, were left behind."""
+    s31, lift = _bases(400), sl.SPECIES_LIFTS[(DOG, SRC)]
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    chain = raw / "c.over.chain.gz"
+    chain.write_bytes(gzip.compress(f"chain 1000 chr31 400 + 0 400 {_accession(DST, '31')} 410 + 10 410 1\n400\n\n"
+                                  f"chain 900 chr1 {len(S1)} + 0 800 {_accession(DST, '1')} 800 + 0 800 2\n800\n\n".encode()))
+    files = {"chain": chain, SRC: _ncbi_fasta(raw / "src.fna.gz", SRC, {"1": S1, "31": s31}, packed=True),
+             DST: _ncbi_fasta(raw / "dst.fna", DST, {"1": S1, "31": _bases(10) + s31}, packed=False)}
+    made = sl.SpeciesLiftInputs(chain=tmp_path / "lift" / lift.chain_name, reference=tmp_path / "lift" / "store",
+                                source_build=SRC, target_build=DST)
+    sl.prepare_species_lift(lift, made, lambda what: (files[what], False))
+    vcf = tmp_path / "rex.vcf"
+    vcf.write_text('##fileformat=VCFv4.2\n##contig=<ID=31>\n##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+                   "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tREX\n"
+                   f"31\t101\t.\t{s31[100]}\t{_other(s31[100])}\t50\tPASS\t.\tGT\t1/1\n", encoding="utf-8")
+    result = normalize_vcf(vcf, FILTERS, tmp_path / "out", run_tag="t", species="dog", stated_build=SRC, species_liftover=made)
+    assert pl.read_parquet(result.output_path).select("chrom", "start", "genotype").rows() == [("31", 111, [_other(s31[100])] * 2)]
+
+
 def test_without_the_lifts_inputs_the_file_is_refused_naming_the_command(tmp_path: Path) -> None:
     missing = sl.SpeciesLiftInputs(chain=tmp_path / "no.chain", reference=tmp_path / "no_store", source_build=SRC, target_build=DST)
     with pytest.raises(UnsupportedBuildError, match="prepare-liftover --species dog") as raised:

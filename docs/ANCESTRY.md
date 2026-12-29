@@ -55,7 +55,9 @@ What it does not mean:
 
 **Sites the file does not show are left out of the placement, never set to the panel's average.** Averages pull a
 genome towards the centre of the panel, where it is called something else. Below 40 % of the sites read, no
-placement is made.
+placement is made. Nor is one made when fewer than 10 % of the sites read match the reference: such a file shows only
+where the person differs from it (one record with `<*>` makes the absent sites unknown while the rest are variants
+alone; issue 72), and those sites alone can point to a wrong population.
 
 How a file's absent sites are read: as just-prs reads them for its own call. In a variant-only file that lists
 at least 40 % of the panel's sites, a site with no record is the reference genotype; in any other file it is

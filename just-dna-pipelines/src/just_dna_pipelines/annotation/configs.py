@@ -181,7 +181,6 @@ class AnnotationConfig(Config, SampleInfo):
     """
     vcf_path: str
     user_name: Optional[str] = None  # Optional user identifier
-    join_columns: Optional[list[str]] = None
     output_path: Optional[str] = None
     compression: str = "zstd"
     duckdb_config: Optional[DuckDBConfig] = None  # Optional DuckDB tuning

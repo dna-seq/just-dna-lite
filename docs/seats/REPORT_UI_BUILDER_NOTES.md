@@ -21,19 +21,23 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-29, 11:00 CET)
+## Now (2026-12-29, 14:30 CET)
 
-- **First, the final picture for the paper's figure.** All 44 conditions with Anton's and Livia's results were posted in
-  `paper figures`; Livia's prostate cancer cell was promised to say it does not apply to her. The code is on main
-  (0f0d726b). The final page is Slurm 7060968: run folder `ages-all` under the account's runs, `final.sbatch`,
-  `final.log`, output `page-final/`. Then: take the picture (`final_pic.sh` in the session's scratchpad, or any
-  full-element picture of `#ages-and-risks`), look at it, post it in `paper figures`, tell the writer it is the final one.
+- **The paper's figure is finished:** final picture posted, the writer told, check-report without a failure.
 - **On main last:** in Ages and risks the condition, count and axis stay while the people scroll (bc1f013f); names and
   their columns move together, and a condition counted in one sex reads "does not apply" for the other (d1b7b351). The
   lead's two display faults from the 0.3.29 click-through are fixed on main, not in 0.3.29.
-- **Built, held for the release:** branch `no-reflex` (the old interface and its packages removed; D21). It lands only
-  after 0.3.29 is out and both interfaces were clicked through side by side. Its full tests on 6050cf7a are Slurm 7060980
-  (8 parts, logs `ages/shard/nrt-*.log`). Main has moved since: merge it before landing.
+- **Built, held for the release:** branch `no-reflex` at dbde7ef4 (local, unpushed; the old interface and its packages
+  removed; D21), merged with main up to d1b7b351. It lands only after 0.3.29 is out and both interfaces were clicked
+  through side by side; merge main again before. Checked in an environment without Reflex: the whole suite on 7663580f
+  (failures only from the cluster: three proxy tests, no Gemini key, a missing browser library), the browser
+  click-through apart, 13 of 13 steps (`ages/shard/click.sbatch`), and on dbde7ef4 `serve` and `start` for real, every
+  page answering and Ctrl+C leaving nothing (`launch2.sbatch`).
+- **A fault in 0.3.29 and on main:** a first `uv run start` stopped during `bun install` breaks every later start
+  ("astro: command not found"); deleting `ui/node_modules` repairs it. Fixed in dbde7ef4 on `no-reflex` only. The lead
+  was asked whether they want it on main alone for 0.3.29; the default is after it, with the branch.
+- **Browser tests on a compute node** need the libraries in `envs/browser-libs` (`LD_LIBRARY_PATH`) and the node's own
+  disk for the environment, the checkout and `BUN_INSTALL_CACHE_DIR`; from the shared disk they time out.
 - **The improvement loop with the model reviewer** goes on: they use the app as a biohacker, a bioinformatician and a
   medical geneticist, I fix, they check that nothing got worse. The repeated study figure is closed. No change for
   bioethical, legal or gatekeeping reasons without Anton's review.

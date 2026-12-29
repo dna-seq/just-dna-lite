@@ -1,7 +1,7 @@
 # Lead notes
 
 The state the seat's last holder left. State, not rules: the rules are the priming, `LEAD.md` beside
-this file, and the kit's role. Rewritten to the present on 2026-12-29, about 06:45 CET.
+this file, and the kit's role. Rewritten to the present on 2026-12-29, about 13:05 CET.
 
 ## How this seat works today
 
@@ -26,15 +26,20 @@ this file, and the kit's role. Rewritten to the present on 2026-12-29, about 06:
 Each step leaves its result on disk, so a stopped session continues there (the maintainer, 2026-12-29: "you must be
 resilient towards stopage and write down intermediate results as we often get out of quota").
 
-1. **Cat traits 0.1.4** is checked on six real cats and the page is sent (folder `cat-cohort-014`; the maintainer's Drive
-   folder has it). Production waits for the maintainer.
-2. **Speed and results against VEP and ANNOVAR** (the maintainer's ask for the paper): folder `vep-annovar`, run by a
-   background agent. The rehearsal comes first; then a post in the paper topic; then timed runs on three equal nodes. The
-   ANNOVAR package and its download link stay in this account.
-3. **ClinVar modules:** Cardio 2.1.6 on the test registry is checked. Curation builds Cancer 2.1.5 and Pathogenic 2.0.5
-   (batch jobs 7060683 and 7060684); check each as Cardio was: download, verify, compare, run on both public genomes
-   (folder `clinvar-names`). Production waits for the maintainer.
-4. **Issue 72** (https://github.com/dna-seq/just-dna-lite/issues/72): correspondence builds `fix/72`; I merge it.
+1. **Speed and results against VEP and ANNOVAR** (the maintainer's ask for the paper): folder `vep-annovar`
+   (`REPORT.md`, `results.json`). The rehearsal is done and posted. Before any timed run: land the Ensembl lookup fix,
+   refresh the app copy in `appbase/app`, rerun `code/compare.py` (it splits the values of several alternatives). Then
+   three exclusive equal nodes, 32 and 8 threads. The ANNOVAR package and its download link stay in this account.
+2. **Ensembl lookup fix** (insertions and deletions written another way than Ensembl writes them, and records with several
+   alternatives): folder `ensembl-lookup`; `out/whole.log` compares new and old code on a whole genome.
+3. **Dog traits 0.1.1 on real dogs**, asked for by just-dna-curation's module seat: folder `dogs-011`. No public dog carries
+   the bladder-stone change (SLC3A1), so `code/invented.py` makes a page of two invented dogs, marked as such. The run found
+   that chromosomes 27 to 38 were lost in the conversion from CanFam3.1 (`contigs_to_rewrite`).
+4. **ClinVar modules:** Cardio 2.1.6, Cancer 2.1.5 and Pathogenic 2.0.5 on the test registry are checked (folder
+   `clinvar-names2`). Production waits for the maintainer: https://github.com/longevity-genie/desk/issues/291. Pathogenic
+   also waits for curation's word on rs1800896, which the new version no longer lists.
+5. **Medicine rule** (show a gene result resting partly on assumed places, or not):
+   https://github.com/longevity-genie/desk/issues/292. Nothing changes until it is answered.
 
 The regression check of the reference-site change is finished: with the old template all eight snapshots are identical.
 
@@ -53,7 +58,7 @@ The regression check of the reference-site change is finished: with the old temp
 For the report and UI builder to pick up when the lead does not respond (decision D17). Folders are in the runs
 folder on the data disk.
 
-- **Cats:** the six-breed page with Cat traits 0.1.3 is in the maintainer's Drive folder; 0.1.4 is under way (above).
+- **Cats:** Cat traits 0.1.4 is in production; its six-breed page is in the maintainer's Drive folder (`cat-cohort-014`).
 - **Dogs: done and posted**, the question wording landed as ae63754c. Folder `dog-cohort`: `rerender.py` renders the
   comparison, `press_buttons.py` clicks every button. Run it again when the wider dog module arrives.
 - **Coat shade bar, asked for by the person.** MC1R is a switch; five other places set the shade from cream to deep
@@ -71,7 +76,7 @@ folder on the data disk.
 
 ## Told to other seats, waiting on them
 
-- **just-dna-curation/module:** Cardio 2.1.6 on the test registry. CYP2D6 and TPMT rs1142345 lie in the hard-to-read
+- **just-dna-curation/module:** why Pathogenic 2.0.5 lacks rs1800896. CYP2D6 and TPMT rs1142345 lie in the hard-to-read
   map, so a missing place there is never assumed to be the reference.
 - **report-ui-builder:** the paper's figure with every condition for the two public genomes.
 

@@ -325,22 +325,13 @@ You'll see `assets.py` plus `ops.py` / `jobs.py`:
 
 ## Performance & Engine Optimization
 
-We provide two distinct engines for the annotation join, selectable via configuration.
+The Ensembl annotation is one DuckDB lookup (`logic.annotate_vcf_with_duckdb`), whichever asset runs it:
+`user_annotated_vcf_duckdb` reads the prepared catalog, `user_annotated_vcf` the cache folder.
 
-| Engine | Implementation | Best For |
-| :--- | :--- | :--- |
-| **Polars (Default)** | `user_annotated_vcf` | Fast when the join fits in RAM. |
-| **DuckDB (Streaming)** | `user_annotated_vcf_duckdb` | Low-memory / large joins; streams from disk. |
-
-### Polars
-*   **Logic**: `annotate_vcf_with_ensembl`
-*   **Implementation**: Polars LazyFrames + streaming Parquet writes.
-*   **Trade-off**: Fastest when the join fits in RAM; may OOM on join explosion or in low-RAM environments.
-
-### DuckDB
-*   **Logic**: `annotate_vcf_with_duckdb`
-*   **Implementation**: DuckDB views over Parquet + `COPY ... TO ... (FORMAT PARQUET)` for streaming.
-*   **Trade-off**: Low memory usage; slightly slower for small/medium files.
+Each alternative of a record is looked up by itself and compared as a change, not as text: letters shared at the end and
+at the start are cut from both sides first, because Ensembl writes `ATTTTT>ATTTT` where a caller writes `AT>A`. The
+result has one row per row of the sample. For a record with several alternatives the text columns hold each one's value
+in the order of `alt`, joined with `|`, and `numbers_by_alternative` holds the figures.
 
 #### DuckDB Memory Optimizations
 The DuckDB engine is tuned for out-of-core processing:

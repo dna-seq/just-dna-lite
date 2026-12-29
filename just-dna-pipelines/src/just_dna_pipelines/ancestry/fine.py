@@ -58,6 +58,11 @@ MIN_SITE_COVERAGE = 0.4
 #: A variant-only file that lists fewer of the panel's sites than this is no whole genome, and its gaps say
 #: nothing (just-prs's `MIN_WHOLE_GENOME_SITE_SHARE`: everyone differs from the reference at about half of them).
 MIN_WHOLE_GENOME_SITE_SHARE = 0.4
+#: Of the sites read, at least this share must read as two copies of the reference allele, or no placement is
+#: made: the sites are then the ones where the person differs from the reference, no sample of their genome. That
+#: is a file where one record carries `<*>`, so an absent site is unknown, while the others are variants alone
+#: (issue 72). An ordinary genome reads as reference at about half of the sites, a genotyping chip lists such sites.
+MIN_REFERENCE_SHARE = 0.1
 #: Labels below this probability are left out of a result. The vote's smoothing gives every label a little
 #: (about 0.001 each), which is no finding; so a result's listed probabilities add up to a little under 1.
 MIN_REPORTED_PROBABILITY = 0.005
@@ -344,6 +349,11 @@ class PanelDosage:
     n_absent_as_reference: int
     n_unusable: int
     whole_genome: bool  # False: the file lists too few of the sites for its gaps to mean anything
+
+    @property
+    def reference_share(self) -> float:
+        """Of the sites read, the share with no copy of the effect allele (the panel's effect allele is its ALT)."""
+        return float((self.dosage == 0).sum()) / self.n_used if self.n_used else 0.0
 
     @property
     def n_used(self) -> int:

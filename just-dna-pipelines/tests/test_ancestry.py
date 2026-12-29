@@ -667,6 +667,27 @@ def test_the_fine_model_reads_a_file_end_to_end_on_a_panel_on_disk(cache: Path, 
     assert far["close_to_panel"] is False and far["distance"] > threshold
     assert far["note"] == models.NOT_CLOSE_READING and far["ranked"]
 
+    # The same person in a file where one record carries the "any other allele" sign: it reads as listing every
+    # site, so an absent one is unknown, and the sites they carry alone pass the coverage floor (issue 72).
+    marked = write_variant_only(tmp_path / "marked", chrom, pos, person) / NORMALIZED_PARQUET_NAME
+    pl.read_parquet(marked).with_row_index("row").with_columns(
+        pl.when(pl.col("row") == 0).then(pl.lit("G|<*>")).otherwise(pl.col("alt")).alias("alt")).drop("row").write_parquet(marked)
+    dosage = fine.read_panel_dosage(marked, panel)
+    assert dosage.n_absent_as_reference == 0 and dosage.n_used / n_sites >= fine.MIN_SITE_COVERAGE
+    carried = run_models(marked.parent, ["fine_population"])[0]
+    assert carried.status == "not_assessed" and carried.result is None and "differs from the reference" in carried.reason
+    # A file that lists every site with its genotype, reference ones too (a genotyping chip, an all-sites file), keeps its reading.
+    listed = tmp_path / "listed" / NORMALIZED_PARQUET_NAME
+    listed.parent.mkdir()
+    pl.DataFrame({
+        "chrom": chrom, "start": pos.astype(np.uint32), "ref": ["A"] * n_sites, "alt": ["G|<*>"] + ["G"] * (n_sites - 1),
+        "genotype": [[["A", "A"], ["A", "G"], ["G", "G"]][c] for c in person.tolist()], "filter": ["PASS"] * n_sites,
+        "GT": [["0/0", "0/1", "1/1"][c] for c in person.tolist()],
+    }).write_parquet(listed)
+    whole = run_models(listed.parent, ["fine_population"])[0]
+    assert whole.status == "computed" and whole.result["ranked"][0]["label"] == "B2", whole.reason
+    assert whole.result["sites"]["absent_read_as_reference"] == 0
+
     # A file that lists a tenth of the sites is no whole genome: its gaps are not read as reference, and
     # with so few sites no placement is made.
     sparse = np.where(rng.random(n_sites) < 0.1, person, 0)

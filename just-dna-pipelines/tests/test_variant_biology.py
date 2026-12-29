@@ -77,6 +77,16 @@ def test_a_deletion_gets_its_own_prediction_not_another_that_leaves_the_same_let
     assert {locus[2]: answer["amino_acids"] for locus, answer in found.items()} == {"TGTATG": "CM/X", "TG": "C/X", "": "CM/X"}
 
 
+def test_a_change_the_snapshot_spells_with_its_whole_repeat_gets_its_prediction(tmp_path: Path, monkeypatch) -> None:
+    """Ensembl writes ATTT>ATT where a module writes AT>A: one deletion, and the row had no badge."""
+    cache = _snapshot(tmp_path, monkeypatch)
+    pl.DataFrame({"chrom": ["1", "1"], "start": [500, 500], "ref": ["ATTT", "ATTT"], "alt": ["ATT", "AT"], "id": ["rs8", "rs8"],
+                  "row_idx": [0, 1]}, schema_overrides={"start": pl.UInt32, "row_idx": pl.UInt32}).write_parquet(
+        cache / "data" / "homo_sapiens-chr1.parquet")
+    found = consequences_at([("1", 500, "AT", "A"), ("1", 500, "ATT", "A"), ("1", 500, "ATTT", "A")], cache)
+    assert {locus[2]: answer["label"] for locus, answer in found.items()} == {"AT": "missense", "ATT": "intron"}
+
+
 def test_no_snapshot_means_no_label_never_an_error(tmp_path: Path) -> None:
     assert consequences_at([("1", 100, "C", "T")], tmp_path / "absent") == {}
 
