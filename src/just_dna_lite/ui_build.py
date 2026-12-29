@@ -26,6 +26,10 @@ from typing import Callable, Optional
 # What the build depends on: a change to any of these makes ui/dist stale.
 BUILD_INPUTS = ("src", "public", "package.json", "bun.lock", "astro.config.mjs", "tsconfig.json")
 BUILD_OUTPUT = Path("dist") / "index.html"
+# There from the moment `bun install` starts until it has succeeded: an install stopped halfway (Ctrl+C at the first
+# start, a lost connection) leaves a node_modules that looks finished, and the build then ended with "astro: command
+# not found" at every start.
+INSTALL_UNFINISHED = Path(".bun") / "install-unfinished"
 
 # The bun fetched when the computer has none: a fixed version, each file held to the SHA-256 its release publishes
 # (SHASUMS256.txt). The x64 files are the "baseline" ones, which also run on processors without AVX2.
@@ -127,9 +131,10 @@ def build_is_stale(ui_dir: Path) -> bool:
 
 
 def install_is_stale(ui_dir: Path) -> bool:
-    """True when node_modules is missing or older than package.json or the lockfile."""
+    """True when node_modules is missing, left by an install that did not finish, or older than package.json or the
+    lockfile."""
     modules = ui_dir / "node_modules"
-    if not modules.is_dir():
+    if not modules.is_dir() or (ui_dir / INSTALL_UNFINISHED).is_file():
         return True
     installed = modules.stat().st_mtime
     return any(_newest_mtime(ui_dir / name) > installed for name in ("package.json", "bun.lock"))
@@ -158,7 +163,11 @@ def ensure_ui_build(ui_dir: Path, echo: Callable[[str], None] = print) -> Path:
     if install_is_stale(ui_dir):
         steps.append([str(bun), "install"])
     steps.append([str(bun), "run", "build"])
+    unfinished = ui_dir / INSTALL_UNFINISHED
     for argv in steps:
+        if argv[1] == "install":
+            unfinished.parent.mkdir(parents=True, exist_ok=True)
+            unfinished.touch()
         echo(f"Running `{' '.join(['bun', *argv[1:]])}` in {ui_dir} ...")
         try:
             result = subprocess.run(argv, cwd=ui_dir, check=False, env=environment)
@@ -169,6 +178,8 @@ def ensure_ui_build(ui_dir: Path, echo: Callable[[str], None] = print) -> Path:
                 f"`{' '.join(['bun', *argv[1:]])}` failed (exit {result.returncode}) in {ui_dir}; its output is above. "
                 "If the network is behind a proxy, set HTTPS_PROXY for bun."
             )
+        if argv[1] == "install":
+            unfinished.unlink(missing_ok=True)
     if not (ui_dir / BUILD_OUTPUT).is_file():
         raise UiBuildError(f"The build finished but wrote no {BUILD_OUTPUT} in {ui_dir}.")
     return dist
