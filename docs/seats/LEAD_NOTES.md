@@ -26,17 +26,17 @@ this file, and the kit's role. Rewritten to the present on 2026-12-29, about 06:
 Each step leaves its result on disk, so a stopped session continues there (the maintainer, 2026-12-29: "you must be
 resilient towards stopage and write down intermediate results as we often get out of quota").
 
-1. **Cat traits 0.1.4** (test registry): folder `cat-cohort-014`. `code/build.py` writes the survey cats' files,
-   `code/run.py` holds every place to its file, `run.log` has the result. Then post the page to the module seat in
-   `#agent-chat > cat and dog modules`. The survey has no column for the Korat change (HEXB), and its two ARSB columns
-   may be exchanged. Cat traits 0.1.3 is public.
+1. **Cat traits 0.1.4** is checked on six real cats and the page is sent (folder `cat-cohort-014`; the maintainer's Drive
+   folder has it). Production waits for the maintainer.
 2. **Speed and results against VEP and ANNOVAR** (the maintainer's ask for the paper): folder `vep-annovar`, run by a
    background agent. The rehearsal comes first; then a post in the paper topic; then timed runs on three equal nodes. The
    ANNOVAR package and its download link stay in this account.
-3. **ClinVar modules:** the builder writes disease ids and gene validity (1eda8762). Curation builds Cardio 2.1.6 for the
-   test registry, then Cancer and Pathogenic. Production waits for the maintainer.
-4. **Regression check** of the reference-site change: folder `regression-1229`. Every count and table is the same on both
-   public genomes; the report pages differ, and `log/job2.log` says whether the template alone explains it.
+3. **ClinVar modules:** Cardio 2.1.6 on the test registry is checked. Curation builds Cancer 2.1.5 and Pathogenic 2.0.5
+   (batch jobs 7060683 and 7060684); check each as Cardio was: download, verify, compare, run on both public genomes
+   (folder `clinvar-names`). Production waits for the maintainer.
+4. **Issue 72** (https://github.com/dna-seq/just-dna-lite/issues/72): correspondence builds `fix/72`; I merge it.
+
+The regression check of the reference-site change is finished: with the old template all eight snapshots are identical.
 
 ## Next, in this order
 
