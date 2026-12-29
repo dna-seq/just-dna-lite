@@ -712,6 +712,8 @@ tr.variant-summary { cursor: pointer; }
 .detail-group.plain-group { flex: 0 1 22rem; }
 .detail-group table.detail-table { table-layout: fixed; width: 100%; }
 .detail-group table.detail-table > tbody > tr > th { width: 8rem; }
+/* A study figure such as 1.0288288121451183 has no place to break: it ran 23 px out of its card (the model reviewer, 2026-12-29). */
+.detail-group table.detail-table td { overflow-wrap: anywhere; }
 .detail-group .ai-explain-links { margin-top: .5rem; display:flex; gap:.3rem; align-items:center; flex-wrap:wrap; }
 .group-head, .studies-head { margin: 0 0 0.4rem; font-size: 1rem; }
 .group-genotype { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
