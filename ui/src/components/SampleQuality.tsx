@@ -262,7 +262,9 @@ export function SampleQualityTable(props: {
   );
 
   const field = (c: Column, f: (typeof FIELDS)[number]): JSX.Element => {
-    const stored = () => { const text = c.details()?.[f.key] ?? ""; return EMPTY.includes(text) ? "" : text; };
+    // A memo, so that this field is written only when its own value changes: every save replaces all the details, and
+    // writing the stored value again emptied the field a person was typing in while another one was being saved.
+    const stored = createMemo(() => { const text = c.details()?.[f.key] ?? ""; return EMPTY.includes(text) ? "" : text; });
     const note = () => c.saves()[f.key];
     const name = () => `${f.label} of ${c.label()}`;
     // What the file shows stands where nobody has said; a choice made here is saved and wins.
