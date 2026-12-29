@@ -115,6 +115,8 @@ def _variant_record(module: str, variant: dict) -> dict:
         "effect_copies": variant.get("effect_copies"),
         "result": variant.get("phenotype") or None,
         "direction": variant.get("direction") or None,
+        # "males" or "females" where the module says the result matters in that sex only and the sample is of the other.
+        "matters_only_in": variant.get("other_sex") or None,
         "effect": _effect_record(variant),
         "evidence": variant.get("evidence_summary"),
         "ancestry_match": variant.get("ancestry_match"),

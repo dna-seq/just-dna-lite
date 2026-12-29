@@ -566,6 +566,32 @@ def test_a_one_sex_mark_stays_with_its_own_genotype_in_a_comparison(monkeypatch,
     assert said == {0: ["Higher risk in males"], 1: ["Higher risk"], 2: []}
 
 
+def test_a_man_and_a_woman_with_one_genotype_are_not_one_group_where_it_matters_in_men(monkeypatch, tmp_path) -> None:
+    """The comparison asks each person's own sex, and the opened row says each result apart (Anton, 2026-12-29)."""
+    asked: list[str] = []
+
+    def built(*args, sex: str = "", **kw) -> dict:
+        asked.append(sex)
+        v = _build_variant({"rsid": "rs1", "gene": "SLC3A1", "genotype": ["A", "G"], "module": "m", "weight": 0.0,
+                            "state": "significant", "direction": "risk", "phenotype": "Bladder stones",
+                            "flags": ["tier:A", "males_only"]}, {})
+        report_logic.apply_sample_sex([v], sex)
+        module = _module([v])
+        module["risk_rows"] = report_logic.apply_risk_order(module["variants"], True, "m")
+        return _built([module], {"m": ("1.0.0", "sha256:aa")})
+
+    monkeypatch.setattr(report_logic, "build_report_context", built)
+    monkeypatch.setattr(compare_report, "known_sexes", lambda dirs, details: ["male", "female", ""])
+    html = _page(compare_report.write_comparison([tmp_path / n for n in "abc"], ["He", "She", "Not known"], tmp_path / "out"))
+    said = {int(slot): re.findall(r'<span class="(?:risk|carrier)-badge"[^>]*>([^<]*)</span>', cell)
+            for slot, cell in re.findall(r'<td class="finding-cell person-(\d+)"(.*?)</td>', html, re.S)}
+    assert asked == ["male", "female", ""]
+    assert said == {0: ["Higher risk"], 1: ["Carrier: matters for children"], 2: ["Higher risk in males"]}
+    # The opened row: three groups, each under its own badge, though the genotype and its text are the same.
+    heads = [re.findall(r'<span class="(?:risk|carrier)-badge"[^>]*>([^<]*)</span>', h) for h in re.findall(r'<h4 class="group-head">(.*?)</h4>', html, re.S)]
+    assert sorted(heads) == [["Carrier: matters for children"], ["Higher risk"], ["Higher risk in males"]]
+
+
 @pytest.mark.parametrize(("matches", "expected"), [
     (["included", "included"], ["✓ includes Anton and Livia's ancestry (EUR)"]),
     (["included", "not_included"], ["✓ includes Anton's ancestry (EUR)", "⚠ no study in Livia's ancestry (EUR)"]),

@@ -1626,7 +1626,13 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   direction; in a comparison each protected person's cell is green (`side-prot`) and red wins the row's edge where
   someone else is at higher risk.
 - **A result that matters in one sex says so in its badge** (`report_logic.ONE_SEX_FLAGS`): the module's flag `males_only` or
-  `females_only` makes *Higher risk* read "Higher risk in males"; the row stays marked and counted. Never guessed from text.
+  `females_only` makes *Higher risk* read "Higher risk in males" while the sample's sex is unknown. **A known sex settles it**
+  (`report_logic.apply_sample_sex`, `age_risk.known_sexes`; Anton, 2026-12-29: "we show as red only the sex matches, otherwise
+  it is just carrier for kids risks"): the same sex gets the plain red badge; in the other sex the row is never red, counted,
+  drawn as a bar, named among the largest effects, in At a glance's top tier or as a step to confirm, and is *Carrier: matters
+  for children* where the read genotype holds the studied version (never a man's mitochondrial DNA). A `study_estimate_only`
+  row stays uncoloured for the sex it matters in. The flag alone decides, never the module's text. The run manifest says it
+  as `matters_only_in`.
 - **Each read result carries the caller's own numbers, and a weak reading is marked** (`report_logic.caller_confidence`;
   Anton, 2026-12-24: the caller's confidence must be shown). From the run's output row: QUAL, FILTER, GT, GQ, DP, AD,
   PS. Weak for fewer than `WEAK_DEPTH` (15) reads, a GQ under `WEAK_GENOTYPE_QUALITY` (20), or a two-letter result
