@@ -862,7 +862,8 @@ def _genotype_marks(genotype: list[str] | str | None, effect_allele: object) -> 
     return [{"allele": a, "effect": a == allele, "sep": sep} for a in text.split(sep)]
 
 
-_ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype")
+#: The compiler writes these to annotations.parquet only; `conclusion_concise` is a marked position's step (`action_steps`).
+_ANNOTATION_FIELDS: tuple[str, ...] = ("gene", "category", "phenotype", "conclusion_concise")
 _PATHOGENIC_CLIN_SIG = frozenset({"pathogenic", "likely_pathogenic"})
 _GENOTYPE_KEY = "_genotype_join_key"
 

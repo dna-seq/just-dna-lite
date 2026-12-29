@@ -3613,6 +3613,8 @@ window.addEventListener("scroll", function() {
     </section>
     {% endif %}
     {% endif %}
+    {# A comparison of one module has no Overview above: the list stands here (2026-12-29: it was on no such page). #}
+    {% if comparison_overview and not multi_section and confirm_first and (confirm_first.steps or confirm_first.open_steps) %}{% include "confirm_first_section.html.j2" %}{% endif %}
     {% for os_ in ([] if (comparison_overview and opening_summaries) else (opening_summaries or [{"label": "", "s": opening_summary}])) %}{% set opening_summary = os_.s %}{% set whose = (os_.label ~ "'s") if os_.label else "your" %}{% set whom = os_.label or "you" %}{% set whom_is = (os_.label ~ " is") if os_.label else "you are" %}
     {% if opening_summary and opening_summary.build_unknown %}
     {# Issue 57: a human file naming no build is read as GRCh38, and its listed positions too; a GRCh37 file read so

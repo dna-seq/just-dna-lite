@@ -1251,8 +1251,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   empty direction is never guessed. An undecided gene is listed apart where the file shows a change that is a risk on two
   copies and that no neutral version carries (`phenotype_caller.open_medicines`). Results resting only on unlisted
   positions stay out, and no list means no section, never "nothing to act on". The warning is never folded, and
-  `check-report` ("steps") fails a list without it or one that differs from the manifest's `confirm_first`. Tests:
-  `tests/test_action_steps.py`.
+  `check-report` ("steps") fails a list without it or one that differs from the manifest's `confirm_first`, on a
+  comparison too. A position's step is `conclusion_concise`, which the compiler writes to `annotations.parquet` alone
+  (`_ANNOTATION_FIELDS` carries it), and a comparison of one module, which has no Overview, shows the list all the same
+  (2026-12-29: it was on no such page, and the step read "Show this result to a doctor"). Tests:
+  `tests/test_action_steps.py`, `test_compare_report.py`.
 - **What a ClinVar finding's conditions are comes from `annotation/condition_facts.py`**, one entry per condition: its
   own mode of inheritance (GenCC by gene and disease, CC0) and how common it is (Orphanet, CC BY 4.0, or a paper: credit its `source`, and show
   `meaning` and `counted` with the figure). Never from the gene alone, never a section's average; unknown stays None. The opened row and At a glance

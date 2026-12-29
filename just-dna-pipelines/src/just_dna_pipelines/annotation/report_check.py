@@ -743,6 +743,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
     findings: list[Finding] = []
     people: Optional[dict[tuple[str, str], Optional[dict]]] = None
+    recorded = manifest    # both kinds record the list of results to confirm
     comparison = (manifest is not None and manifest.get("kind") == "comparison") or re.search(r'<table[^>]*class="[^"]*\bcompare-table\b', html) is not None
     if manifest is not None and manifest.get("kind") == "comparison":
         # A comparison's manifest is its own kind (people, module names, no coverage). Since `rows_recorded` it
@@ -802,7 +803,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
         findings.extend(_check_comparison_your(root))
     findings.extend(_check_ancestry_summaries(root))
     findings.extend(_check_empty_displays(root, manifest))
-    findings.extend(_check_confirm_first(root, manifest))
+    findings.extend(_check_confirm_first(root, recorded))
     findings.extend(_check_predictions(root, manifest))
     if layout:
         findings.extend(_check_layout(html))
