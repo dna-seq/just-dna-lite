@@ -1,7 +1,7 @@
 # Adoption ledger: just-dna-registry 0.46 (preview)
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_46.md` on its branch `0.46`, read at afb5e96 by correspondence-winternewt on 2026-12-29, the day it was
-opened. **Not released, no date**; it takes format 0.16 only if that is dated before 10 January 2027. Read it again at the release. Ledger kept by
+opened. A fuller draft was read at e70e5d7 that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then. With format 0.16, server and clients move together again. Read it again at the release. Ledger kept by
 `pm-winternewt` under D10. A row is closed when it names its commit and test, or why not.
 
 **Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update.
@@ -12,3 +12,4 @@ opened. **Not released, no date**; it takes format 0.16 only if that is dated be
 | 2 | The same rule for a personal namespace | met | we ask `requires_allow_test_data` first |
 | 3 | The same rule for `registry_org_cli` | open, small | it prints the refusal and has no flag to pass; only a maintainer runs it |
 | 4 | Accounts that already exist | not affected | the rule is for new ones. The store's cleanup of test data goes by the same prefix, today already |
+| 5 | Five more authored tables for any own list of files (with format 0.16) | met | a publish sends the module's folder whole |

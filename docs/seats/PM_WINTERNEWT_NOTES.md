@@ -46,7 +46,7 @@ seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; the
 
 ## 0.3.29: published 2026-12-29, 21:47 CET
 
-At aaf31536, desk #1449 taken. Page, notes and three files checked. No person has opened it from an installer yet. The tag's own trial passed on Windows and Intel Mac; Apple Silicon was still running at 22:05.
+At aaf31536, desk #1449 taken. Page, notes and three files checked. No person has opened it from an installer yet. The tag's own trial passed on Windows and Intel Mac; Apple Silicon passed too, a little later.
 
 ## Ancestry on files that list variants only (just-vcf's fault report), 2026-12-29
 
@@ -58,7 +58,8 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 Scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The other side's lead agrees, takes both issues, and adds: `serve` must
 run the new interface on the demo first, else the old one stays a release longer; report-ui-builder's word on the timing is to come. Format 0.16's ledger is started
-(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed.
+(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed. main's Tests are red since 87f40374 (#60): the name `whose` is used twice in
+the gene question of `report_logic.py`; both leads told 2026-12-29, 23:10. Ledgers: format 0.16 (row 2, heritability, breaks silently), registry 0.46 (row 1 met on main; ETA 10 January).
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
