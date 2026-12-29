@@ -131,7 +131,10 @@ Diary: LEAD_WINTERNEWT_DIARY.md
   production on format 0.15.2 (checked 2026-12-28 evening). **The release job needs an Apple Silicon machine at GitHub**, which
   was missing most of 2026-12-28: a tag pushed then makes no release page until `gh run rerun RUN --failed` gets one. The
   twin's lead named no fix (655865359); 0.15.2, registry 0.45.2 and just-prs 0.12.9 wait for the next release. **Left:** the
-  owner's yes and the number, desk #1449 (on silence prepared, not published); the tag on 9c19a4c5; the branch merged to main.
+  owner's yes and the number, desk #1449 (on silence prepared, not published); the tag on aaf31536 (not 9c19a4c5); the branch merged to main.
+- **2026-12-29, 18:55 CET:** the twin's side added eight commits of repairs to `release/0.3.29`; its head is aaf31536. Tests there
+  are green (52549746841); the installer trial on it is run 52578759201, started 18:55 and not yet read. No more picks unless it
+  breaks the release. #1449 has no answer.
 - **Earlier plan, superseded: 0.3.28 cut, 2 January** (pm 655365282, 655369512): from main with format 0.15 row 4 in; row 3 (its test fails on
   0.14) and the raised floors wait for the day both stores serve 0.15, so the trial reaches 19/19 on today's stores
   and the branch can go out on 0.14 if the stores slip. just-prs 0.12.7 / prs-ui 0.5.6 already on main (6426a297).
