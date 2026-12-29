@@ -581,7 +581,8 @@ over. `builds._species_refusal` analyses a sample only on its species' analysis 
 own functions from accession-named files). A human sample, or one of no stated species, whose header names a dog's assembly
 is refused (`_refuse_another_species_file`). **Chromosome names**: just-vcf reads bare `23`, `24`, `25`, `26` as
 PLINK's X, Y, XY and MT, which merges a dog's, cow's or horse's chromosome 23 into its X; such a file is read again
-from a copy that writes the four with `chr` (`rewrite_contigs`, beside the output, removed after; a copy and not a
+from a copy that writes the four, and every bare number past 22 (a bare `31` never met the reference's `chr31`, so the
+lift left chromosomes 27 to 38 behind, 2026-12-29), with `chr` (`contigs_to_rewrite`, `rewrite_contigs`, beside the output, removed after; a copy and not a
 setting, because just-vcf's spill is keyed by the file). A `chr` just-vcf leaves on (`chr23`, `chrA1`) and a sequence
 accession of the file's assembly (`NC_058368.1`) are written as the species' bare chromosome name, one batch at a
 time; a file none of whose contigs is a chromosome of the species is refused by name (`_refuse_unreadable_contigs`),

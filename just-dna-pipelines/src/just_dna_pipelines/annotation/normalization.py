@@ -114,6 +114,7 @@ from just_dna_pipelines.annotation.species_assemblies import (
     NotATextVcf,
     chrom_renames,
     conflated_contigs,
+    contigs_to_rewrite,
     decide_build,
     has_table,
     known_builds,
@@ -379,16 +380,16 @@ def normalize_vcf(
     sample = resolve_species(species)
     loaded, flagged, left_as_written, one_person = _load(vcf_path, vcf_sample)
     rewritten: dict[str, str] = {}
-    conflated = _conflated(sample, loaded)
-    if not conflated:
+    renamed = _to_rewrite(sample, loaded)
+    if not renamed:
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
                       compression, liftover, stated_build, species_liftover, build_sites, one_person)
-    # just-vcf merged some of the file's chromosomes into others (bare `23` read as X): read it again from a
-    # copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
+    # just-vcf merged some of the file's chromosomes into others (bare `23` read as X), or keeps a bare `27` apart from
+    # the reference's `chr27`: read it again from a copy that writes those names with a prefix. The copy lies beside the output and is removed whatever happens.
     copy_path = output_dir / f".contigs.{run_tag}.vcf"
     try:
-        _rewrite(vcf_path, copy_path, sorted(conflated))
-        rewritten = {name: f"chr{name}" for name in sorted(conflated)}
+        _rewrite(vcf_path, copy_path, renamed)
+        rewritten = {name: f"chr{name}" for name in renamed}
         loaded, flagged, left_as_written, one_person = _load(copy_path, vcf_sample)
         return _write(vcf_path, loaded, flagged, left_as_written, sample, rewritten, filters, output_dir, run_tag,
                       compression, liftover, stated_build, species_liftover, build_sites, one_person)
@@ -402,8 +403,8 @@ def _rewrite(vcf_path: Path, copy_path: Path, names: list[str]) -> None:
         rewrite_contigs(vcf_path, copy_path, names)
     except NotATextVcf as binary:
         raise ContigNamesError(
-            f"just-vcf reads this file's chromosomes {', '.join(names)} as PLINK's codes for other "
-            f"chromosomes, and they could not be renamed to keep them apart: {binary}"
+            f"just-vcf does not read this file's chromosomes {', '.join(names)} as this species' own, and they "
+            f"could not be renamed to keep them apart: {binary}"
         ) from binary
 
 
@@ -637,11 +638,11 @@ def _one_callset(loaded: "just_vcf.Loaded") -> tuple[pl.LazyFrame, pl.LazyFrame 
     return kept.sort(total).drop(extra), set_aside.sort(total).drop(extra), record
 
 
-def _conflated(sample: SpeciesMatch, loaded: "just_vcf.Loaded") -> dict[str, str]:
+def _to_rewrite(sample: SpeciesMatch, loaded: "just_vcf.Loaded") -> list[str]:
     if not has_table(sample.species_id):
-        return {}
+        return []
     contig_map = loaded.facets.select("contig_map").collect().row(0, named=True)["contig_map"]
-    return conflated_contigs(sample.species_id or "", contig_map or [])
+    return contigs_to_rewrite(sample.species_id or "", contig_map or [])
 
 
 def _rename_batch(renames: dict[str, str]) -> Callable[[pl.Series], pl.Series]:

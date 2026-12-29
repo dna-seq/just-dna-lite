@@ -174,7 +174,7 @@ def test_a_dogs_file_is_normalized_on_its_own_assembly_with_every_chromosome_nam
 
 def test_a_dogs_file_named_by_bare_numbers_keeps_chromosomes_23_to_26_apart_from_x_and_the_mitochondrion(roots: Path) -> None:
     """just-vcf reads a bare `23` as PLINK's X: the file's chromosome 23 and its X came out as one chromosome.
-    The file is read again from a copy that names the four apart, and the copy is gone afterwards."""
+    The file is read again from a copy that names them apart (and 38 as the reference does), and the copy is gone afterwards."""
     sample = _normalize_through_the_job(roots, "ensembl_named", _dog_vcf("ensembl"), species=DOG_TEXT)
     rows = pl.read_parquet(sample.parquet)
     got = {(r["chrom"], r["start"], r["ref"], r["alt"], tuple(r["genotype"])) for r in rows.iter_rows(named=True)}
@@ -182,7 +182,7 @@ def test_a_dogs_file_named_by_bare_numbers_keeps_chromosomes_23_to_26_apart_from
     per_chrom = dict(rows.group_by("chrom").len().iter_rows())
     assert per_chrom == {chrom: sum(c.chrom == chrom for c in sample.calls) for chrom in DOG_CALL_CHROMS}
     facet = _facet(sample.parquet)
-    assert facet["contigs_rewritten_before_reading"] == {n: f"chr{n}" for n in ("23", "24", "25", "26")}
+    assert facet["contigs_rewritten_before_reading"] == {n: f"chr{n}" for n in ("23", "24", "25", "26", "38")}
     assert (facet["assembly_label"], facet["assembly_known_from"]) == (DOG_BUILD, "contig_lengths")
     assert [f.name for f in sample.parquet.parent.iterdir() if f.name.startswith(".contigs")] == []
 
