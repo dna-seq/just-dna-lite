@@ -278,7 +278,14 @@
         {% if gene.drug_rows and gene.status == "called" and not gene.alleles_not_assessable and not gene.structural_evidence %}{{ copy_number_limit(gene) }}{% endif %}
         {% if all_assumed %}{{ assumed_note(gene, assumed, who) }}{% endif %}
         {% set parts = gene.conclusion_parts or {"lead": [], "own": gene.called_conclusions, "tail": []} %}
-        {% for c in parts.lead + parts.own + parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
+        {% for c in parts.lead %}<p class="trait-text">{{ c }}</p>{% endfor %}
+        {#- Pairs with one result and different texts: each text under its own pair, only one of them is true (issue 60). #}
+        {% if parts.fits %}
+        <p class="trait-text pairs-that-fit">{{ who.DNA }} fits {{ parts.fits }} pairs of gene versions here. The result is the same for
+            each, and {{ who.file }} does not show which pair is the right one. What differs is written under its pair.</p>
+        {% endif %}
+        {% for c in parts.own %}{% set pair = parts.own_for[loop.index0] if parts.own_for else "" %}<p class="trait-text">{% if pair %}<strong>If the two gene versions are {{ pair }}:</strong> {% endif %}{{ c }}</p>{% endfor %}
+        {% for c in parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
         <p class="trait-text"><span class="ui mini blue label">inferred</span> {{ who.File }} has no
             positions at all across the stretch of DNA this result depends on, while the positions on

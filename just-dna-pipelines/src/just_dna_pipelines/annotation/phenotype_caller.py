@@ -1090,6 +1090,22 @@ def _pair_findings(rows: list[Candidate]) -> tuple[tuple[str, str, str], ...]:
     return tuple(sorted((c.phenotype or "", c.direction or "", c.conclusion or "") for c in rows))
 
 
+def _pairs_contradict(rows: list[dict]) -> bool:
+    """Whether two pairs that share a label still disagree about it (GitHub issue 60): on its direction, its clinical
+    significance, or the response or strength of a medicine's advice in one setting. One result reported for both kept
+    the first pair's advice and hid the other's. Only what both pairs state is compared, a medicine only one of them
+    lists is no disagreement, and differing texts alone are not one either: the report shows those by pair."""
+    stated: dict[tuple, dict[tuple[str, str], set[str]]] = {}
+    for row in rows:
+        pair = tuple(sorted((row["haplotype_a"], row["haplotype_b"])))
+        for field in ("direction", "clin_sig", "response", "recommendation_strength"):
+            value = str(row.get(field) or "").strip().lower()
+            if value:
+                about = (row.get("drug") or "", row.get("clinical_context") or "", field)
+                stated.setdefault(about, {}).setdefault(pair, set()).add(value)
+    return any(len({frozenset(values) for values in by_pair.values()}) > 1 for by_pair in stated.values())
+
+
 # More fillings than this for the unread required sites and the call is withheld without trying them all.
 MAX_REQUIRED_FILLINGS = 256
 
@@ -1317,10 +1333,12 @@ def _call_from_evidence(
         phenotype = None
     else:
         phenotypes = {c.phenotype for c in assessable}
-        if len(phenotypes) == 1 and None not in phenotypes:
+        # `candidates` holds one entry per kept row, in its order.
+        contradict = _pairs_contradict([diplo for (diplo, _), c in zip(kept, candidates) if not c.not_assessable])
+        if len(phenotypes) == 1 and None not in phenotypes and not contradict:
             status = "called"
             phenotype = next(iter(phenotypes))
-        elif len(phenotypes) == 1:
+        elif phenotypes == {None}:
             # Every consistent pair agrees, but on *no* phenotype — a score that falls in no bin, or an
             # allele whose activity value the module leaves unstated. There is nothing to name.
             status = "not_assessable"
@@ -1328,7 +1346,7 @@ def _call_from_evidence(
         else:
             status = "ambiguous"
             phenotype = None
-        if status != "called" and _pairs_carry_several_results(assessable):
+        if status != "called" and not contradict and _pairs_carry_several_results(assessable):
             # A module may give one pair several result rows, one per trait (Longevity Map 2.0.0:
             # each APOE pair carries an Alzheimer's row and a lifespan row; RM8). Those rows are
             # findings of one answer, never alternatives: the call is made when every consistent pair
@@ -1355,7 +1373,8 @@ def _call_from_evidence(
             set.intersection(*[_possible_genotypes(expected[k]) for _, expected in kept]) for k in no_call_keys
         )
 
-    drug_rows = _drug_rows([diplo for diplo, _ in kept])
+    # A result's advice is that of the pairs that give it, never of one the file cannot confirm.
+    drug_rows = _drug_rows([diplo for (diplo, _), c in zip(kept, candidates) if status != "called" or not c.not_assessable])
 
     # module-level warnings are attached by the caller; per-gene call carries a placeholder filled in
     # by call_phenotype_module so every gene of a module shows the same compiler warnings.

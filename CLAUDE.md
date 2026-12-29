@@ -1059,7 +1059,11 @@ ones, and an unread position says the gate that withheld it (`SiteEvidence.unrea
 of `COVERAGE_REASONS`; a run from before 2026-12-25 says it did not record why). A called result is headed by the
 module's concise line with the panel's term after it (`plain_result`) where every confirmed pair has the same line. A
 comparison with gene types alone shows no "0 modules" count and no maps (the module seat's review of drug_response
-0.1.3, 2026-12-25). Contract and pilots (ABO, FUT2, APOE,
+0.1.3, 2026-12-25). **Several fitting pairs with one label** (issue 60): where they
+disagree on the direction, the clinical significance or a medicine's response or strength (`_pairs_contradict`, only
+what both state), the gene is `ambiguous` and each pair is shown apart; where only their texts differ it stays called
+and `report_logic.conclusion_parts` puts each text under its own pair (`own_for`, `fits`). A called result takes its
+drug rows from confirmed pairs only. Contract and pilots (ABO, FUT2, APOE,
 HFE): [docs/PHENOTYPE_CALLS.md](docs/PHENOTYPE_CALLS.md). Hom-ref sites reuse
 `restoration.restorable_sites`. `validate_modules` drops a module name discovery does not know without
 an error, so a script that imports discovery before `load_env()` silently runs none of the locally

@@ -1704,7 +1704,9 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[A
     """
     whose, build = (f"the {animal.common_name}'s", animal.reference_genome) if animal else ("my", "GRCh38")
     on_build = f"{build}, " if build else ""
-    possible = "; ".join(r["phenotype"] for r in gene.get("readings", []))
+    readings = gene.get("readings", [])
+    one_label = len({r["phenotype"] for r in readings}) < len(readings)  # undecided pairs that share the label
+    possible = "; ".join(f"{r['phenotype']} ({' or '.join(r['diplotypes'])})" if one_label else r["phenotype"] for r in readings)
     possible = f"; possible results: {possible}" if possible else ""
     status_words = {
         "called": f"Result: {gene.get('phenotype')}",
@@ -1739,9 +1741,13 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[A
     explanation = ""
     if gene.get("status") == "called":
         # Sentences the settings share are said once, as on the page.
-        parts = factor_conclusions([c for r in gene.get("readings", []) if r["phenotype"] == gene.get("phenotype")
-                                    for c in r["conclusions"]])
-        explanation = " ".join(parts["lead"] + parts["own"] + parts["tail"])
+        parts = gene.get("conclusion_parts") or factor_conclusions(
+            [c for r in readings if r["phenotype"] == gene.get("phenotype") for c in r["conclusions"]])
+        whose = parts.get("own_for") or [""] * len(parts["own"])
+        own = [f"If the gene versions are {w}: {c}" if w else c for w, c in zip(whose, parts["own"])]
+        fits = [f"The file fits {parts['fits']} pairs of gene versions with this same result and cannot tell them apart."
+                ] if parts.get("fits") else []
+        explanation = " ".join(parts["lead"] + fits + own + parts["tail"])
     lines = [
         _ASK_ANIMAL_GENE_RESULT if animal else _ASK_GENE_RESULT,
         "",
@@ -3964,7 +3970,7 @@ def build_module_exclusions(manifest: Optional[AnnotationManifest]) -> list[dict
     return rows
 
 
-def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
+def phenotype_readings(candidates: list[dict], gene: str = "", by_pair: bool = False) -> list[dict]:
     """Group a gene's candidate diplotypes into the distinct results a reader has to choose between.
 
     A reader cares about *results* ("blood group AB"), not allele pairs: two diplotypes that give
@@ -3972,12 +3978,15 @@ def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
     is noise. Order is the caller's; each reading keeps its distinct conclusions (normally one) and
     the diplotypes behind it for the technical fold. A candidate needing a structural call keeps
     that flag, so the template can say the file cannot confirm it.
+
+    ``by_pair`` keeps the pairs of one label apart: an undecided result whose pairs share the label disagrees about
+    what the label means (`phenotype_caller._pairs_contradict`), so each is shown under its own pair.
     """
     readings: dict[str, dict] = {}
     for c in candidates:
         label = c.get("phenotype") or f"{c['haplotype_a']} / {c['haplotype_b']}"
         reading = readings.setdefault(
-            label,
+            f"{label} {c['haplotype_a']}/{c['haplotype_b']}" if by_pair else label,
             {"phenotype": label, "conclusions": [], "diplotypes": [], "needs_structural_call": False},
         )
         # A panel line restating "gene pair: label" adds nothing under that label's heading (statin 0.2.1, the model
@@ -4004,13 +4013,37 @@ def _restates_label(text: str, gene: str, candidate: dict) -> bool:
     return bool(label) and text.strip().rstrip(".") in said
 
 
-def factor_conclusions(texts: list[str]) -> dict:
-    """Several conclusions of one called result (one per clinical context) share their opening and closing
-    sentences; printed whole, each repeated them (drug_response 0.1.0 said "Clopidogrel arrives switched off..."
-    three times; the model reviewer, 2026-12-20). The sentences every text opens with are said once before, those
-    every text ends with once after, and each text keeps what is its own. One text is left whole."""
-    if len(texts) < 2:
-        return {"lead": [], "own": texts, "tail": []}
+def _one_label_undecided(status: str, candidates: list[dict]) -> bool:
+    """An undecided gene whose confirmable pairs all carry one label: what they disagree on is not in the label."""
+    return status == "ambiguous" and len({c.get("phenotype") for c in candidates if not c.get("not_assessable")}) == 1
+
+
+def conclusion_parts(candidates: list[dict], gene: str = "") -> dict:
+    """`factor_conclusions` of a called result, and whose each text is where the file fits several pairs of gene
+    versions that say different things (GitHub issue 60: "the other (*1) is the common form" and "the other (*17)
+    works harder" stood as one answer). ``own_for`` goes with ``own``: "*1/*4", "*1/*4 or *17/*4", or "" for a text
+    every fitting pair has. ``fits`` is how many pairs fit, 0 where nothing differs between them."""
+    texts = called_conclusions(candidates, gene)
+    parts = factor_conclusions(texts)
+    pairs: dict[str, list[str]] = {t: [] for t in texts}
+    fitting: list[str] = []
+    for c in candidates:
+        if c.get("not_assessable"):
+            continue
+        pair = f"{c['haplotype_a']}/{c['haplotype_b']}"
+        if pair not in fitting:
+            fitting.append(pair)
+        text = _reader_text(c, gene)
+        if text and pair not in pairs[text]:
+            pairs[text].append(pair)
+    whose = ["" if len(p) == len(fitting) else " or ".join(p) for p in pairs.values()]
+    own = _own_sentences(texts)[1] if len(texts) > 1 else texts
+    return {**parts, "own_for": [w for w, text in zip(whose, own) if text],
+            "fits": len(fitting) if any(whose) else 0}
+
+
+def _own_sentences(texts: list[str]) -> tuple[str, list[str], str]:
+    """The sentences every text opens with, each text's own (which may be ""), and those every text ends with."""
     split = [_SENTENCE_SPLIT.split(t.strip()) for t in texts]
     lead = 0
     while all(len(s) > lead for s in split) and len({s[lead] for s in split}) == 1:
@@ -4018,9 +4051,18 @@ def factor_conclusions(texts: list[str]) -> dict:
     tail = 0
     while all(len(s) > lead + tail for s in split) and len({s[-1 - tail] for s in split}) == 1:
         tail += 1
-    own = [" ".join(s[lead:len(s) - tail]) for s in split]
-    return {"lead": [" ".join(split[0][:lead])] if lead else [],
-            "own": [o for o in own if o], "tail": [" ".join(split[0][len(split[0]) - tail:])] if tail else []}
+    return (" ".join(split[0][:lead]), [" ".join(s[lead:len(s) - tail]) for s in split], " ".join(split[0][len(split[0]) - tail:]))
+
+
+def factor_conclusions(texts: list[str]) -> dict:
+    """Several conclusions of one called result (one per clinical context) share their opening and closing
+    sentences; printed whole, each repeated them (drug_response 0.1.0 said "Clopidogrel arrives switched off..."
+    three times; the model reviewer, 2026-12-20). The sentences every text opens with are said once before, those
+    every text ends with once after, and each text keeps what is its own. One text is left whole."""
+    if len(texts) < 2:
+        return {"lead": [], "own": texts, "tail": []}
+    lead, own, tail = _own_sentences(texts)
+    return {"lead": [lead] if lead else [], "own": [o for o in own if o], "tail": [tail] if tail else []}
 
 
 def called_conclusions(candidates: list[dict], gene: str = "") -> list[str]:
@@ -4307,13 +4349,14 @@ def build_phenotype_report_data(
                 "markers_seen": row.get("markers_seen") or [],
                 "tested_change_found": row.get("tested_change_found"),
                 "open_medicines": row.get("open_medicines") or [],
-                "readings": phenotype_readings(row["candidates"], row["gene"]),
+                "readings": phenotype_readings(row["candidates"], row["gene"],
+                                               by_pair=_one_label_undecided(row["status"], row["candidates"])),
             }
             for row in frame.iter_rows(named=True)
         ]
         for gene in genes:
             gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
-            gene["conclusion_parts"] = factor_conclusions(gene["called_conclusions"])
+            gene["conclusion_parts"] = conclusion_parts(gene["candidates"], gene["gene"]) if gene["status"] == "called" else factor_conclusions([])
             gene["detailed_conclusions"] = detailed_conclusions(gene["candidates"])
             gene["detailed_pairs"] = detailed_pairs(gene["candidates"])
             # Each pair once: a drug module repeats a pair per clinical context (the model reviewer, 2026-12-20).
