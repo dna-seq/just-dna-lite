@@ -5458,3 +5458,16 @@ def test_a_condition_one_copy_can_cause_keeps_the_finding_from_being_a_carrier_r
 def test_another_species_gene_of_the_same_name_gets_a_plain_list() -> None:
     env = report_logic.report_environment(human_links=False)
     assert env.filters["condition_groups"](["Dilated cardiomyopathy 1G"], "TTN") == []
+
+
+@pytest.mark.parametrize("parts", [
+    None,                                                                                             # built from the readings
+    {"lead": ["Slow."], "own": ["One.", "Two."], "tail": [], "own_for": ["*1/*4", "*17/*4"], "fits": 2},   # two pairs fit
+])
+def test_a_called_gene_s_question_says_whose_file_it_is(parts: dict | None) -> None:
+    """The list naming each text's pair took over the word for whose file it is: "read from [] DNA file" (2026-12-29)."""
+    gene = {"gene": "CYP2C19", "status": "called", "phenotype": "Slow",
+            "readings": [{"phenotype": "Slow", "conclusions": ["One."], "diplotypes": ["*1/*4"]}], "sites": []}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", gene | ({"conclusion_parts": parts} if parts else {}))
+    assert "Positions read from my DNA file:" in prompt
+    assert ("If the gene versions are *17/*4: Two." in prompt) == bool(parts)

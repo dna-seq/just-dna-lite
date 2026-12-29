@@ -1743,8 +1743,8 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[A
         # Sentences the settings share are said once, as on the page.
         parts = gene.get("conclusion_parts") or factor_conclusions(
             [c for r in readings if r["phenotype"] == gene.get("phenotype") for c in r["conclusions"]])
-        whose = parts.get("own_for") or [""] * len(parts["own"])
-        own = [f"If the gene versions are {w}: {c}" if w else c for w, c in zip(whose, parts["own"])]
+        own_for = parts.get("own_for") or [""] * len(parts["own"])
+        own = [f"If the gene versions are {w}: {c}" if w else c for w, c in zip(own_for, parts["own"])]
         fits = [f"The file fits {parts['fits']} pairs of gene versions with this same result and cannot tell them apart."
                 ] if parts.get("fits") else []
         explanation = " ".join(parts["lead"] + fits + own + parts["tail"])
