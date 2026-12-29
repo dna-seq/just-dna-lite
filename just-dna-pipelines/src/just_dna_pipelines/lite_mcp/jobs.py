@@ -612,6 +612,8 @@ def cancel_job(job_id: str) -> JobRecord:
                 proc.kill()
             except psutil.NoSuchProcess:
                 pass
+        # Gone, not only told to go: until then the stopped job still counts as running, and could write its record.
+        psutil.wait_procs(alive, timeout=10)
     raw = turn.read_record(directory)
     # The step catches the stop as an exception, and the worker writes it down as that person's failure before it ends.
     raw["error"] = None

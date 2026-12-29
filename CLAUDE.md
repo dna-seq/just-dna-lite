@@ -694,6 +694,7 @@ Full reference: **[docs/MCP_SERVER.md](docs/MCP_SERVER.md)**. Rules that keep it
   - **`cancel_job` marks each live run CANCELING before it stops the worker**, then reports it canceled. The other way
     round Dagster catches the signal inside the run and ends it as failed ("interrupted unexpectedly"): every stopped
     annotation and comparison read as a failure in Dagster until 2026-12-25.
+    It returns once a worker it had to kill is gone (`wait_procs` after `kill`), never while it still ends (2026-12-29).
   - **A worker that dies by itself (killed when memory runs out, a native crash) has its run ended by a server.**
     `turn.reconcile` notices the death, most often in the next job's waiting process, which holds no Dagster: it
     lists the job in `<interim>/lite_mcp/runs_to_close/<job id>` before it writes the job failed, and
