@@ -29,6 +29,8 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
   paper (6f410093).
 - **Anton's questions to the writer while Fable is out (656295293):** correspondence answers the referees and similar
   papers; this seat answered user surveys (656296578), the writer applies the wording.
+- **Whole-cohort report under way** (the maintainer, 656395016 and 656411505: every public module for people except those
+  not updated this month): run folder `cohort-1229`, its `README.md` holds the state and the next steps up to the upload.
 - **State at 21:20 CET on 29 December** (the account stop was called off):
   1. Landed: the memory test in a fresh process; results that matter in one sex are red only in that sex (4337c80d).
      Cancer risk's next version has to carry `males_only` on its 40 prostate places before real reports change.
