@@ -1368,7 +1368,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   each output; the web UI's output list skips it); a run from before it says "not recorded why". **A place the
   module tests in two ways gives each person their own result in both rows** (`result_elsewhere`; the long-haired cats,
   2026-12-29: a file writing G>T fits the row over `G`, one writing GA>T the row over `GA`, both printed T/T, and each row
-  said the other cat had no result): the cell reads *Tested differently* and links the person's own row. Letters written
+  said the other cat had no result): the cell reads *Tested differently* and its link, which names the person (the grid's cells do not), opens their own row on their conclusion. Letters written
   over other reference letters are never the same genotype (`SiteGenotype.other_ref`); a longer record is shortened to the
   asked letters where its extra letters are unchanged, never lengthened. An unfilled table says its rows are loading. A position no
   person has a row at stands under its trait's table in a fold, *Positions no one's file gave a result for (N)*

@@ -1246,7 +1246,10 @@ def test_the_page_links_the_other_row_s_result_instead_of_saying_there_is_none(m
                    for ref, finding in (("GA", "Deleted letter twice"), ("G", "Common change only: two copies"))])
     monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
     html = _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Coon", "Doll"], tmp_path / "out"))
-    links = re.findall(r'Tested differently:</small> <a class="row-link" href="#([^"]+)"[^>]*>([^<]+)</a>', html)
+    found = re.findall(r'Tested differently:</small> <a class="row-link" data-person="([^"]+)" href="#([^"]+)"[^>]*>([^<]+)</a>', html)
+    # The link names its animal: the grid's cells do not, and the row then opened without its conclusion.
+    assert {(person, finding) for person, _, finding in found} == {("Coon", "Deleted letter twice"), ("Doll", "Common change only: two copies")}
+    links = [(target, finding) for _, target, finding in found]
     assert sorted(finding for _, finding in links) == ["Common change only: two copies", "Deleted letter twice"]
     assert all(html.count(f'id="{target}"') == 1 for target, _ in links)
     assert "no result in the module" not in html
