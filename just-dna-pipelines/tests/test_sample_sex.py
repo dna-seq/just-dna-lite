@@ -60,7 +60,7 @@ def test_a_single_x_the_caller_wrote_is_never_read_as_two(tmp_path: Path) -> Non
     (GENOME | {"callset_type": "wes"}, WOMANS_X),              # an exome's depths are not what the thresholds were set on
     (GENOME | {"callset_type": None}, WOMANS_X),
     ({"assembly_label": None, "callset_type": "wgs"}, WOMANS_X),
-    (GENOME | {"species": "canis_lupus_familiaris"}, WOMANS_X),
+    (GENOME | {"species": "felis_catus"}, WOMANS_X),           # no cat of known sex has been read yet
     (GENOME, _rows("X", 5_000_000, 30, 2, rows=50)),           # too few calls
     (GENOME, _rows("X", 5_000_000, 15, 2)),                    # one X by depth, two by its heterozygous calls
     (GENOME, []),
@@ -77,3 +77,31 @@ def test_a_chip_is_read_from_its_letters(tmp_path: Path) -> None:
     one = [r | {"DP": None} for r in _rows("X", 5_000_000, 0, None)]
     assert read_sex(_write(tmp_path / "w", letters, x), chip).sex == "Female"
     assert read_sex(_write(tmp_path / "m", letters, one), chip).sex == "Male"
+
+
+DOG: dict[str, Any] = {"assembly_label": "ROS_Cfam_1.0", "callset_type": "wgs", "species": "canis_lupus_familiaris"}
+
+
+@pytest.mark.parametrize(("chr20", "x", "haploid", "sex"), [
+    (30, 30, False, "Female"), (30, 15, False, "Male"), (30, 15, True, "Male"),
+    (12, 9, False, "Male"),                 # no two-X dog came this low, however thin its genome
+    (16, 15, False, None),                  # thinly read: the depth filter lifts a single X this far
+    (30, 25, False, None),                  # between the cuts
+    (30, 45, False, None),                  # more than two
+    (30, 30, True, None),                   # its caller wrote one X, only depth says two
+])
+def test_a_dog_is_read_from_the_depth_of_its_x(tmp_path: Path, chr20: int, x: int, haploid: bool,
+                                               sex: Optional[str]) -> None:
+    """Its heterozygous share is left out: an inbred female has as few as a male."""
+    dog = _write(tmp_path / "d", _rows("20", 1_000_000, chr20, 2), _rows("X", 8_000_000, x, None, haploid=haploid))
+    found = read_sex(dog, DOG)
+    assert found.sex == sex and found.basis
+
+
+def test_a_dogs_shared_end_of_x_and_an_exome_say_nothing(tmp_path: Path) -> None:
+    """A male carries the shared end twice, on X and on Y, so it reads at full depth in both sexes."""
+    male = _write(tmp_path / "m", CHR20, _rows("X", 1_000_000, 30, 2), _rows("X", 8_000_000, 15, None))
+    assert read_sex(male, DOG).sex == "Male"
+    assert read_sex(_write(tmp_path / "s", CHR20, _rows("X", 1_000_000, 30, 2)), DOG).sex is None
+    assert read_sex(male, DOG | {"callset_type": "wes"}).sex is None
+    assert read_sex(_write(tmp_path / "n", CHR20, WOMANS_X), DOG | {"callset_type": None}).sex is None

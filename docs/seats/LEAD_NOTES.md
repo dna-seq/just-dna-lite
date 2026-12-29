@@ -114,9 +114,10 @@ folder on the data disk.
 
 ## Sex of dogs and cats from their genome (asked 29 December)
 
-- The maintainer: "if something is sex specific we show as red only the sex matches, otherwise it is just carrier for kids
-  risks". The report side is report-ui-builder's. `sample_sex.read_sex` answers for people only; test just-vcf's X measurement
-  on public dogs and cats (their own X, its shared end, thresholds) against recorded sex, and add it only if it holds.
+- **Dogs: done** (`sample_sex._dog`). The run folder `animal-sex` holds the 219 public dogs' depths (`dogs2.json`), the rule's test
+  (`code/rule.py`, also thinned to lower depths). Two dogs recorded as female, LJ2 and LJ8, show one X on both measures.
+  The 14 whole dog genomes of EVA PRJEB81786 have a recorded sex but no X in their files, so the app says too few calls.
+- **Cats: being tested.** EVA PRJEB87525 holds four related cats, two of each sex, with X (`code/cats.sh`, `code/cats.py`).
 
 ## Review pages for just-dna-curation (29 December)
 
