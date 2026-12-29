@@ -43,7 +43,7 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## 0.3.30: the old interface goes (2026-12-29; the other side's lead agrees, lead-winternewt is asked)
+## 0.3.30: the old interface goes (2026-12-29; both leads agree)
 
 Written while 0.3.29 waits for its last trial. **Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
 (D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.
@@ -65,7 +65,7 @@ Written while 0.3.29 waits for its last trial. **Proposed: one release in the we
 2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. Taken by the other side's lead, with 3.
 3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
 4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29; report-ui-builder). In it if it is on main in time.
-5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. Small, and it has to be out before the public store moves
+5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. Taken by lead-winternewt. It has to be out before the public store moves
    ([ledger](../adoption/just-dna-registry-0.46.md)).
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
