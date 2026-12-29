@@ -867,6 +867,13 @@ does not call it.
   each variant the way the drafted `variants.csv` does (rsID or coordinate), read back from the draft,
   never restated: enricher 0.8.9 (RM449) moved every indel to a coordinate row, and a restated rule
   left `<<REPLACE>>` genotypes and ungrounded variants.
+- **`v1-port clinvar` sets the version first (`--version`, one module), and writes ClinVar's own MONDO ids and the
+  gene-validity table** (2026-12-29). The checks `enrich` records are bound to `module_spec.yaml`, so a version changed
+  afterwards drops them. The ids (`variants.csv` `trait_efo_id`) are ClinVar's pairing of `CLNDN` with `CLNDISDB`, read by
+  `v1_port/clinvar_conditions.py` from the release VCF the snapshot was built from (its SHA-256 or nothing; kept in
+  `<cache>/clinvar_vcf`, 200 MB): the snapshot holds names only. A name with several MONDO ids gets none and is reported.
+  `clinical_assertions.csv` has no column for an id. `gene_validity.csv` comes from ClinGen and GenCC over the network; a
+  source that cannot be reached is a warning. Tests: `test_clinvar_conditions.py`.
 - Since format 0.6 the compiler places `pharm_variants` / `haplotypes` / `heteroplasmy` from
   `resolution.csv` too (`manifest.compilation.positional_rows[_placed]`; `None` = not counted). Older
   artifacts still carry null coordinates, hence value-based routing below.

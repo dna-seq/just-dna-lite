@@ -14,16 +14,29 @@ from typing import Optional
 from just_dna_compiler.compiler import compile_module, validate_spec
 from just_dna_enricher.assertions import enrich_clinical_assertions
 from just_dna_enricher.enrich import enrich
+from just_dna_enricher.gene_validity import (
+    CLINGEN_SOURCE,
+    GENCC_SOURCE,
+    GeneValidityUnavailable,
+    enrich_gene_validity,
+)
 from just_dna_enricher.locations import resolve_clinvar_reference
 from pydantic import BaseModel, Field
 from rich.console import Console
 
+from just_dna_pipelines.annotation.resources import get_cache_dir
 from just_dna_pipelines.runtime import load_env
+from just_dna_pipelines.v1_port.clinvar_conditions import (
+    ClinVarReleaseUnavailable,
+    release_vcf,
+    write_condition_ids,
+)
 from just_dna_pipelines.v1_port.clinvar_panel import (
     MIN_REVIEW_STARS,
     PanelBuild,
     build_clinvar_module,
     panel_genes,
+    snapshot_release,
 )
 from just_dna_pipelines.v1_port.sources import REGISTRY, fetch_data_file, fetch_logo
 from just_dna_pipelines.v1_port.symbols import load_symbol_resolver, resolve_panel_genes
@@ -50,6 +63,8 @@ class ClinVarModuleResult(BaseModel):
     resolved_rows: int = 0
     unresolved_rows: int = 0
     assertion_rows: int = 0
+    rows_with_condition_id: int = 0
+    gene_validity_rows: int = 0
     compiled: bool = False
     digest: Optional[str] = None
     errors: list[str] = Field(default_factory=list)
@@ -87,6 +102,7 @@ def build_clinvar_modules(
     min_review_stars: Optional[int] = None,
     do_enrich: bool = True,
     do_compile: bool = True,
+    version: Optional[str] = None,
     console: Optional[Console] = None,
 ) -> list[ClinVarModuleResult]:
     """Build each named ClinVar module into ``out_root/<name>/``."""
@@ -108,6 +124,7 @@ def build_clinvar_modules(
             min_review_stars=stars,
             alias_remaps=alias_map,
             unresolved_symbols=unresolved,
+            version=version,
         )
         # The Gen-I repo's logo, carried into the module the way the variant-backed ports do.
         if name in REGISTRY:
@@ -115,6 +132,38 @@ def build_clinvar_modules(
         results.append(_finish(build, reference, do_enrich=do_enrich, do_compile=do_compile,
                                console=console))
     return results
+
+
+def _add_condition_ids(build: PanelBuild, reference: Path, result: ClinVarModuleResult) -> None:
+    """MONDO ids beside the condition names, before validation and enrichment: they are authored cells."""
+    try:
+        vcf = release_vcf(snapshot_release(reference), get_cache_dir() / "clinvar_vcf")
+    except ClinVarReleaseUnavailable as missing:
+        result.warnings.append(f"no condition ids: ClinVar's release file could not be read ({missing})")
+        return
+    ids = write_condition_ids(build.output_dir, vcf)
+    result.rows_with_condition_id = ids.rows_with_ids
+    if ids.names_with_several_ids:
+        result.warnings.append(
+            f"{len(ids.names_with_several_ids)} condition name(s) have several MONDO ids in ClinVar and got none: "
+            + "; ".join(ids.names_with_several_ids[:5])
+        )
+
+
+def _add_gene_validity(build: PanelBuild, result: ClinVarModuleResult) -> None:
+    """How well each gene is tied to each disease, as ClinGen's panels and GenCC's submitters state it."""
+    for source in (CLINGEN_SOURCE, GENCC_SOURCE):
+        try:
+            validity = enrich_gene_validity(build.output_dir, source=source)
+        except GeneValidityUnavailable as missing:
+            result.warnings.append(f"no gene-validity lines from {source}: {missing}")
+            continue
+        result.gene_validity_rows = len(validity.rows)
+        if validity.unmapped:
+            result.warnings.append(
+                f"{source}: {len(validity.unmapped)} wording(s) not understood, their cells left empty: "
+                + "; ".join(validity.unmapped[:5])
+            )
 
 
 def _finish(
@@ -130,6 +179,9 @@ def _finish(
         result.errors.append(
             f"{build.unfilled_placeholders} row(s) still carry a genotype placeholder"
         )
+
+    if do_enrich and reference is not None:
+        _add_condition_ids(build, reference, result)
 
     validation = validate_spec(build.output_dir)
     result.valid = validation.valid
@@ -176,6 +228,7 @@ def _finish(
             build.output_dir, offline=True, clinvar_cache=reference, download=False
         )
         result.assertion_rows = len(assertions.rows)
+        _add_gene_validity(build, result)
 
     if do_compile:
         if console:

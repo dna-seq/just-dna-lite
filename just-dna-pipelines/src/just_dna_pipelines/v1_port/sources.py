@@ -2,8 +2,9 @@
 v1 module source registry and data-file fetching.
 
 Each portable Gen-I module maps to a ``just_*`` repo in the ``dna-seq`` GitHub org and a data file
-inside it. Files are fetched with fsspec's ``github`` filesystem (default branch, no auth needed for
-public repos) — never ``snapshot_download``. Display metadata (title/description/icon/color) is
+inside it. Files are fetched from GitHub's plain file address (default branch), never through its API: fsspec's
+``github`` filesystem asks the API, whose limit without a login is 60 requests an hour for everyone behind one address
+(a build behind the university's proxy failed with a 403, 2026-12-29). Display metadata (title/description/icon/color) is
 pulled from the repo's canonical ``modules.yaml`` overrides via ``module_config.get_module_meta`` so
 the ported spec matches what the app already shows for these modules.
 """
@@ -12,14 +13,14 @@ import shutil
 from pathlib import Path
 from typing import Literal, Optional
 
-import fsspec
+import requests
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.module_config import get_module_meta
 
 AdapterKind = Literal["coronary", "three_table", "longevitymap", "superhuman", "gene_panel"]
 
-_GITHUB_ORG = "dna-seq"
+_RAW = "https://raw.githubusercontent.com/dna-seq"
 
 # Who made the database-derived Gen-I modules (cancer, cardio, pathogenic, pharmacogenomics): Olga
 # Borysova designed them, Alex Karmazin and Maria Koval coded them; the port rebuilds them from a current
@@ -109,8 +110,9 @@ def fetch_data_file(module: V1Module, cache_dir: Path) -> Path:
     local_path = cache_dir / f"{module.repo}__{Path(module.data_path).name}"
     if local_path.exists() and local_path.stat().st_size > 0:
         return local_path
-    fs = fsspec.filesystem("github", org=_GITHUB_ORG, repo=module.repo)
-    fs.get(module.data_path, str(local_path))
+    answer = requests.get(f"{_RAW}/{module.repo}/HEAD/{module.data_path}", timeout=60)
+    answer.raise_for_status()
+    local_path.write_bytes(answer.content)
     return local_path
 
 
@@ -135,14 +137,16 @@ def fetch_logo(repo: str, name: str, dest_dir: Path) -> Optional[Path]:
     ``None`` if none exists. The logo is optional metadata, so failures never break a port.
     """
     try:
-        fs = fsspec.filesystem("github", org=_GITHUB_ORG, repo=repo)
         for logo_name in LOGO_NAMES:
-            if fs.exists(logo_name):
-                dest_dir.mkdir(parents=True, exist_ok=True)
-                dest = dest_dir / logo_name
-                fs.get(logo_name, str(dest))
-                return dest
-    except Exception:
+            answer = requests.get(f"{_RAW}/{repo}/HEAD/{logo_name}", timeout=60)
+            if answer.status_code == 404:
+                continue
+            answer.raise_for_status()
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest = dest_dir / logo_name
+            dest.write_bytes(answer.content)
+            return dest
+    except requests.RequestException:
         pass  # network/repo issue — try the bundled fallback below
 
     bundled = _BUNDLED_LOGO_DIR / f"{name}.png"
