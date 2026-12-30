@@ -1,3 +1,6 @@
+"""Photograph a single report for Figures 3 and 4: its opening (a-top.png) and the opened rs2802292 row of
+Longevity genetics, cut 1,330 CSS px below the row's top (b-row.png, with the table head as b-head.png).
+usage: report_capture.py REPORT.html OUT_DIR. Nothing is added; the Back to top button is hidden."""
 import sys
 from playwright.sync_api import sync_playwright
 src=sys.argv[1]; out=sys.argv[2]
@@ -5,7 +8,9 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=["--no-sandbox"]); pg=b.new_page(viewport={"width":1300,"height":1400}, device_scale_factor=2)
     pg.goto("file://"+src, wait_until="load", timeout=180000); pg.wait_for_timeout(2500)
     pg.add_style_tag(content='#toTop { display: none !important; }')
-    pg.screenshot(path=out+"/a-top.png", clip={"x":0,"y":0,"width":1300,"height":1420}, full_page=True)
+    end=pg.evaluate("""()=>{const t=document.querySelector('[data-tab="overview"] table, main table'); const b=t.getBoundingClientRect(); return b.bottom+window.scrollY;}""")
+    print("overview table ends at", end)
+    pg.screenshot(path=out+"/a-top.png", clip={"x":0,"y":0,"width":1300,"height":end+14}, full_page=True)
     tabs=pg.locator(".report-tab")
     for i,n in enumerate(tabs.all_inner_texts()):
         if n.strip().startswith("Longevity genetics"): tabs.nth(i).click()

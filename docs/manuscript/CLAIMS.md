@@ -237,6 +237,13 @@ Read at origin/main f723fea6: `docs/ancestry/ancient_mixture.md`, `docs/ANCESTRY
 | The two public genomes: 16/40/44% and 8/50/42%, each within the spread of 13 Ukrainians and 10 Romanians of the resource | 4.4 | `docs/ANCESTRY.md`, "The two public genomes"; `ancient_mixture.md`, same heading | done, two people | array-genotyped people of the same countries |
 | The model's file (1.4 MB) is not published on 28 December 2026 and the source genomes' publications are not compiled | 3.2.2 | `ancestry/models.py` (`published=None`, licence text) | done by reading; **rewrite when the file is published** | none |
 
+### Figures 3 and 4 are screenshots of a real report (entered 2026-12-30; segments RF3, N9)
+
+| Claim | Where | Evidence | Status | Caveat owed |
+|---|---|---|---|---|
+| A report has one tab per module (24 in the report shown) and tabs for the overview, ages and risks, gene types and ancestry; the Overview opens on results that call for a step, under a warning; the one result shown (three medicines, CYP2C19, Rapid Metabolizer) is marked partly inferred | Figure 3 and its caption; 2.3 | the page `report_20261229_074522.html` of sample antonkulaga (report code 34be8083, written 2026-12-29), tabs listed and the picture taken by `v0.9/figures/report_capture.py`; capture record beside the picture | done, read from one page | none |
+| The opened row of rs2802292 in Longevity genetics 3.1.0: G/T read directly, tier B, 5 papers and 6 analyses, direction neither higher nor lower risk, six study rows of which two are in the picture | Figure 4 and its caption; 3.1 | the same page and script; the module version from the report's manifest | done, read from one page; Section 3.1's account of the row is still of the stored 2.1.0 report (Supplementary S13) | none |
+
 ### The finer ancestry models moved to Supplementary S19 (entered 2026-12-30)
 
 On Anton's agreement with the reader review (Zulip 656707956), segments AN1, EU1, AM1, NS1 (from Section 3.2.2) and AN2, EU2, AM2, NS2 (from Section 4.4) moved whole to Supplementary S19 of the v0.9 supplement; no number changed. Every row below and in the two sections above that names 3.2.2 or 4.4 for one of these models now has its sentence in S19. The main text keeps two summary paragraphs (AX1, AX2).

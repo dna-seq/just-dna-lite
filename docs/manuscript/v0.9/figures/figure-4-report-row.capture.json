@@ -1,0 +1,46 @@
+{
+ "figure": "figure-4-report-row.png",
+ "captured": "2026-12-30",
+ "page": "report_20261229_074522.html (single report, sample antonkulaga)",
+ "page_generated_at": "2026-12-29T07:11:38+00:00",
+ "report_code": {
+  "package_version": "0.2.8",
+  "commit": "34be80837bc3ec58f011e18119828414717a37c1"
+ },
+ "samples": {
+  "antonkulaga": "Anton Kulaga, Zenodo 18370498, CC0"
+ },
+ "modules": {
+  "just_dna_seq__big_five_personality_snps": "3.2.21",
+  "just_dna_seq__bodybuilding": "2.0.10",
+  "just_dna_seq__bones_joints_pain": "0.1.10",
+  "just_dna_seq__brain_ageing": "0.1.5",
+  "just_dna_seq__cancer": "2.1.4",
+  "just_dna_seq__cancer_risk": "0.1.1",
+  "just_dna_seq__cardio": "2.1.4",
+  "just_dna_seq__cognitive_intelligence": "3.0.7",
+  "just_dna_seq__coronary": "2.4.18",
+  "just_dna_seq__eyes_ears": "0.3.12",
+  "just_dna_seq__gut_liver_teeth": "0.3.15",
+  "just_dna_seq__heart_vessels": "0.1.6",
+  "just_dna_seq__lactose_tolerance": "2.0.5",
+  "just_dna_seq__lipidmetabolism": "3.0.15",
+  "just_dna_seq__longevitymap": "3.1.0",
+  "just_dna_seq__metabolism_kidneys": "0.1.5",
+  "just_dna_seq__pathogenic": "2.0.4",
+  "just_dna_seq__pharmgkb": "1.0.7",
+  "just_dna_seq__skin_looks": "0.4.13",
+  "just_dna_seq__sleep_rhythm_quirks": "1.0.19",
+  "just_dna_seq__statin_response": "0.3.8",
+  "just_dna_seq__superhuman": "2.4.7",
+  "just_dna_seq__thrombophilia": "3.0.14",
+  "just_dna_seq__vo2max": "3.0.8",
+  "just_dna_seq__drug_response": "0.2.1"
+ },
+ "script": "report_capture.py (Playwright Chromium, viewport 1300 px wide, device scale 2)",
+ "size_px": [
+  2600,
+  2804
+ ],
+ "shown": "The table head of the Longevity genetics section joined to the opened row row-just_dna_seq__longevitymap-rs2802292, cut 1,330 CSS px below the row's top (after the second of six study rows). The row was opened with the page's own revealRow and detail toggle. Hidden: the Back to top button."
+}
