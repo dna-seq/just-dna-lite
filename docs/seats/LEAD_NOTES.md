@@ -112,9 +112,16 @@ folder on the data disk.
   (2) calls the quality filter dropped are scored as two reference letters, though most passed the caller's filter as
   one-copy variants: to be decided from `ways_now/nocall/called.json` (`code/variants.py`); (3) rows whose reference letter
   just-prs cannot tell are left out of the person's sum and stay in the curve (PGS000009, 170 of 3,820 rows).
-  **The second run is job 7062454** (`code/plink2nd.py`, writes `plink_v2.csv`); then `code/judge.py`, the final post in the
-  paper topic (the writer needs: which Section 3.2 sentence on the comparison group was wrong, and whether the LDL figures of
-  Section 4.2 counted dropped calls as the usual letter).
+  **The second PLINK2 run is done** (`plink_v2.csv`, 69 of 69; the queue job had failed on a name the panel holds twice, so
+  it ran on the login node). Where the panel holds every row of a model (25 models) the app, with dropped calls scored as
+  written, equals PLINK2: median gap 0.00, 24 within one point. **Dropped calls are real:** 772 of 783 agree with a linked
+  neighbour (kept calls 889 of 892), unreadable places 105 of 216 (`code/ld.py`, `ld/ld.log`). The code for it is in
+  `module_prs.set_aside_calls`, uncommitted in the worktree `ensembl-lookup`, held until the third cause is handled: rows the
+  panel lacks count for the person and are not in the curve (PGS000081: 62 becomes 99). `ways_panel.json` and
+  `ways_panel_nc.json` (`code/ways.sh`, `ways2.log`) test counting only the panel's places; just-prs's universe says which
+  they are (`ref_source == "panel"`). Then: land, tell just-prs/lead, final post in the paper topic (the writer needs: which
+  Section 3.2 sentence on the comparison group was wrong, and whether the LDL figures of Section 4.2 counted dropped calls
+  as the usual letter).
 - **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
   The maintainer: PLINK2 runs on the corrected files, or those models are left out. The job
   does both (`pct_fixed`, `pct_raw`); give the 45 models without a corrected row apart.
