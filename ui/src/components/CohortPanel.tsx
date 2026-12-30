@@ -6,6 +6,7 @@ import {
   getKinshipVocabulary,
   getCohortPrs,
   getCohortPrsChart,
+  removeCohortPrs,
   startCohortPrs,
   comparisonUrl,
   getPrsSummary,
@@ -596,7 +597,8 @@ export function CohortView(props: ViewProps) {
                               load={(reading) => getCohortPrs(props.user, cohort().cohort_id, reading)}
                               chart={(ids, reading) => getCohortPrsChart(props.user, cohort().cohort_id, ids, seriesNames(cohort().members, memberLabel), reading)}
                               summary={(ids, reading, models) => getPrsSummary(`/api/users/${encodeURIComponent(props.user)}/cohorts/${cohort().cohort_id}`, ids, reading, models)}
-                              score={(ids, reading) => startCohortPrs(props.user, cohort().cohort_id, ids, reading)} />
+                              score={(ids, reading) => startCohortPrs(props.user, cohort().cohort_id, ids, reading)}
+                              remove={(ids) => removeCohortPrs(props.user, cohort().cohort_id, ids)} />
               )}
             </Show>
           </Match>

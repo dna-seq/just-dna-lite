@@ -94,6 +94,17 @@ def curated_directions(pgs_ids: Iterable[str]) -> dict[str, dict[str, object]]:
     return {str(row["pgs_id"]): row for row in frame.filter(pl.col("pgs_id").is_in(list(pgs_ids))).iter_rows(named=True)}
 
 
+def heritability_rows(trait_ids: list[str]) -> list[dict]:
+    """just-prs's population estimates of how heritable these traits are, one row per study group and source; empty when
+    none is mapped or the table can be neither read nor downloaded."""
+    with _LOCK:
+        built = _CATALOG
+    try:
+        return (built or PRSCatalog(cache_dir=resolve_cache_dir())).heritability_for_trait(trait_ids)
+    except (OSError, httpx.HTTPError):
+        return []
+
+
 def distributions() -> pl.DataFrame:
     """The reference panel's distribution per score and superpopulation, what a chart draws its curves from (the
     PRS tab reads the same frame, `prs_ui.mixin._chart_distributions`); collected once per process."""

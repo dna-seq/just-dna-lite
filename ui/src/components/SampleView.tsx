@@ -2,7 +2,7 @@ import { AncestryTab } from "./AncestryTab";
 import { SpeciesIcon } from "./SpeciesIcon";
 import { createResource, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import LocalModelSettings from "./LocalModelSettings";
-import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, startReading, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
+import { getPrsSummary, getSamplePrs, getSamplePrsChart, listReports, removeSamplePrs, startReading, startSamplePrs, reportUrl, reportDownloadUrl, buildText, canDo, speciesProblem, type ReportFile, type SampleInfo } from "../api/client";
 import { CohortPrsTab } from "./CohortPrs";
 import { ModulePicker } from "./ModulePicker";
 import { PredictionPanel } from "./PredictionPanel";
@@ -360,6 +360,7 @@ export function SampleView(props: { sample: SampleInfo; readOnly: boolean; modul
                           chart={(ids, reading) => getSamplePrsChart(props.sample, ids, sampleTitle(props.sample), reading)}
                           summary={(ids, reading, models) => getPrsSummary(`/api/samples/${encodeURIComponent(props.sample.user)}/${encodeURIComponent(props.sample.sample)}`, ids, reading, models)}
                           score={(ids, reading) => startSamplePrs(props.sample, ids, reading)}
+                          remove={(ids) => removeSamplePrs(props.sample, ids)}
                           emptyHint="No score has been computed for this sample yet." />
           </Match>
           <Match when={tab() === "ancestry" && canDo(props.sample, "ancestry")}>

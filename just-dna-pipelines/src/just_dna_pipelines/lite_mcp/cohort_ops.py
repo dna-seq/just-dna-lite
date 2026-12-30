@@ -16,13 +16,16 @@ import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 from eliot import log_message
+from filelock import Timeout
 from pydantic import BaseModel, Field
 
+from just_dna_pipelines.annotation.annotation_runner import sample_run_lock
 from just_dna_pipelines.annotation.compare_update import has_results
 from just_dna_pipelines.annotation.resources import get_user_output_dir, zenodo_record_url
 from just_dna_pipelines.family import FamilyLabels, link_problem
@@ -480,6 +483,33 @@ def start_sample_scoring(user: str, sample: str, pgs_ids: list[str],
     """A job scoring the ids for one genome, as a cohort of one (report-ui-builder, 2026-12-22: the sample tab
     could read scores but not compute them)."""
     return _start_scoring(user, [_listed_for_scores(user, sample)], pgs_ids, {}, basis)
+
+
+def _remove_scores(members: list[str], pgs_ids: list[str]) -> list[str]:
+    ids = _job_pgs_ids(pgs_ids)
+    removed: set[str] = set()
+    folders = {m: f for m in members if (f := cohort_prs.sample_dir(m)).is_dir()}
+    with ExitStack() as held:                      # everyone's lock before anything goes, so it is all or nothing
+        for member, folder in folders.items():
+            try:
+                held.enter_context(sample_run_lock(folder).acquire(timeout=0))
+            except Timeout as exc:
+                raise Invalid(f"An analysis of {member} is running: remove the scores once it has ended") from exc
+        for folder in folders.values():
+            removed |= cohort_prs.remove_scores(folder, ids)
+    if not removed:
+        raise NotFound(f"No saved result for {', '.join(ids)}")
+    return sorted(removed)
+
+
+def remove_cohort_scores(user: str, cohort_id: str, pgs_ids: list[str]) -> list[str]:
+    """Remove these scores' saved results of every member; the ids that had one. `NotFound` when none had."""
+    return _remove_scores(_stored_cohort(user, cohort_id).members, pgs_ids)
+
+
+def remove_sample_scores(user: str, sample: str, pgs_ids: list[str]) -> list[str]:
+    """Remove these scores' saved results of one sample, as `remove_cohort_scores`."""
+    return _remove_scores([_listed_for_scores(user, sample)], pgs_ids)
 
 
 def comparable_sample_dir(sample_id: str, annotate: bool) -> Path:

@@ -278,6 +278,8 @@ export const searchPrsTraits = (query: string, groupBy: TraitGrouping, limit: nu
 
 /** One person's summary of a trait's scores (`.../prs/summary`), the old report's cards. */
 export interface PrsPersonSummary {
+  /** How much of the differences between people of this person's reference group comes from common DNA variants. */
+  heritability: { low: number; high: number; group: string; trait: string; sources: string[]; uncertain: boolean } | null;
   member: string;
   label: string;
   ancestry: string | null;
@@ -995,6 +997,12 @@ export const startSamplePrs = (sample: SampleInfo, pgsIds: string[], reading?: P
 /** Score PGS Catalog ids for every member, each against their own inferred ancestry unless the reading names a group; answers at once with the job. */
 export const startCohortPrs = (user: string, cohortId: string, pgsIds: string[], reading?: PrsReading): Promise<JobView> =>
   request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs`, { method: "POST", body: scoringBody(pgsIds, reading) });
+
+/** Remove the saved results of these scores, of every member or of one sample; answers with the ids removed. */
+export const removeCohortPrs = (user: string, cohortId: string, pgsIds: string[]): Promise<string[]> =>
+  request(`${userPath(user)}/cohorts/${encodeURIComponent(cohortId)}/prs?pgs_ids=${pgsIds.join(",")}`, { method: "DELETE" });
+export const removeSamplePrs = (sample: SampleInfo, pgsIds: string[]): Promise<string[]> =>
+  request(`${samplePath(sample)}/prs?pgs_ids=${pgsIds.join(",")}`, { method: "DELETE" });
 
 export const listExampleCohorts = (user: string): Promise<ExampleCohort[]> => get(`${userPath(user)}/example-cohorts`);
 

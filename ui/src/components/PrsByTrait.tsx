@@ -166,6 +166,12 @@ export function PrsByTrait(props: {
   );
 }
 
+/** "13%", or "10% to 14%" where the sources differ. */
+const share = (low: number, high: number): string => {
+  const [a, b] = [low, high].map((v) => (v > 0 && v < 0.01 ? "under 1%" : `${Math.round(v * 100)}%`));
+  return a === b ? a : `${a} to ${b}`;
+};
+
 /** The old PRS report's cards for one trait, a row per person: median percentile over the models that count, the
  * most reliable model, how many models, how far they spread, and the absolute risk or why there is none. */
 function TraitSummary(props: {
@@ -209,6 +215,13 @@ function TraitSummary(props: {
                 <small>Models agree?</small>
                 <b>{person.consistency ?? "not said"}</b>
                 <span class="muted">{person.spread === null ? "spread not computed" : `spread ${person.spread.toFixed(1)} percentile points`}</span>
+              </div>
+              <div class="summary-card" title={person.heritability ? `${person.heritability.trait}: ${person.heritability.sources.join("; ")}` : undefined}>
+                <small>How heritable</small>
+                <Show when={person.heritability} fallback={<><b>not known</b><span class="muted">no estimate for this reference group</span></>}>
+                  {(h) => <><b>{share(h().low, h().high)}</b>
+                    <span class="muted">of the differences between {h().group} people comes from common DNA variants{h().uncertain ? " (uncertain estimate)" : ""}</span></>}
+                </Show>
               </div>
               <div class="summary-card">
                 <small>Overall</small>

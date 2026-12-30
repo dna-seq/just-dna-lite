@@ -27,17 +27,19 @@ from just_prs.viz import build_prs_ai_prompt, plot_trait_scores
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.score_chart import none_below_zero, people_labels_in_rows
-from just_dna_pipelines.lite_mcp.prs_catalog import curated_directions, distributions
+from just_dna_pipelines.lite_mcp.catalog import write_json
+from just_dna_pipelines.lite_mcp.prs_catalog import curated_directions, distributions, heritability_rows
 
 from just_dna_pipelines.annotation.module_prs import (
     NORMALIZED_PARQUET_NAME,
     SUPERPOPULATIONS,
     cached_score,
+    score_trait_ids,
 )
 from just_dna_pipelines.ancestry.results import NOT_PREPARED
 from just_dna_pipelines.annotation.resources import get_user_input_dir, get_user_output_dir
 from just_dna_pipelines.input_formats import sample_file_for
-from just_dna_pipelines.prs_files import DEFAULT_BASIS, PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, ScoreBasis, readable_rows
+from just_dna_pipelines.prs_files import DEFAULT_BASIS, PGS_ID_PATTERN, PRS_CHECKPOINT_FILENAME, PRS_SCORES_DIRNAME, ScoreBasis, readable_rows
 
 
 #: The question's length limit, under the local model route's own (`webui.local_llm.MAX_PROMPT_CHARS`, 16,000).
@@ -334,6 +336,17 @@ def prs_chart(members: list[str], pgs_ids: list[str], names: Optional[list[str]]
     return _container_width(spec)
 
 
+class Heritability(BaseModel):
+    """How much of the differences between people of one group comes from common DNA variants, for a trait."""
+
+    low: float = Field(description="The smallest estimate, a share from 0 to 1")
+    high: float = Field(description="The largest; the same as `low` where there is one estimate")
+    group: str = Field(description="The people studied, in words (European)")
+    trait: str = Field("", description="The trait as the source names it")
+    sources: list[str] = Field(default_factory=list)
+    uncertain: bool = Field(False, description="The source marks every estimate here as of low confidence")
+
+
 class PersonTraitSummary(BaseModel):
     """One person's summary cards for one trait's scores, as the PRS tab's trait report shows them
     (`just_prs.trait_summary.summarize_trait_rows` over the High and Moderate models)."""
@@ -353,6 +366,8 @@ class PersonTraitSummary(BaseModel):
     not_counted: list[dict[str, str]] = Field(default_factory=list, description="Models listed but not counted, with why")
     axis: str = Field("", description="What a higher median means; empty when no model's direction is reviewed")
     turned: list[str] = Field(default_factory=list, description="Counted models that point the other way, turned round")
+    heritability: Optional[Heritability] = Field(None, description="For the person's reference group; None when no "
+                                                 "estimate is known for it")
 
 
 class TraitSummary(BaseModel):
@@ -367,6 +382,44 @@ class TraitSummary(BaseModel):
 ModelScope = Literal["high_quality", "high_moderate", "usable", "all"]
 
 
+def trait_heritability(pgs_ids: list[str], ancestries: set[str]) -> dict[str, Heritability]:
+    """The trait's heritability per reference group, for the catalog trait most of these scores name that has an
+    estimate. On the liability scale alone, as just-prs shows it: an observed-scale figure of a disease depends on how
+    many cases the study took in."""
+    named = Counter(t for ids in score_trait_ids(pgs_ids).values() for t in ids)
+    for trait_id, _ in named.most_common():
+        found: dict[str, list[dict]] = {}
+        for row in heritability_rows([trait_id]):
+            share = _number(row.get("h2_liability"))
+            if share is not None and 0 <= share <= 1 and row.get("ancestry") in ancestries:
+                found.setdefault(row["ancestry"], []).append({**row, "share": share})
+        if found:
+            return {code: Heritability(
+                low=min(r["share"] for r in rows), high=max(r["share"] for r in rows),
+                group=SUPERPOPULATION_LABELS.get(code, code), trait=str(rows[0].get("trait_label") or ""),
+                sources=sorted({str(r.get("source_detail") or r.get("source") or "") for r in rows} - {""}),
+                uncertain=all(r.get("confidence") == "low" for r in rows)) for code, rows in found.items()}
+    return {}
+
+
+def remove_scores(folder: Path, pgs_ids: list[str]) -> set[str]:
+    """Take these scores' saved results out of a sample's folder, in every way they were read, and return the ids that
+    had one. The genome and the reports written with them stay; a score taken out can be computed again."""
+    removed: set[str] = set()
+    for pgs_id in pgs_ids:
+        for saved in (folder / PRS_SCORES_DIRNAME).rglob(f"{pgs_id}.json"):
+            saved.unlink(missing_ok=True)
+            removed.add(pgs_id)
+    path = folder / PRS_CHECKPOINT_FILENAME
+    rows = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    if isinstance(rows, list):
+        gone = [r for r in rows if isinstance(r, dict) and str(r.get("pgs_id") or "").strip().upper() in pgs_ids]
+        if gone:
+            write_json(path, [r for r in rows if r not in gone])
+            removed.update(str(r["pgs_id"]).strip().upper() for r in gone)
+    return removed
+
+
 def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[str]] = None,
                   basis: ScoreBasis = DEFAULT_BASIS, models: ModelScope = "high_moderate") -> TraitSummary:
     """Each member's summary of these scores (usually one trait's), from the rows the chart draws."""
@@ -374,6 +427,8 @@ def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[s
     rows = _member_rows(members, basis)
     wanted = set(pgs_ids)
     people = []
+    heritable = trait_heritability(sorted(wanted), {a for kept in rows.values() for i, (r, _) in kept.items()
+                                                    if i in wanted and (a := _ancestry(r))})
     for member in members:
         scored = [dict(row) for i, (row, _) in sorted(rows[member].items()) if i in wanted]
         ancestry = Counter(a for r in scored if (a := _ancestry(r))).most_common(1)
@@ -386,5 +441,6 @@ def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[s
             most_reliable=best.get("pgs_id"), most_reliable_percentile=stats.best_model_pctl,
             absolute_risk=stats.absolute_risk, signal=stats.overall_signal, consistency=stats.consistency,
             not_counted=stats.not_counted, axis=stats.curated_axis or stats.curated_concept, turned=stats.flipped_ids,
+            heritability=heritable.get(primary),
         ))
     return TraitSummary(pgs_ids=sorted(wanted), people=people)

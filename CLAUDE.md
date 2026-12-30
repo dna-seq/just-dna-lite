@@ -204,7 +204,11 @@ read 61st, "more evening", 2026-12-30). A cell's `axis_percentile` (None with `n
 row's figure is the middle of, a trait's `axis` what a higher one means; `percentile` stays the model's own number. Test:
 `test_models_that_point_opposite_ways_are_brought_onto_one_axis_before_the_median`. A chart draws the scores that have a curve in the drawn ancestry and leaves the rest out (an audit-withheld
 score has none); none at all is a 422 (it was a 500 on Anton's machine). A row's panel may be written as a code or a
-name ("European"); `cohort_prs._ancestry` turns it into the code the distributions are keyed by. Tests: `tests/test_api.py`.
+name ("European"); `cohort_prs._ancestry` turns it into the code the distributions are keyed by. Tests: `tests/test_api.py`. **A trait's *How heritable* card** is just-prs's
+estimate on the liability scale for the person's reference group (`cohort_prs.trait_heritability`), "not known" where there is none;
+**ticked scores are removed** by `DELETE .../prs?pgs_ids=` (every reading and the PRS tab's checkpoint, everyone or nobody, 400
+while an analysis of one of them runs; genomes and written reports stay). A test states its own curation: the `home` fixture
+turns the published one off.
 
 **Shared files and secrets** (the independent review, 2026-12-22): `cohorts.json` is changed under this process's lock
 and a file lock beside it (`cohorts._locked`, filelock), since `uv run start` runs the MCP server and the API as separate
