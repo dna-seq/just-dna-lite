@@ -16,7 +16,7 @@
         {% for r in cov.reasons %}{% set there = (cov.places or []) | selectattr("why", "equalto", r.text) | list %}<li>{{ "{:,}".format(r.count) }}: {{ r.text }}.{% if there %}
             {# A report about another species names the places too (`say_unlisted_places`), once under their reason: the
                reason stood again beside each place, for each animal (Anton's dogs, 2026-12-28). #}
-            <span class="unlisted-places">{% for chrom, places in there | groupby("chrom") %}Chromosome {{ chrom }}: {% for place in places %}{{ "{:,}".format(place.start) }}{% if not loop.last %}; {% endif %}{% endfor %}. {% endfor %}{% if there | length < r.count %}And {{ "{:,}".format(r.count - there | length) }} more.{% endif %}</span>{% endif %}</li>{% endfor %}
+            <span class="unlisted-places">{% for chrom in there | map(attribute="chrom") | unique(case_sensitive=true) %}Chromosome {{ chrom }}: {% for place in there | selectattr("chrom", "equalto", chrom) %}{{ "{:,}".format(place.start) }}{% if not loop.last %}; {% endif %}{% endfor %}. {% endfor %}{% if there | length < r.count %}And {{ "{:,}".format(r.count - there | length) }} more.{% endif %}</span>{% endif %}</li>{% endfor %}
     </ul>
 </details>
 {% endif %}

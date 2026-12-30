@@ -965,3 +965,19 @@ def test_the_same_ids_are_linked_in_a_persons_report() -> None:
     template = '{{ "rs850000000" | dbsnp_url }} {{ "MC1R" | hgnc_url }} {{ "ENSG00000258839" | ensembl_gene_url }}'
     person = report_logic.report_environment().from_string(template).render()
     assert "ncbi.nlm.nih.gov/snp/rs850000000" in person and "genenames.org" in person and "ensembl.org/Homo_sapiens" in person
+
+
+def test_an_animal_s_unread_places_speak_of_its_dna_and_count_chromosomes_in_order(tmp_path: Path) -> None:
+    """A dog's page said "your DNA was read here" and listed chromosome 10 before 2 (2026-12-30)."""
+    sites = [("10", 5, "quality_filtered"), ("2", 9, "quality_filtered"), ("X", 1, "quality_filtered"),
+             ("2", 7, "quality_filtered"), ("3", 4, "restoration_off")]
+    pl.DataFrame(sites, schema=["chrom", "start", "reason"], orient="row").write_parquet(
+        report_logic.unread_sites_path(tmp_path, "coat"))
+    notes = report_logic.module_coverage_notes([{"name": "coat", "coverage": {
+        "sites": 6, "read": 1, "quality_filtered": 4, "restoration_off": 1}}])
+    report_logic.say_unlisted_places(notes, tmp_path, {"label": "dog (Canis lupus familiaris)", "common_name": "dog"})
+    page = " ".join(report_logic.report_environment().get_template("coverage_note.html.j2").render(
+        coverage_module="coat", coverage_notes=notes).replace("&#39;", "'").split())
+    assert "the dog's DNA was read here" in page and "your DNA" not in page
+    assert "Chromosome 2: 7; 9. Chromosome 10: 5. Chromosome X: 1." in page
+    assert "the file does not list this place" in page and "Chromosome 3: 4." in page

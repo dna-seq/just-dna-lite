@@ -5841,6 +5841,17 @@ def about_person(text: str) -> str:
     return re.sub(r"\b([Yy])our\b", lambda m: "Their" if m.group(1) == "Y" else "their", text)
 
 
+def about_animal(text: str, words: dict[str, str]) -> str:
+    """A reason worded for the reader, in a report on an animal (`subject_words`): the DNA is the animal's, the file
+    and the test stay its owner's ("your DNA was read here" stood on a dog's page, 2026-12-30)."""
+    return text.replace("your DNA", f"{words['your']} DNA").replace("whether you have it", f"whether {words['you_have']} it")
+
+
+def _place_order(chrom: str, start: int) -> tuple[bool, int, str, int]:
+    """Chromosomes as a reader counts them (2 before 10), the lettered ones after the numbered."""
+    return (not chrom.isdigit(), int(chrom) if chrom.isdigit() else 0, chrom, start)
+
+
 def module_coverage_notes(module_provenance: list[dict]) -> dict[str, dict]:
     """Module name to what its section says about positions not read (RM14, item 6).
 
@@ -5890,14 +5901,16 @@ def say_build_unknown(coverage_notes: dict[str, dict]) -> None:
 UNLISTED_PLACES_SHOWN = 50
 
 
-def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, species_label: str) -> None:
+def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, species: dict) -> None:
     """For a report about another species: say of each place a module could not read why, place by place.
 
     Nothing is inferred for such a genome (restoration is off for it), so a place its file does not list is
     exactly that, and never "not found": the reason's words say so with the species named, and the section
     lists the places (`places`: chromosome, position and the reason, from the run's own
-    `{module}_unread_sites.parquet`, the first `UNLISTED_PLACES_SHOWN`). Changes `coverage_notes` in place.
+    `{module}_unread_sites.parquet`, the first `UNLISTED_PLACES_SHOWN`). ``species`` is `species_report_notes`' answer.
+    Changes `coverage_notes` in place.
     """
+    species_label, words = species["label"], subject_words(species)
     unlisted = (
         f"the file does not list this place. For a {species_label} genome nothing is inferred at a place the "
         f"file leaves out, so this is not a result"
@@ -5906,15 +5919,17 @@ def say_unlisted_places(coverage_notes: dict[str, dict], modules_dir: Path, spec
         for reason in note["reasons"]:
             if reason["text"] == COVERAGE_REASON_TEXT["restoration_off"]:
                 reason["text"] = unlisted
+            reason["text"] = about_animal(reason["text"], words)
         note["other_species"] = species_label
         path = unread_sites_path(modules_dir, module)
         if not path.exists():
             continue
-        sites = pl.read_parquet(path).sort(["chrom", "start"]).head(UNLISTED_PLACES_SHOWN)
+        sites = sorted(pl.read_parquet(path).iter_rows(named=True), key=lambda r: _place_order(r["chrom"], r["start"]))
         note["places"] = [
             {"chrom": row["chrom"], "start": row["start"],
-             "why": unlisted if row["reason"] == "restoration_off" else COVERAGE_REASON_TEXT.get(row["reason"], row["reason"])}
-            for row in sites.iter_rows(named=True)
+             "why": about_animal(unlisted if row["reason"] == "restoration_off"
+                                 else COVERAGE_REASON_TEXT.get(row["reason"], row["reason"]), words)}
+            for row in sites[:UNLISTED_PLACES_SHOWN]
         ]
 
 
@@ -6786,7 +6801,7 @@ def build_report_context(
 
         coverage_notes = module_coverage_notes(module_provenance)
         if other_species:
-            say_unlisted_places(coverage_notes, modules_dir, other_species["label"])
+            say_unlisted_places(coverage_notes, modules_dir, other_species)
         unknown_build = not other_species and build_unknown(modules_dir.parent / VCF_FACET_NAME)
         if unknown_build:
             say_build_unknown(coverage_notes)

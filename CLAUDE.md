@@ -609,7 +609,8 @@ report's three sources), the Ensembl annotation and the variant-biology badges (
 human DNA; KronGenome's weights know other species, so never call the model human-only). A report about another species builds no
 link to dbSNP, HGNC or Ensembl (`report_environment(human_links=False)`), asks assistants about the animal (`_ask_about_animal`:
 species, reference genome, position, OMIA; rows without an rsID too), and its *How to read* says the file's unlisted
-places are not filled in instead of explaining inferred genotypes. A module whose manifest this format cannot validate (a newer compiler's warning code) still renders:
+places are not filled in instead of explaining inferred genotypes. The reasons a place was not read speak of the animal's DNA
+(`report_logic.about_animal`; the file and the test stay "your"), and the places are listed by chromosome in counting order (`_place_order`). A module whose manifest this format cannot validate (a newer compiler's warning code) still renders:
 `report_logic._own_display` reads its three display texts as written. **No species
 but human has `annotation_modules`**: the tests turn the dog's on for themselves, so turning it on is one line once a
 module exists. Tests: `just-dna-pipelines/tests/test_species_assemblies.py`, `test_other_species_samples.py` (synthetic
