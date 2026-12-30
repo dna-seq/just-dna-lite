@@ -4,6 +4,8 @@ serves what its folder holds, then with one thing wrong at a time, each of which
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import threading
 from collections.abc import Iterator
@@ -11,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+import psutil
 import pytest
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "scripts" / "ui_bench"
@@ -142,6 +145,32 @@ def test_only_the_public_folder_is_copied_and_the_site_stays_as_it_was(site, tmp
     copied.write_text("[]")
     assert sorted(str(p) for p in state.data.rglob("*")) == before
     assert json.loads((state.data / "output" / "public" / "ann" / live_check.PRS_CHECKPOINT_FILENAME).read_text()) == SAVED
+
+
+def test_a_site_that_never_wrote_a_comparison_loses_none(site) -> None:
+    state, base = site
+    (state.data / "output" / "public" / "comparisons" / "comparison_1.html").unlink()
+    assert verdicts(state, base)["comparisons"] == (Verdict.passed, "the site holds none yet")
+
+
+def test_the_cores_are_read_from_the_children_too() -> None:
+    """The launcher gives each child a process group of its own, so the group alone saw one process."""
+    two = sorted(os.sched_getaffinity(0))[:2]
+    code = "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], " \
+           "start_new_session=True); print('up', flush=True); time.sleep(30)"
+    launcher = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+    try:
+        assert launcher.stdout is not None and launcher.stdout.readline() == b"up\n"
+        for process in (psutil.Process(launcher.pid), *psutil.Process(launcher.pid).children(recursive=True)):
+            process.cpu_affinity(two[:1])
+        held = live_check.check_cores(launcher.pid, 1)
+        assert held.verdict is Verdict.passed and held.detail.startswith("2 processes")
+        psutil.Process(launcher.pid).children()[0].cpu_affinity(two)
+        assert live_check.check_cores(launcher.pid, 1).verdict is Verdict.not_assessed
+    finally:
+        for process in (*psutil.Process(launcher.pid).children(recursive=True), psutil.Process(launcher.pid)):
+            process.kill()
+        launcher.wait()
 
 
 @pytest.mark.parametrize(("parts", "worst"), [([Verdict.passed, Verdict.not_assessed], Verdict.not_assessed),

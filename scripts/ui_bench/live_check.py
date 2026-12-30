@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
 
+import psutil
 import typer
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, readable_rows
 from pydantic import BaseModel
@@ -196,7 +197,9 @@ def check_comparisons(base: str, folder: Path) -> Check:
         status, page = ask(base + listed[name])
         if status != 200 or b"</html>" not in page[-200:]:
             problems.append(f"{name} answered {status}, {len(page)} bytes")
-    return judged("comparisons", problems, f"all {len(wanted)} listed and open", len(wanted))
+    # A site that never wrote one has nothing to lose; the page's steps open the example cohort all the same.
+    good = f"all {len(wanted)} listed and open" if wanted else "the site holds none yet"
+    return judged("comparisons", problems, good, len(wanted) or 1)
 
 
 def check_nothing_can_be_changed(base: str, read_only: frozenset[str]) -> Check:
@@ -219,20 +222,21 @@ def check_nothing_can_be_changed(base: str, read_only: frozenset[str]) -> Check:
     return judged("a visitor changes nothing", problems, f"{asked} writing routes refuse", asked)
 
 
-def check_cores(pgid: int, cpus: int) -> Check:
-    """The server and everything it started really run on CPUS cores: a run on more says nothing about the site."""
+def check_cores(pid: int, cpus: int) -> Check:
+    """The launcher and everything it started (each in a process group of its own) run on CPUS cores: a run on more
+    says nothing about the site."""
+    launcher = psutil.Process(pid)
     cores: set[int] = set()
     count = 0
-    for stat in Path("/proc").glob("[0-9]*/stat"):
+    for process in (launcher, *launcher.children(recursive=True)):
         try:
-            if int(stat.read_text().rsplit(")", 1)[1].split()[2]) == pgid:
-                cores |= os.sched_getaffinity(int(stat.parent.name))
-                count += 1
-        except (OSError, IndexError, ValueError):
+            cores |= set(process.cpu_affinity())
+            count += 1
+        except psutil.Error:
             continue
-    held = count > 0 and len(cores) <= cpus
+    held = count > 1 and len(cores) <= cpus
     return Check(name="cores", verdict=Verdict.passed if held else Verdict.not_assessed,
-                 detail=f"{count} processes of the launcher's group on {len(cores)} cores, asked for {cpus}")
+                 detail=f"{count} processes of the server on {len(cores)} cores, asked for {cpus}")
 
 
 def visitor_steps(labels: list[str], cohort: str) -> list[Step]:

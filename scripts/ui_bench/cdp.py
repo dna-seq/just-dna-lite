@@ -20,7 +20,7 @@ from typing import Any, Optional
 import websockets
 
 CHROMIUM_NAMES = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable")
-DEVTOOLS_WAIT_SEC = 30.0
+DEVTOOLS_WAIT_SEC = 90.0  # a first start from a shared disk took over 30 s (2026-12-30)
 
 
 class BrowserUnavailable(RuntimeError):

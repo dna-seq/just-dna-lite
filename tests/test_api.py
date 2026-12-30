@@ -2286,6 +2286,8 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("GET", "/api/samples/alice/s1/input", None),
         ("GET", "/api/samples/alice/s1/input/filtered-out", None),
         ("POST", "/api/samples/public/s/vcf-exports", {}),
+        # Refused before the body is read: an empty one answered 422 (the live demo check, 2026-12-30).
+        ("POST", "/api/explain-local", {}),
     ],
 )
 def test_the_public_demo_refuses_with_the_reason(

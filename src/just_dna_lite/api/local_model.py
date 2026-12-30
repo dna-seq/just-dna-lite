@@ -156,7 +156,8 @@ class ExplainRequest(BaseModel):
     prompt: str
 
 
-@router.post(EXPLAIN_PATH, operation_id="explainWithLocalModel", response_model=None, responses={
+@router.post(EXPLAIN_PATH, operation_id="explainWithLocalModel", response_model=None,
+             dependencies=[refuse_when_immutable("Explaining with a local model")], responses={
     200: {"content": {"text/plain": {}}, "description": "The answer, streamed as plain text; X-Local-Model names the model"},
     403: {"description": "A public demo"}, 413: {"description": "The question is too long"},
     502: {"content": {"text/plain": {}}, "description": "The model could not start; the text names its address"},
@@ -170,9 +171,6 @@ async def explain_with_local_model(body: ExplainRequest) -> Response:
     operator's model. A failure to start is a 502 whose text names the address; a failure halfway ends the
     streamed text with the reason. The question is never logged.
     """
-    if is_immutable_mode():
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Explaining with a local model is turned off on this public demo.")
     config = available_local_llm_config()
     if config is None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
