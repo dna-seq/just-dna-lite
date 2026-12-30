@@ -74,7 +74,8 @@ class Held(BaseModel):
 
 def ask(url: str, method: str = "GET", timeout: float = 120.0) -> tuple[int, bytes]:
     """The status and body; an answer of 400 or more is an answer, and no answer is status 0 with the reason."""
-    request = urllib.request.Request(url, method=method.upper(), data=None if method.upper() == "GET" else b"{}",
+    # The API serves a comparison's address as its file is named, spaces included; a browser escapes them by itself.
+    request = urllib.request.Request(quote(url, safe=":/?&=%"), method=method.upper(), data=None if method.upper() == "GET" else b"{}",
                                      headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as answer:

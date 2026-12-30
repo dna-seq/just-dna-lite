@@ -3209,11 +3209,12 @@ window.addEventListener("scroll", function() {
 
 {# How to read a section's tables, once above the first (it stood over each of a module's 18; Anton, 2026-12-28). #}
 {# One medicine and gene: what was found, how many places show no change, which gave no result (`medicine_answers`). #}
-{% macro answer_words(a, label="", whose="your") %}<strong class="answer-{{ a.status }}">{{ a.headline }}</strong>{% if a.status == "no_change" and a.assumed %} <span class="restored-badge" title="The file lists nothing at {{ a.assumed }} of the {{ a.quiet }} places, so the usual letters are assumed there.">{% if a.assumed == a.quiet %}inferred{% else %}{{ a.assumed }} inferred{% endif %}</span>{% endif %}
-{% if a.found or a.unread or a.rest %}<ul class="answer-places-list">
+{% macro answer_words(a, label="", whose="your") %}<strong class="answer-{{ a.status }}">{{ a.headline }}</strong>
+{% if a.found or a.unread or a.assumed_places %}<ul class="answer-places-list">
 {% for p in a.found %}<li>{{ answer_place(p, label) }}: {{ p.genotype_str }}, {% if p.restored %}inferred{% else %}read directly{% endif %}{% if a.found | map(attribute="result") | unique | list | length > 1 %}: {{ p.result | lower }}{% endif %}</li>{% endfor %}
 {% for p in a.unread %}<li>{{ answer_place(p, label) }}: {% if a.found %}not decided, {% endif %}{{ p.why }}</li>{% endfor %}
-{% if a.rest %}<li>{{ a.rest }}{% if a.assumed %} <span class="restored-badge" title="The file lists nothing there, so the usual letters are assumed.">{% if a.assumed == a.quiet %}inferred{% else %}{{ a.assumed }} inferred{% endif %}</span>{% endif %}</li>{% endif %}
+{% if a.rest %}<li>{{ a.rest }}</li>{% endif %}
+{% if a.assumed_places %}<li>Usual letters assumed, as the file lists nothing there: {% for p in a.assumed_places %}{{ answer_place(p, label) }}{% if not loop.last %}, {% endif %}{% endfor %} <span class="restored-badge">inferred</span></li>{% endif %}
 </ul>{% endif %}{% endmacro %}
 {% macro answer_place(p, label) %}{% if p.row %}<a href="#{{ p.row }}"{% if label %} data-person="{{ label }}"{% endif %} onclick="revealRow(event, '{{ p.row }}')">{{ p.rsid or "place" }}</a>{% else %}{{ p.rsid or "place" }}{% endif %}{% endmacro %}
 {% macro answers_table(answers, people) %}<div class="table-shell"><div class="table-scroll">

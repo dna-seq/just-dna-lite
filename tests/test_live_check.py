@@ -69,7 +69,7 @@ def site(tmp_path: Path) -> Iterator[tuple[Site, str]]:
         (folder / "reports" / f"{name}_1.html").write_text(PAGE)
         (folder / live_check.PRS_CHECKPOINT_FILENAME).write_text(json.dumps(SAVED))
     (tmp_path / "output" / "public" / "comparisons").mkdir()
-    (tmp_path / "output" / "public" / "comparisons" / "comparison_1.html").write_text(PAGE)
+    (tmp_path / "output" / "public" / "comparisons" / "comparison_Ann Lee_Li_1.html").write_text(PAGE)
     inputs = tmp_path / "input" / "users" / "public"
     inputs.mkdir(parents=True)
     (inputs / "ann.vcf").write_text("")
@@ -118,7 +118,7 @@ def test_a_site_that_shows_everything_passes(site) -> None:
     (lambda s: s.scores.pop("PGS000001"), "saved scores", "1 of 2 saved scores are not shown"),
     (lambda s: s.scores.update(PGS000001=44.0), "saved scores", "saved at percentile 43.2 and is served at 44.0"),
     (lambda s: s.scores.update(PGS000002=0.0), "saved scores", "saved at percentile None"),
-    (lambda s: s.hidden_reports.add("comparison_1.html"), "comparisons", "comparison_1.html is not listed"),
+    (lambda s: s.hidden_reports.add("comparison_Ann Lee_Li_1.html"), "comparisons", "comparison_Ann Lee_Li_1.html is not listed"),
     (lambda s: s.open_routes.add("annotations"), "a visitor changes nothing", "POST /api/annotations answered 200"),
 ])
 def test_each_thing_that_can_go_wrong_is_named(site, wrong, check, names) -> None:
@@ -150,7 +150,7 @@ def test_only_the_public_folder_is_copied_and_the_site_stays_as_it_was(site, tmp
 
 def test_a_site_that_never_wrote_a_comparison_loses_none(site) -> None:
     state, base = site
-    (state.data / "output" / "public" / "comparisons" / "comparison_1.html").unlink()
+    (state.data / "output" / "public" / "comparisons" / "comparison_Ann Lee_Li_1.html").unlink()
     assert verdicts(state, base)["comparisons"] == (Verdict.passed, "the site holds none yet")
 
 
@@ -158,8 +158,8 @@ def test_the_demo_s_own_comparison_is_waited_for_and_a_failed_job_says_why(site)
     state, base = site
     wanted = {"public/ann", "public/li.hard-filtered"}
     found = live_check.check_prepares_itself(base, state.data / "interim", wanted, 5)
-    assert found.verdict is Verdict.passed and found.detail.startswith("comparison_1.html answered 200")
-    state.hidden_reports.add("comparison_1.html")
+    assert found.verdict is Verdict.passed and found.detail.startswith("comparison_Ann Lee_Li_1.html answered 200")
+    state.hidden_reports.add("comparison_Ann Lee_Li_1.html")
     job = state.data / "interim" / "lite_mcp" / "jobs" / "j1" / "job.json"
     job.parent.mkdir(parents=True)
     job.write_text(json.dumps({"kind": "comparison", "status": "failed", "error": "no room on the disk",

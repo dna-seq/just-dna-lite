@@ -65,7 +65,7 @@ def _person(tmp_path: Path, name: str, read: dict[str, list[str]], unread: dict[
 
 PEOPLE = {
     "one": ({"rs1": ["C", "T"]}, {}), "two copies": ({"rs1": ["T", "T"]}, {}), "two places": ({"rs1": ["C", "T"], "rs3": ["A", "T"]}, {}),
-    "none": ({}, {}), "other letter": ({}, {"rs1": "other_genotype"}), "rejected": ({}, {"rs1": "quality_filtered"}),
+    "none": ({}, {}), "some read": ({"rs3": ["T", "T"]}, {}), "other letter": ({}, {"rs1": "other_genotype"}), "rejected": ({}, {"rs1": "quality_filtered"}),
 }
 
 
@@ -77,7 +77,7 @@ def people(tmp_path: Path) -> dict[str, dict]:
 def test_each_person_reads_their_own_result(people) -> None:
     said = {name: mod["answers"][0]["headline"] for name, mod in people.items()}
     assert said == {"one": "Reduced breakdown expected", "two copies": "No working breakdown expected",
-                    "two places": "Reduced breakdown expected, at each of 2 places", "none": "No change at any of the 3 places",
+                    "two places": "Reduced breakdown expected, at each of 2 places", "none": "No direct reading at any of the 3 places", "some read": "No change at the one place read",
                     "other letter": "Not decided", "rejected": "Not decided"}
     for name, mod in people.items():
         assert [(a["drug"], a["gene"]) for a in mod["answers"]] == [(d, "DPYD") for d in DRUGS]
@@ -85,6 +85,7 @@ def test_each_person_reads_their_own_result(people) -> None:
             # Every place of the module is in the answer once, whatever the file says of it.
             assert sorted(p["rsid"] for p in a["places"]) == sorted(PLACES)
             assert len(a["found"]) + len(a["unread"]) + a["quiet"] == len(PLACES)
+            assert all(p["restored"] for p in a["assumed_places"]) and not (a["rest"] and a["quiet"] == a["assumed"])
         rows = [v for d in mod["drugs"] for v in d["variants"]]
         assert rows and not any("cancer medicine" in v["phenotype"] for v in rows)
 
@@ -147,7 +148,9 @@ def test_at_a_glance_says_what_was_found(people) -> None:
     assert len(group["rows"]) == len(DRUGS)
     cells = dict(zip(people, group["rows"][0]["cells"]))
     assert cells["one"]["main"] == "Reduced breakdown expected" and cells["one"]["sub"] == "1 of 3 places changed"
-    assert cells["none"]["main"] == "No change found" and cells["none"]["inferred"]
+    # "No change" is said of places the file has a reading at; assumed ones are told as assumed.
+    assert (cells["none"]["main"], cells["none"]["sub"]) == ("Not read directly", "usual letters assumed") and cells["none"]["inferred"]
+    assert (cells["some read"]["main"], cells["some read"]["sub"]) == ("No change found", "1 of 3 places read")
     for name in ("other letter", "rejected"):
         assert cells[name]["main"] == "Not decided" and not cells[name]["inferred"]
 

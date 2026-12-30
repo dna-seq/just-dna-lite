@@ -41,10 +41,15 @@ def _place(place: dict, row: Optional[dict], drug: str, why: str) -> dict:
             "restored": bool(row.get("restored")), "result": line, "why": "", "conclusion": row.get("conclusion") or ""}
 
 
-def _others(count: int, of_all: bool) -> str:
-    if of_all:
-        return "No change at the one place read" if count == 1 else f"No change at any of the {count} places"
-    return f"No change at the other {'place' if count == 1 else f'{count} places'}"
+def _no_change(read: int, places: int) -> str:
+    """What the places without a finding say. "No change" is said of the places the file has a reading at, never of one
+    where only the usual letters are assumed (just-dna-curation's model reviewer, 2026-12-30: three places nobody read
+    said "No change at any of the 3 places")."""
+    if not read:
+        return "No direct reading at this place" if places == 1 else f"No direct reading at any of the {places} places"
+    if read < places:
+        return f"No change at the {'one place' if read == 1 else f'{read} places'} read"
+    return "No change at the one place read" if places == 1 else f"No change at any of the {places} places"
 
 
 def _headline(places: list[dict]) -> str:
@@ -55,7 +60,7 @@ def _headline(places: list[dict]) -> str:
         return f"{found[0]}, at each of {changed} places" if changed > 1 and len(found) == 1 else "; ".join(found)
     if any(p["status"] == UNREAD for p in places):
         return "Not decided"
-    return _others(len(places), True)
+    return _no_change(sum(not p["restored"] for p in places), len(places))
 
 
 def medicine_answers(places: Iterable[dict], rows: list[dict], why: Callable[[Site], str], site_of: Callable[[dict], Site]) -> list[dict]:
@@ -72,12 +77,14 @@ def medicine_answers(places: Iterable[dict], rows: list[dict], why: Callable[[Si
         quiet = [p for p in read if p["status"] == NO_CHANGE]
         found = [p for p in read if p["status"] == FOUND]
         unread = [p for p in read if p["status"] == UNREAD]
+        assumed = [p for p in quiet if p["restored"]]
+        seen = len(quiet) - len(assumed)
         answers.append({
             "drug": drug, "gene": gene, "kind": kind, "level": level, "places": read, "headline": _headline(read),
             "status": FOUND if found else UNREAD if unread else NO_CHANGE, "found": found, "unread": unread,
-            # Said beside a finding or an undecided place; alone it is the headline.
-            "rest": _others(len(quiet), False) if quiet and (found or unread) else "",
-            "assumed": sum(p["restored"] for p in quiet), "quiet": len(quiet),
+            # Said beside a finding or an undecided place; alone it is the headline. The assumed places are named apart.
+            "rest": f"No change at the other {'place' if seen == 1 else f'{seen} places'} read" if seen and (found or unread) else "",
+            "assumed_places": assumed, "assumed": len(assumed), "quiet": len(quiet),
             "read_any": any(not p["restored"] for p in found + quiet),
         })
     return answers
@@ -89,11 +96,13 @@ def glance_words(answers: list[dict]) -> Optional[dict]:
         return None
     status = next(s for s in (FOUND, UNREAD, NO_CHANGE) if any(a["status"] == s for a in answers))
     shown = [a for a in answers if a["status"] == status]
-    main = list(dict.fromkeys({FOUND: a["headline"], UNREAD: "Not decided", NO_CHANGE: "No change found"}[status] for a in shown))
-    places = sum(len(a["places"]) for a in answers)
+    main = list(dict.fromkeys({FOUND: a["headline"], UNREAD: "Not decided", NO_CHANGE: "No change found" if a["read_any"] else "Not read directly"}[status]
+                              for a in shown))
+    places, assumed = sum(len(a["places"]) for a in answers), sum(a["assumed"] for a in answers)
     count = sum(len(a["found"] if status == FOUND else a["unread"]) for a in shown)
     sub = {FOUND: f"{count} of {places} places changed", UNREAD: f"{count} of {places} places without a result",
-           NO_CHANGE: f"{places} place{'' if places == 1 else 's'}"}[status]
+           NO_CHANGE: (f"{places - assumed} of {places} places read" if 0 < assumed < places else "usual letters assumed" if assumed
+                       else f"{places} place{'' if places == 1 else 's'}")}[status]
     return {"main": "; ".join(main), "sub": sub, "status": status}
 
 
