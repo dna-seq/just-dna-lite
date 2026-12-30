@@ -282,7 +282,7 @@ export function CohortPrsTab(props: {
               <Notice icon="exclamation triangle" kind="warning">
                 <div class="header">Not everything was scored</div>
                 <For each={unscored(current())}>
-                  {(s) => <p>{props.members.length === 1 ? "" : `${props.label(s.sample_id ?? s.requested)}: `}{sentence(s.error ?? "")}.{s.status === "skipped" ? " This sample was not scored." : " Its row stays out of the table; the reason is in the job's log."}</p>}
+                  {(s) => <p>{props.members.length === 1 ? "" : `${props.label(s.sample_id ?? s.requested)}: `}{sentence(s.error ?? "")}.{s.status === "skipped" ? " This sample was not scored." : " The table has no row for what was not scored; the reason is in the job's log."}</p>}
                 </For>
                 <Show when={canScore() && stillMissing(current()).length > 0}>
                   <button type="button" class="ui small teal button" onClick={() => void run(stillMissing(current()))}>
