@@ -195,7 +195,8 @@ _GRADED = re.compile(r"\badvice it calls\b")
 _ONLY_CHANGE = re.compile(r"\bwhere this is the only change found\b")
 _WHOSE_COPIES = re.compile(r"\bof your (?:two )?copies\b")
 _THEN_ADJUSTED = re.compile(r"^The dose is then adjusted\b")
-_SECOND_CHANGE = re.compile(r"^(?:A second\b.*\bchange\b|If another place\b)")
+#: What a text says of more changes than its own: how the guideline takes them together, and what a second one can do.
+_SECOND_CHANGE = re.compile(r"^(?:A second\b.*\bchange\b|If another place\b|.*\badvice goes by the combined result\b)")
 
 
 def place_advice(conclusion: str) -> dict:

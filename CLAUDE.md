@@ -1873,6 +1873,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   per medicine (`answers`), its places folded under it; At a glance says the same answer. A changed reading (read, never
   inferred, ClinPGx 1A/1B) whose text gives the guideline's graded advice is in *Worth confirming*
   (`action_steps.place_steps`); advice for "the only change found" is never repeated to someone with a second one.
+  **"No change" is said only of places the file has a reading at**; the others are named as *usual letters assumed*, and
+  a medicine none of whose places was read says "No direct reading" (the model reviewer, 2026-12-30).
   Tests: `tests/test_medicine_answers.py`.
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout

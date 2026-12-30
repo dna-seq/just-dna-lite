@@ -22,7 +22,7 @@ PLACES = {"rs1": (100, "C", "T"), "rs2": (200, "A", "C"), "rs3": (300, "T", "A")
 DRUGS = ("capecitabine", "fluorouracil")
 GUIDELINE = frozenset({"1A", "1B"})
 ONE = ("{drug} is a cancer medicine. At this place one of your two copies carries the changed letter. A copy with this change "
-       "makes no working enzyme, so your body breaks it down more slowly. A second change may make the risk higher. Where another "
+       "makes no working enzyme, so your body breaks it down more slowly. A second change may make the risk higher. CPIC's advice goes by the combined result of all places. Where another "
        "place changes too the advice is to avoid it. In 2026, where this is the only change found, the advice is to start at half "
        "the usual dose, advice it calls strong. The dose is then adjusted: raised when tolerated. Ask the team.")
 TWO = ("{drug} is a cancer medicine. At this place both of your copies carry the changed letter. No enzyme is left. In 2026, the "
@@ -109,6 +109,7 @@ def test_a_changed_reading_with_guideline_advice_is_worth_confirming(people) -> 
     # Advice for "the only change found" would be wrong for someone with a second one.
     assert "only change found" not in of["two places"]["step"] and "half the usual dose" not in of["two places"]["step"]
     assert "A second change may make the risk higher." in of["two places"]["step"]
+    assert of["two places"]["step"].count("advice goes by the combined result") == 1 and "combined result" not in of["one"]["step"]
     assert of["two places"]["consequence"].count("breaks it down more slowly") == 1     # the same sentence once
     assert "their body" in of["one"]["consequence"] and "your" not in of["one"]["consequence"]
     alone = group_steps([{"label": "", "s": _summaries(people)[0]["s"]}])["steps"]

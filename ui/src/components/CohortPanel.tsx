@@ -515,7 +515,8 @@ export function CohortView(props: ViewProps) {
                 </Notice>
               </Match>
               <Match when={ownComparisons().length === 0}>
-                <p class="muted">No comparison of these samples yet. <b>New analysis, Compare everyone</b> writes one here.</p>
+                <p class="muted">{props.readOnly ? "No comparison of these samples yet. This demo writes its own, some minutes after it starts."
+                  : <>No comparison of these samples yet. <b>New analysis, Compare everyone</b> writes one here.</>}</p>
               </Match>
               <Match when={true}>
                 <div class="ui divided relaxed selection list">
