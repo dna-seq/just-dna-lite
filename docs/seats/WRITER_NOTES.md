@@ -3,6 +3,33 @@
 State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, read once on 2026-12-22) and
 `CORRESPONDENCE_NOTES.md` (2026-12-21 to 12-22).
 
+## Until Friday: Sonnet 5.5 or wait
+
+Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is nearly used up until Friday 1 January, 09:00 CET, and this seat runs on Sonnet 5.5 until then. Work only on list 1. Nothing of this seat runs on the cluster.
+
+**List 1, simple enough for Sonnet 5.5** (each has a recipe and a check; no sentence of the paper's claims is written):
+
+1. **Keep the record current.** Read the trunk's commits since 481eae7f that touch what the paper describes (`git log 481eae7f..origin/main --stat`), and add one dated line per result to `docs/manuscript/RECORD.md` with its commit. Write nothing into the master from them: name in the line which section would follow, and leave the text for Friday. Check: the entry names a commit that exists (`git cat-file -t`).
+2. **Marks lint and ledger quotes after any commit of another seat under `docs/manuscript/`.** `uv run --project ../paper-figures --no-sync manuscript ledger lint docs/manuscript/v0.9/paper1-just-dna-lite.md` (two minutes to start; expect 0 errors) and `uv run -q --no-project --with pyyaml python docs/manuscript/v0.9/reviews/stops-pass-1230/quotes.py` (expect `missing 0`). If either fails, write what failed here and stop; do not repair the text.
+3. **Rebuild the supplement's docx and PDF** (they are older than today's master): `MANUSCRIPT_TECTONIC=$HOME/.pixi/bin/tectonic TECTONIC_CACHE_DIR=<data disk>/.cache/tectonic uv run --project ../paper-figures --no-sync manuscript build docs/manuscript/v0.9/paper1-just-dna-lite-supplementary.md`, started detached to a log. Check: the log ends with `wrote ... .pdf (N pages)`.
+4. **Submission copies of the figures:** `uv run --project ../paper-figures --no-sync python scripts/manuscript_export_figures.py --master docs/manuscript/v0.9/paper1-just-dna-lite.md`. Check: it lists Figures 1 to 6 and exits 0; if the script lacks Figure 6 (asked of the lead, 656520475), note it and stop.
+5. **Relay answers.** An answer of Anton's in chat to desk 303, 307, 254 or 247 goes on the desk first as an `**Answer:**` line in his words; then note it here. Do not act on it in the text.
+6. **Daily line** in `#just-dna-lite > daily` if work landed, and acknowledgements of notices that ask nothing.
+
+**List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
+
+- **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
+- **Section 3.5** to the supplement with a short paragraph left: desk 307's default, applied on Anton's yes or after the term. Needs: the paragraph KG1 moved whole to a new supplementary section, a three-sentence summary left, claim rows, ledger quotes.
+- **The short version and the journal ladder** (desk 303; plan in `v0.9/reviews/short-version-plan/plan.2026-12-30.md`, local). On his yes: `venues.py stale cell-reports-methods`, ladder files, record `ladders`, then `manuscript-journal-adapt`. No copy before his answer.
+- **Section 4.2's LDL numbers and Figure 5** (1.28, 1.64, 40.3; caption 1.51 and 47.68): replace when the lead posts final numbers after the percentile fix (just-prs 0.12.15 is on main, 794d9f06); then remove 4.2's last two sentences and check 3.2's comparison-group sentence. Needs the lead's committed file, read at its commit.
+- **VEP and ANNOVAR timings** into 4.1 and the Abstract when the lead commits them.
+- **Figure 5 retake** when the builder has moved the LDL chart's labels; **Figure 6 and S4 retake** and the counts 35 and 33 at the next registry snapshot (Sleep 1.0.21 changes insomnia's cell); **Table 1, 3.4, S4, 4.5** at that snapshot, taken with the lead's validation rerun.
+- **Release without Reflex:** name its version in 2.3 when it is out.
+- **Drive:** the v0.9 Docs do not hold the text since 29 December; an upload over the round's Docs is Anton's word. The `Manuscript_README` Doc's three old sections after desk 303.
+- **Author questions** (desk 247), **Figure 3 beside Figure 2** (desk 254), Georg Fuellen's proposal on first and corresponding author, each author's contribution line.
+- **Animals in the paper** (Dog traits 0.1.8 and cat modules are public; whether the paper shows them is Anton's), the supplement owed for curation's `PAPER_DISCREPANCIES.md`, the graphical abstract's placement.
+- **Any manuscript-skills run** (improve, referee panel, other models, dashboard): Anton's word for that run, as always.
+
 ## State, 2026-12-30, about 02:40 by the machine's clock (read this first; everything below it is the dated log)
 
 - **After the clear of 30 December, later (session f226913e), unattended: the single reader stops are reworded** (154c4a61 and the next commit, on main). About 115 of the 148 live stops; tools and batches in `v0.9/reviews/stops-pass-1230/` (local: `show.py SECTION-REGEX` lists live stops, `apply.py BATCH.py` applies exact replacements and names the segments, `bump.py ID...` bumps marks without the two-minute tool, `quotes.py` and `requote.py --write 0.3` check and rewrite the ledger's `now` quotes; run the last two with `uv run -q --no-project --with pyyaml python`). **Not done from that list:** the 18 number-without-reason stops (desk 247); Section 3.5's six (desk 307); the LDL paragraph of 4.2 (ST-168, ST-172, ST-173; waits on the lead's final numbers); ST-44 and ST-49 (the Key features ancestry entry is still nine sentences while the detail sits in S19: shorten it with the Abstract once desk 303 is answered); ST-102's "red-flag heterogeneity"; ST-170, ST-188, ST-194, ST-211, ST-217 to ST-220. The master grew about 900 words. **Rebuilt from fe4aa4c2:** docx and PDF (83 pages) in `v0.9/build/`; AX1 (page 45) and AX2 (pages 57 and 58) were read as printed and need no change. Reported in the paper topic (656765732). **Next:** nothing decided is unblocked (waiting: desk 303, 307, 254, 247; the lead's LDL numbers and VEP/ANNOVAR timings; the builder's LDL chart labels). `manuscript` commands take two minutes each to start in this worktree (`uv run --project ../paper-figures --no-sync`).
