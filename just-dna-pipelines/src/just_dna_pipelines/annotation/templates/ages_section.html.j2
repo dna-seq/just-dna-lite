@@ -8,11 +8,11 @@
     <p class="section-intro"><strong>One variant per condition is shown, picked because it is the strongest.</strong> It is no estimate of {{ "a person's" if several else "your" }} overall risk, and it does not say at what age a condition would come. Many of these variants are common, so most people's odds are raised in the same way: a figure above 1 does not mean above the average person's.{% if ages.ages %} Dotted lines: age on {{ ages.on }}.{% elif not comparison_labels %} Add a birth date to the sample's details to see your present age here.{% endif %}</p>
     <p class="grid-wide" hidden></p>
     <div class="ages-chart{% if several %} several{% endif %}" style="--people: {{ ages.labels | length }}">
-        <div class="ages-top"><div class="ages-rows"><div class="ages-row ages-head">
+        <div class="ages-top"><div class="ages-rows"><div class="ages-row ages-head" style="--ages: {{ ages.ages | length }}">
             <span class="ages-name">Condition</span>
             <span class="ages-count">People per 100,000</span>
             <span class="ages-axis"><span class="ages-plot"><b>Age at first record, years</b>{% for t in ages.ticks %}<i style="left: {{ t.at }}%">{{ t.age }}</i>{% endfor %}
-                {% for a in ages.ages %}<em class="ages-now{% if loop.first and ages.ages | length > 1 %} before{% endif %}" style="left: {{ a.at }}%; --row: {{ loop.index0 // 2 }}">{% if several %}{{ a.label }}, {% else %}You, {% endif %}{{ a.age }}</em>{% endfor %}</span></span>
+                {% for a in ages.ages %}<em class="ages-now{% if a.at > 50 %} before{% endif %}" style="--at: {{ a.at }}%; --row: {{ loop.revindex0 }}"><span>{{ a.label if several else "You" }}</span>,&nbsp;{{ a.age }}</em>{% endfor %}</span></span>
             {% for label in ages.labels %}<span class="ages-person">{{ label if several else "Strongest variant" }}</span>{% endfor %}
         </div></div></div>
         <div class="ages-scroll" tabindex="0" role="region" aria-label="Ages and risks, a column per person"><div class="ages-rows">

@@ -68,11 +68,11 @@ button { font: inherit; }
 .ages-row.ages-head { border-top: 0; font-size: 0.85rem; font-weight: 700; } .ages-head > span { justify-content: flex-end; }
 .ages-name { font-weight: 600; } .ages-count { text-align: right; font-variant-numeric: tabular-nums; }
 .ages-row > .ages-axis { display: block; padding: 0; min-height: 2.6rem; } .ages-plot { position: absolute; top: 0; bottom: 0; left: 0.6rem; right: 1.2rem; }
-.ages-head > .ages-axis { min-height: 5.6rem; } .ages-axis b { position: absolute; top: 0; left: 0; right: 0; text-align: center; color: var(--muted); font-weight: 600; }
+.ages-head > .ages-axis { min-height: max(5.6rem, calc(3rem + 1.15rem * var(--ages, 0))); } .ages-axis b { position: absolute; top: 0; left: 0; right: 0; text-align: center; color: var(--muted); font-weight: 600; }
 .ages-axis i { position: absolute; top: 1.35rem; transform: translateX(-50%); font-style: normal; font-weight: 400; color: var(--muted); }
 .ages-axis u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .ages-axis s { position: absolute; top: 0; bottom: 0; border-left: 2px dotted #b3541e; margin-left: -1px; z-index: 1; }
-.ages-axis em { position: absolute; bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; white-space: nowrap; font-style: normal; color: #b3541e; } .ages-axis em.before { transform: translateX(-100%); }
+.ages-axis em { position: absolute; display: flex; left: var(--at); max-width: calc(100% - var(--at) + 1.1rem); bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; box-sizing: border-box; white-space: nowrap; line-height: 1.15rem; font-style: normal; color: #b3541e; } .ages-axis em.before { left: auto; right: calc(100% - var(--at)); max-width: var(--at); } .ages-axis em span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ages-half { display: inline-block; height: 0.7rem; border-radius: 0.35rem; background: #aebdc9; } .ages-middle { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: #36495a; border: 2px solid #fff; }
 .ages-axis .ages-half { position: absolute; top: 50%; transform: translateY(-50%); } .ages-axis .ages-middle { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
 .ages-group { margin: 0; padding: 1rem 0.9rem 0.4rem; border-top: 2px solid var(--line); font-size: 1rem; } .ages-group small { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; } .ages-group:first-child { border-top: 0; } .ages-group > span { position: sticky; left: 0.9rem; display: inline-block; max-width: min(60rem, calc(100cqw - 1.8rem)); }

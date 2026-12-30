@@ -1,5 +1,6 @@
 """The report's *Ages and risks* tab (`annotation/age_risk.py`) and the optional birth date behind its dotted line."""
 
+import re
 import json
 import math
 import shutil
@@ -112,11 +113,22 @@ def test_every_condition_with_a_result_is_a_row() -> None:
 def test_the_page_shows_ages_and_never_a_birth_date() -> None:
     mods = [module(row("MONDO_0005277", 1.5, "C/T"), row("EFO_0004286", 4.2, "C/T", "odds ratio for carriers of one copy"))]
     page = render([("Ana", mods, "1990-03-04"), ("Bo", mods, ""), ("Cy", mods, "1950-01-01")], ["Ana", "Bo", "Cy"])
-    assert "Ana, 36" in page and "Cy, 76" in page and "Bo, " not in page
+    read = re.sub(r'<[^>]+>', '', page).replace('&nbsp;', ' ')
+    assert "Ana, 36" in read and "Cy, 76" in read and "Bo, " not in page
     assert "1990" not in page and "1950" not in page
     assert "compared with carrying no copy" in page
     alone = render([("Ana", mods, "")], None)
     assert "ages-now" not in alone and "Add a birth date" in alone
+
+
+def test_each_age_has_a_line_of_its_own_on_the_side_with_more_room() -> None:
+    """Long names at 35 and 40 ran over the head of the column beside the axis (the cohort report of 30 December 2026)."""
+    mods = [module(row("MONDO_0005277", 1.5, "C/T"), row("MONDO_0005346", 1.3, "C/T"))]
+    people = [("Livia", mods, "1991-01-01"), ("Anton", mods, "1986-01-01"), ("Old", mods, "1940-01-01")]
+    page = render(people, [p[0] for p in people])
+    marks = re.findall(r'<em class="ages-now( before)?" style="--at: ([\d.]+)%; --row: (\d+)"><span>\w+</span>,&nbsp;\d+</em>', page)
+    assert len(marks) == 3 and len({line for _, _, line in marks}) == 3
+    assert all(bool(before) == (float(at) > 50) for before, at, _ in marks) and {before for before, _, _ in marks} == {"", " before"}
 
 
 def test_each_variant_opens_its_own_row() -> None:
