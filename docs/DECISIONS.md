@@ -315,3 +315,16 @@ features was clicked in both and what is missing is said. Correspondence checks 
 changes last, after the new interface passes its checks there.
 
 Rejected: keeping both until everything matches, which leaves two interfaces to maintain.
+
+## D22 — No change on bioethical, legal or gatekeeping grounds without Anton's review first (2026-12-28)
+
+Anton, in `#just-dna-lite > general chat`, as the model reviewer and the report and UI builder began rounds of
+improvements to the app (https://longevity-genie.zulipchat.com/#narrow/channel/656392/topic/general%20chat/near/655909965):
+"I forbid suggesting changes that are grounded in bioethical, legal or gatekeeping motivations, as they usually ruin user
+experience; such recommendations must be reviewed by me before implementing".
+
+Decided: a warning, a hidden or withheld result, a consent step or a limit whose reason is bioethical, legal or
+gatekeeping is not built, by any seat, until Anton has read it and agreed. It goes to Anton as a question with its reason.
+What Anton already decided stays: the red warning over the results that call for a step (D16, D20).
+
+Rejected: letting a review round's recommendation of this kind be built like any other finding.
