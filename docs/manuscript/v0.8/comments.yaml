@@ -1168,7 +1168,8 @@ items:
     it. Users can browse the full variant table with sorting, filtering and search, including the columns the optional
     Ensembl annotation adds. All data can be exported as Parquet for downstream analysis in Python, R, DuckDB or
     any Arrow-compatible tool. The interface is built with the Astro and Solid web frameworks and is served by the
-    application's own HTTP API. An earlier interface, written in Python with Reflex (Reflex, 2026), is still shipped.
+    application's own HTTP API. An earlier interface, written in Python with Reflex (Reflex, 2026), was shipped up
+    to version 0.3.29 and has since been removed from the repository.
   why: The interface has no feature called self-exploration; the word is dropped from Section 2.3's heading and
     its list.
   category: Writing and clarity
