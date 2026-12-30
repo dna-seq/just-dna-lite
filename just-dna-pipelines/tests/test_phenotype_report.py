@@ -229,7 +229,7 @@ def test_each_paragraph_of_a_possible_result_names_its_medicine_and_equal_ones_a
     candidates = [{"haplotype_a": a, "haplotype_b": b, "phenotype": label, "conclusion": f"{d.capitalize()} is a medicine. {label} here. {advice[d]}"}
                   for a, b, label in (("*1", "*3A", "Reduced"), ("*3B", "*3C", "None")) for d in drugs]
     gene = {"gene": "TPMT", "candidates": candidates, "readings": report_logic.phenotype_readings(candidates, "TPMT"),
-            "rules": {"medicines": {(d, None): {c["conclusion"] for c in candidates if c["conclusion"].startswith(d.capitalize())} for d in drugs}}}
+            "rules": {"medicine_texts": {c["conclusion"]: [d] for c, d in zip(candidates, drugs * 2)}}}
     # The naming sentence and the advice are shared by both possibilities, so only "Reduced here." is left of each text.
     report_logic.factor_shared_sentences(gene["readings"])
     report_logic.name_medicines(gene)
@@ -237,11 +237,32 @@ def test_each_paragraph_of_a_possible_result_names_its_medicine_and_equal_ones_a
     # Texts that differ stay apart, each under its own medicines.
     own = [{**c, "conclusion": f"{c['conclusion']} {c['phenotype']} {advice[d]}"} for c, d in zip(candidates, drugs * 2)]
     gene.update(candidates=own, readings=report_logic.phenotype_readings(own, "TPMT"),
-                rules={"medicines": {(d, None): {c["conclusion"] for c in own if c["conclusion"].startswith(d.capitalize())} for d in drugs}})
+                rules={"medicine_texts": {c["conclusion"]: [d] for c, d in zip(own, drugs * 2)}})
     report_logic.factor_shared_sentences(gene["readings"])
     report_logic.name_medicines(gene)
     assert gene["readings"][0]["distinct"] == ["Reduced here. Reduced It is strong.", "Reduced here. Reduced It is moderate."]
     assert gene["readings"][0]["about"] == ["azathioprine", "mercaptopurine and thioguanine"]
+
+
+def test_statins_sharing_one_guideline_text_are_not_all_named_over_each_one_s_paragraph() -> None:
+    """Statin response gives five statins one guideline text and each a reader's text of its own: every paragraph was
+    headed "Atorvastatin, lovastatin, pitavastatin, pravastatin and simvastatin" (seen on a comparison, 2026-12-30)."""
+    drugs, usual = ("atorvastatin", "simvastatin"), "Prescribe the desired starting dose."
+    rows = [{"gene": "SLCO1B1", "haplotype_a": "*1", "haplotype_b": b, "phenotype": label, "drug": d, "conclusion": usual,
+             "conclusion_lay": lay.format(d)} for b, label, lay in (("*14", "Normal", "For {}: levels are as usual."),
+                                                                    ("*4", "Unknown", "For {}: no advice is given.")) for d in drugs]
+    gene = {"gene": "SLCO1B1", "candidates": rows, "readings": report_logic.phenotype_readings(rows, "SLCO1B1"),
+            "rules": {"medicine_texts": report_logic.medicine_texts(rows)}}
+    report_logic.factor_shared_sentences(gene["readings"])
+    report_logic.name_medicines(gene)
+    assert gene["readings"][0]["distinct"] == ["For atorvastatin: levels are as usual.", "For simvastatin: levels are as usual."]
+    assert [r["about"] for r in gene["readings"]] == [["", ""], ["", ""]]
+    # A text that does not name its own medicine is still headed with it, and with it alone.
+    bare = [{**r, "conclusion_lay": f"{r['phenotype']}: {'low' if r['drug'] == 'atorvastatin' else 'high'}."} for r in rows]
+    gene.update(candidates=bare, readings=report_logic.phenotype_readings(bare, "SLCO1B1"), rules={"medicine_texts": report_logic.medicine_texts(bare)})
+    report_logic.factor_shared_sentences(gene["readings"])
+    report_logic.name_medicines(gene)
+    assert gene["readings"][0]["about"] == ["atorvastatin", "simvastatin"]
 
 
 def test_a_version_the_module_never_places_is_said_beside_its_pairs(tmp_path, monkeypatch) -> None:

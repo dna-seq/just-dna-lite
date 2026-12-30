@@ -1043,7 +1043,7 @@ code on hover only (`clinical_context_words`); an empty possible-results fold is
 the model reviewer, 2026-12-20). **An undecided gene says what every fitting pair has in common** (`shared_by_every_pair`, from the module's
 `allele_function.function_status` alone: "Every pair of versions that fits has at least one copy of TPMT that does not
 work."), never where a usual pair fits or a function is uncertain or unstated; each paragraph of a possible result names
-its medicine (`name_medicines`). **Only positions that tell a gene's versions apart count as assumed** (`telling_sites`:
+its medicine (`name_medicines`, matched on the text the reader sees, never on the guideline text several medicines share). **Only positions that tell a gene's versions apart count as assumed** (`telling_sites`:
 some version has another letter there; TPMT's usual version is spelled out at 44 places, three tell versions apart;
 the module seat, 2026-12-28). Tests: `tests/test_phenotype_report.py`. **A result resting partly on assumed positions is marked wherever it is named** (`report_logic.positions_assumed`:
 "partly inferred: 4 of 7 positions assumed", in At a glance, the comparison's gene row and the result's own heading;
@@ -1483,6 +1483,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   A link in one person's block opens the row on that person with their column in view (`linkPerson`,
   `openRowOnPerson`; `scripts/report_links_land.py` clicks a sample of them). `--pgs ID` (repeatable) scores PGS
   Catalog ids for everyone. A paper with no PubMed id is linked and counted by its DOI.
+  The heading names the people while the names take at most `compare_report.HEADING_NAMES_MAX` letters, else it counts them.
 - **A score a run asks for (`--pgs`) stands in the section of the module about its trait** (Anton, 2026-12-25: "Why the
   fuck PRSs are done separately from modules in a separate tab"): `report_logic.place_requested_scores` gives it to the
   module whose lead table has the most positions on a PGS Catalog trait id of the score (the module's own table, so

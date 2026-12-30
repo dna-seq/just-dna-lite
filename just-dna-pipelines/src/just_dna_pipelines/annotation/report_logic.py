@@ -4282,24 +4282,32 @@ def factor_shared_sentences(readings: list[dict]) -> list[str]:
     return list(dict.fromkeys(s for s in split[0] if s in common))
 
 
+def medicine_texts(rows: list[dict]) -> dict[str, list[str]]:
+    """Each text a reader sees in a module's pair rows, with the medicines it is written for."""
+    texts: dict[str, list[str]] = {}
+    for row in rows:
+        shown = row.get("conclusion_lay") or row.get("conclusion")
+        if row.get("drug") and shown and row["drug"] not in texts.setdefault(shown, []):
+            texts[shown].append(row["drug"])
+    return texts
+
+
 def name_medicines(gene: dict) -> None:
     """Say which medicine each paragraph of a possible result is about (``about``, beside ``distinct``), and print
     paragraphs that came out the same once, naming all of theirs. The sentence that names the medicine is shared by
     every possibility and so is printed apart, which left three thiopurine paragraphs that looked like one text
-    repeated (just-dna-curation's module seat, 2026-12-28)."""
-    drugs_of: dict[str, list[str]] = {}
-    for c in gene["candidates"]:
-        text = _reader_text(c, gene["gene"])
-        for (drug, _), texts in gene["rules"]["medicines"].items():
-            if text and c.get("conclusion") in texts and drug not in drugs_of.setdefault(text, []):
-                drugs_of[text].append(drug)
+    repeated (just-dna-curation's module seat, 2026-12-28). A paragraph that names its medicines itself gets no heading,
+    and the match is on the text the reader sees: five statins share one guideline text, so matched on that each
+    statin's own paragraph was headed with all five (2026-12-30)."""
+    drugs_of = gene["rules"].get("medicine_texts", {})
     for r in gene["readings"]:
         about: dict[str, list[str]] = {}
         for paragraph, text in zip(r["distinct"], r["distinct_from"]):
             named = about.setdefault(paragraph, [])
             named.extend(d for d in drugs_of.get(text, []) if d not in named)
         r["distinct"] = list(about)
-        r["about"] = [_joined(sorted(drugs)) if drugs and len(about) > 1 else "" for drugs in about.values()]
+        r["about"] = [_joined(sorted(drugs)) if drugs and len(about) > 1 and not all(d.lower() in paragraph.lower() for d in drugs)
+                      else "" for paragraph, drugs in about.items()]
 
 
 def gene_pair_sections(module_dir: Optional[Path], genes: list[str]) -> list[dict]:
@@ -5563,7 +5571,7 @@ def phenotype_rules(module_name: str, info: Optional[ModuleInfo]) -> dict[str, d
             if d.get("drug") and d.get("conclusion"):
                 medicines.setdefault((d["drug"], d.get("clinical_context")), set()).add(d["conclusion"])
         rules[gene] = {"alleles": alleles, "pairs": pairs, "activity": activity, "bins": bins, "medicines": medicines,
-                       "functions": functions.get(gene, {})}
+                       "medicine_texts": medicine_texts(g.diplotypes), "functions": functions.get(gene, {})}
     return rules
 
 
