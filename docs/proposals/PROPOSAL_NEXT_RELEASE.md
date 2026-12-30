@@ -58,11 +58,14 @@ install then gets no default modules at all. So:
 
 **To add:**
 
-1. **The old interface and its packages are removed** (branch `no-reflex`, held by report-ui-builder until 0.3.29 is out). It is safe once each of its features was clicked in both
-   interfaces and what is missing is written down, as D21 asks. The in-app module creator goes with it: the notes say so, and point authors to the just-module-creator plugin.
-   **And `uv run serve` runs the new one**, in public demo mode too, tried on the demo server: today `serve` still starts the old interface (`webui.run:serve`). If that is not
-   ready, the old interface stays one release longer and the rest goes out. (The other side's lead, 2026-12-29. On the branch `serve` starts the new one, `--immutable` in demo
-   mode; report-ui-builder clicks through the demo mode before it lands, and agrees to the week.)
+1. **The old interface and its packages are removed. Done on main**, 2026-12-30 (D21). Each feature was clicked in both interfaces, and `uv run serve` starts the new one, with
+   `--immutable` as the public demo: at its start it fetches the public genomes and compares them, since a visitor may start nothing. For the notes:
+   - the in-app module creator is gone; authors use the [just-module-creator](https://github.com/dna-seq/just-module-creator) plugin
+   - also left out: dragging tabs into another order, the store account's picture and text, the choice of the Ensembl engine, and the button that refreshed the reference
+     caches (`uv run pipelines prepare-caches` does it)
+   - `uv run start-old`, `start-next` and `ui` are gone; `uv run start` and `serve` remain
+   - a visitor of the public demo could start annotations in the old interface and cannot in the new one
+   - the live demo still runs the old interface until it is moved
 2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. **Done on main**, 2026-12-29, as is 3.
 3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
 4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29). **Done on main** (4337c80d).

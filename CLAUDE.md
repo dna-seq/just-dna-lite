@@ -162,7 +162,9 @@ the MCP server's surface over HTTP (the cohort and sample routes call `just_dna_
 functions the MCP's cohort tools call, so neither side has logic of its own; Anton, 2026-12-22): samples, modules, annotation jobs (`POST /api/annotations`, an event stream at
 `/api/jobs/{id}/events`), results, validation, report files. Routes call the MCP's own functions, so a job started
 here is the MCP's job on disk; nothing is annotated in the API process. Path components are checked
-(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. `uv run start` starts it
+(`safe_component`); immutable mode answers 403 on every mutating route and reads only the `public` user. Since nobody can start anything there, a demo the launchers
+start (`JUST_DNA_PREPARE_DEMO`) fetches the public genomes and writes each example cohort's comparison itself (`api/demo.py`;
+`test_a_public_demo_fetches_its_genomes_and_compares_each_example_once`). `uv run start` starts it
 with the stack (see Running). `ui/` is Astro + Solid on bun (MitoAge's stack), built to `ui/dist` and served at `/` when present;
 it lists samples and opens their reports. It loads the old app's Fomantic UI 2.9.4 CSS (with its icon font) and logo, and
 follows [docs/DESIGN.md](docs/DESIGN.md): top bar, teal sample cards, gradient banner, tabular menu with count labels.
