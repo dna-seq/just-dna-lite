@@ -309,3 +309,29 @@ def test_what_assumed_and_no_data_mean_is_said_once_above_the_positions_table() 
         "A variant 53 bp away was read.", "A variant 216 bp away was read.",
         "Not listed: this stretch of DNA is hard for any test to read."]
     assert "No data" not in str(page.reading_words(sites)) and not str(page.reading_words([{"evidence": "called"}])).strip()
+
+
+def test_a_called_result_says_once_what_its_medicines_and_their_uses_share() -> None:
+    """CYP2C19's nine paragraphs repeated the test's limit nine times, one text for three acid blockers and
+    clopidogrel's opening for each of its uses (seen on a comparison, 2026-12-30)."""
+    limit, yours = "This test reads a few places only.", "Any change is your prescriber's to make."
+    acid = "{} is a stomach-acid blocker. It is cleared faster. " + f"{limit} {yours}"
+    clot = "Clopidogrel arrives switched off. You switch it on faster. "
+    texts = {"Citalopram is an antidepressant. It is cleared faster. " + f"{limit} {yours}": "citalopram",
+             clot + f"For a heart attack the advice is 75 mg. {yours} {limit}": "clopidogrel",
+             clot + f"After a stroke the guideline gives no advice. {yours} {limit}": "clopidogrel",
+             acid.format("Lansoprazole"): "lansoprazole", acid.format("Omeprazole"): "omeprazole",
+             acid.format("Pantoprazole"): "pantoprazole"}
+    rows = [{"haplotype_a": "*1", "haplotype_b": "*17", "phenotype": "Rapid", "conclusion": "x", "conclusion_lay": t} for t in texts]
+    parts = report_logic.conclusion_parts(rows, "CYP2C19", {t: [d] for t, d in texts.items()})
+    assert parts["own"] == ["Citalopram is an antidepressant. It is cleared faster.",
+                            "Clopidogrel arrives switched off. You switch it on faster.",
+                            "Lansoprazole is a stomach-acid blocker. It is cleared faster. The same holds for omeprazole and pantoprazole."]
+    assert parts["own_points"] == [[], ["For a heart attack the advice is 75 mg.", "After a stroke the guideline gives no advice."], []]
+    assert parts["own_for"] == ["", "", ""] and parts["lead"] == [] and parts["tail"] == [f"{limit} {yours}"]
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", {"gene": "CYP2C19", "status": "called", "phenotype": "Rapid", "sites": [],
+                                                                  "candidates": rows, "readings": [], "drug_rows": [], "conclusion_parts": parts})
+    assert "For a heart attack the advice is 75 mg. After a stroke" in prompt
+    # A sentence that leans on the one before it is never moved away from it.
+    leaning = [f"{d} is cleared faster. It needs a higher dose. {d} has its own page." for d in ("Aspirin", "Warfarin")]
+    assert report_logic._shared_closing(leaning) == (leaning, [])

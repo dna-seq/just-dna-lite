@@ -284,7 +284,8 @@
         <p class="trait-text pairs-that-fit">{{ who.DNA }} fits {{ parts.fits }} pairs of gene versions here. The result is the same for
             each, and {{ who.file }} does not show which pair is the right one. What differs is written under its pair.</p>
         {% endif %}
-        {% for c in parts.own %}{% set pair = parts.own_for[loop.index0] if parts.own_for else "" %}<p class="trait-text">{% if pair %}<strong>If the two gene versions are {{ pair }}:</strong> {% endif %}{{ c }}</p>{% endfor %}
+        {% for c in parts.own %}{% set pair = parts.own_for[loop.index0] if parts.own_for else "" %}<p class="trait-text">{% if pair %}<strong>If the two gene versions are {{ pair }}:</strong> {% endif %}{{ c }}</p>
+        {%- if parts.own_points and parts.own_points[loop.index0] %}<ul class="trait-detailed">{% for use in parts.own_points[loop.index0] %}<li>{{ use }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
         {% for c in parts.tail %}<p class="trait-text">{{ c }}</p>{% endfor %}
         {% for s in gene.structural_evidence if s.reading == "both_deleted" %}
         <p class="trait-text"><span class="ui mini blue label">inferred</span> {{ who.File }} has no

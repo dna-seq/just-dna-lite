@@ -1746,7 +1746,8 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[A
         parts = gene.get("conclusion_parts") or factor_conclusions(
             [c for r in readings if r["phenotype"] == gene.get("phenotype") for c in r["conclusions"]])
         own_for = parts.get("own_for") or [""] * len(parts["own"])
-        own = [f"If the gene versions are {w}: {c}" if w else c for w, c in zip(own_for, parts["own"])]
+        said = [" ".join([c, *uses]) for c, uses in zip(parts["own"], parts.get("own_points") or [[]] * len(parts["own"]))]
+        own = [f"If the gene versions are {w}: {c}" if w else c for w, c in zip(own_for, said)]
         fits = [f"The file fits {parts['fits']} pairs of gene versions with this same result and cannot tell them apart."
                 ] if parts.get("fits") else []
         explanation = " ".join(parts["lead"] + fits + own + parts["tail"])
@@ -4049,13 +4050,18 @@ def _one_label_undecided(status: str, candidates: list[dict]) -> bool:
     return status == "ambiguous" and len({c.get("phenotype") for c in candidates if not c.get("not_assessable")}) == 1
 
 
-def conclusion_parts(candidates: list[dict], gene: str = "") -> dict:
+def conclusion_parts(candidates: list[dict], gene: str = "", medicines: Optional[dict[str, list[str]]] = None) -> dict:
     """`factor_conclusions` of a called result, and whose each text is where the file fits several pairs of gene
     versions that say different things (GitHub issue 60: "the other (*1) is the common form" and "the other (*17)
     works harder" stood as one answer). ``own_for`` goes with ``own``: "*1/*4", "*1/*4 or *17/*4", or "" for a text
-    every fitting pair has. ``fits`` is how many pairs fit, 0 where nothing differs between them."""
+    every fitting pair has. ``fits`` is how many pairs fit, 0 where nothing differs between them.
+    ``medicines`` (`medicine_texts`) lets medicines that say the same share a paragraph, and gives one with a text per
+    use its opening once, each use being one of ``own_points`` (nine paragraphs for CYP2C19 said one sentence nine
+    times, 2026-12-30)."""
     texts = called_conclusions(candidates, gene)
-    parts = factor_conclusions(texts)
+    lead, own, tail = _own_sentences(texts) if len(texts) > 1 else ("", texts, "")
+    own, closing = _shared_closing(own)
+    tail = " ".join(s for s in (*closing, tail) if s)
     pairs: dict[str, list[str]] = {t: [] for t in texts}
     fitting: list[str] = []
     for c in candidates:
@@ -4068,9 +4074,52 @@ def conclusion_parts(candidates: list[dict], gene: str = "") -> dict:
         if text and pair not in pairs[text]:
             pairs[text].append(pair)
     whose = ["" if len(p) == len(fitting) else " or ".join(p) for p in pairs.values()]
-    own = _own_sentences(texts)[1] if len(texts) > 1 else texts
-    return {**parts, "own_for": [w for w, text in zip(whose, own) if text],
+    paragraphs = _by_medicine([(text, w, (medicines or {}).get(whole, [])) for text, w, whole in zip(own, whose, texts) if text])
+    return {"lead": [lead] if lead else [], "own": [p["text"] for p in paragraphs], "tail": [tail] if tail else [],
+            "own_for": [p["for"] for p in paragraphs], "own_points": [p["points"] for p in paragraphs],
             "fits": len(fitting) if any(whose) else 0}
+
+
+_LEANS_ON_THE_ONE_BEFORE = ("It ", "That ", "They ", "So ", "But ", "Those ", "These ")
+
+
+def _shared_closing(texts: list[str]) -> tuple[list[str], list[str]]:
+    """The texts without the sentences all of them close with in any order (each text's last three), and those
+    sentences. One that leans on the sentence before it stays where it is."""
+    if len(texts) < 2:
+        return texts, []
+    split = [_SENTENCE_SPLIT.split(t.strip()) for t in texts]
+    shared = [s for s in split[0][-3:] if s and not s.startswith(_LEANS_ON_THE_ONE_BEFORE) and all(s in t[-3:] for t in split)]
+    return [" ".join(s for s in t if s not in shared) for t in split], shared
+
+
+def _by_medicine(paragraphs: list[tuple[str, str, list[str]]]) -> list[dict]:
+    """Paragraphs of a called result (text, the gene versions it is for, its medicines), each medicine's several uses
+    under its shared opening, and medicines whose paragraphs differ by the name alone in one."""
+    groups: dict[tuple, list[str]] = {}
+    for i, (text, whose, drugs) in enumerate(paragraphs):
+        groups.setdefault((whose, drugs[0]) if len(drugs) == 1 else (whose, i, *drugs), []).append(text)
+    alike: dict[tuple, dict] = {}
+    for (whose, *named), texts in groups.items():
+        drugs = [d for d in named if isinstance(d, str)]
+        opening, points, _ = _own_sentences(texts) if len(texts) > 1 else ("", [], "")
+        ended = [t[len(opening):].strip() for t in texts]
+        whole = [(opening, ended)] if opening and all(points) else [(t, []) for t in texts]
+        for text, uses in whole:
+            entry = alike.setdefault((whose, _without_name(text, drugs), *(_without_name(u, drugs) for u in uses)),
+                                     {"text": text, "for": whose, "points": uses, "others": []})
+            if entry["text"] != text:
+                entry["others"] += drugs
+    return [{**e, "text": _same_holds(e["text"], e["others"])} for e in alike.values()]
+
+
+def _without_name(text: str, drugs: list[str]) -> str:
+    """A paragraph with its one medicine's name blanked, to tell whether two say the same."""
+    return re.sub(rf"\b{re.escape(drugs[0])}\b", "\0", text, flags=re.IGNORECASE) if len(drugs) == 1 else text
+
+
+def _same_holds(text: str, others: list[str]) -> str:
+    return f"{text} The same holds for {_joined(sorted(others))}." if others else text
 
 
 def _own_sentences(texts: list[str]) -> tuple[str, list[str], str]:
@@ -4297,13 +4346,12 @@ def _say_once_for_like_medicines(about: dict[str, list[str]]) -> dict[str, list[
     then the medicines the same holds for (five statins said one thing five times, 2026-12-30)."""
     alike: dict[str, list[tuple[str, list[str]]]] = {}
     for paragraph, drugs in about.items():
-        blank = re.sub(rf"\b{re.escape(drugs[0])}\b", "\0", paragraph, flags=re.IGNORECASE) if len(drugs) == 1 else paragraph
-        alike.setdefault(blank, []).append((paragraph, drugs))
+        alike.setdefault(_without_name(paragraph, drugs), []).append((paragraph, drugs))
     out: dict[str, list[str]] = {}
     for group in alike.values():
         paragraph, drugs = group[0]
         others = sorted(d for _, more in group[1:] for d in more)
-        out[f"{paragraph} The same holds for {_joined(others)}." if others else paragraph] = [*drugs, *others]
+        out[_same_holds(paragraph, others)] = [*drugs, *others]
     return out
 
 
@@ -4411,7 +4459,6 @@ def build_phenotype_report_data(
         ]
         for gene in genes:
             gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
-            gene["conclusion_parts"] = conclusion_parts(gene["candidates"], gene["gene"]) if gene["status"] == "called" else factor_conclusions([])
             gene["detailed_conclusions"] = detailed_conclusions(gene["candidates"])
             gene["detailed_pairs"] = detailed_pairs(gene["candidates"])
             # Each pair once: a drug module repeats a pair per clinical context (the model reviewer, 2026-12-20).
@@ -4449,6 +4496,8 @@ def build_phenotype_report_data(
             gene["in_common"] = shared_by_every_pair(gene, gene["rules"].get("functions") or {})
             gene["telling_sites"] = telling_sites(gene, gene["rules"]["alleles"])
             name_medicines(gene)
+            gene["conclusion_parts"] = (conclusion_parts(gene["candidates"], gene["gene"], gene["rules"].get("medicine_texts"))
+                                        if gene["status"] == "called" else factor_conclusions([]))
             # Which medicine and situation each of this run's texts is for: the calls parquet keeps the text on the
             # pair and the medicine apart, so the module's own table joins them, and only a text this run holds counts.
             texts = [c.get("conclusion") for c in gene["candidates"] if not c.get("not_assessable")]
