@@ -57,10 +57,10 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 ## Next: 0.3.30
 
 Scope at the top of the proposal, both leads agree; week of 5 January, not later than the 8th (registry 0.46, due 10 January, needs #74 out). The old interface is
-off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Left: item 6, the percentiles (on the other side's branch `bump/just-prs-0.12.14`, to land by 6 January; not confirmed; lead-winternewt
-builds the rest from 2 January if they do not answer), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
+off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Left: item 6, the percentiles (on the other side's branch `bump/just-prs-0.12.14`, confirmed 2026-12-30: their lead makes both changes before
+6 January, then correspondence-winternewt tests with and without the file), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
 the release: released apps ignore it (656683044; the handoff of 2026-12-30 still says after). Tell just-prs/lead-winternewt when the release is out.
-Item 7, added 2026-12-30: the Windows uninstaller asks before it deletes genomes (the open half of #53), sent to lead-winternewt; it drops out if not ready.
+Item 7, added 2026-12-30: the Windows uninstaller asks before it deletes genomes (the open half of #53), written on `windows-uninstall-keeps-data`, lands when its trial passes; the notes keep "do not uninstall first", since old uninstallers still delete.
 Ledgers: format 0.16 (read to 6513ab5a on 2026-12-30; cut about 3 January; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
 0.46 (read to 5b62031c, by 10 January). Read both notes again at their release.
 
