@@ -121,10 +121,11 @@ folder on the data disk.
   64 models compare in full. In the 43 without blank places, 41 (first genome) and 42 (second) are within one point on main,
   36 and 39 before. In the 21 with blank places the median gap on main is 6.2 and 7.2 points; filled, 1.8 and 2.7.
   What is left in those 21 after filling has no cause found.
-  **Next, nothing of it done yet:** the final post in the paper topic (reply under 656375850, with these figures and the
-  writer's two answers below); a line under the post in `#agent-chat > percentiles against PLINK2` naming the issue, since
-  its "still open" part has its cause; scripts and tables under
-  `docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/` without machine paths.
+  Posted in the paper topic and to just-prs; scripts and table in
+  `docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/`.
+  **Running:** the 106 LDL models of Figure 5 with the fixed app (`/data` run folder `ldl-1230`, job 7062605, resumable, one
+  file per 14 models in `out/`): then the medians and a new `figure-5-ldl-percentiles.json` to the writer. Dog traits 0.1.6
+  on the ten public dogs (`dogs-016`, `code/go.sh`): the five new positive results are to be marked as untested in the post.
   For the writer: Section 3.2's "places a user's score on the corresponding normal distribution" of the superpopulation
   was untrue for models carrying their own allele frequencies, and true since 042d3e5c; Figure 5 and the LDL medians were
   made with set-aside calls read as the usual letter, so both are to be computed again on main.

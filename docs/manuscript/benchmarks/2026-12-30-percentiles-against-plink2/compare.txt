@@ -1,0 +1,21 @@
+dict_keys(['score', 'panel_pct', 'method', 'own_pct', 'own_method', 'match', 'no_call', 'assumed', 'unscorable', 'total'])
+[('fasta', 738, 392), ('panel', 351162, 181718), ('unresolved', 20942, 10565)]
+models with blank places 21 of 65
+anton all before 64 median 0.005 w1 40 w5 49 max 28.3
+anton all main 64 median 0.004 w1 45 w5 50 max 26.8
+anton all filled 64 median 0.004 w1 51 w5 59 max 15.2
+anton blank before 21 median 6.79 w1 4 w5 9 max 28.3
+anton blank main 21 median 6.215 w1 4 w5 8 max 26.8
+anton blank filled 21 median 1.76 w1 9 w5 17 max 10.7
+anton none blank before 43 median 0.003 w1 36 w5 40 max 16.3
+anton none blank main 43 median 0.002 w1 41 w5 42 max 15.2
+anton none blank filled 43 median 0.002 w1 42 w5 42 max 15.2
+livia all before 64 median 0.004 w1 41 w5 47 max 43.5
+livia all main 64 median 0.004 w1 45 w5 50 max 38.7
+livia all filled 64 median 0.004 w1 49 w5 61 max 7.6
+livia blank before 21 median 7.114 w1 2 w5 6 max 43.5
+livia blank main 21 median 7.174 w1 3 w5 7 max 38.7
+livia blank filled 21 median 2.668 w1 6 w5 18 max 7.6
+livia none blank before 43 median 0.003 w1 39 w5 41 max 12.3
+livia none blank main 43 median 0.002 w1 42 w5 43 max 1.9
+livia none blank filled 43 median 0.002 w1 43 w5 43 max 0.0
