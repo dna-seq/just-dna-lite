@@ -587,7 +587,7 @@ export function CohortView(props: ViewProps) {
           <Match when={tab() === "prs"}>
             <Show when={props.cohort} fallback={
               <Notice icon="chart bar" kind="info">
-                <p>An example is read-only: <b>Make it my cohort</b> (About cohort) to score it.</p>
+                <p>{props.readOnly ? "Each person's own scores are on their page: open a person above." : <>An example is read-only: <b>Make it my cohort</b> (About cohort) to score it.</>}</p>
               </Notice>
             }>
               {(cohort) => (
@@ -804,7 +804,7 @@ function AboutCohort(props: ViewProps & {
               <Show when={props.shared.length > 0}
                     fallback={
                       <Show when={cohortNeeds(props.allIds.length, props.pending.length, props.gone.length, 2)}
-                            fallback={<span class="muted">None yet: New analysis, Choose annotation modules, runs some on everyone.</span>}>
+                            fallback={<span class="muted">{props.readOnly ? "None yet: this demo is annotating its genomes, and the report comes by itself." : "None yet: New analysis, Choose annotation modules, runs some on everyone."}</span>}>
                         {(need) => (
                           <span class="muted cohort-need">
                             {need().words}.{" "}
@@ -833,7 +833,7 @@ function AboutCohort(props: ViewProps & {
           </tr>
         </tbody>
       </table>
-      <Show when={props.example}>
+      <Show when={props.example && !props.readOnly}>
         <p class="muted">An example is read-only. <b>Make it my cohort</b> copies it into My cohorts, where you can rename it and add or remove samples.</p>
       </Show>
 
@@ -923,7 +923,7 @@ function AboutCohort(props: ViewProps & {
             </Match>
             <Match when={true}>
               <i class="cloud download icon" aria-hidden="true" />
-              {props.pending.length === 1 ? "1 genome is" : `${props.pending.length} genomes are`} not on this machine yet.
+              {props.pending.length === 1 ? "1 genome is" : `${props.pending.length} genomes are`} not on this machine yet.{props.readOnly ? " This demo is fetching them." : ""}
               <Show when={!props.readOnly}>
                 <button type="button" class="ui small orange button" onClick={() => props.onDownload()}>
                   <i class="download icon" aria-hidden="true" />Download {props.pending.length === 1 ? "it" : "them"}
