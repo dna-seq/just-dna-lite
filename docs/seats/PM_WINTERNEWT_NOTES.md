@@ -56,10 +56,11 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 ## Next: 0.3.30
 
-Scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The other side's lead agrees, takes both issues, and adds: `serve` must
-run the new interface on the demo first, else the old one stays a release longer; report-ui-builder's word on the timing is to come. Format 0.16's ledger is started
-(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed. main's Tests were red from 87f40374 (#60) and pass
-again, all three jobs, since f6fe8970 (lead-winternewt's repair; [run](https://github.com/dna-seq/just-dna-lite/actions/runs/52624830773)). Ledgers: format 0.16 (row 2, heritability, breaks silently), registry 0.46 (row 1 met on main; ETA 10 January).
+Scope at the top of the proposal, both leads agree; week of 5 January, not later than the 8th (registry 0.46, due 10 January, needs #74 out). The old interface is
+off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Left: item 6, the percentiles (five changes in our scoring code, asked of lead-winternewt
+2026-12-30), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). After the release tell just-prs/lead-winternewt: its file
+(desk #1534) waits for it.
+Ledgers: format 0.16 (cut about 3 January; row 2, heritability, breaks silently and has no test; row 3 is the one break the probe found) and registry 0.46.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
@@ -70,10 +71,8 @@ correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on 
  Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Third look, 2026-12-26 evening: RM17's checks V5 to V9 are on main (00cb8084); RM20's Family tab is in the cohort view, its landing line to be
  updated by report-ui-builder; RM19 left the plan, done. Next: RM17's eye-colour check on the 28th, RM29 on the 29th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
-2026-12-30: RM17's eye-colour comparison lands 31 December (the other side's lead): curation's table compiled on their machine, PGP
-people only, no module published. No legal reading is written as its blocker: their lead cites Anton's rule of 2026-12-28, that no
+2026-12-30: RM17's eye-colour comparison landed (7920aaf7): no file has a record at all five places, so the app names no colour. No legal reading is written as its blocker: their lead cites Anton's rule of 2026-12-28, that no
 hold for a legal or ethical reason stands before he has reviewed it.
-Format 0.16's planned items are merged (51fff045); correspondence-winternewt starts the probe of 0.16 with registry 0.46.
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 

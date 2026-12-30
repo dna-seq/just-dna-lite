@@ -1,7 +1,7 @@
 # Adoption ledger: just-dna-registry 0.46 (preview)
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_46.md` on its branch `0.46`, read at afb5e96 by correspondence-winternewt on 2026-12-29, the day it was
-opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then. With format 0.16, server and clients move together again. Read it again at the release. Ledger kept by
+opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then (0.16 is expected about 3 January). With format 0.16, server and clients move together again. Read it again at the release. Ledger kept by
 `pm-winternewt` under D10. A row is closed when it names its commit and test, or why not.
 
 **Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update.

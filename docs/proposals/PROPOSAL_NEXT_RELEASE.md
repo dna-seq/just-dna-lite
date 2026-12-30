@@ -54,7 +54,7 @@ install then gets no default modules at all. So:
 - reports: a result that matters in one sex says so (55be06b8); one condition's frequency no longer stands on every row of a mixed section (beba689d); an absence written as two records
   counts once (0f38a0ac); more conditions in Ages and risks, Finland's figures apart from England's (537bc002)
 - the app: cohorts open without starting Dagster (f4a8e47a); a stopped job really ends (718630e8)
-- the format libraries at 0.15.3, just-prs 0.12.11 and the registry client 0.45.2
+- the format libraries at 0.15.3, just-prs (see 6) and the registry client 0.45.2
 
 **To add:**
 
@@ -71,10 +71,17 @@ install then gets no default modules at all. So:
 4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29). **Done on main** (4337c80d).
 5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. **Done on main** (0efbecd2). It has to be out before the public store moves
    ([ledger](../adoption/just-dna-registry-0.46.md)).
-6. just-prs 0.12.12 (proposed 2026-12-30). Up to 0.12.11 a known public genome could be given scores from a table published in August by an older engine: 5 of 10 compared for
-   Anton's genome were off (their lead's figures). The new app never asks that table (`module_prs.py`, `precomputed_policy="off"`). The old PRS tab leaves the policy at its default,
-   which may use it, so **scores saved from that tab for the two public genomes, on the demo too, are to be compared with a fresh run** and computed again where they differ:
-   reports read them. Whether the table ever matched our files is not checked. A person's own genome is not affected.
+6. **Percentiles of polygenic scores that are wrong today** (proposed 2026-12-30). Of 64 scores set against PLINK2, main puts 45 within one point in each of the two public genomes; just-prs
+   0.12.13 gives 51 and 49 ([measured](../manuscript/benchmarks/2026-12-30-percentiles-against-plink2/README.md)). The gain needs three steps in this order:
+   - our scoring code takes just-prs 0.12.14 and the five changes correspondence-winternewt listed (656616820: the whole reference table or its rows, the calls at unresolved places,
+     `panel_score`, the key of saved scores, the variants table). A version bump alone repairs nothing.
+   - this release goes out
+   - just-prs publishes its file `panel_rows.parquet`, on winternewt's yes ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)). An app installed earlier would not find it and would keep its old scores.
+   **If the five changes are not ready at the cut, the release goes without them** and the file waits for the next one. The notes say that percentiles will change.
+   The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
+
+**Not later than 8 January.** The next store version (registry 0.46) is due by the 10th, and [#74](https://github.com/dna-seq/just-dna-lite/issues/74) has to be out before it. Format 0.16 is expected about 3 January;
+its adoption is not part of this release.
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
 
