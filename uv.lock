@@ -2474,7 +2474,7 @@ wheels = [
 
 [[package]]
 name = "just-prs"
-version = "0.12.11"
+version = "0.12.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -2488,7 +2488,6 @@ dependencies = [
     { name = "just-vcf", extra = ["ancestry"] },
     { name = "numpy" },
     { name = "platformdirs" },
-    { name = "polars-bio" },
     { name = "psutil" },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -2497,9 +2496,9 @@ dependencies = [
     { name = "typer" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/1f/499ea524ae1df91e5e78c7afe1771999e56becaee150e7f4a4e6dc5520f0/just_prs-0.12.11.tar.gz", hash = "sha256:344f2f75b7c642d0743741b2bb32a867185ad5f61befd729fe3134ea0ded29a4", size = 544866, upload-time = "2026-12-29T19:04:06.166Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1f/1b/05c15d5deb11e2987c593ac382c3d7a985ff4166743331e89beed6bcf356/just_prs-0.12.12.tar.gz", hash = "sha256:88caa7a34634572c0f640200b023fcb583442770cc8a18ae5d06bb01aba8597f", size = 545558, upload-time = "2026-12-30T00:25:31.675Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/66/39/c89c0cdcc017d2e056b7425504b9c1664dc451a851329d5790b43086c369/just_prs-0.12.11-py3-none-any.whl", hash = "sha256:fa50537054622bcd2d916eadf94b002dad0e465fba094e88f153eea2c83b8571", size = 592590, upload-time = "2026-12-29T19:04:04.905Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/ff/0fd9ef9d6ceffd6f98733f9984fac053d2176de70a9cff3a4cf86713464b/just_prs-0.12.12-py3-none-any.whl", hash = "sha256:e7e02853eebb6be6e1209d53130762eb2d0f465e3c9c9ff702e30ec33c0d9760", size = 593476, upload-time = "2026-12-30T00:25:30.391Z" },
 ]
 
 [[package]]
