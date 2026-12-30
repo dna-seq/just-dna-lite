@@ -58,8 +58,8 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 Scope at the top of the proposal, both leads agree; week of 5 January, not later than the 8th (registry 0.46, due 10 January, needs #74 out). The old interface is
 off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Left: item 6, the percentiles (on the other side's branch `bump/just-prs-0.12.14`, to land by 6 January; not confirmed; lead-winternewt
-builds the rest from 2 January if they do not answer), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). After the release tell just-prs/lead-winternewt: its file
-(desk #1534) waits for it.
+builds the rest from 2 January if they do not answer), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
+the release: released apps ignore it (656683044; the handoff of 2026-12-30 still says after). Tell just-prs/lead-winternewt when the release is out.
 Ledgers: format 0.16 (cut about 3 January; row 2, heritability, breaks silently and has no test; row 3 is the one break the probe found) and registry 0.46.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)

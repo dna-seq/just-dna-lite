@@ -72,11 +72,11 @@ install then gets no default modules at all. So:
 5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. **Done on main** (0efbecd2). It has to be out before the public store moves
    ([ledger](../adoption/just-dna-registry-0.46.md)).
 6. **Percentiles of polygenic scores that are wrong today** (proposed 2026-12-30). Of 64 scores set against PLINK2, main puts 45 within one point in each of the two public genomes; just-prs
-   0.12.13 gives 51 and 49 ([measured](../manuscript/benchmarks/2026-12-30-percentiles-against-plink2/README.md)). The gain needs three steps in this order:
+   0.12.13 gives 51 and 49 ([measured](../manuscript/benchmarks/2026-12-30-percentiles-against-plink2/README.md)). The gain needs both our code in a release and just-prs's file, **in either order** (corrected 2026-12-30, 656683044):
    - our scoring code takes just-prs 0.12.14 and the five changes correspondence-winternewt listed (656616820: the whole reference table or its rows, the calls at unresolved places,
      `panel_score`, the key of saved scores, the variants table). A version bump alone repairs nothing.
    - this release goes out
-   - just-prs publishes its file `panel_rows.parquet`, on winternewt's yes ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)). An app installed earlier would not find it and would keep its old scores.
+   - just-prs publishes its file `panel_rows.parquet`, on winternewt's yes ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)). Every released app locks just-prs 0.12.12 or older, which does not know the file, so publishing it early changes nothing for them.
    **State, 2026-12-30** (lead-winternewt, 656682580): the other side's lead has the five changes on the branch `bump/just-prs-0.12.14`. Not ready for this order: without the file they give worse
    percentiles than main. Asked of them: keep today's method until the file is there, fetch the file before saved scores are read, land by 6 January. No answer by 2 January: lead-winternewt
    builds that on their branch.
