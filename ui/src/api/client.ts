@@ -290,7 +290,12 @@ export interface PrsPersonSummary {
   absolute_risk: string | null;
   signal: string | null;
   consistency: string | null;
-  not_counted: unknown;
+  /** Models listed but left out of the median, each with why. */
+  not_counted: { pgs_id: string; reason: string }[];
+  /** What a higher median means; empty while no model's direction is reviewed. */
+  axis: string;
+  /** Counted models that point the other way: their percentiles are turned round. */
+  turned: string[];
 }
 
 export const getPrsSummary = (base: string, pgsIds: string[], reading?: PrsReading, models: PrsModels = "high_moderate"): Promise<{ pgs_ids: string[]; people: PrsPersonSummary[] }> =>
@@ -845,6 +850,10 @@ export interface PrsCell {
   score: number | null;
   z_score: number | null;
   quality_label: string;
+  /** The percentile on its trait's own axis (turned round for a model that points the other way); null where the
+   * trait's middle percentile leaves this result out, `not_counted` saying why. */
+  axis_percentile: number | null;
+  not_counted: string;
 }
 
 /** One score across a cohort's members (`cohort_prs.CohortPrsScore`); a member's result is null when not scored. */
@@ -862,6 +871,8 @@ export interface CohortPrsScore {
 export interface CohortPrsTrait {
   label: string;
   pgs_ids: string[];
+  /** What a higher percentile of the trait means; empty while no model's direction is reviewed. */
+  axis: string;
 }
 
 export interface CohortPrs {

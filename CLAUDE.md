@@ -181,7 +181,13 @@ prs-ui's own rule; aliases from `just_prs.trait_search.group_aliases`; a
 group kept whole when its label or any of its scores matches), largest first, each with `n_with_percentile`.
 `GET .../prs/summary?pgs_ids=` (a sample's or a cohort's) gives each person's cards from
 `just_prs.trait_summary.summarize_trait_rows` over the High and Moderate models: median percentile, spread, most reliable
-model, absolute risk, signal, consistency and the models not counted with why. A chart draws the scores that have a curve in the drawn ancestry and leaves the rest out (an audit-withheld
+model, absolute risk, signal, consistency and the models not counted with why. **Models of one trait point
+opposite ways** (kidney function: 59 scores one way, 42 the other), so a trait's middle percentile is taken on its curated
+axis by just-prs's own rule: `cohort_prs._member_rows` lays today's curation (`prs_catalog.curated_directions`: polarity,
+cluster, axis) over the saved rows, which hold neither; without them just-prs silently takes a plain median (chronotype
+read 61st, "more evening", 2026-12-30). A cell's `axis_percentile` (None with `not_counted` saying why) is what the trait
+row's figure is the middle of, a trait's `axis` what a higher one means; `percentile` stays the model's own number. Test:
+`test_models_that_point_opposite_ways_are_brought_onto_one_axis_before_the_median`. A chart draws the scores that have a curve in the drawn ancestry and leaves the rest out (an audit-withheld
 score has none); none at all is a 422 (it was a 500 on Anton's machine). A row's panel may be written as a code or a
 name ("European"); `cohort_prs._ancestry` turns it into the code the distributions are keyed by. Tests: `tests/test_api.py`.
 
@@ -1904,7 +1910,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   ancestry. The percentile is always among the 1000 Genomes people of the reader's group where the score has a
   curve there (`placed_among_people`): just-prs answers first from the allele frequencies some scoring files carry,
   which read 49 where the Europeans and PLINK2 say 92 (PGS000056); a score without a curve keeps that answer, names no
-  group and says so. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_tests`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
+  group and says so. **A score counts the same places for the
+  reader as for that group** (`panel_places`: just-prs's reference table cut to `ref_source == "panel"`, kept under
+  `<cache>/prs_panel_places`; `_off_panel` takes the reader's calls elsewhere out), and **a call the caller passed and our
+  quality filter set aside is scored as written** (`set_aside_calls`): 772 of 783 such calls agree with a linked neighbour,
+  where leaving them out reads two usual letters. Against PLINK2 on 41 models: 38 percentiles within one point, 32 before.
+  Hand `compute_prs_batch` collected genotypes: a lazy join runs again for every score. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_tests`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
   distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:
   `tests/test_module_prs.py`.
 - **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's

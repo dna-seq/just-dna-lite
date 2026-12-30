@@ -91,7 +91,7 @@ def main(
         "`scripts/manuscript_export_figures.py`; rerun it after any figure changes, and do not edit these copies.",
         "A PNG has the pixels of its source, with the resolution at its print width written into the file.",
         "",
-        "| Figure | Files | Pixels (PNG) | Print size | dpi at that width | Source in `v0.8/` | Title |",
+        f"| Figure | Files | Pixels (PNG) | Print size | dpi at that width | Source in `{master.parent.name}/` | Title |",
         "|---|---|---|---|---|---|---|",
         *rows,
         "",

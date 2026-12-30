@@ -1337,6 +1337,9 @@ def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch
         def __init__(self, cache_dir: object) -> None:
             pass
 
+        def prepare_reference_universe(self, genome_build: str) -> None:
+            return None
+
         def compute_prs_batch(self, normalized: Path, pgs_ids: list[str], **kwargs: object) -> PRSBatchResult:
             return PRSBatchResult(outcomes=[PRSBatchOutcome(pgs_id="PGS000027", status="failed",
                                                             error="HTTP 404 for the scoring file")])
@@ -1345,7 +1348,7 @@ def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch
             return pl.LazyFrame()
 
     monkeypatch.setattr(module_prs, "PRSCatalog", FailingCatalog)
-    monkeypatch.setattr(module_prs, "_genotypes", lambda normalized: pl.LazyFrame())
+    monkeypatch.setattr(module_prs, "_genotypes", lambda normalized, off_panel=None: pl.LazyFrame())
     monkeypatch.setattr(module_prs, "callset_scope", lambda normalized: (module_prs.CallsetScope.WGS, ""))
     rows = module_prs.just_prs_scorer(tmp_path / "n.parquet", ["PGS000027", "PGS000028"], "EUR")
     assert rows == [{"pgs_id": "PGS000027", module_prs.UNSCORED_KEY: "HTTP 404 for the scoring file"},
@@ -1450,8 +1453,8 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
     url = f"/api/users/alice/cohorts/{cohort['cohort_id']}/prs"
 
     table = client.get(url).json()
-    assert table["traits"] == [{"label": "Breast cancer", "pgs_ids": ["PGS000004"]},
-                               {"label": "Coronary artery disease", "pgs_ids": ["PGS000010", "PGS000018"]}]
+    assert table["traits"] == [{"label": "Breast cancer", "pgs_ids": ["PGS000004"], "axis": ""},
+                               {"label": "Coronary artery disease", "pgs_ids": ["PGS000010", "PGS000018"], "axis": ""}]
     cell = {r["pgs_id"]: r for r in table["scores"]}["PGS000010"]["results"]["alice/s1"]
     assert (cell["score"], cell["z_score"], cell["quality_label"]) == (2.5, 2.5, "Moderate")
 
@@ -1509,6 +1512,46 @@ def test_a_cohort_s_scores_come_grouped_by_trait_and_chart_as_the_prs_tab_draws_
         "Alice", "Bob"}
     for names in (["Alice"], ["Alice", "Alice"], ["Alice", " "]):
         assert client.get(f"{url}/chart", params={"pgs_ids": "PGS000010", "names": names}).status_code == 422
+
+
+def test_models_that_point_opposite_ways_are_brought_onto_one_axis_before_the_median(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Chronotype on a real genome, 2026-12-30: saved rows held no polarity, so the median mixed "more evening" with
+    "more morning" models and unreviewed ones, and one model's wording was put over it."""
+    own = {"PGS000010": 90.0, "PGS000018": 30.0, "PGS000019": 77.0}
+
+    def scorer(normalized: Path, pgs_ids: list[str], ancestry: str) -> list[dict]:
+        return [{"pgs_id": i, "percentile": own[i], "match_rate": 0.9, "trait_reported": "Chronotype", "score": 1.0,
+                 "z_score": (own[i] - 50) / 25, "quality_label": "High", "curation_status": "", "concept_label": "Chronotype",
+                 "higher_percentile_means": "", "reference_panel_ancestry": "EUR"} for i in pgs_ids]
+
+    def direction(status: str, polarity: int, means: str) -> dict:
+        return {"curation_status": status, "polarity": polarity, "higher_percentile_means": means, "valence": "neutral",
+                "cluster": "sleep.chronotype", "concept_label": "Chronotype", "axis": "more of a morning person"}
+    monkeypatch.setattr(cohort_prs, "distributions", lambda: _distributions(list(own)))
+    monkeypatch.setattr(cohort_prs, "curated_directions", lambda ids: {
+        "PGS000010": direction("resolved", -1, "more evening"), "PGS000018": direction("resolved", 1, "more morning"),
+        "PGS000019": direction("in_review", 1, "more morning")})
+    module_prs.score_ids_cached(_prepared(home, "alice", "s1"), list(own), "EUR", scorer)
+    add_sample(home, "alice", "s1.vcf")
+
+    table = client.get("/api/samples/alice/s1/prs").json()
+    assert table["traits"] == [{"label": "Chronotype", "pgs_ids": sorted(own), "axis": "more of a morning person"}]
+    cells = {s["pgs_id"]: s["results"]["alice/s1"] for s in table["scores"]}
+    assert {i: c["percentile"] for i, c in cells.items()} == own                       # each model's own number stays
+    assert {i: c["axis_percentile"] for i, c in cells.items()} == {"PGS000010": 100 - own["PGS000010"],
+                                                                 "PGS000018": own["PGS000018"], "PGS000019": None}
+    assert {i for i, c in cells.items() if c["not_counted"]} == {"PGS000019"}
+
+    person = client.get("/api/samples/alice/s1/prs/summary", params={"pgs_ids": ",".join(own)}).json()["people"][0]
+    counted = sorted(c["axis_percentile"] for c in cells.values() if c["axis_percentile"] is not None)
+    assert person["median_percentile"] == sum(counted) / len(counted)                 # the row and the card agree
+    assert (person["n_counted"], person["n_models"], person["turned"]) == (2, 3, ["PGS000010"])
+    assert person["axis"] == "more of a morning person"
+    assert [m["pgs_id"] for m in person["not_counted"]] == ["PGS000019"]
+    chart = client.get("/api/samples/alice/s1/prs/chart", params={"pgs_ids": ",".join(own)})
+    drawn = {p["pgs_id"]: p["z_score"] for p in _chart_points(chart.json()) if p.get("pgs_id") in own and "z_score" in p}
+    assert drawn["PGS000010"] == -(own["PGS000010"] - 50) / 25 and drawn["PGS000018"] == (own["PGS000018"] - 50) / 25
 
 
 def test_two_details_saved_at_the_same_time_are_both_kept(client: TestClient, home: Path) -> None:

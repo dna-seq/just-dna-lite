@@ -28,10 +28,18 @@ from eliot import log_message, start_action
 from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
 from just_prs.models import COVERAGE_TIERS, PercentileResult, PRSResult
+from just_prs.prs import ReferenceUniverse, prepare_reference_universe
 from just_prs.prs_catalog import PRSCatalog
 
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
-from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, CallsetScope, chip_refusal, detect_callset_scope
+from just_dna_pipelines.annotation.resources import get_cache_dir
+from just_dna_pipelines.annotation.restoration import (
+    FILTERED_OUT_CALLS_NAME,
+    VCF_FACET_NAME,
+    CallsetScope,
+    chip_refusal,
+    detect_callset_scope,
+)
 from just_dna_pipelines.prs_files import (
     DEFAULT_BASIS,
     SUPERPOPULATIONS,
@@ -47,7 +55,9 @@ MODULE_PRS_DIRNAME = "module_prs"
 #: Anton, 2026-12-22, "The prs must render with proper distribution charts like it did with just prs ui and vega".
 #: 4: an exome or a panel is scored like a chip, without reading its missing positions as the reference
 #: (`partial_file`); every older cache is scored again.
-#: 5: a score whose file carries allele frequencies is placed among the 1000 Genomes people too (`placed_among_people`).
+#: 5: a score whose file carries allele frequencies is placed among the 1000 Genomes people too (`placed_among_people`),
+#: passed calls the quality filter set aside are scored as written (`set_aside_calls`), and a score runs over the
+#: places the comparison group has (`panel_places`).
 MODULE_PRS_VERSION = 5
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
 #: changes every percentile without a just-prs release, so the cache key reads the file too.
@@ -260,14 +270,84 @@ def reference_key() -> dict:
             "distributions": {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns} if stat else None}
 
 
-def _genotypes(normalized: Path) -> pl.LazyFrame:
-    """The normalized parquet as just-prs reads genotypes: polars-bio `start` as `pos`, no `end`."""
+#: The columns just-prs scores from.
+SCORED_COLUMNS: tuple[str, ...] = ("chrom", "pos", "ref", "alt", "GT")
+#: What a caller writes in FILTER on a reading it stands behind.
+CALLER_PASS: tuple[str, ...] = ("PASS", ".")
+
+
+def set_aside_calls(normalized: Path) -> Optional[pl.LazyFrame]:
+    """The calls the caller had passed and our quality filter set aside, as the caller wrote them; None where the
+    file has no record of them.
+
+    Left out of a score, each would be read as two copies of the usual letter, which is nearly always wrong. On the
+    public genome of Zenodo 18370498, set against a neighbour inherited with it (r2 0.98 among the 633 Europeans of
+    1000 Genomes), 772 of 783 are as the caller wrote them, whatever their depth or quality; of the calls we keep,
+    889 of 892 are. A place the caller itself could not read, or rejected, stays absent and is read as the reference:
+    just-prs would count it as no copy of either letter, which is further off."""
+    path = normalized.with_name(FILTERED_OUT_CALLS_NAME)
+    if not path.exists():
+        return None
+    lf = pl.scan_parquet(path)
+    if not {"chrom", "start", "ref", "alt", "filter", "GT"} <= set(lf.collect_schema().names()):
+        return None
+    return (lf.rename({"start": "pos"}).filter(pl.col("filter").is_in(CALLER_PASS), pl.col("GT").is_not_null())
+            .select(SCORED_COLUMNS))
+
+
+#: The places the 1000 Genomes panel has, cut from just-prs's reference table and kept under our own cache.
+PANEL_PLACES_DIR = "prs_panel_places"
+
+
+def panel_places(catalog: PRSCatalog) -> Optional[ReferenceUniverse]:
+    """just-prs's table of reference letters, cut to the places the 1000 Genomes panel has; None without the table.
+
+    A percentile compares two sums, so both must run over the same places. The curve holds only the panel's: a place
+    the panel lacks adds nothing to anyone there, while just-prs counts it for the reader (PGS000081 on the public
+    genome of Zenodo 18370498: two such places of 14 moved the 62nd percentile to the 99th). Against PLINK2 on 41
+    scores whose rows the panel spells one way, 38 percentiles are within one point so, and 35 otherwise."""
+    whole = catalog.prepare_reference_universe("GRCh38")
+    if whole is None or whole.source_path is None:
+        return None
+    stat = whole.source_path.stat()
+    folder = get_cache_dir() / PANEL_PLACES_DIR
+    cut = folder / f"panel_{stat.st_size}_{stat.st_mtime_ns}.parquet"
+    if not cut.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        part = cut.with_name(f"{cut.stem}.{os.getpid()}.tmp")
+        pl.scan_parquet(whole.source_path).filter(pl.col("ref_source") == "panel").sink_parquet(part)
+        part.replace(cut)
+    return prepare_reference_universe(cut, genome_build="GRCh38")
+
+
+def _off_panel(catalog: PRSCatalog) -> Optional[pl.LazyFrame]:
+    """The (chrom, pos) of every scored place the panel lacks; None without just-prs's table."""
+    whole = catalog.prepare_reference_universe("GRCh38")
+    if whole is None or whole.source_path is None:
+        return None
+    return pl.scan_parquet(whole.source_path).filter(pl.col("ref_source") != "panel").select("chrom", "pos")
+
+
+def _genotypes(normalized: Path, off_panel: Optional[pl.LazyFrame] = None) -> pl.LazyFrame:
+    """The normalized parquet as just-prs reads genotypes (polars-bio `start` as `pos`, no `end`), with the passed
+    calls the quality filter set aside (`set_aside_calls`), and without the places in *off_panel*."""
     lf = pl.scan_parquet(normalized)
     names = lf.collect_schema().names()
     if "pos" not in names and "start" in names:
         lf = lf.rename({"start": "pos"})
     if "end" in lf.collect_schema().names():
         lf = lf.drop("end")
+    schema = lf.collect_schema()
+    if not set(SCORED_COLUMNS) <= set(schema.names()):
+        return lf
+    aside = set_aside_calls(normalized)
+    if aside is not None:
+        kept = lf.select(SCORED_COLUMNS)
+        aside = aside.with_columns(pl.col(c).cast(schema[c]) for c in SCORED_COLUMNS)
+        lf = pl.concat([kept, aside.join(kept.select("chrom", "pos").unique(), on=["chrom", "pos"], how="anti")])
+    if off_panel is not None:
+        lf = lf.join(off_panel.with_columns(pl.col(c).cast(schema[c]) for c in ("chrom", "pos")),
+                     on=["chrom", "pos"], how="anti")
     return lf
 
 
@@ -394,8 +474,11 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str, restore
     genome's missing positions out of the sum too (`ScoreBasis.as_read`)."""
     catalog = shared_catalog(PRSCatalog, resolve_cache_dir())
     partial = partial_file(normalized)
+    # Read once: left lazy, the joins would run again for every score (a whole genome is about 50 MB).
+    genotypes = _genotypes(normalized, _off_panel(catalog)).collect().lazy()
     batch = catalog.compute_prs_batch(
-        normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=_genotypes(normalized),
+        normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=genotypes,
+        reference_universe=panel_places(catalog) if restore and not partial else None,
         reference_restoration=restore and not partial, sample_build="GRCh38",
         # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
         # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.

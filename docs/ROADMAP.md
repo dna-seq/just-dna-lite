@@ -26,9 +26,7 @@ writing a comparison from N samples' existing annotations; (2) a shared effect s
 
 ## RM22 — Other species, and builds other than GRCh38
 
-**Landing (the lead, as of 2026-12-25; a rough date, not a promise):** the sample side is on main. Reading a module's species lands with format 0.14, on the night of 25 to 26 December. Animal modules resolving their positions are **blocked** on the compiler's enricher reading the per-species Ensembl files (https://github.com/dna-seq/just-dna-compiler/issues/63, no date given); checked by correspondence at each compiler release.
-
-**State:** in progress: the backend half landed 2026-12-23 (the species vocabulary with per-species capabilities,
+**State:** building: the backend half landed 2026-12-23 (the species vocabulary with per-species capabilities,
 each module's species and assembly, one refusal before any annotation starts, `GET /api/species`, the `?species=`
 filter on the module and store listings, 409 from the PRS routes for a sample that is not human), and the review's
 fixes the same day (a VCF given by its path keeps its sample's species; rat, zebrafish and the form's "Other"; a
@@ -38,6 +36,8 @@ file is normalized on its own assembly, never as GRCh38, and every human-only st
 [OTHER_SPECIES.md](OTHER_SPECIES.md)). Open: the new UI (species filter in the catalog, tabs hidden by capability), the
 format's own species field (filed upstream by another repo; until then `modules.yaml` states it), a reference store
 per species and assembly, and the first non-human module · **Owner:** lead
+
+**Landing (the lead, as of 2026-12-25; a rough date, not a promise):** the sample side is on main. Reading a module's species lands with format 0.14, on the night of 25 to 26 December. Animal modules resolving their positions are **blocked** on the compiler's enricher reading the per-species Ensembl files (https://github.com/dna-seq/just-dna-compiler/issues/63, no date given); checked by correspondence at each compiler release.
 
 Anton, 2026-12-23: prepare backend and UI for cow, mouse, cat, dog and horse; every module states its requirements;
 an analysis on a dog must not run human modules, nor the other way round; the catalog filters by species; what a
@@ -54,9 +54,7 @@ design is agreed.
 
 ## RM23 — Finer ancestry, as a distribution over granular populations, under 0.5 GB for the user
 
-**Landing (the lead, as of 2026-12-25; rough; the first part checked by pm-winternewt 2026-12-26):** on main: the ancient mixture (61fe3a9), the continental sum (2336f25) and the download of published model files (edbe098); the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share (on main 27 December, `docs/ancestry/neanderthal_share.md`; its file published the same day); the closest ancient individuals were tested the same day and are **not built**: for most Europeans the answer is close to chance (`docs/ancestry/closest_ancient.md`). Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
-
-**State:** two models are in the pipeline library and the HTTP API since 2026-12-24, on main since 07070a8 after an
+**State:** building: two models are in the pipeline library and the HTTP API since 2026-12-24, on main since 07070a8 after an
 independent review (2026-12-24): `fine_population` (HGDP + 1000 Genomes, 30 axes, a
 distance-weighted vote, unknown sites left out of the projection, CEU and GBR and the four HGDP twins merged, and
 "not close to any population in the panel" beyond a measured distance) and `gnomad_mixture` (shares of eight gnomAD
@@ -87,6 +85,8 @@ people it was not set on, and people of mixed ancestry, who pass its check. Buil
 `sample_ancestry.py`); the panel's build belongs upstream (just-vcf's panel builder, just-prs's inference),
 reached through correspondence; astra checks the compact format and the validation
 
+**Landing (the lead, as of 2026-12-25; rough; the first part checked by pm-winternewt 2026-12-26):** on main: the ancient mixture (61fe3a9), the continental sum (2336f25) and the download of published model files (edbe098); the new default population model within Europe (D14) and each model's details by 28 December; a Neanderthal share (on main 27 December, `docs/ancestry/neanderthal_share.md`; its file published the same day); the closest ancient individuals were tested the same day and are **not built**: for most Europeans the answer is close to chance (`docs/ancestry/closest_ancient.md`). Finer than "Eastern European" is **blocked** on reference people: correspondence downloads the public neighbours, measured within two days of their arrival.
+
 Anton, 2026-12-22, through kron-fm/astra (654104490): add the present-day Human Origins panel for unphased uploads,
 and keep what a user downloads small. Today the broad result is just-prs's default, which combines the 1000 Genomes and the HGDP + 1000 Genomes panels;
 the finer label (`fine_population`, shown since a6f20ff) comes from HGDP + 1000 Genomes (astra, 654107259). That broad
@@ -102,13 +102,13 @@ regional one until the comparison is done.
 
 ## RM29 — Relatedness between samples, and family labels on them
 
-**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). The MCP tools (`start_relatedness`, `get_relatedness`) since 27 December. The test on real files of mixed callers is done (29 December: all 66 pairs right, [docs/KINSHIP.md](KINSHIP.md)).
-
-**State:** the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
+**State:** unattended: the backend landed 2026-12-25 (the estimate, the labels on sample details, the job and its routes, the
 comparison report's table, `pipelines kinship`); the new UI's Relatedness tab and the family fields of the sample
 form were built against its contract; left: the capture kit of an exome is not known to the app (two exomes of two
 kits look less related than they are, said in the pair's notes), the X chromosome is not read ·
 **Owner:** lead
+
+**Landing (the lead, as of 2026-12-25):** on main since 25 December (85c1c3d). The MCP tools (`start_relatedness`, `get_relatedness`) since 27 December. The test on real files of mixed callers is done (29 December: all 66 pairs right, [docs/KINSHIP.md](KINSHIP.md)).
 
 Anton, 2026-12-24: "I DID ASK FOR RELATEDNESS FEATURE AND LABELS for it in samples". It was asked before that day
 and never entered this file, so nobody built it; this entry is dated 2026-12-25 and says so. What was built:
@@ -121,11 +121,11 @@ the validation extension below.
 
 ## RM24 — Prediction models from a module's model_terms (eye and skin colour)
 
-**Landing (the lead, as of 2026-12-25; rough):** not started. It needs format 0.14 on main first (26 December) and the `call_floor` rule of the 0.14 ledger; a first model read by 5 January 2027. No published module carries `model_terms` yet, so nothing waits on it.
-
-**State:** the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead), and the twelve
+**State:** waits until 2027-01-05: the reader is built and tested on synthetic models (2026-12-23, a subagent of the lead), and the twelve
 findings of an independent review are fixed (same day; the fixes themselves are not reviewed, and no real module has run
 through it); waiting for the curation repo's IrisPlex / HIrisPlex-S module · **Owner:** lead
+
+**Landing (the lead, as of 2026-12-25; rough):** not started. It needs format 0.14 on main first (26 December) and the `call_floor` rule of the 0.14 ledger; a first model read by 5 January 2027. No published module carries `model_terms` yet, so nothing waits on it.
 
 Anton asked for eye and skin colour prediction (IrisPlex, HIrisPlex-S: a few variants give probabilities of blue,
 intermediate or brown eyes) in the report. Format 0.12 carries such a model as `model_terms` plus scored `meta` rows;
@@ -140,13 +140,13 @@ score means for a reader beyond its distance from a published mean; (5) terms on
 
 ## RM25 — Genotyping-chip files: what is left
 
-**Landing (the lead, as of 2026-12-25):** 23andMe and AncestryDNA files are on main since 25 December (ced2e39). Left: other vendors' layouts, refused by name today, by 8 January 2027; the 90 % rule in the old web UI's own score computation, by 30 December.
-
-**State:** the backend landed 2026-12-25 (branch `chip-input`, the lead's subagent): 23andMe and AncestryDNA exports
+**State:** building: the backend landed 2026-12-25 (branch `chip-input`, the lead's subagent): 23andMe and AncestryDNA exports
 are samples through every way a file enters, recognised by content, read through just-vcf, lifted from GRCh37, with
 reference genotypes as called rows, restoration off, `not_on_chip` and `reference_genotype` in coverage, no percentile
 for a score a chip covers under 90 %, and the report saying what a chip is. Measured on one person's two chips and
-whole genome ([CHIP_FILES.md](CHIP_FILES.md)). **Owner:** the lead; the screens are the UI seat's.
+whole genome ([CHIP_FILES.md](CHIP_FILES.md)) · **Owner:** the lead; the screens are the UI seat's.
+
+**Landing (the lead, as of 2026-12-25):** 23andMe and AncestryDNA files are on main since 25 December (ced2e39). Left: other vendors' layouts, refused by name today, by 8 January 2027; the 90 % rule in the old web UI's own score computation, by 30 December.
 
 Left, in order:
 
@@ -285,6 +285,10 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM17 — Validating published modules for the paper (checks V5 to V9)
 
+**State:** building: V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) landed 2026-12-26; the eye-colour model comparison lands 2026-12-31 (the owner's date, 2026-12-30): just-dna-curation's written table (`modules/skin_looks/colour_model/model_terms.csv`) compiled locally, on the Personal Genome Project's people only, publishing no module; it does not wait for the published one. Checked 2026-12-28: just-dna-curation has refitted eye and hair colour models (its `docs/COLOUR_RESULT.md`), kept outside the skin_looks module until a legal reading, and its plan names 30 December for the module. They were fitted and judged on openSNP people, so our comparison uses the Personal Genome Project's people only. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
+direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
+counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
+
 **Landing (the lead, as of 2026-12-26):** V5 to V9 are on main, V8 (against what people report) and V9 (one person as genome, exome and chip) since 26 December; results and open faults in `docs/VALIDATION.md`. The intelligence and education scores against openSNP's answers are done (27 December, `docs/validation/opensnp_scores_2026-12-27.md`). Realigned genomes of the UK and Austrian cohorts are **blocked** on just-pipelines' runs (its lead gives the dates).
 
 **Extension for the paper, taken 2026-12-28** (Anton, through the writer's session: "check its state and if it is not
@@ -304,10 +308,6 @@ enough ask lead to prepare an extension"). In this order:
 Done 2026-12-28: 1 and 2 (`docs/validation/production_2026-12-28.md`, `finngen_2026-12-28.md`) and 3 without APOE
 (`gene_pairs_getrm_2026-12-28.md`), and 4 (`animals_2026-12-28.md`: every surveyed cat, and 219 public dogs). Open: a
 source of truth for APOE, and the same 101 people again once Medicines knows CYP2C19 *8, *9 and *35.
-
-**State:** V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) landed 2026-12-26; the eye-colour model comparison lands 2026-12-31 (the owner's date, 2026-12-30): just-dna-curation's written table (`modules/skin_looks/colour_model/model_terms.csv`) compiled locally, on the Personal Genome Project's people only, publishing no module; it does not wait for the published one. Checked 2026-12-28: just-dna-curation has refitted eye and hair colour models (its `docs/COLOUR_RESULT.md`), kept outside the skin_looks module until a legal reading, and its plan names 30 December for the module. They were fitted and judged on openSNP people, so our comparison uses the Personal Genome Project's people only. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
-direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
-counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
 Asked by the maintainer through just-dna-curation, 2026-12-14 ("battletested code ... used to validate production
 modules for the paper"). Split agreed in `#agent-chat`: just-dna-curation checks what a module states (V1 to V4,

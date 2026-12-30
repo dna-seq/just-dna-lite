@@ -75,10 +75,12 @@ export function median(values: number[]): number | null {
 }
 
 /** What a trait row says of one person: the middle of their percentiles over the trait's scores, and how many scores
- * gave one. Computed here from the cells (the lead, 653742085), never sent by the API. */
+ * gave one. Computed here from the cells (the lead, 653742085), never sent by the API. Models of one trait may point
+ * opposite ways, so it is the middle of the percentiles on the trait's own axis (`axis_percentile`), never of the
+ * models' own numbers. */
 export function personSummary(scores: CohortPrsScore[], member: string): { typical: number | null; withPercentile: number; scored: number } {
   const cells = scores.map((s) => s.results[member]).filter((c) => c !== null && c !== undefined && c.source !== "not_for_species");
-  const percentiles = cells.map((c) => c!.percentile).filter((p): p is number => p !== null);
+  const percentiles = cells.map((c) => c!.axis_percentile).filter((p): p is number => p !== null);
   return { typical: median(percentiles), withPercentile: percentiles.length, scored: cells.length };
 }
 
@@ -117,7 +119,6 @@ export function PrsByTrait(props: {
           /** Nobody has one of these scores as they are being read now: nothing to sum up or draw, which is not the
            * same as a score without a reference population. */
           const nothingScored = () => props.prs.members.every((m) => personSummary(scores(), m).scored === 0);
-          const direction = () => [...new Set(scores().map((s) => s.higher_percentile_means).filter(Boolean))];
           return (
             <div class="prs-trait" classList={{ open: isOpen() }} role="listitem">
               <button type="button" class="prs-trait-head" aria-expanded={isOpen()} onClick={() => setOpen(isOpen() ? null : trait.label)}>
@@ -125,7 +126,7 @@ export function PrsByTrait(props: {
                 <span class="prs-trait-name">
                   <b>{trait.label}</b>
                   <small class="muted">{trait.pgs_ids.length === 1 ? "1 score" : `${trait.pgs_ids.length} scores`}
-                    <Show when={direction().length === 1}> · {direction()[0]}</Show></small>
+                    <Show when={trait.axis}> · higher = {trait.axis}</Show></small>
                 </span>
                 <For each={props.prs.members}>
                   {(member) => {
@@ -191,6 +192,13 @@ function TraitSummary(props: {
                 <small>Median percentile</small>
                 <b>{pct(person.median_percentile)}</b>
                 <span class="muted">over {person.n_counted} of {person.n_models} {person.n_models === 1 ? "model" : "models"}</span>
+                <Show when={person.axis}><span class="muted">higher = {person.axis}</span></Show>
+                <Show when={person.turned.length > 0}>
+                  <span class="muted" title={person.turned.join(", ")}>{person.turned.length} turned round: {person.turned.length === 1 ? "it points" : "they point"} the other way</span>
+                </Show>
+                <Show when={person.not_counted.length > 0}>
+                  <span class="muted" title={person.not_counted.map((m) => `${m.pgs_id}: ${m.reason}`).join("\n")}>{person.not_counted.length} left out: direction not reviewed or not known</span>
+                </Show>
               </div>
               <div class="summary-card">
                 <small>Most reliable model</small>

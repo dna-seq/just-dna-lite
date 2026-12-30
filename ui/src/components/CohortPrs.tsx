@@ -1,7 +1,8 @@
-import { createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createMemo, createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import {
   finishedJob,
   followJob,
+  listJobs,
   searchPrsScores,
   type CohortPrs,
   type CohortPrsScore,
@@ -50,6 +51,29 @@ export function parsePgsIds(text: string): { ids: string[]; bad: string[] } {
   const words = text.split(/[\s,;]+/).map((w) => w.trim().toUpperCase()).filter(Boolean);
   const ids = [...new Set(words.filter((w) => PGS_ID.test(w)))];
   return { ids, bad: words.filter((w) => !PGS_ID.test(w)) };
+}
+
+/** The scores shown as a CSV table, as the old app's results table was saved: a row per score, five columns a person. */
+export function scoresCsv(scores: CohortPrsScore[], members: string[], label: (id: string) => string): string {
+  const quoted = (value: unknown) => {
+    const text = value === null || value === undefined ? "" : String(value);
+    return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  const person = (name: string) => ["percentile", "compared with", "share of variants found", "z-score", "quality"].map((c) => `${name}: ${c}`);
+  const rows = scores.map((s) => [s.pgs_id, s.trait, s.concept, s.higher_percentile_means, ...members.flatMap((m) => {
+    const cell = s.results[m];
+    return cell ? [cell.percentile, cell.ancestry, cell.match_rate, cell.z_score, cell.quality_label] : ["", "", "", "", ""];
+  })]);
+  return [["PGS Catalog id", "Trait", "Group", "Higher score means", ...seriesNames(members, label).flatMap(person)], ...rows]
+    .map((row) => row.map(quoted).join(",")).join("\r\n");
+}
+
+function saveCsv(text: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["\ufeff", text], { type: "text/csv;charset=utf-8" }));
+  link.download = "polygenic_scores.csv";
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 /** One person's result: a bar to their percentile with the number, or the reason there is none, never an empty or
@@ -151,6 +175,26 @@ export function CohortPrsTab(props: {
 
   /** The people a finished job left something unscored for: the worker marks them succeeded with the ids in `error`. */
   const unscored = (current: JobView): JobSample[] => (current.samples ?? []).filter((s) => s.error);
+  /** The scores a job named as not done and that somebody here still has no result for. */
+  const stillMissing = (current: JobView): string[] =>
+    [...new Set(unscored(current).flatMap((s) => s.error?.match(/PGS\d{6}/g) ?? []))]
+      .filter((id) => props.members.some((m) => !prs()?.scores.find((s) => s.pgs_id === id)?.results[m]));
+  /** The job shown is one from before this page was opened: said only while a score it left out is still missing. */
+  const [earlier, setEarlier] = createSignal(false);
+  const saidJob = () => {
+    const current = job();
+    return current && earlier() && (prs.loading || prs.error || stillMissing(current).length === 0) ? null : current;
+  };
+  // A score that could not be computed leaves no row, so after a reload nothing said it was missing (three of ten
+  // chronotype scores, the source answering 503, 2026-12-30): the last job of these people that left one says so again.
+  onMount(async () => {
+    if (!canScore()) return;
+    const mine = [...props.members].sort().join("|");
+    const past = (await listJobs().catch(() => [])).filter((j) => j.kind === "prs" && finishedJob(j)
+      && (j.samples ?? []).map((s) => s.sample_id ?? s.requested).sort().join("|") === mine);
+    const left = past.find((j) => unscored(j).some((s) => /PGS\d{6}/.test(s.error ?? "")));
+    if (left && job() === null) { setEarlier(true); setJob(left); }
+  });
   const running = () => {
     const current = job();
     return current !== null && !finishedJob(current);
@@ -173,6 +217,7 @@ export function CohortPrsTab(props: {
     stop?.();
     try {
       const started = await props.score!(ids, reading());
+      setEarlier(false);
       setJob(started);
       props.onRunning?.(true);
       stop = followJob(started.job_id, setJob, (last) => {
@@ -225,7 +270,7 @@ export function CohortPrsTab(props: {
       <Show when={error()}>
         <Notice icon="exclamation circle" kind="negative"><p>The scores did not start: {error()}</p></Notice>
       </Show>
-      <Show when={job()}>
+      <Show when={saidJob()}>
         {(current) => (
           <Switch>
             <Match when={!finishedJob(current())}>
@@ -239,6 +284,11 @@ export function CohortPrsTab(props: {
                 <For each={unscored(current())}>
                   {(s) => <p>{props.members.length === 1 ? "" : `${props.label(s.sample_id ?? s.requested)}: `}{sentence(s.error ?? "")}.{s.status === "skipped" ? " This sample was not scored." : " Its row stays out of the table; the reason is in the job's log."}</p>}
                 </For>
+                <Show when={canScore() && stillMissing(current()).length > 0}>
+                  <button type="button" class="ui small teal button" onClick={() => void run(stillMissing(current()))}>
+                    <i class="redo icon" aria-hidden="true" />Try {stillMissing(current()).length === 1 ? "it" : `these ${stillMissing(current()).length}`} again
+                  </button>
+                </Show>
               </Notice>
             </Match>
             <Match when={current().status === "succeeded"}>
@@ -301,6 +351,10 @@ export function CohortPrsTab(props: {
                 {counted(prs()?.traits.length ?? 0, "trait")}, {counted(prs()?.scores.length ?? 0, "score")}
               </Show> · percentile within {against() ? `the ${GROUPS.find(([code]) => code === against())?.[1]} reference group` : "each person's reference group"}</span>
             <span class="spacer" />
+            <button type="button" class="ui small basic button" title="Every score shown, with each person's percentile, as a table for a spreadsheet"
+                    onClick={() => saveCsv(scoresCsv(scores(), props.members, props.label))}>
+              <i class="download icon" aria-hidden="true" />Table (CSV)
+            </button>
             <Show when={canScore() && view() === "scores"}>
               <button type="button" class="ui small basic teal button" disabled={selected().size === 0 || running()}
                       onClick={() => void run([...selected()])}>
