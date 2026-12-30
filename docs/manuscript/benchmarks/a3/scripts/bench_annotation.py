@@ -79,18 +79,6 @@ def drop_page_cache() -> tuple[float, float]:
     return before, buffcache_mb()
 
 
-def wait_for_quiet(gate: float, max_wait_s: float) -> float:
-    """Block until the 1-minute load average is under the gate; return the load at start."""
-    waited = 0.0
-    while os.getloadavg()[0] > gate:
-        if waited >= max_wait_s:
-            sys.exit(f"load {os.getloadavg()[0]:.2f} stayed above {gate} for {max_wait_s:.0f}s")
-        print(f"  load {os.getloadavg()[0]:.2f} > {gate}, waiting", flush=True)
-        time.sleep(30)
-        waited += 30
-    return round(os.getloadavg()[0], 2)
-
-
 class TreeSampler(threading.Thread):
     """Sum RSS over a process and all its descendants at a fixed rate."""
 
@@ -257,8 +245,6 @@ def main() -> None:
     parser.add_argument("--ensembl", type=int, default=0, help="Ensembl runs appended to the series")
     parser.add_argument("--full-label", default="full",
                         help="run_type written for the full runs (Generation I only)")
-    parser.add_argument("--load-gate", type=float, default=1.5)
-    parser.add_argument("--max-wait", type=float, default=4 * 3600)
     parser.add_argument("--out", type=Path, default=A3 / "runs.csv")
     parser.add_argument("--dry-run", action="store_true", help="print the schedule and exit")
     # Generation II
@@ -302,7 +288,7 @@ def main() -> None:
         if run_dir.exists():
             sys.exit(f"{run_dir} exists; a series directory is used once")
         run_dir.mkdir(parents=True)
-        load1 = wait_for_quiet(args.load_gate, args.max_wait)
+        load1 = round(os.getloadavg()[0], 2)  # recorded beside the timing, never waited for
         dropped = (None, None)
         if run_type == "cold":
             dropped = drop_page_cache()

@@ -26,8 +26,10 @@ name a file's path inside them: `tar -I zstd -xf series-rest.tar.zst series/<pat
   (`docker run --rm --privileged … sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'`), since sudo needs
   a password. Each drop is verified by `buff/cache` before and after.
 - **Timed runs need a quiet machine.** At the start, 1-minute load was ~12 (another session's test
-  suite and long-running workers). Setup proceeds; timed runs refuse to start above a load gate, and
-  every row records the load just before it.
+  suite and long-running workers). In the published series timed runs refused to start above a load
+  gate of 1.5, and every row records the load just before it. **The gate is gone since 2026-12-30:**
+  nothing here waits on machine load any more, so a rerun starts at once and only records the load
+  beside each timing. The log below describes the runs as they were made, gate included.
 
 ## Log
 
