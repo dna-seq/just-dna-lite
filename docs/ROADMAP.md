@@ -179,7 +179,7 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 ## RM14 — The report as its owner reads it
 
-**State:** blocked: [desk #291](https://github.com/longevity-genie/desk/issues/291), publishing Pathogenic 2.0.5 with the new Cancer and Cardio versions, all three ready (Anton's answer; it took over from #228 and #282, checked 2026-12-30) (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
+**State:** waits until 2027-01-05: checked again then by pm-winternewt. Publishing Pathogenic 2.0.5 with the new Cancer and Cardio versions, all three ready, needs Anton's answer on his own desk ([question 291](https://github.com/longevity-genie/desk/issues/291), which took over from 228 and 282; the plan board reads desk numbers on winternewt's desk only) (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
 **Landing (report-ui-builder, as of 2026-12-25; rough):** every item we can build is on main; the last, the sentences each assistant question repeats, landed 2026-12-26 (d2462db8). **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 291](https://github.com/longevity-genie/desk/issues/291).
 
