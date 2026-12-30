@@ -11,6 +11,6 @@ A PNG has the pixels of its source, with the resolution at its print width writt
 | 3 | Figure_3.png, Figure_3.svg | 2971 × 908 | 178 × 54 mm | 424 | `figures/figure-module-lifecycle.png` | The life of an annotation module. |
 | 4 | Figure_4.png, Figure_4.svg | 2007 × 2078 | 85 × 88 mm | 600 | `figures/figure-2-worked-annotation.png` | A genotype linked to its annotation and sources. |
 | 5 | Figure_5.png | 3154 × 3174 | 178 × 179 mm | 450 | `figures/figure-5-ldl-scores.png` | Polygenic scores for one trait in a cohort. |
-| 6 | Figure_6.png | 2236 × 4544 | 178 × 362 mm | 319 | `figures/figure-6-ages-and-risks.png` | Conditions by the age at which they are first recorded, beside each person's strongest variant. |
+| 6 | Figure_6.png | 2236 × 2288 | 178 × 182 mm | 319 | `figures/figure-6-ages-and-risks.png` | Conditions by the age at which they are first recorded, beside each person's strongest variant. |
 
 How each source is made: `../README.md`.

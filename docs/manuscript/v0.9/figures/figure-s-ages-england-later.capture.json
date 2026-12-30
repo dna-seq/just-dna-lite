@@ -1,0 +1,60 @@
+{
+ "figure": "figure-s-ages-england-later.png",
+ "captured": "2026-12-30",
+ "page": "comparison_Anton_Livia_20261229_101701.html",
+ "page_generated_at": "2026-12-29T10:17:08+00:00",
+ "report_code": {
+  "package_version": "0.2.8",
+  "commit": "0f0d726b156d3eb7dc4aa554221c91ecd4f52fa7"
+ },
+ "samples": {
+  "antonkulaga": "Anton Kulaga, Zenodo 18370498, CC0",
+  "SIMHIFQTILQ.hard-filtered": "Livia Zaharia, Zenodo 19487816, CC-BY-4.0"
+ },
+ "modules": {
+  "just_dna_seq/big_five_personality_snps": "3.2.21",
+  "just_dna_seq/bodybuilding": "2.0.10",
+  "just_dna_seq/bones_joints_pain": "0.1.10",
+  "just_dna_seq/brain_ageing": "0.1.5",
+  "just_dna_seq/cancer": "2.1.4",
+  "just_dna_seq/cancer_risk": "0.1.1",
+  "just_dna_seq/cardio": "2.1.4",
+  "just_dna_seq/cognitive_intelligence": "3.0.7",
+  "just_dna_seq/coronary": "2.4.18",
+  "just_dna_seq/drug_response": "0.2.1",
+  "just_dna_seq/eyes_ears": "0.3.12",
+  "just_dna_seq/gut_liver_teeth": "0.3.15",
+  "just_dna_seq/heart_vessels": "0.1.6",
+  "just_dna_seq/lactose_tolerance": "2.0.5",
+  "just_dna_seq/lipidmetabolism": "3.0.15",
+  "just_dna_seq/longevitymap": "3.1.0",
+  "just_dna_seq/metabolism_kidneys": "0.1.5",
+  "just_dna_seq/pathogenic": "2.0.4",
+  "just_dna_seq/pharmgkb": "1.0.7",
+  "just_dna_seq/skin_looks": "0.4.13",
+  "just_dna_seq/sleep_rhythm_quirks": "1.0.19",
+  "just_dna_seq/statin_response": "0.3.8",
+  "just_dna_seq/superhuman": "2.4.7",
+  "just_dna_seq/thrombophilia": "3.0.14",
+  "just_dna_seq/vo2max": "3.0.8"
+ },
+ "script": "ages_capture.py (Playwright Chromium, viewport 1150 px wide, device scale 2)",
+ "conditions": 44,
+ "cells": {
+  "Anton": {
+   "not_stated": 9,
+   "shown": 35
+  },
+  "Livia": {
+   "not_stated": 8,
+   "shown": 33,
+   "other_sex": 1,
+   "none": 2
+  }
+ },
+ "shown": "The table head and rows 14 to 26 of the group 'Ages from England' (Osteoarthritis to Alzheimer's disease). Hidden for the picture: the tab's heading and opening paragraphs, the group's first 13 rows, the two other groups, the closing source line and the Back to top button.",
+ "size_px": [
+  2236,
+  2138
+ ]
+}
