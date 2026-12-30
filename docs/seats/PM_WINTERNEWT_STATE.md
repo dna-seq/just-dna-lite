@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2026-12-30, 09:30 CET)
+**just-dna-lite: where it stands** (updated 2026-12-30, 09:31 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. **Version 0.3.29 is out** since the evening of 29 December ([download](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.29)).
 
@@ -11,7 +11,7 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ✅ **The installers for Windows and both kinds of Mac work on GitHub's own machines**: each started, installed all 19 modules, and kept its data when installed again ([trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52578759201), on the published version). No person has opened one yet.
 - ⚠️ **Make old reports again if your file does not name its human build.** Up to 0.3.27 such a file on the older build (GRCh37) got a wrong report: about 47 false rows each in a trial, nearly all disease-causing variants the person does not have.
 - ⚠️ **Ancestry can still be named wrongly for one rare kind of file** in 0.3.29: one that carries the gVCF mark on only some of its lines. Repaired on `main` for 0.3.30.
-
+- ⚠️ **On Windows, do not uninstall before updating**: uninstalling deletes your genomes and reports without asking. Run the new installer over the old app instead. An uninstaller that asks first is proposed for 0.3.30.
 - ⚠️ **Some polygenic score percentiles are off.** Of 64 scores checked against another program, 45 came within one point in each of the two public genomes ([figures](https://github.com/dna-seq/just-dna-lite/blob/main/docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/README.md)). The repair is planned in two steps, starting with 0.3.30.
 
 **Next**
