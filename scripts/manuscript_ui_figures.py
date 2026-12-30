@@ -70,7 +70,7 @@ def photograph(page: Page, letter: str, title: str, clip: dict[str, float],
     return Panel(letter, title, page.screenshot(clip=clip), clip["width"], clip["height"], spots)
 
 
-def lay_out(browser: Browser, panels: list[Panel], out: Path) -> None:
+def lay_out(browser: Browser, panels: list[Panel], out: Path, legends: bool = True) -> None:
     """One sheet: each panel's picture with its marks, its legend under it."""
     face = "".join(
         f"@font-face{{font-family:Sheet;font-weight:{w};src:url(data:font/ttf;base64,"
@@ -86,7 +86,7 @@ def lay_out(browser: Browser, panels: list[Panel], out: Path) -> None:
             legend += f'<li><b class="disc">{n}</b><span><strong>{name}</strong> {note}</span></li>'
         heading = f'<h2><i>{p.letter}</i>{p.title}</h2>' if p.title else ''
         body += (f'{heading}<div class="shot" style="height:{p.height * scale:.1f}px">'
-                 f'<img src="data:image/png;base64,{base64.b64encode(p.image).decode()}">{discs}</div><ul class="{'two' if len(p.marks) in (2, 4) else 'three'}">{legend}</ul>')
+                 f'<img src="data:image/png;base64,{base64.b64encode(p.image).decode()}">{discs}</div>' + (f'<ul class="{"two" if len(p.marks) in (2, 4) else "three"}">{legend}</ul>' if legends else '<ul></ul>'))
     html = f"""<meta charset="utf-8"><style>{face}
       *{{box-sizing:border-box}} body{{margin:0;width:{SHEET}px;font:400 15.5px/1.32 Sheet;color:#1B2733;background:#fff}}
       h2{{font-size:19px;margin:0 0 8px;font-weight:700}} h2 i{{font-style:normal;font-size:22px;margin-right:12px}}
@@ -147,8 +147,8 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
             page.wait_for_timeout(5000)
             return page
 
-        def save(name: str, panels: list[Panel]) -> None:
-            lay_out(browser, panels, out / f"{name}.png")
+        def save(name: str, panels: list[Panel], legends: bool = True) -> None:
+            lay_out(browser, panels, out / f"{name}.png", legends)
             capture = {"figure": f"{name}.png", **record, "print_width_mm": PRINT_MM, "dpi_at_print_width": DPI, "panels": [
                 {"panel": p.letter, "title": p.title, "clip_css_px": [p.width, p.height],
                  "pt_per_css_px": round(PRINT_MM / 25.4 * 72 / p.width, 3), "marks": [f"{a} {b}" for *_, a, b in p.marks]}
@@ -169,11 +169,11 @@ def main(base: str = "http://127.0.0.1:3951", user: str = "public-genomes", coho
 
         wanted = set(only.split(","))
         if "cohort" in wanted:
-            page = cohort_page("About cohort", 1100, 1400)
+            page = cohort_page("About cohort", 1100, 1090)
             members = page.locator("table", has_text="Licence").first
             tabs = page.locator(".sample-tabs").first
             window = photograph(page, "a", "A cohort open in the web interface",
-                                {"x": 0, "y": 0, "width": 1400, "height": bottom_of(members)}, [
+                                {"x": 0, "y": 0, "width": 1090, "height": bottom_of(members.locator("tbody tr").first, 4)}, [
                 (page.locator("aside, .sidebar").get_by_text("samples", exact=False), "mr", "Cohorts.",
                  "Genomes grouped under a name, with an example built in"),
                 (page.get_by_role("button", name="New analysis"), "ml+", "New analysis.",
