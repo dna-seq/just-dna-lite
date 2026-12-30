@@ -261,7 +261,7 @@ items:
   where: Abstract
   line: 35
   status: addressed
-  now: AI assistants can run the same steps through Model Context Protocol servers. On one workstation, the ten
+  now: AI assistants can run the same steps as tools, through Model Context Protocol (MCP) servers. On one workstation, the ten
     modules that formed the default set in October 2026 annotate a whole genome in about a minute; the current release
     with its 19 default modules, timed on another machine, took about three and a half minutes. The platform is
     infrastructure for research and education and does not establish the clinical validity of what it reports.
