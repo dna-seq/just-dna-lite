@@ -88,7 +88,7 @@ install then gets no default modules at all. So:
    clicks the new question once on a real Windows computer. **The notes keep "do not uninstall first" in any case**: the uninstaller of an installed 0.3.29 or older still deletes the data.
 
 **Proposed 2026-12-30: 2 or 3 January, no longer "by the 8th".** The registry ruled that day that production takes 0.46 right after format 0.16 is cut (expected about 3 January, not before 31 December) and
-waits for no app (its commit 3e3e87c). If the store moves first, one thing breaks for 0.3.29 and older: an account whose name starts with "test" is refused at registration until its owner updates
+waits for no app (its commit 3e3e87c); it expects the move by 10 January. If the store moves first, one thing breaks for 0.3.29 and older: an account whose name starts with "test" is refused at registration until its owner updates
 ([#74](https://github.com/dna-seq/just-dna-lite/issues/74)). So coming second is a small harm, never a reason to skip a check. Adopting format 0.16 is not part of this release.
 The owner's yes is asked on [desk #1557](https://github.com/fogbank-isles/desk/issues/1557) the same day.
 

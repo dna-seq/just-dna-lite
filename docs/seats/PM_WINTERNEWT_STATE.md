@@ -15,7 +15,7 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ⚠️ **Some polygenic score percentiles are off.** Of 64 scores checked against another program, 45 came within one point in each of the two public genomes ([figures](https://github.com/dna-seq/just-dna-lite/blob/main/docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/README.md)). The repair has two steps: our code is ready for 0.3.30, and a new reference file from just-prs, approved on 30 December, is not uploaded yet.
 
 **Next**
-1. ⏳ 0.3.30, proposed for 2 or 3 January, since the module store moves to its next version soon after the 3rd: the old interface is already gone from `main` ([plan](https://github.com/dna-seq/just-dna-lite/blob/main/docs/proposals/PROPOSAL_NEXT_RELEASE.md)). Left: the installer trials and an owner's yes, asked on 30 December.
+1. ⏳ 0.3.30, proposed for 2 or 3 January, since the module store moves to its next version between about the 3rd and the 10th: the old interface is already gone from `main` ([plan](https://github.com/dna-seq/just-dna-lite/blob/main/docs/proposals/PROPOSAL_NEXT_RELEASE.md)). Left: the installer trials and an owner's yes, asked on 30 December.
 2. ⏳ The public demo moves to the new interface.
 3. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
 4. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
