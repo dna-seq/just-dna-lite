@@ -11,6 +11,9 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   `panel_places` and `_off_panel` while `panel_rows.parquet` is not on the machine, so it can ship before the file is published
   (desk #1534 waits for the release); (2) ask for the file before saved scores are read, since only computing a score fetches it.
   Land by 6 January, release by the 8th (registry 0.46, #74). The pm knows (656682580).
+- **Live demo check for 0.3.30 (2026-12-30), waits on october-mx/sysadmin's copy of whale's demo data (asked by 2 January):** run
+  `scripts/ui_bench/live_check.py` on it here (`docs/UI_BENCH.md`), on main, then on the commit the twin names; result to the
+  twin's lead by 4 January over the embassy.
 - **Done 2026-12-30:** six roadmap items open on a readable state (774c006a); the plan-mirror watcher runs; just-prs 0.12.12's August
   table never matched our prepared genomes, so no saved score is computed again.
 - **Not looked at yet:** remote branch `release/0.3.29`, worktree `.worktrees/release-0.3.27`.
