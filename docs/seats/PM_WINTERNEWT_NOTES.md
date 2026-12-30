@@ -64,6 +64,9 @@ Ledgers: format 0.16 (cut about 3 January; row 2, heritability, breaks silently 
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
+**5 January: check longevity-genie desk #291 for RM14** (Anton's answer on publishing three modules), and date the item again. Write such an item `waits until DATE`: the board
+reads `desk #N` on our desk only ([kit #2291](https://github.com/winternewt/agent-seat-blueprints/issues/2291)).
+
 First pass, 2026-12-25: ten items in `docs/ROADMAP.md`, each with an owner, all the other side's. Their lead dated its six the same
 day (496ae5c: RM17, 22, 23, 24, 25, 29). RM14, RM19 and RM20 were dated in 8b4e725. RM6 waits on the 0.14
 move, then the next upstream pin (a4af36d), checked by the other side's correspondence. The sorting is done by
