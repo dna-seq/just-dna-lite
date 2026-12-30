@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import {
   finishedJob,
   followJob,
@@ -142,6 +142,8 @@ export function CohortPrsTab(props: {
   chart: (pgsIds: string[], reading: PrsReading) => Promise<VegaLiteSpec>;
   summary?: (pgsIds: string[], reading: PrsReading, models: PrsModels) => Promise<{ people: PrsPersonSummary[] }>;
   score?: (pgsIds: string[], reading: PrsReading) => Promise<JobView>;
+  /** Remove the saved results of these scores, for everyone here. */
+  remove?: (pgsIds: string[]) => Promise<string[]>;
   /** What to say where nothing is scored yet and this tab cannot score. */
   emptyHint?: string;
   onRunning?: (running: boolean) => void;
@@ -226,6 +228,21 @@ export function CohortPrsTab(props: {
         void refetch();
       });
       setTyped("");
+    } catch (failure) {
+      setError(String((failure as Error).message));
+    }
+  };
+
+  /** Asked once more in place before the ticked scores go; a changed choice takes the question back. */
+  const [removing, setRemoving] = createSignal(false);
+  createEffect(() => { selected(); setRemoving(false); });
+  const removeTicked = async () => {
+    if (!removing()) { setRemoving(true); return; }
+    setError(null);
+    try {
+      await props.remove!([...selected()]);
+      setSelected(new Set<string>());
+      void refetch();
     } catch (failure) {
       setError(String((failure as Error).message));
     }
@@ -360,6 +377,13 @@ export function CohortPrsTab(props: {
                       onClick={() => void run([...selected()])}>
                 <i class="redo icon" aria-hidden="true" />Score {selected().size || ""} ticked again{props.members.length === 1 ? "" : " for everyone"}
               </button>
+              <Show when={props.remove}>
+                <button type="button" class="ui small button" classList={{ basic: !removing(), red: removing() }}
+                        disabled={selected().size === 0 || running()} onClick={() => void removeTicked()}
+                        title="Takes the saved results away. The genomes and the reports already written stay.">
+                  <i class="trash alternate outline icon" aria-hidden="true" />{removing() ? `Yes, remove ${selected().size}` : `Remove ${selected().size || ""} ticked`}{props.members.length === 1 ? "" : " for everyone"}
+                </button>
+              </Show>
             </Show>
           </div>
           <div class="prs-reading">

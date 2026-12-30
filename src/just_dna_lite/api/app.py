@@ -1242,6 +1242,33 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         return server._view(record)
 
     @app.delete(
+        "/api/users/{user}/cohorts/{cohort_id}/prs",
+        tags=["cohorts"],
+        operation_id="removeCohortPrs",
+        dependencies=[refuse_when_immutable("Removing polygenic scores")],
+    )
+    def remove_cohort_prs(
+        user: str, cohort_id: str, pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids")],
+    ) -> list[str]:
+        """Remove these scores' saved results of every member and answer with the ids removed; genomes and written
+        reports stay. 404 when nobody had one, 400 while an analysis of a member runs."""
+        with ops_errors():
+            return cohort_ops.remove_cohort_scores(safe_component(user, "user"), cohort_id, pgs_ids.split(","))
+
+    @app.delete(
+        "/api/samples/{user}/{sample}/prs",
+        tags=["samples"],
+        operation_id="removeSamplePrs",
+        dependencies=[refuse_when_immutable("Removing polygenic scores")],
+    )
+    def remove_sample_prs(
+        user: str, sample: str, pgs_ids: Annotated[str, Query(description="Comma-separated PGS Catalog ids")],
+    ) -> list[str]:
+        """Remove these scores' saved results of one sample, as for a cohort."""
+        with ops_errors():
+            return cohort_ops.remove_sample_scores(safe_component(user, "user"), sample, pgs_ids.split(","))
+
+    @app.delete(
         "/api/users/{user}/cohorts/{cohort_id}",
         tags=["cohorts"],
         operation_id="deleteCohort",

@@ -64,6 +64,7 @@ from just_dna_pipelines.annotation.report_logic import _build_variant, apply_dir
 from just_dna_pipelines.annotation.resources import list_default_sample_alias_map as resolve_alias_map
 from just_dna_pipelines.annotation import resources
 from just_dna_pipelines.annotation.resources import zenodo_record_id
+from just_dna_pipelines.annotation.annotation_runner import sample_run_lock
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, PRS_SCORES_DIRNAME, ScoreBasis
 from just_dna_pipelines.annotation.assets import user_vcf_partitions
 from just_dna_pipelines.annotation import compare_assets, prs_assets
@@ -141,6 +142,8 @@ EXPECTED_ROUTES = {
     ("GET", "/api/users/{user}/cohorts/{cohort_id}"),
     ("PATCH", "/api/users/{user}/cohorts/{cohort_id}"),
     ("DELETE", "/api/users/{user}/cohorts/{cohort_id}"),
+    ("DELETE", "/api/users/{user}/cohorts/{cohort_id}/prs"),
+    ("DELETE", "/api/samples/{user}/{sample}/prs"),
     ("GET", "/api/users/{user}/example-cohorts"),
     ("POST", "/api/users/{user}/cohorts/from-example/{example_id}"),
     ("POST", "/api/users/{user}/downloads"),
@@ -207,6 +210,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(jobs, "create_normalize_job", jobs.new_normalize_job)   # an upload records its reading; nothing is spawned
     # Which way a score points is read from the published curation, a download that changes: a test states its own.
     monkeypatch.setattr(cohort_prs, "curated_directions", lambda ids: {})
+    monkeypatch.setattr(cohort_prs, "score_trait_ids", lambda ids: {})       # so is a trait's heritability
     return tmp_path
 
 
@@ -2267,6 +2271,8 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("GET", "/api/users/alice/example-cohorts", None),
         ("POST", "/api/users/public/downloads", {"samples": ["public/x"]}),
         ("DELETE", "/api/samples/public/s", None),
+        ("DELETE", "/api/samples/public/s/prs?pgs_ids=PGS000018", None),
+        ("DELETE", "/api/users/public/cohorts/c-0123abcd/prs?pgs_ids=PGS000018", None),
         ("POST", "/api/users/public/cohorts/c-0123abcd/prs", {"pgs_ids": ["PGS000018"]}),
         ("PATCH", "/api/samples/public/s/details", {"notes": "x"}),
         ("POST", "/api/users/public/comparisons", {"samples": ["public/a", "public/b"]}),
@@ -3278,6 +3284,43 @@ def test_two_uploads_of_one_name_place_one_file_and_refuse_the_other(home: Path)
     folder = home / "input" / "alice"
     assert [p.name for p in folder.iterdir()] == ["same.vcf"]          # no partial file left behind
     assert (folder / "same.vcf").read_bytes() in contents.values()
+
+
+def test_scores_are_removed_for_everyone_and_a_trait_says_how_heritable_it_is(
+        client: TestClient, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both were in the old interface and missing in the new one (the click-through of 2026-12-30)."""
+    folders = [_prepared(home, "alice", s) for s in ("s1", "s2")]
+    ids = ["PGS000010", "PGS000011", "PGS000012"]
+    for folder in folders:
+        module_prs.score_ids_cached(folder, ids, "EUR", _FakeScorer())
+    module_prs.score_ids_cached(folders[0], ids[:1], "AFR", _FakeScorer(), basis=ScoreBasis(against="AFR"))
+    (folders[1] / "prs_results.json").write_text(json.dumps([{"pgs_id": i, "percentile": 12.5} for i in ids]), encoding="utf-8")
+    cohort = client.post("/api/users/alice/cohorts", json={"members": ["alice/s1", "alice/s2"]}).json()
+    url = f"/api/users/alice/cohorts/{cohort['cohort_id']}/prs"
+
+    row = {"trait_label": "Chronotype", "source_detail": "Pan-UKBB EUR", "confidence": "high"}
+    asked: list[list[str]] = []
+    estimates = {"EFO_2": [{**row, "ancestry": "EUR", "h2_liability": 0.13}, {**row, "ancestry": "EUR", "h2_liability": 0.10},
+                           {**row, "ancestry": "EUR", "h2_liability": None, "h2_observed": 0.9},
+                           {**row, "ancestry": "EUR", "h2_liability": 1.7}, {**row, "ancestry": "AFR", "h2_liability": 0.4}]}
+    monkeypatch.setattr(cohort_prs, "score_trait_ids", lambda found: {"PGS000010": ["EFO_1"], "PGS000011": ["EFO_1", "EFO_2"]})
+    monkeypatch.setattr(cohort_prs, "heritability_rows", lambda traits: asked.append(traits) or estimates.get(traits[0], []))
+    people = client.get(f"{url}/summary", params={"pgs_ids": ",".join(ids)}).json()["people"]
+    assert asked == [["EFO_1"], ["EFO_2"]]                                   # the most named trait first, then one with a figure
+    assert [(p["heritability"]["low"], p["heritability"]["high"], p["heritability"]["group"]) for p in people] == [(0.10, 0.13, "European")] * 2
+
+    with sample_run_lock(folders[1]):                                        # an analysis of one of them is going
+        busy = client.delete(url, params={"pgs_ids": "PGS000010"})
+    assert busy.status_code == 400 and "alice/s2 is running" in busy.json()["detail"]
+    assert len(list(folders[0].glob(f"{PRS_SCORES_DIRNAME}/PGS*.json"))) == 3   # nobody's were touched
+    gone = client.delete(url, params={"pgs_ids": "pgs000010,PGS000011"})
+    assert gone.status_code == 200 and gone.json() == ["PGS000010", "PGS000011"]
+    assert {s["pgs_id"] for s in client.get(url).json()["scores"]} == {"PGS000012"}
+    assert client.get(url, params={"against": "AFR"}).json()["scores"] == [] or all(
+        s["pgs_id"] == "PGS000012" for s in client.get(url, params={"against": "AFR"}).json()["scores"])
+    assert all((folder / "user_vcf_normalized.parquet").exists() for folder in folders)
+    assert client.delete(url, params={"pgs_ids": "PGS000010"}).status_code == 404
+    assert client.delete(url, params={"pgs_ids": "PGS10"}).status_code == 400
 
 
 def test_scores_can_be_read_against_a_group_chosen_and_on_the_listed_positions_only(

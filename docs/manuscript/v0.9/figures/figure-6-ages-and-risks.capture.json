@@ -52,5 +52,9 @@
    "none": 2
   }
  },
- "shown": "The tab's heading, its two opening paragraphs, the table head and the group 'Ages from England' (26 conditions). Hidden for the picture: the two other groups, the closing source line and the Back to top button."
+ "shown": "The table head and the first 13 rows of the group 'Ages from England' (Acne to Blood clots in the veins), in the tab's order. Hidden for the picture: the tab's heading and opening paragraphs, the group's other 13 rows, the two other groups, the closing source line and the Back to top button.",
+ "size_px": [
+  2236,
+  2288
+ ]
 }
