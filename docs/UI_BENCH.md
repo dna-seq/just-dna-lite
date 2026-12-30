@@ -76,7 +76,25 @@ tests skip where no Chromium is installed.
 
 ## Before a commit is named for the live site
 
-Unit tests alone do not clear a commit for the public demo (desk #881: one named so made its freeze worse). Run the bench
-on it first, on a copy of the site's data and as many processors as the site has, with the steps a visitor takes: open a
-sample, its *Polygenic scores* tab, a report. Use `--max-ping 8`, so that a long pause which ends in an answer fails too.
-Only exit 0 clears it.
+Unit tests alone do not clear a commit for the public demo: one named so once hid 354 saved scores for 20 minutes, and
+the fix named after it froze the page. `scripts/ui_bench/live_check.py` runs the commit on a copy of the site's data
+first, as the public demo runs it (`serve --immutable`), on as many processors as the site has:
+
+```bash
+uv run python scripts/ui_bench/live_check.py .worktrees/NAME --site /path/to/copy/of/the/site --cpus 4
+```
+
+The folder holds the site's `output/public/` (each genome's results, reports and saved scores),
+`output/registered_modules/`, the genomes in `input/users/public/`, and `interim/` and `dagster/` where they are at hand.
+Only the public folders are read, into a copy of the check's own, so the folder stays as it was.
+
+| It asks | It fails when |
+|---|---|
+| Is what the site holds still there? | a genome, a report, a comparison or a saved score is missing, does not open, or a score's percentile changed |
+| Can a visitor change anything? | one of the server's writing routes, read from its own `/openapi.json`, answers anything but 403 |
+| Does the page work, and stay quick? | a step of a visitor's path fails (each genome, its scores, the example cohort), or `/api/status` took over 8 s |
+
+It also reads back which processors the server really ran on. Exit 0 passes, 1 fails, 4 says that something could not
+be assessed: no Chromium, a server that never started, or a folder with nothing to compare, such as no saved scores.
+**Only 0 clears a commit for the site.** Tests: `tests/test_live_check.py`, each fault put into a small fake site and
+named by the check.

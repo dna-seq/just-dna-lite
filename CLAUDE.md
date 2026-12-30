@@ -2457,8 +2457,10 @@ icons ≥2rem, semantic colours).
 - **Verify a UI change on the rendered page**: `bun run check` and `bun run build` clean, then every control it touches clicked in a
   browser, at 1500 and 390 px (`scripts/ui_click`, `tests/test_ui_click_through.py`).
 - **Judge a freeze fix on the rendered page, not on ping alone**: a page that shows nothing also answers. The page bench does both
-  (`scripts/ui_bench/bench.py`, [docs/UI_BENCH.md](docs/UI_BENCH.md); `tests/test_ui_bench.py`), and **no commit is named for the
-  live demo before it exits 0** on a copy of the site's data (desk #881).
+  (`scripts/ui_bench/bench.py`, [docs/UI_BENCH.md](docs/UI_BENCH.md); `tests/test_ui_bench.py`). **No commit is named for the live
+  demo before `scripts/ui_bench/live_check.py TREE --site DIR` exits 0** (desk #881): on a copy of the site's data, every genome,
+  report, comparison and saved score is still served, every writing route of `/openapi.json` answers 403, and a visitor's path in
+  the page passes with `/api/status` under 8 s on the site's number of cores. Tests: `tests/test_live_check.py`.
 - A handler that does Polars work is a sync route (FastAPI's thread pool) or a job, never an `async def` that blocks the loop.
 
 ## Predictions (`just_dna_pipelines.predictions`)
