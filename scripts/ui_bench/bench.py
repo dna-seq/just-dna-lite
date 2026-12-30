@@ -333,8 +333,8 @@ def bench_workdir(name: str) -> Path:
 
 def serve_env(port: int, workdir: Path, data: Optional[Path] = None,
               dagster_home: Optional[Path] = None) -> dict[str, str]:
-    """The environment `serve` runs in: its own port, Dagster home and Dagster UI port (never 3005, which the
-    person's own app may hold), and DATA (default `<workdir>/data`, empty), never the checkout's own data folders,
+    """The environment `serve` runs in: its own port, Dagster home, Dagster UI and MCP ports (never 3005 or 3006,
+    which the person's own app may hold), and DATA (default `<workdir>/data`, empty), never the checkout's own data folders,
     which may hold a private genome the page and its screenshot would show."""
     dagster_home = (dagster_home or workdir / "dagster").resolve()
     dagster_home.mkdir(parents=True, exist_ok=True)
@@ -342,6 +342,7 @@ def serve_env(port: int, workdir: Path, data: Optional[Path] = None,
     for sub in ("output", "input/users", "interim"):
         (data / sub).mkdir(parents=True, exist_ok=True)
     return dict(os.environ, APP_PORT=str(port), DAGSTER_HOME=str(dagster_home), DAGSTER_PORT=str(free_port()),
+                JUST_DNA_MCP_PORT=str(free_port()),
                 PYTHONUNBUFFERED="1", DAGSTER_DISABLE_TELEMETRY="1",
                 JUST_DNA_PIPELINES_OUTPUT_DIR=str(data / "output"),
                 JUST_DNA_PIPELINES_INPUT_DIR=str(data / "input" / "users"),
@@ -349,8 +350,10 @@ def serve_env(port: int, workdir: Path, data: Optional[Path] = None,
 
 
 def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[Path] = None,
-               cpus: Optional[int] = None, dagster_home: Optional[Path] = None) -> subprocess.Popen[bytes]:
-    """Start `serve` from TREE's own venv in a process group of its own (environment: `serve_env`)."""
+               cpus: Optional[int] = None, dagster_home: Optional[Path] = None,
+               immutable: bool = False) -> subprocess.Popen[bytes]:
+    """Start `serve` from TREE's own venv in a process group of its own (environment: `serve_env`), with IMMUTABLE as
+    the public demo runs."""
     tree = tree.resolve()
     if (tree / ".git").is_dir():
         raise typer.BadParameter(f"{tree} is a main checkout, where the app may be running. "
@@ -360,7 +363,8 @@ def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[P
         raise typer.BadParameter(f"{python} is missing: run `uv sync` in {tree} first")
     env = serve_env(port, workdir, data, dagster_home)
     with log.open("ab") as out:
-        proc = subprocess.Popen([str(python), "-c", "from just_dna_lite.cli import _serve_cli; _serve_cli()"], cwd=tree, env=env,
+        proc = subprocess.Popen([str(python), "-c", "from just_dna_lite.cli import _serve_cli; _serve_cli()",
+                                 *(["--immutable"] if immutable else [])], cwd=tree, env=env,
                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     if cpus is not None and hasattr(os, "sched_setaffinity"):
         os.sched_setaffinity(proc.pid, set(range(cpus)))
