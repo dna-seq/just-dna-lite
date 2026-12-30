@@ -60,7 +60,9 @@ Scope at the top of the proposal, both leads agree; week of 5 January, not later
 off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Left: item 6, the percentiles (on the other side's branch `bump/just-prs-0.12.14`, to land by 6 January; not confirmed; lead-winternewt
 builds the rest from 2 January if they do not answer), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
 the release: released apps ignore it (656683044; the handoff of 2026-12-30 still says after). Tell just-prs/lead-winternewt when the release is out.
-Ledgers: format 0.16 (cut about 3 January; row 2, heritability, breaks silently and has no test; row 3 is the one break the probe found) and registry 0.46.
+Item 7, added 2026-12-30: the Windows uninstaller asks before it deletes genomes (the open half of #53), sent to lead-winternewt; it drops out if not ready.
+Ledgers: format 0.16 (read to 6513ab5a on 2026-12-30; cut about 3 January; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
+0.46 (read to 5b62031c, by 10 January). Read both notes again at their release.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 

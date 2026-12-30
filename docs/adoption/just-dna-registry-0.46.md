@@ -1,7 +1,7 @@
 # Adoption ledger: just-dna-registry 0.46 (preview)
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_46.md` on its branch `0.46`, read at afb5e96 by correspondence-winternewt on 2026-12-29, the day it was
-opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then (0.16 is expected about 3 January). With format 0.16, server and clients move together again. Read it again at the release. Ledger kept by
+opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then (0.16 is expected about 3 January). With format 0.16, server and clients move together again. Read again 2026-12-30 at 5b62031c: rows 7 and 8 are new; the release follows format 0.16, by 10 January. Read it again at the release. Ledger kept by
 `pm-winternewt` under D10. A row is closed when it names its commit and test, or why not.
 
 **Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update.
@@ -14,3 +14,5 @@ opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adop
 | 4 | Accounts that already exist | not affected | the rule is for new ones. The store's cleanup of test data goes by the same prefix, today already |
 | 5 | Five more authored tables for any own list of files (with format 0.16) | met | a publish sends the module's folder whole |
 | 6 | A card's `facts` say whether a module carries `heritability`, `condition_facts` or an `ancestry_panel`, and the module list filters on each (with format 0.16) | optional, small | our Catalog reads no `facts`, so a module that is only a panel would show as one with no variants. Build with row 3 of the format 0.16 ledger |
+| 7 | `/check` names the citations whose whole text lacks an authored quote (`enrichment.literature.quotes_not_found`), and why an animal's rsID got no position | not applicable today | our *Check* asks whether the store would accept a module and reads neither field. Worth showing if module authors use that button |
+| 8 | Counts per clinical significance are zeros, no longer empty, for a module with no variants | not affected | no code of ours reads `clin_sig_counts` (searched 2026-12-30) |
