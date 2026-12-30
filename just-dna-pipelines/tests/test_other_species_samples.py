@@ -28,7 +28,7 @@ from just_dna_pipelines.runtime import load_env
 load_env()
 
 from just_dna_pipelines import species as species_vocab
-from just_dna_pipelines.annotation import compare_report, configs, hf_logic, hf_modules, logic, report_logic, restoration
+from just_dna_pipelines.annotation import compare_report, configs, hf_logic, hf_modules, logic, report_check, report_logic, restoration
 import typer
 from typer.testing import CliRunner
 
@@ -712,6 +712,9 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     assert marks == {None} and len(built["sections"][0]["variants"]) == len(authored)
     # The owner reads it: the file is theirs, the letters and the DNA are the dog's, and it has offspring, not children.
     said = unescape(html)
+    # check-report knows the animal's heading (it failed every table of a dog's page, 2026-12-30)
+    columns = [f for f in report_check.check_report(report, layout=False) if f.check == "columns"]
+    assert columns and all(f.outcome == "passed" for f in columns), columns
     assert "<th>The dog's genotype" in said and "compares the dog's DNA file" in said
     for words in ("Your genotype", "your genotype", "our two letters", "your DNA", "matters for children"):
         assert words not in said, words

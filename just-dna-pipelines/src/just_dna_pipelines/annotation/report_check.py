@@ -404,7 +404,8 @@ def _check_columns(module_rows: list[dict], tables: list[Node]) -> list[Finding]
             finding = next((_squash(c.text()) for c in cells if "finding-cell" in c.classes()), "")
             rows_here.add((_row_key(cells)[0], finding.removeprefix("If assumed: ")))
         relevant = [r for r in module_rows if (r.get("rsid"), r.get("result") or "") in rows_here]
-        need = {"Gene", "Your genotype"}
+        # A report about one animal heads the column "The dog's genotype" (`subject_words`).
+        need = {"Gene", next((h for h in head if re.fullmatch(r"The .+'s genotype", h)), "Your genotype")}
         if any(r.get("result") for r in relevant):
             need.add("Finding")
         if any(r.get("evidence") for r in relevant):
