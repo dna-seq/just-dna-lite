@@ -26,8 +26,13 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 - **On main and posted:** "uncertain reading" beside each affected gene in the higher-risk lists, What stands out and At a
   glance; a comparison of many samples counts them in its heading; `check-report` knows "The dog's genotype"
   (0ddcaacf, b9df9861; the lead's 656792526, answered with pictures).
-- **In the cluster suite:** d1e7b4ba, a comparison's undecided gene says "If Livia's two gene versions are ...". Push
-  when only the four known cluster failures are left (three proxy tests, the Gemini one).
+- **On main:** a comparison's undecided gene names the person ("If Livia's two gene versions are ...", d1e7b4ba), and a
+  statin paragraph is no longer headed with all five statins (23d6e777). Posted with a picture.
+- **On main:** c99897bb, five statin paragraphs that differ only by the medicine's name are said once, "The same holds
+  for ...". The suite left only the four known cluster failures (three proxy tests, the Gemini one).
+- **The full test suite goes to `GPUrequeue` alone** (`--account=cluster --partition=GPUrequeue`), never with `test` in the
+  list: it is an array, and arrays are not allowed in `test`. Five tasks ran there on 30 December by this mistake. Leave
+  out node2 as well: it lacks `libatomic.so.1`, which the browser test needs.
 - **What is left of "your" in a comparison** is module text, written to one reader on purpose; the app's own headings are
   clean (counted on the comparison of Anton and Livia).
 - **The release 0.3.30 is proposed for 2 or 3 January**, so the live check on the real site's data has to fit before it.
