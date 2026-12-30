@@ -179,9 +179,9 @@ or a close; nothing is posted without the maintainer's word on that text.
 
 ## RM14 — The report as its owner reads it
 
-**State:** blocked: desk #228, the pathogenic 2.1.0 publish (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
+**State:** blocked: [desk #291](https://github.com/longevity-genie/desk/issues/291), publishing Pathogenic 2.0.5 with the new Cancer and Cardio versions, all three ready (Anton's answer; it took over from #228 and #282, checked 2026-12-30) (cardio and cancer 2.1.0 and Longevity Map 3.0.1 published 2026-12-16 after desk #174); item 6 per-gene coverage needs callability data a variant-only file lacks; the curation reviews points landed 2026-12-13 (0eded09, 15fcd77, 6427215) · **Owner:** report-ui-builder (from the lead, 2026-12-21)
 
-**Landing (report-ui-builder, as of 2026-12-25; rough):** every item we can build is on main; the last, the sentences each assistant question repeats, landed 2026-12-26 (d2462db8). **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 228](https://github.com/longevity-genie/desk/issues/228).
+**Landing (report-ui-builder, as of 2026-12-25; rough):** every item we can build is on main; the last, the sentences each assistant question repeats, landed 2026-12-26 (d2462db8). **Blocked:** item 6 per gene needs coverage data a variant-only file does not carry; checked again by report-ui-builder when just-vcf reads coverage. The pathogenic module's republish waits on [desk question 291](https://github.com/longevity-genie/desk/issues/291).
 
 On 2026-11-30 the two public genomes' reports were read as their owners would, by Codex and by
 Claude separately (the maintainer's ask; brief and both readings kept outside git in
