@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from eliot import log_message, start_action
 from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
-from just_prs.models import COVERAGE_TIERS
+from just_prs.models import COVERAGE_TIERS, PercentileResult, PRSResult
 from just_prs.prs_catalog import PRSCatalog
 
 from just_dna_pipelines.annotation.configs import HfModuleAnnotationConfig
@@ -47,7 +47,8 @@ MODULE_PRS_DIRNAME = "module_prs"
 #: Anton, 2026-12-22, "The prs must render with proper distribution charts like it did with just prs ui and vega".
 #: 4: an exome or a panel is scored like a chip, without reading its missing positions as the reference
 #: (`partial_file`); every older cache is scored again.
-MODULE_PRS_VERSION = 4
+#: 5: a score whose file carries allele frequencies is placed among the 1000 Genomes people too (`placed_among_people`).
+MODULE_PRS_VERSION = 5
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
 #: changes every percentile without a just-prs release, so the cache key reads the file too.
 REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
@@ -351,6 +352,32 @@ def lifted_percentile(row: dict, source: str) -> dict:
             "percentile_caveat": " ".join(t for t in (LIFTED_CAVEAT.format(source=source), said) if t)}
 
 
+#: A percentile no reference group stands behind says so.
+OWN_FREQUENCIES_CAVEAT = ("This percentile comes from the allele frequencies written in the score's own file. "
+                          "The score has no comparison curve among the 1000 Genomes people.")
+
+
+def from_own_frequencies(result: PRSResult) -> bool:
+    """Whether just-prs answered *result*'s percentile from the allele frequencies in its scoring file."""
+    return getattr(result, "percentile", None) is not None and (result.percentile_method or "theoretical") == "theoretical"
+
+
+def placed_among_people(catalog: PRSCatalog, result: PRSResult, ancestry: str) -> Optional[PercentileResult]:
+    """*result* placed among the reference panel's people of *ancestry*, where just-prs would answer otherwise.
+
+    just-prs puts first the percentile it can work out from the allele frequencies some scoring files carry
+    (`theoretical`): the frequencies of that study's people, with every variant taken as independent. This app says
+    its percentile is among the 1000 Genomes people, so a score with a curve there is read from the curve
+    (PGS000056 on Anton's genome: 49th from the file's frequencies, 92nd among the Europeans, PLINK2's answer too).
+    None leaves just-prs's own answer, for a score without a curve."""
+    if not from_own_frequencies(result):
+        return None
+    placed = catalog.percentile_full(
+        result.score, result.pgs_id, ancestry=ancestry, karyotype=result.karyotype,
+        weight_mass_coverage=result.weight_mass_coverage, x_coding=result.x_coding)
+    return placed if placed.percentile is not None else None
+
+
 def restores_reference(normalized: Path) -> bool:
     """Whether just-prs may read a score's variant absent from this sample as the reference genotype: only for
     a whole genome (`partial_file`), never for a genotyping-chip export, an exome or a panel."""
@@ -383,21 +410,24 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str, restore
             rows.append({"pgs_id": pgs_id, UNSCORED_KEY: failed.get(pgs_id, "just-prs returned no result for it")})
     for result in batch.results:
         enriched = enrich_prs_result(result, catalog, best, genome_build="GRCh38", selected_ancestry=ancestry)
+        placed = placed_among_people(catalog, result, ancestry)
+        alone = placed is None and from_own_frequencies(result)
+        caveat = placed.caveat if placed else enriched.percentile_caveat
         direction = catalog.score_direction(result.pgs_id) or {}
         rows.append({
             "pgs_id": result.pgs_id,
-            "percentile": enriched.percentile,
-            "percentile_reliable": enriched.percentile_reliable,
-            "percentile_caveat": enriched.percentile_caveat,
+            "percentile": placed.percentile if placed else enriched.percentile,
+            "percentile_reliable": placed.reliable if placed else enriched.percentile_reliable,
+            "percentile_caveat": " ".join(s for s in (OWN_FREQUENCIES_CAVEAT if alone else "", caveat) if s),
             "match_rate": result.match_rate,
             "variants_matched": result.variants_matched,
             "variants_total": result.variants_total,
-            "reference_panel_ancestry": enriched.reference_panel_ancestry or ancestry,
+            "reference_panel_ancestry": "" if alone else enriched.reference_panel_ancestry or ancestry,
             "trait_reported": enriched.trait_reported or enriched.trait or "",
             "curation_status": str(direction.get("curation_status") or ""),
             "higher_percentile_means": str(direction.get("higher_percentile_means") or ""),
             "score": result.score,
-            "z_score": enriched.z_score,
+            "z_score": placed.z_score if placed else enriched.z_score,
             "quality_label": enriched.quality_label or "",
             "synthetic_quality": enriched.synthetic_quality,
             "weight_mass_coverage": enriched.weight_mass_coverage,
