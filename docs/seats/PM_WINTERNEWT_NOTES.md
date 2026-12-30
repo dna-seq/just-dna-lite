@@ -62,10 +62,10 @@ store account named "test..." on an older app. The registry expects its move by 
 lead-winternewt agrees to the date (656860366) but **has not started: the person stopped it mid-check on 2026-12-30 and it waits for their word** (said on the desk question). Its demo check on 794d9f06 ended, result unread:
 not passed yet. The other side's lead was asked through the secretary (656860129); no answer yet.
 **The owner's yes is [desk #1557](https://github.com/fogbank-isles/desk/issues/1557)** (S1; on silence it is prepared, not published; option 2 there is a person clicking the uninstaller's question on Windows first).
-Left: correspondence-winternewt's score tests with and without the percentile file; whole Tests and the installer trials on the exact commit (Apple Silicon was cancelled in the trial of 2026-12-30); the public demo
+Item 6 is checked (656862466, 2026-12-30). Left: whole Tests and the installer trials on the exact commit (Apple Silicon was cancelled in the trial of 2026-12-30); the public demo
 moved. The notes keep "do not uninstall first": the uninstallers of 0.3.29 and older still delete the data.
 **When it is out:** tell just-prs/lead-winternewt, who then uploads `panel_rows.parquet` (approved 2026-12-30, desk #1534; not uploaded as of 17:00 CET). Released apps ignore the file (656683044).
-just-prs 0.12.16 (2026-12-30: a chip's unreadable marker is not scored as the reference) is not in our lock (0.12.15); whether it touches us is correspondence-winternewt's read.
+just-prs 0.12.16 (2026-12-30: a chip's unreadable marker is not scored as the reference) is not needed: we do not use its chip reader, and all 64 percentiles are the same on 0.12.15.
 Ledgers: format 0.16 (read to ceb058ec on 2026-12-30; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
 0.46 (read to 5b62031c). Read both notes again at their release.
 

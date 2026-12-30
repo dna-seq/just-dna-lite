@@ -77,8 +77,9 @@ install then gets no default modules at all. So:
      `panel_score`, the key of saved scores, the variants table). A version bump alone repairs nothing.
    - this release goes out
    - just-prs publishes its file `panel_rows.parquet`: **winternewt said yes on 2026-12-30** ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)); not uploaded as of 17:00 CET that day. Every released app locks just-prs 0.12.12 or older, which does not know the file, so publishing it early changes nothing for them.
-   **State, 2026-12-30: our half is on main** (794d9f06, lead-winternewt, 656748419), with just-prs 0.12.15 or newer (the file's new column needs it), and works with and without the file. Left:
-   correspondence-winternewt runs the score tests both ways. The notes say that percentiles change once the file is out.
+   **State, 2026-12-30: our half is on main** (794d9f06, lead-winternewt, 656748419), with just-prs 0.12.15 or newer (the file's new column needs it), and works with and without the file. **Checked the same day**
+   (correspondence-winternewt, 656862466): 216 score tests pass; on one public genome, 64 scores, 57 are within 5 points of PLINK2 with the file and 48 without, 43 and 40 within 1 point (an older copy of the genome,
+   so lower than the other lead's figures). PGS000106 moves away from PLINK2 with the file on that genome: a question put to just-prs, no reason to hold. just-prs 0.12.16 is not needed. The notes say that percentiles change once the file is out.
    The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
 
 7. **Uninstalling on Windows no longer deletes a person's genomes without asking** (added 2026-12-30, the open half of [#53](https://github.com/dna-seq/just-dna-lite/issues/53); the Mac half
