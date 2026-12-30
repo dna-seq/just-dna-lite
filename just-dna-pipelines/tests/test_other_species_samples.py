@@ -14,6 +14,7 @@ import logging
 import re
 import urllib.parse
 import shutil
+from html import unescape
 from pathlib import Path
 from typing import NamedTuple
 
@@ -709,6 +710,11 @@ def test_a_dogs_report_links_no_human_record_runs_no_human_step_and_says_so(
     built = report_logic.build_report_context(out_dir, [MODULE])
     marks = {v["ancestry_match"] for section in built["sections"] for v in section["variants"]}
     assert marks == {None} and len(built["sections"][0]["variants"]) == len(authored)
+    # The owner reads it: the file is theirs, the letters and the DNA are the dog's, and it has offspring, not children.
+    said = unescape(html)
+    assert "<th>The dog's genotype" in said and "compares the dog's DNA file" in said
+    for words in ("Your genotype", "your genotype", "our two letters", "your DNA", "matters for children"):
+        assert words not in said, words
     record = json.loads((tmp_path / "report.manifest.json").read_text(encoding="utf-8"))
     assert (record["species"], record["reference_genome"]) == (DOG, DOG_BUILD)
     assert {"restoration", "ancestry", "prs", "ensembl", "identifier_links"} <= set(record["steps_off"])

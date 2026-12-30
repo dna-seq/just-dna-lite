@@ -5749,14 +5749,18 @@ def coverage_reason_text(reason: Optional[str], person: bool = False) -> str:
 #: Whom a report speaks of: a person, or an animal in a report on another species (the lead, 2026-12-27, of six dogs
 #: compared in words about people). Used by the templates and by the comparison's own texts.
 _PERSON_WORDS = {"one": "person", "many": "people", "many_own": "people's", "a_one": "a person", "everyone": "everyone", "anyone": "anyone",
-                 "no_one": "no one", "doctor": "doctor"}
+                 "no_one": "no one", "doctor": "doctor", "you": "you", "your": "your", "you_have": "you have", "you_carry": "you carry"}
 _ANIMAL_WORDS = {"one": "animal", "many": "animals", "many_own": "animals'", "a_one": "an animal", "everyone": "every animal",
                  "anyone": "any animal", "no_one": "no animal", "doctor": "vet"}
 
 
 def subject_words(other_species: Optional[dict]) -> dict[str, str]:
     """The words a report uses for whom it is about; ``other_species`` is `species_report_notes`' answer."""
-    return _ANIMAL_WORDS if other_species else _PERSON_WORDS
+    if not other_species:
+        return _PERSON_WORDS
+    # The owner reads it: the file is theirs ("your file"), the letters are the animal's.
+    animal = f"the {other_species.get('common_name') or 'animal'}"
+    return {**_ANIMAL_WORDS, "you": animal, "your": f"{animal}'s", "you_have": f"{animal} has", "you_carry": f"{animal} carries"}
 
 
 def about_person(text: str) -> str:
