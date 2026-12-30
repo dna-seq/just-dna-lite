@@ -22,12 +22,12 @@ from typing import Any, Literal, Mapping, Optional
 
 import polars as pl
 from just_prs.enrich import SUPERPOPULATION_LABELS
-from just_prs.trait_summary import summarize_trait_rows
+from just_prs.trait_summary import axis_aligned_rows, curated_group_axis, summarize_trait_rows
 from just_prs.viz import build_prs_ai_prompt, plot_trait_scores
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.score_chart import none_below_zero, people_labels_in_rows
-from just_dna_pipelines.lite_mcp.prs_catalog import distributions
+from just_dna_pipelines.lite_mcp.prs_catalog import curated_directions, distributions
 
 from just_dna_pipelines.annotation.module_prs import (
     NORMALIZED_PARQUET_NAME,
@@ -59,6 +59,10 @@ class PrsCell(BaseModel):
     score: Optional[float] = Field(None, description="The raw polygenic score; None from a scoring before it was kept")
     z_score: Optional[float] = Field(None, description="Standard deviations from the reference group's mean")
     quality_label: str = Field("", description="just-prs's model quality for this person's file")
+    axis_percentile: Optional[float] = Field(
+        None, description="The percentile on the trait's own axis: turned round (100 - p) for a model that points the "
+                          "other way, None for one the trait's middle percentile does not count")
+    not_counted: str = Field("", description="Why the trait's middle percentile leaves this result out; empty when counted")
 
 
 class CohortPrsScore(BaseModel):
@@ -77,6 +81,8 @@ class CohortPrsTrait(BaseModel):
 
     label: str = Field(description="The curated concept, else the reported trait")
     pgs_ids: list[str]
+    axis: str = Field("", description="What a higher percentile of the trait means (`more of a morning person`), which "
+                                      "every counted model is turned towards; empty when no model's direction is reviewed")
 
 
 class CohortPrs(BaseModel):
@@ -170,7 +176,24 @@ def _member_rows(members: list[str], basis: ScoreBasis = DEFAULT_BASIS) -> dict[
         scored_ids = {p.stem for f in folders for p in f.glob("PGS*.json") if PGS_ID_PATTERN.match(p.stem)}
         rows.update({i: (r, "cohort") for i in sorted(scored_ids) if (r := cached_score(folder, i, basis)) is not None})
         found[member] = rows
-    return found
+    # The curation of today, not of the day of scoring: saved rows hold neither the axis nor which way a model points,
+    # and without the two just-prs takes a trait's median over models that point opposite ways (2026-12-30).
+    curated = curated_directions({i for rows in found.values() for i in rows})
+    return {member: {i: ({**row, **curated.get(i, {})}, source) for i, (row, source) in rows.items()}
+            for member, rows in found.items()}
+
+
+def _on_axis(scores: list[CohortPrsScore], rows: dict[str, dict[str, tuple[dict, Literal["cohort", "prs_tab"]]]]) -> str:
+    """Set each cell's place on the axis these scores of one trait share, by just-prs's own rule, and return what a
+    higher percentile there means. One axis for everyone, whichever of the scores each person has."""
+    cells = [(cell, {**rows[member][score.pgs_id][0], "percentile": cell.percentile}) for score in scores
+             for member, cell in score.results.items() if cell is not None and cell.source != "not_for_species"]
+    known = [row for _, row in cells]
+    axis = curated_group_axis(known)
+    for (cell, _), aligned in zip(cells, axis_aligned_rows(known)):
+        cell.not_counted = str(aligned.get("axis_not_counted") or "")
+        cell.axis_percentile = None if cell.not_counted else aligned["percentile"]
+    return (axis["axis"] or axis["concept_label"]) if axis else ""
 
 
 def cohort_prs(members: list[str], not_for_species: Optional[Mapping[str, str]] = None,
@@ -199,10 +222,11 @@ def cohort_prs(members: list[str], not_for_species: Optional[Mapping[str, str]] 
             results={m: PrsCell(source="not_for_species", reason=excluded[m]) if m in excluded
                      else _cell(*rows[m][pgs_id]) if pgs_id in rows[m] else None for m in members},
         ))
-    groups: dict[str, list[str]] = {}
+    groups: dict[str, list[CohortPrsScore]] = {}
     for score in scores:
-        groups.setdefault(score.concept or score.trait or score.pgs_id, []).append(score.pgs_id)
-    traits = [CohortPrsTrait(label=label, pgs_ids=ids) for label, ids in sorted(groups.items(), key=lambda kv: kv[0].lower())]
+        groups.setdefault(score.concept or score.trait or score.pgs_id, []).append(score)
+    traits = [CohortPrsTrait(label=label, pgs_ids=[s.pgs_id for s in group], axis=_on_axis(group, rows))
+              for label, group in sorted(groups.items(), key=lambda kv: kv[0].lower())]
     not_ready = {m: r for m in scored if (r := not_ready_reason(m)) is not None}
     return CohortPrs(members=members, not_ready=not_ready, not_for_species=excluded, scores=scores, traits=traits)
 
@@ -317,7 +341,8 @@ class PersonTraitSummary(BaseModel):
     label: str
     ancestry: str
     n_models: int = Field(description="Models of the trait this person has a score for")
-    n_counted: int = Field(description="High or Moderate models with a percentile, the ones the median is over")
+    n_counted: int = Field(description="Models the median is over: of the chosen quality, and where the "
+                                       "trait's direction is reviewed, only the reviewed ones")
     median_percentile: Optional[float]
     spread: Optional[float] = Field(description="Standard deviation of the counted percentiles, in percentile points")
     most_reliable: Optional[str] = Field(description="The PGS id ranked first by quality")
@@ -326,6 +351,8 @@ class PersonTraitSummary(BaseModel):
     signal: str
     consistency: str
     not_counted: list[dict[str, str]] = Field(default_factory=list, description="Models listed but not counted, with why")
+    axis: str = Field("", description="What a higher median means; empty when no model's direction is reviewed")
+    turned: list[str] = Field(default_factory=list, description="Counted models that point the other way, turned round")
 
 
 class TraitSummary(BaseModel):
@@ -355,9 +382,9 @@ def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[s
         best = stats.best_row or {}
         people.append(PersonTraitSummary(
             member=member, label=labels[member], ancestry=primary, n_models=len(scored),
-            n_counted=stats.n_scoped, median_percentile=stats.median_pct, spread=stats.std_pct,
+            n_counted=stats.n_counted if stats.axis_aligned else stats.n_scoped, median_percentile=stats.median_pct, spread=stats.std_pct,
             most_reliable=best.get("pgs_id"), most_reliable_percentile=stats.best_model_pctl,
             absolute_risk=stats.absolute_risk, signal=stats.overall_signal, consistency=stats.consistency,
-            not_counted=stats.not_counted,
+            not_counted=stats.not_counted, axis=stats.curated_axis or stats.curated_concept, turned=stats.flipped_ids,
         ))
     return TraitSummary(pgs_ids=sorted(wanted), people=people)
