@@ -237,6 +237,13 @@ Read at origin/main f723fea6: `docs/ancestry/ancient_mixture.md`, `docs/ANCESTRY
 | The two public genomes: 16/40/44% and 8/50/42%, each within the spread of 13 Ukrainians and 10 Romanians of the resource | 4.4 | `docs/ANCESTRY.md`, "The two public genomes"; `ancient_mixture.md`, same heading | done, two people | array-genotyped people of the same countries |
 | The model's file (1.4 MB) is not published on 28 December 2026 and the source genomes' publications are not compiled | 3.2.2 | `ancestry/models.py` (`published=None`, licence text) | done by reading; **rewrite when the file is published** | none |
 
+### The earlier interface removed; LDL percentiles to be computed again (entered 2026-12-30)
+
+| Claim | Where | Evidence | Status | Caveat owed |
+|---|---|---|---|---|
+| The earlier interface, written with Reflex, was shipped up to version 0.3.29 and has since been removed from the repository | 2.3; 6.3 (past tense) | tag `v0.3.29` holds `webui/`, origin/main at 7df8b928 does not; the builder's removal, commit 3ab9b3b7 and its post of 30 December | done, read from the repository; no release without it exists yet | none |
+| The LDL percentiles of Section 4.2 and Figure 5 predate the changes that the comparison with PLINK2 brought and will be computed again | 4.2 | `docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/README.md`; the lead's message of 30 December asking to keep them provisional | open: the lead's final run on the final just-prs | the sentence leaves the paper when the numbers are replaced |
+
 ### Ages and risks (entered 2026-12-30; in the v0.9 master, segments AG1, AG2, AG3)
 
 | Claim | Where | Evidence | State | Control |
