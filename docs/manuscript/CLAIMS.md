@@ -237,6 +237,15 @@ Read at origin/main f723fea6: `docs/ancestry/ancient_mixture.md`, `docs/ANCESTRY
 | The two public genomes: 16/40/44% and 8/50/42%, each within the spread of 13 Ukrainians and 10 Romanians of the resource | 4.4 | `docs/ANCESTRY.md`, "The two public genomes"; `ancient_mixture.md`, same heading | done, two people | array-genotyped people of the same countries |
 | The model's file (1.4 MB) is not published on 28 December 2026 and the source genomes' publications are not compiled | 3.2.2 | `ancestry/models.py` (`published=None`, licence text) | done by reading; **rewrite when the file is published** | none |
 
+### The finer ancestry models moved to Supplementary S19 (entered 2026-12-30)
+
+On Anton's agreement with the reader review (Zulip 656707956), segments AN1, EU1, AM1, NS1 (from Section 3.2.2) and AN2, EU2, AM2, NS2 (from Section 4.4) moved whole to Supplementary S19 of the v0.9 supplement; no number changed. Every row below and in the two sections above that names 3.2.2 or 4.4 for one of these models now has its sentence in S19. The main text keeps two summary paragraphs (AX1, AX2).
+
+| Claim | Where | Evidence | Status | Caveat owed |
+|---|---|---|---|---|
+| The summary of the further ancestry answers: 68 populations, a mixture of eight gnomAD groups, 11 European groups, three ancient sources, the Neanderthal share as an f4 ratio; none selects a reference population | 3.2.2 (AX1) | the moved segments AN1, EU1, AM1, NS1 in Supplementary S19, each with its own rows above | restates rows already entered | none |
+| Headline test results: 86.8% of 3,329; 91.8% (690 of 752) and 97% (535 of 550); all 10 Belarusians, Lithuanians, Czechs and Croatians and 49 of 51 Russians placed Eastern European; 0.98 and 0.69 for the public genomes; ancient shares off by 5.3 to 7.5 points on average, up to 20; Neanderthal 1.77% (497 Europeans), 0.09% (298 West Africans), error 0.33 against a spread of 0.25 | 4.4 (AX2) | copied from segments AN2, EU2, AM2, NS2 in Supplementary S19 (rows above; `docs/ANCESTRY.md`, `docs/ancestry/`) | restates rows already entered; each figure read against the moved sentence on 30 December | accuracy on variant-only files from other laboratories not measured (said in AX2) |
+
 ### The earlier interface removed; LDL percentiles to be computed again (entered 2026-12-30)
 
 | Claim | Where | Evidence | Status | Caveat owed |
