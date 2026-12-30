@@ -330,6 +330,11 @@ table.condition-table { width: 100%; max-width: 46rem; border-collapse: collapse
 .inherit-recessive { border-color: #c81e1e; background: #fdecec; color: #8f1616; }
 .inherit-dominant, .inherit-gene_both, .inherit-x_linked, .inherit-two_variants, .condition-mode.inherit-dominant, .condition-mode.inherit-x_linked { border-color: #c05621; background: #fdf0e3; color: #8a3b00; }
 .summary-drugs { line-height: 1.6; }
+.answer-found { color: #7a3e00; }
+.answer-unread { color: #5a6b7d; }
+.answer-places-list { margin: 4px 0 0; padding-left: 1.1em; font-size: 0.86rem; }
+.medicine-answer { margin: 6px 0 12px; }
+.answer-places { margin-top: 14px; }
 /* One module per section: a rule between sections so two modules never read as one. */
 .report-section + .report-section { padding-top: 2.6rem; border-top: 1px solid var(--line); }
 details.appendix { margin-top: 1rem; }
@@ -3203,6 +3208,24 @@ window.addEventListener("scroll", function() {
 {% endmacro %}
 
 {# How to read a section's tables, once above the first (it stood over each of a module's 18; Anton, 2026-12-28). #}
+{# One medicine and gene: what was found, how many places show no change, which gave no result (`medicine_answers`). #}
+{% macro answer_words(a, label="", whose="your") %}<strong class="answer-{{ a.status }}">{{ a.headline }}</strong>{% if a.status == "no_change" and a.assumed %} <span class="restored-badge" title="The file lists nothing at {{ a.assumed }} of the {{ a.quiet }} places, so the usual letters are assumed there.">{% if a.assumed == a.quiet %}inferred{% else %}{{ a.assumed }} inferred{% endif %}</span>{% endif %}
+{% if a.found or a.unread or a.rest %}<ul class="answer-places-list">
+{% for p in a.found %}<li>{{ answer_place(p, label) }}: {{ p.genotype_str }}, {% if p.restored %}inferred{% else %}read directly{% endif %}{% if a.found | map(attribute="result") | unique | list | length > 1 %}: {{ p.result | lower }}{% endif %}</li>{% endfor %}
+{% for p in a.unread %}<li>{{ answer_place(p, label) }}: {% if a.found %}not decided, {% endif %}{{ p.why }}</li>{% endfor %}
+{% if a.rest %}<li>{{ a.rest }}{% if a.assumed %} <span class="restored-badge" title="The file lists nothing there, so the usual letters are assumed.">{% if a.assumed == a.quiet %}inferred{% else %}{{ a.assumed }} inferred{% endif %}</span>{% endif %}</li>{% endif %}
+</ul>{% endif %}{% endmacro %}
+{% macro answer_place(p, label) %}{% if p.row %}<a href="#{{ p.row }}"{% if label %} data-person="{{ label }}"{% endif %} onclick="revealRow(event, '{{ p.row }}')">{{ p.rsid or "place" }}</a>{% else %}{{ p.rsid or "place" }}{% endif %}{% endmacro %}
+{% macro answers_table(answers, people) %}<div class="table-shell"><div class="table-scroll">
+<table class="ui compare-scores keep-first medicine-answers">
+    <thead><tr><th>Medicine</th>{% for p in people %}<th class="score-person">{{ p.label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in answers %}
+        <tr id="{{ r.row_target }}" tabindex="-1" data-answer="{{ r.drug }}|{{ r.gene }}">
+            <td><strong>{{ r.drug | capitalize }}</strong><br><small>{% if r.gene | hgnc_url %}<a href="{{ r.gene | hgnc_url }}" target="_blank" rel="noopener">{{ r.gene }}</a>{% else %}{{ r.gene }}{% endif %}, {{ r.places }} place{{ "s" if r.places != 1 }}</small><br><small class="muted-note">{{ r.kind | capitalize }}{% if r.kind and r.level %} · {% endif %}<span title="{{ r.level | pgx_evidence_hint }}">{{ r.level | pgx_evidence }}</span></small></td>
+            {% for c in r.cells %}<td class="score-person">{% if c %}{{ answer_words(c, people[loop.index0].label) }}{% else %}<small class="muted-note">No result</small>{% endif %}</td>{% endfor %}
+        </tr>{% endfor %}
+    </tbody>
+</table></div></div>{% endmacro %}
 {% macro compare_help() %}<p class="compare-help">One row per position, one column per {{ subj.one }}. Click a row for what the module says and its studies.<span class="grid-only"> Click {{ subj.a_one }}'s name to sort by their results.</span></p>{% endmacro %}
 
 {% macro compare_table_shell(positions, tbody_id, people, show_result, show_bar, show_evidence, show_phenotype, show_tier, phenotype_head="Phenotype") %}
@@ -3432,15 +3455,22 @@ window.addEventListener("scroll", function() {
 {% endmacro %}
 {# A drug leads to the drug itself (its block in a single report, its first row in a comparison's one table), never
    only to the top of the section; its genes lead to their pages (Anton, 2026-12-24: the drug link was dead). #}
-{% macro glance_drug(d) %}{% if d.drug_row %}<a href="#{{ d.drug_row }}" onclick="revealRow(event, '{{ d.drug_row }}')">{{ d.drug }}</a>{% else %}<a href="#{{ d.drug_anchor or d.anchor }}">{{ d.drug }}</a>{% endif %}{% if d.genes %} ({% for g in d.gene_links %}{% if g.url %}<a href="{{ g.url }}" target="_blank" rel="noopener" title="HGNC: {{ g.gene }} (opens in a new tab)">{{ g.gene }}</a>{% else %}{{ g.gene }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}{% endmacro %}
+{% macro glance_drug(d) %}{% if d.drug_row %}<a href="#{{ d.drug_row }}" onclick="revealRow(event, '{{ d.drug_row }}')">{{ d.drug }}</a>{% else %}<a href="#{{ d.drug_anchor or d.anchor }}">{{ d.drug }}</a>{% endif %}{% if d.genes %} ({% for g in d.gene_links %}{% if g.url %}<a href="{{ g.url }}" target="_blank" rel="noopener" title="HGNC: {{ g.gene }} (opens in a new tab)">{{ g.gene }}</a>{% else %}{{ g.gene }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}{% if d.answer %}: <strong>{{ d.answer.main[:1] | lower }}{{ d.answer.main[1:] }}</strong>{% endif %}{% endmacro %}
 {% macro glance_inferred_drugs(s, os_, whose, whom, whom_is) %}
-        <p class="summary-drugs">
+        {% set open = s.inferred_drugs | selectattr("answer") | selectattr("answer.status", "equalto", "unread") | list %}
+        {% set assumed = s.inferred_drugs | reject("in", open) | list %}
+        {% if assumed %}<p class="summary-drugs">
             {{ glance_inferred_badge(whose) }}
-            {% for d in s.inferred_drugs %}{{ glance_drug(d) }}{% if not loop.last %}, {% endif %}{% endfor %}.
+            {% for d in assumed %}{{ glance_drug(d) }}{% if not loop.last %}, {% endif %}{% endfor %}.
             A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs, and {{ whose }} file lists
             nothing at their positions, so the usual letters are assumed there. Any change to a medicine is
             {% if os_.label %}{{ whose }}{% else %}your{% endif %} prescriber's decision.
-        </p>
+        </p>{% endif %}
+        {% if open %}<p class="summary-drugs drugs-undecided">
+            {% for d in open %}{{ glance_drug(d) }}{% if not loop.last %}, {% endif %}{% endfor %}.
+            A guideline (ClinPGx level 1A or 1B) exists for these drug and gene pairs, but {{ whose }} file gives no usable result at one or more of the places
+            they depend on. The medicine's own section says which and why.
+        </p>{% endif %}
 {% endmacro %}
 {% macro glance_inferred(s, os_, whose, whom, whom_is) %}
         {% if s.inferred_strong %}{{ glance_strong(s, os_, whose, whom, whom_is, "inferred_strong") }}{% endif %}
@@ -4067,13 +4097,21 @@ window.addEventListener("scroll", function() {
         {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
         <p class="section-intro">
             How each person's DNA reads at the places ClinPGx links to a medicine: {{ mod.drugs }} medicines, one row
-            for each place and kind of effect, a column for each person. Under each medicine's name stands the kind of
+            for {% if mod.answers and not mod.single %}each medicine and gene{% else %}each place and kind of effect{% endif %}, a column for each person. Under each medicine's name stands the kind of
             effect and how strong the evidence is, as ClinPGx grades it: guideline-backed (a prescribing guideline or
             the drug's label covers the gene and drug), then strong, moderate and weak. Nothing here tells anyone to
             start, stop or change a medicine; that is for the doctor who prescribes it.
         </p>
-        {{ compare_help() }}
+        {% if not mod.answers %}{{ compare_help() }}{% endif %}
+        {% if mod.answers %}
+        {{ answers_table(mod.answers, mod.people) }}
+        {% if mod.single %}<h3 class="module-group">Places read one by one</h3>{{ compare_table(mod.single, mod.module_name ~ "TBody", mod.people, "Medicine") }}{% endif %}
+        <details class="appendix answer-places"><summary>Place by place: what the module says of each ({{ mod.places | length }} rows)</summary>
+        {{ compare_table(mod.places, mod.module_name ~ "PlacesTBody", mod.people, "Medicine") }}
+        </details>
+        {% else %}
         {{ compare_table(mod.positions, mod.module_name ~ "TBody", mod.people, "Medicine") }}
+        {% endif %}
     </section>
     {% endfor %}
 
@@ -4114,6 +4152,7 @@ window.addEventListener("scroll", function() {
                     {% for g in d.genes %}{% if g|hgnc_url %}<a href="{{ g|hgnc_url }}" target="_blank" rel="noopener">{{ g }}</a>{% else %}{{ g }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
                 </p>
                 {% endif %}
+                {% for a in d.answers or [] %}<div class="medicine-answer" data-answer="{{ a.drug }}|{{ a.gene }}">{% if d.answers | length > 1 %}<small>{{ a.gene }}</small> {% endif %}{{ answer_words(a) }}</div>{% endfor %}
                 {{ variant_table(d.variants, mod.module_name ~ loop.index ~ "TBody", none, (mod.person_label ~ "'s") if mod.person_label else "your") }}
             </div>
         </article>

@@ -1866,6 +1866,14 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   their genotype was read (never "your"). Before this a comparison crashed it, then gave 5,652 false failures on the
   Anton and Livia pair. Tests: `tests/test_report_check.py`, each tampering of a rendered fixture caught, and
   `tests/test_compare_report.py` (the comparison's).
+- **A medicine read at several single places of a gene is one answer** (`annotation/medicine_answers.py`; the lead,
+  2026-12-30, of Medicines 0.3.5's three DPYD places): a pharm row's finding is the module's short line
+  (`conclusion_concise`), and where a module writes one, its places are joined per medicine and gene, those the file
+  gives no result at included with the run's reason (`restoration.read_unread_sites`). The comparison opens on one row
+  per medicine (`answers`), its places folded under it; At a glance says the same answer. A changed reading (read, never
+  inferred, ClinPGx 1A/1B) whose text gives the guideline's graded advice is in *Worth confirming*
+  (`action_steps.place_steps`); advice for "the only change found" is never repeated to someone with a second one.
+  Tests: `tests/test_medicine_answers.py`.
 - **Every report has a run manifest beside it** (`annotation/run_manifest.py`, `<report stem>.manifest.json`,
   RM17): per module its registry id, version, digest and source; the report code's package version and checkout
   commit (read from `.git`, worktrees included, no subprocess); per shown row and uncovered call its variant key,

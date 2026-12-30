@@ -59,6 +59,7 @@ from pathlib import Path
 from typing import Optional
 
 import polars as pl
+from just_dna_format.vrs import normalize_chrom
 from just_prs.prs import GenotypeInputMode
 
 from just_dna_pipelines.annotation.indel_spelling import Respellings
@@ -790,6 +791,15 @@ UNREAD_SITES_SUFFIX = "_unread_sites.parquet"
 def unread_sites_path(output_dir: Path, module_name: str) -> Path:
     """Where a module's per-position reasons are written beside its output (`{module}_unread_sites.parquet`)."""
     return output_dir / f"{module_name}{UNREAD_SITES_SUFFIX}"
+
+
+def read_unread_sites(output_dir: Path, module_name: str) -> Optional[dict[tuple[str, int], str]]:
+    """A sample's per-position reasons for one module (`site_coverage`), keyed by normalized contig and start;
+    ``None`` for a run written before the record existed, so nothing is claimed for it."""
+    path = unread_sites_path(output_dir, module_name)
+    if not path.exists():
+        return None
+    return {(normalize_chrom(str(c)), int(s)): r for c, s, r in pl.read_parquet(path, columns=["chrom", "start", "reason"]).iter_rows()}
 
 
 def _dropped_call_columns(dropped_calls: pl.LazyFrame, at: pl.DataFrame) -> pl.DataFrame:

@@ -32,7 +32,8 @@ from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.age_risk import ages_view
 from just_dna_pipelines.annotation.section_facts import section_facts
 from just_dna_pipelines.annotation.condition_facts import condition_groups, one_copy_can_cause, sources_line, specific_finding
-from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, medicine_test_limits, open_step, position_step, step_records
+from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, medicine_test_limits, open_step, place_steps, position_step, step_records
+from just_dna_pipelines.annotation.medicine_answers import glance_words, medicine_answers, short_result
 from just_dna_pipelines.annotation.hf_modules import (
     DISCOVERED_MODULES,
     AnnotationManifest,
@@ -69,6 +70,7 @@ from just_dna_pipelines.annotation.restoration import (
     VCF_FACET_NAME,
     build_unknown,
     no_complete_genotype_expr,
+    read_unread_sites,
     reference_genotype_expr,
     unread_sites_path,
 )
@@ -3732,6 +3734,24 @@ def build_module_report_data(
         }
 
 
+def _place_answers(output: Path, module_name: str, module_info: Optional[ModuleInfo], variants: list[dict]) -> list[dict]:
+    """One answer per medicine and gene (`medicine_answers`) over the module's own places, those the file gives no
+    result at included, each with the run's reason. [] for a module that words no place shortly."""
+    lead = scan_module_table(module_name, ModuleTable.LEAD, module_info=module_info)
+    names = set(lead.collect_schema().names())
+    fields = ["drug", "gene", "phenotype_category", "evidence_level", "rsid", "chrom", "start"]
+    if not {"drug", "gene", "chrom", "start", "conclusion_concise"} <= names:
+        return []
+    places = (lead.filter(pl.col("conclusion_concise").is_not_null() & pl.col("start").is_not_null())
+              .select([c for c in fields if c in names]).unique().sort("drug", "gene", "chrom", "start").collect())
+    reasons = read_unread_sites(output.parent, module_name) or {}
+
+    def site(row: dict) -> tuple[str, int]:
+        return normalize_chrom(str(row.get("chrom") or "")), int(row.get("start") or 0)
+
+    return medicine_answers(places.iter_rows(named=True), variants, lambda s: coverage_reason_text(reasons.get(s)), site)
+
+
 def build_pharmacogenomics_report_data(
     weights_parquet: Path,
     module_name: str,
@@ -3789,6 +3809,13 @@ def build_pharmacogenomics_report_data(
             bucket["total_count"] = len(bucket["variants"])
             bucket["read_count"] = len(read)
 
+        answers = _place_answers(weights_parquet, module_name, module_info, variants)
+        for bucket in drugs.values():
+            bucket["answers"] = [a for a in answers if a["drug"] == bucket["drug"]]
+        # The module's short line is a row's result: without it every row opened on one sentence about the medicine.
+        for variant in variants:
+            variant["phenotype"] = variant["phenotype"] or short_result(variant["conclusion_concise"], variant["drug"])
+
         ordered = sorted(
             drugs.values(),
             key=lambda b: (b["read_count"] == 0, -_evidence_rank(b["best_evidence"]), -b["total_count"], b["drug"]),
@@ -3813,6 +3840,7 @@ def build_pharmacogenomics_report_data(
 
         return {
             "drugs": ordered,
+            "answers": answers,
             "summary": summary,
             "module_name": module_name,
         }
@@ -6201,10 +6229,11 @@ def build_opening_summary(
                 if found & _GUIDELINE_LEVELS:
                     # `drug_anchor` is the drug's own block in a single report; a comparison's one table has
                     # none, and searches it for the drug instead (`compare_report`).
-                    into.append({"drug": d["drug"], "genes": d["genes"], "evidence": min(found & _GUIDELINE_LEVELS),
+                    into.append({"answer": glance_words(d.get("answers") or []), "drug": d["drug"], "genes": d["genes"], "evidence": min(found & _GUIDELINE_LEVELS),
                                  "gene_links": [{"gene": g, "url": hgnc_url(g)} for g in d["genes"]],
                                  "display_name": mod["display_name"], "anchor": anchor,
                                  "drug_anchor": f"drug-{mod['module_name']}-{number}"})
+        steps.extend(place_steps(mod.get("answers") or [], mod["module_name"], mod["display_name"], anchor, _GUIDELINE_LEVELS))
         note = coverage_notes.get(mod["module_name"]) or {}
         panels.append({
             "display_name": mod["display_name"], "anchor": anchor,

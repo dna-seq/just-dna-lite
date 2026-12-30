@@ -13,6 +13,8 @@ A result is listed only where its module says so, never from an effect's size, a
 
 * a position read from the file whose genotype the module marks ``actionability: actionable`` (the format's closed
   vocabulary); the step is the module's own short text (``conclusion_concise``);
+* a changed reading at a single place of a gene, read from the file, with a guideline behind it (ClinPGx level 1A or
+  1B), whose own text gives that guideline's advice with its grade (`place_steps`; the lead, 2026-12-30);
 * a called gene pair with a medicine row whose recommendation is strong or moderate **and** whose ``direction`` is
   ``risk``. The strength alone is not enough: CPIC's "take the ordinary dose" for a normal result is strong too.
 
@@ -24,6 +26,8 @@ from __future__ import annotations
 
 import re
 from typing import Optional
+
+from just_dna_pipelines.annotation.glance_findings import of_person
 
 ACTIONABLE = "actionable"
 STEP_STRENGTHS: frozenset[str] = frozenset({"strong", "moderate"})
@@ -184,6 +188,70 @@ def medicine_steps(gene: dict, module: str, display_name: str, anchor: str, head
     return steps
 
 
+#: A single place's advice, in the module's sentence that also states the guideline's grade of it. A sentence without
+#: the grade tells of another case ("with a change that leaves no working enzyme the advice is to avoid the medicine").
+_PLACE_ADVISES = re.compile(r"\bthe advice (?:for this result )?is to (?P<what>[^,.]+)")
+_GRADED = re.compile(r"\badvice it calls\b")
+_ONLY_CHANGE = re.compile(r"\bwhere this is the only change found\b")
+_WHOSE_COPIES = re.compile(r"\bof your (?:two )?copies\b")
+_THEN_ADJUSTED = re.compile(r"^The dose is then adjusted\b")
+_SECOND_CHANGE = re.compile(r"^(?:A second\b.*\bchange\b|If another place\b)")
+
+
+def place_advice(conclusion: str) -> dict:
+    """What a single place's text says happens in the body, the guideline's graded advice for it, whether that advice
+    holds only while no other change is found, and what the text says of a second change. ``advice`` is empty where the
+    text gives none."""
+    sentences = _SENTENCE_END.split((conclusion or "").strip())
+    at = next((i for i, s in enumerate(sentences) if _PLACE_ADVISES.search(s) and _GRADED.search(s)), None)
+    copies = next((i for i, s in enumerate(sentences) if _WHOSE_COPIES.search(s)), None)
+    said = {"consequence": sentences[copies + 1] if copies is not None and copies + 1 < len(sentences) else "",
+            "second": [s for s in sentences if _SECOND_CHANGE.search(s)], "advice": "", "word": "", "only_change": False}
+    if at is None:
+        return said
+    what = _PLACE_ADVISES.search(sentences[at])["what"]
+    then = [s for s in sentences[at + 1:at + 2] if _THEN_ADJUSTED.search(s)]
+    word = "Avoid it" if what.startswith("avoid") else "Less" if "half the usual dose" in what else advice_in_a_word(what)
+    return {**said, "advice": " ".join([sentences[at], *then]), "word": word,
+            "only_change": bool(_ONLY_CHANGE.search(sentences[at]))}
+
+
+def _what_happens(found: list[dict], said: list[dict]) -> str:
+    """The places' own sentences on what happens in the body, each headed by its place where they differ."""
+    of = {s["consequence"]: p["rsid"] for p, s in reversed(list(zip(found, said))) if s["consequence"]}
+    texts = list(dict.fromkeys(s["consequence"] for s in said if s["consequence"]))
+    return texts[0] if len(texts) == 1 else " ".join(f"{of[t]}: {t}" for t in texts)
+
+
+def place_steps(answers: list[dict], module: str, display_name: str, anchor: str, guideline: frozenset[str]) -> list[dict]:
+    """The medicines whose guideline has advice for a change read at a single place of a gene, one entry per medicine
+    and gene; medicines with the same words share one. Advice given for "the only change found" is not repeated to
+    someone with a second one: the module's own sentences on a second change stand instead."""
+    shared: dict[str, dict] = {}
+    for a in answers:
+        found = [p for p in a["found"] if not p["restored"]]
+        said = [place_advice(p["conclusion"]) for p in found]
+        if a["level"] not in guideline or not any(s["advice"] for s in said):
+            continue
+        holds = [s for s in said if s["advice"] and not (s["only_change"] and len(a["found"]) > 1)]
+        advice = [{"word": s["word"], "text": s["advice"], "situation": ""} for s in holds]
+        if not advice:
+            second = list(dict.fromkeys(t for s in said for t in s["second"]))
+            advice = [{"word": "", "situation": "", "text": " ".join(
+                [f"Changes were found at {len(a['found'])} places, and the module gives the guideline's advice for a single one.", *second])}]
+        entry = {"effect": "; ".join(dict.fromkeys(p["result"] for p in found)),
+                 "consequence": _what_happens(found, said),
+                 "advice": [x for n, x in enumerate(advice) if x not in advice[:n]], "also_said": [], "no_advice": []}
+        result = "; ".join(f"{p['rsid']} {p['genotype_str']}" for p in found)
+        line = shared.setdefault(repr((a["gene"], result, entry)), {"drugs": [], "own": entry, "answer": a, "result": result})
+        line["drugs"].append(a["drug"])
+    return [{**line["own"], "key": f"{module}|{line['answer']['gene']}|{'|'.join(line['drugs'])}|{plain}", "gene": line["answer"]["gene"],
+             "rsid": None, "genotype_str": "", "drugs": ", ".join(line["drugs"]).capitalize(), "place": True,
+             "step": "; ".join(f"{x['word']}: {x['text']}" if x["word"] else x["text"] for x in line["own"]["advice"]),
+             "result": line["result"], "partly": bool(line["answer"]["assumed"]), "module": module, "display_name": display_name,
+             "undecided": len(line["answer"]["unread"]), "anchor": anchor} for plain, line in shared.items()]
+
+
 def open_step(gene: dict, module: str, display_name: str, anchor: str) -> Optional[dict]:
     """An undecided gene with a change read that could matter for a medicine, or None."""
     drugs = gene.get("open_medicines") or []
@@ -215,6 +283,8 @@ def group_steps(summaries: list[dict]) -> dict:
     for summary in summaries:
         for kind, lines in grouped.items():
             for entry in (summary.get("s") or {}).get(kind) or []:
+                if summary["label"] and entry.get("place"):     # a module's text to one reader, said of the people beside it
+                    entry = {**entry, "consequence": of_person(entry["consequence"])}
                 line = lines.setdefault((entry["key"], entry.get("step") or ""), {**entry, "people": []})
                 line["people"].append({**entry, "label": summary["label"]})
     # One medicine's lines together, whoever has them.

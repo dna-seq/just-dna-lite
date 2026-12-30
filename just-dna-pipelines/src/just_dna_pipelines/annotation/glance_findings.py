@@ -16,7 +16,7 @@ _KIND_ORDER = {"two_variants": 1, "dominant": 2, "x_linked": 3, "mixed": 4, "unk
 _YOU_CARRY = re.compile(r"\b([Yy])ou (carry|have)\b")
 
 
-def _of_person(text: str) -> str:
+def of_person(text: str) -> str:
     """A module's sentence written to one reader, said of the people named beside it."""
     said = _YOU_CARRY.sub(lambda m: ("This person " if m.group(1) == "Y" else "this person ")
                           + ("carries" if m.group(2) == "carry" else "has"), text or "")
@@ -61,7 +61,7 @@ def _variants(summaries: list[dict]) -> list[dict]:
         if len(conditions) == first + 1:     # a fold that hides one name saves nothing
             first += 1
         f.update(mixed=mixed, first_conditions=conditions[:first], more_conditions=conditions[first:],
-                 hint=_of_person(inheritance.get("hint") or ""))
+                 hint=of_person(inheritance.get("hint") or ""))
     return sorted(found.values(), key=lambda f: (f["zygosity"] != "hom",
                                                  _KIND_ORDER.get((f.get("inheritance") or {}).get("kind"), 9),
                                                  -len(f["people"])))
@@ -75,7 +75,7 @@ def _strong(summaries: list[dict]) -> list[dict]:
             f = found.setdefault(str(e.get("rsid") or e.get("gene")), {**e, "modules": [], "outcomes": {}})
             _merge_modules(f["modules"], e["modules"])
             key = (e["genotype_str"], e["direction"], e["sentence"])
-            outcome = f["outcomes"].setdefault(key, {"direction": e["direction"], "text": _of_person(e["sentence"]), "people": []})
+            outcome = f["outcomes"].setdefault(key, {"direction": e["direction"], "text": of_person(e["sentence"]), "people": []})
             outcome["people"].append(_holder(label, e, kind == "inferred_strong"))
     return [{**f, "outcomes": list(f["outcomes"].values())} for f in found.values()]
 
@@ -102,7 +102,7 @@ def _genes(summaries: list[dict]) -> list[dict]:
     for kind in ("phenotype_calls", "inferred_calls"):
         for label, e in _entries(summaries, kind):
             people = outcome(e, ("called", e["headline"], e["sentence"]), decided=True, headline=e["headline"],
-                             text=_of_person(e["sentence"]))
+                             text=of_person(e["sentence"]))
             people.append({"label": label, "anchor": e["anchor"], "inferred": bool(e.get("all_assumed")),
                            "assumed": e.get("assumed") or 0, "positions": e.get("positions") or 0,
                            "from_chip": bool(e.get("from_chip"))})
@@ -118,7 +118,8 @@ def _genes(summaries: list[dict]) -> list[dict]:
 
 def _medicines(summaries: list[dict]) -> dict:
     """Medicines with a prescribing guideline as a table of short marks, a column per person: ``read`` where a
-    genotype was read in that person's file, ``inferred`` where the usual letters are assumed. The medicines read in
+    genotype was read in that person's file, ``inferred`` where the usual letters are assumed, each with the module's
+    short answer where it words one (`medicine_answers.glance_words`). The medicines read in
     someone's file stand apart from those no file lists."""
     found: dict[str, dict] = {}
     for kind, mark in (("drugs", "read"), ("inferred_drugs", "inferred")):
@@ -126,7 +127,10 @@ def _medicines(summaries: list[dict]) -> dict:
             d = found.setdefault(e["drug"].lower(), {"drug": e["drug"], "gene_links": [], "marks": {}})
             d["gene_links"].extend(g for g in e["gene_links"] if g not in d["gene_links"])
             target: Optional[str] = e.get("drug_row") or e.get("drug_anchor") or e["anchor"]
-            d["marks"].setdefault(label, {"mark": mark, "target": target, "is_row": bool(e.get("drug_row"))})
+            made = {"mark": mark, "target": target, "is_row": bool(e.get("drug_row")), "answer": e.get("answer")}
+            # A module that words its result says more than one that only lists the medicine.
+            if label not in d["marks"] or (made["answer"] and not d["marks"][label]["answer"]):
+                d["marks"][label] = made
     rows = sorted(found.values(), key=lambda d: d["drug"].lower())
     for d in rows:
         d["gene_links"].sort(key=lambda g: g["gene"])
@@ -210,7 +214,12 @@ def glance_table(findings: dict) -> list[dict]:
     for d in findings["medicines"]["read"] + findings["medicines"]["inferred"]:
         row = _row(labels, f=d)
         for n, m in enumerate(d["cells"]):
-            if m:
+            if m and m["answer"]:
+                a = m["answer"]
+                row["cells"][n] = {"main": a["main"], "sub": a["sub"], "target": m["target"], "is_row": m["is_row"],
+                                   "tone": {"found": "found", "unread": "undecided"}.get(a["status"], ""),
+                                   "inferred": m["mark"] == "inferred" and a["status"] == "no_change"}
+            elif m:
                 row["cells"][n] = {"main": "read" if m["mark"] == "read" else "", "sub": "", "target": m["target"], "is_row": m["is_row"],
                                    "tone": "", "inferred": m["mark"] == "inferred"}
         medicines.append(row)

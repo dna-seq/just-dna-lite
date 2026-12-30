@@ -6,7 +6,7 @@
 {% from "medicine_limit.html.j2" import medicine_limit %}
 {% macro who(line) %}<ul class="confirm-people">
                     {% for p in line.people %}
-                    <li>{# `data-person`: the row opens on that person (`linkPerson`); without it the link stopped at a closed row. #}{% if p.row %}<a href="#{{ p.row }}"{% if p.label %} data-person="{{ p.label }}"{% endif %} onclick="revealRow(event, '{{ p.row }}')">{% else %}<a href="#{{ p.anchor }}">{% endif %}{% if p.label %}<strong>{{ p.label }}</strong>{% if p.result or p.genotype_str %}: {% endif %}{% endif %}{{ p.result }}{% if p.genotype_str %}{% if p.result %}, {% endif %}{{ p.genotype_str }}{% endif %}{% if not (p.label or p.result or p.genotype_str) %}See the result{% endif %}</a>{% if p.partly %} <span class="restored-badge">partly inferred</span>{% endif %}</li>
+                    <li>{# `data-person`: the row opens on that person (`linkPerson`); without it the link stopped at a closed row. #}{% if p.row %}<a href="#{{ p.row }}"{% if p.label %} data-person="{{ p.label }}"{% endif %} onclick="revealRow(event, '{{ p.row }}')">{% else %}<a href="#{{ p.anchor }}">{% endif %}{% if p.label %}<strong>{{ p.label }}</strong>{% if p.result or p.genotype_str %}: {% endif %}{% endif %}{{ p.result }}{% if p.genotype_str %}{% if p.result %}, {% endif %}{{ p.genotype_str }}{% endif %}{% if not (p.label or p.result or p.genotype_str) %}See the result{% endif %}</a>{% if p.partly %} <span class="restored-badge">partly inferred</span>{% endif %}{% if p.undecided %} <small>{{ p.undecided }} other place{{ "s" if p.undecided != 1 }} not decided</small>{% endif %}</li>
                     {% endfor %}
                 </ul>{% endmacro %}
 {% set whose = "Who" if comparison_labels else "Your result" %}

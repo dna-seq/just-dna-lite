@@ -28,9 +28,10 @@ from just_dna_pipelines.annotation.ancestry_report import ancestry_models_view
 from just_dna_pipelines.annotation.condition_facts import specific_finding
 from just_dna_pipelines.annotation.glance_findings import glance_findings, glance_table
 from just_dna_pipelines.annotation.grid_library import inline_grid_library
+from just_dna_pipelines.annotation.medicine_answers import answer_key, merge_answers, short_result
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
-from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, unread_sites_path
+from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, read_unread_sites
 from just_dna_pipelines.annotation.run_progress import report_progress
 from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
@@ -88,15 +89,6 @@ def compare_kind(rows: list[Optional[dict]], labels: list[str], differently: tup
 
 
 Site = tuple[str, int]
-
-
-def read_unread_sites(modules_dir: Path, module_name: str) -> Optional[dict[Site, str]]:
-    """A sample's per-position reasons for one module (``restoration.site_coverage``), keyed by normalized contig and
-    start; ``None`` for a run written before the record existed, so nothing is claimed for it."""
-    path = unread_sites_path(modules_dir, module_name)
-    if not path.exists():
-        return None
-    return {(normalize_chrom(str(c)), int(s)): r for c, s, r in pl.read_parquet(path, columns=["chrom", "start", "reason"]).iter_rows()}
 
 
 def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optional[dict[Site, str]]]]) -> str:
@@ -215,6 +207,8 @@ def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: 
     row_of = merged_rows(merged)
     drug_row: dict[tuple[str, str], str] = {}
     for mod in pgx_compare:
+        for answer in mod.get("answers") or []:
+            drug_row.setdefault((f"module-{mod['module_name']}", answer["drug"].lower()), answer["row_target"])
         for pos in mod["positions"]:
             drug_row.setdefault((f"module-{mod['module_name']}", str(pos["lead"].get("trait_label") or "").lower()),
                                 pos["row_target"])
@@ -234,6 +228,9 @@ def link_glance_to_rows(summaries: list[dict], merged: list[dict], pgx_compare: 
             for d in (summary.get("s") or {}).get(kind) or []:
                 d["drug_anchor"] = None
                 d["drug_row"] = drug_row.get((d["anchor"], str(d["drug"]).lower()))
+        for step in (summary.get("s") or {}).get("steps") or []:
+            if step.get("place"):
+                step["row"] = drug_row.get((step["anchor"], step["drugs"].split(", ")[0].lower()))
 
 
 def result_elsewhere(anchor: dict, own_rows: list[dict], fill: Optional[SiteGenotype]) -> Optional[dict]:
@@ -402,12 +399,16 @@ def _first_sentence(text: object) -> str:
     return words if cut == -1 else words[:cut + 1]
 
 
-def merge_drug_response(mods: list[dict], labels: list[str]) -> dict:
+def merge_drug_response(mods: list[dict], labels: list[str],
+                        unread: Optional[list[Optional[dict[Site, str]]]] = None) -> dict:
     """One person-against-person table for a drug-response module (Anton, 2026-12-23: "why in a cohort report I see
     Anton Kulaga only instead of proper comparative table on drugs"): every person's rows of every drug go through
     `merge_module`, a row being one drug, position, kind of effect and evidence level, so a position ClinPGx
     annotates several times for one drug keeps each annotation apart. The drug stands in the row's own column with
-    the kind of effect and the evidence in words under it; the conclusion's first sentence is each person's finding.
+    the kind of effect and the evidence in words under it; each person's finding is the module's own short line, else
+    the conclusion's first sentence. Where a module words its places shortly, ``answers`` holds one row per medicine
+    and gene (`medicine_answers`), and the places it joins stand apart in ``places`` (the lead, 2026-12-30).
+    ``unread`` is each person's record of why a place gave no result.
     ``mods`` are each person's section (`report_logic`'s pgx view model), in label order."""
     flat = []
     for mod in mods:
@@ -420,10 +421,22 @@ def merge_drug_response(mods: list[dict], labels: list[str]) -> dict:
                 rows.append({**v, "merge_key": "|".join((str(drug["drug"]), _key(v), kind, level)),
                              "trait_label": str(drug["drug"]).capitalize(), "trait_note": note,
                              "trait_note_hint": report_logic.pgx_evidence_hint(level),
-                             "phenotype": v.get("phenotype") or _first_sentence(v.get("conclusion"))})
+                             "phenotype": v.get("phenotype") or short_result(v.get("conclusion_concise"), str(drug["drug"]))
+                             or _first_sentence(v.get("conclusion"))})
         flat.append({**mod, "variants": rows, "groups": None, "pgs_scores": []})
-    merged = merge_module(flat, labels)
-    return {**merged, "module_name": mods[0]["module_name"], "display_name": mods[0]["display_name"],
+    merged = merge_module(flat, labels, unread)
+    answers = merge_answers([mod.get("answers") or [] for mod in mods],
+                            report_logic._SLUG_SAFE.sub("-", str(mods[0]["module_name"])))
+    joined = {(a["drug"], a["gene"], a["kind"], a["level"]) for a in answers}
+    row_of = {(answer_key(p["lead"]), _site(p["lead"])): p["row_target"] for p in merged["positions"]}
+    for answer in answers:
+        for cell in answer["cells"]:
+            for place in (cell or {}).get("places") or []:
+                place["why"] = report_logic.about_person(place["why"])
+                place["row"] = row_of.get(((answer["drug"], answer["gene"], answer["kind"], answer["level"]), place["site"]))
+    return {**merged, "module_name": mods[0]["module_name"], "display_name": mods[0]["display_name"], "answers": answers,
+            "places": [p for p in merged["positions"] if answer_key(p["lead"]) in joined],
+            "single": [p for p in merged["positions"] if answer_key(p["lead"]) not in joined],
             "drugs": len({v["trait_label"] for v in merged["variants"]})}
 
 
@@ -1050,7 +1063,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     # per-person sections.
     pgx_each = [{p["module_name"]: p for p in c.get("pgx_modules") or []} for c in ctxs]
     pgx_shared = [name for name in pgx_each[0] if all(name in each for each in pgx_each)]
-    pgx_compare = [merge_drug_response([each[name] for each in pgx_each], labels) for name in pgx_shared]
+    pgx_compare = [merge_drug_response([each[name] for each in pgx_each], labels,
+                                       [read_unread_sites(d / "modules", name) for d in sample_dirs]) for name in pgx_shared]
     for mod in pgx_compare:
         for person, c in zip(mod["people"], ctxs):
             person["superpopulation"] = c.get("sample_superpopulation")
@@ -1162,6 +1176,17 @@ def manifest_rows(modules: list[dict], labels: list[str]) -> list[dict]:
     return rows
 
 
+#: What a file name cannot hold on Linux, macOS or Windows; a slash in a name led the path into a missing folder.
+_NOT_IN_FILE_NAMES = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
+_FILE_WORDS_BYTES = 150
+
+
+def _file_words(labels: list[str]) -> str:
+    """The people's names as part of a file name, cut where many long names would pass a file system's 255 bytes."""
+    words = _NOT_IN_FILE_NAMES.sub("-", "_".join(labels)).encode("utf-8")
+    return words[:_FILE_WORDS_BYTES].decode("utf-8", "ignore").rstrip(" .")
+
+
 def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, user_name: str = "",
                      pgs_ids: Optional[list[str]] = None) -> Path:
     """Render the comparison into ``out_dir`` (a user's folder, never a sample's) with a manifest beside it."""
@@ -1171,7 +1196,7 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
         html = environment.get_template("longevity_report.html.j2").render(**built["context"])
         out_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        path = out_dir / f"comparison_{'_'.join(labels)}_{stamp}.html"
+        path = out_dir / f"comparison_{_file_words(labels)}_{stamp}.html"
         # Each row's details and each table's rows past its preview go into compressed blocks the page decodes on
         # demand: seven people's comparison was 367 MB and over 30 s to open, 29 MB with this (2026-12-22).
         path.write_text(inline_grid_library(defer_rows(report_logic.strip_indentation(html))), encoding="utf-8")
