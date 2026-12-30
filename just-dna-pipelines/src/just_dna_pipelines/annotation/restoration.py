@@ -445,13 +445,16 @@ def _any_large_change(alleles: pl.Expr) -> pl.Expr:
 def without_large_changes(placed: pl.LazyFrame) -> pl.LazyFrame:
     """The rows that are not about a large deletion, duplication, insertion or rearrangement (GitHub issue 63).
 
+    ``alts`` is a list in ``weights.parquet`` and the authored text (`"A,G,T"`) in ``pharm_variants.parquet``.
     A file of small variants lists none of these either way, so no record at the place says nothing about them, and
     a call nearby does not help. A row's own ``alts`` decide; where it states none, a genotype at the same place and
     ``ref`` that names such a change does."""
-    names = placed.collect_schema().names()
+    schema = placed.collect_schema()
     about = _any_large_change(pl.col("genotype")).any().over("chrom", "start", "ref")
-    if "alts" in names:
-        about = pl.when(pl.col("alts").list.len() > 0).then(_any_large_change(pl.col("alts"))).otherwise(about)
+    if "alts" in schema.names():
+        alts = pl.col("alts").str.split(",") if schema["alts"] == pl.String else pl.col("alts")
+        stated = alts.list.eval(pl.element().filter(pl.element().str.len_chars() > 0)).list.len() > 0
+        about = pl.when(stated).then(_any_large_change(alts)).otherwise(about)
     return placed.filter(~about)
 
 

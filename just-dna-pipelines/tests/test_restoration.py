@@ -426,7 +426,9 @@ class TestHomRefRowSelection:
         (["GTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"], ["A", "G"], True),
         (None, ["A", "G"], True),
     ], ids=["deletion", "deletion-among-others", "unstated", "breakend", "letter-beside-deletion", "written-out", "letter"])
-    def test_the_absence_of_a_large_change_is_never_restored(self, alts, other_genotype, restored, requires_callable):
+    @pytest.mark.parametrize("as_text", [False, True], ids=["weights", "pharm_variants"])
+    def test_the_absence_of_a_large_change_is_never_restored(self, alts, other_genotype, restored, requires_callable,
+                                                             as_text):
         """A file of small variants lists no large deletion either way, so no record there is no sign that the person
         lacks it: "You do not have this deletion." was filled in 530 bases from an ordinary call (GitHub issue 63)."""
         frame = pl.DataFrame(
@@ -436,6 +438,8 @@ class TestHomRefRowSelection:
             schema={"rsid": pl.String, "chrom": pl.String, "start": pl.UInt32, "ref": pl.String,
                     "alts": pl.List(pl.String), "genotype": pl.List(pl.String), "requires_callable": pl.Boolean},
         ).lazy()
+        if as_text:     # `pharm_variants.parquet` keeps the authored "A,G,T": every medicine module failed on it
+            frame = frame.with_columns(pl.col("alts").list.join(","))
         assert hom_ref_rows(frame).collect()["genotype"].to_list() == ([["G", "G"]] if restored else [])
 
     def test_a_column_of_unknown_callability_changes_nothing(self):
