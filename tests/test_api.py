@@ -3913,7 +3913,7 @@ def test_a_cohort_with_a_member_of_another_species_scores_and_shows_its_human_me
     assert cells["alice/ben"] == cells["alice/anna"]
     # The dog's cell says why, and shows nothing of the score saved for it earlier.
     assert cells["alice/rex"] == {**dict.fromkeys(cells["alice/anna"], None), "source": "not_for_species", "reason": why,
-                                  "caveat": "", "ancestry": "", "quality_label": ""}
+                                  "caveat": "", "ancestry": "", "quality_label": "", "not_counted": ""}
 
     names = [("names", n) for n in ("Anna", "Rex", "Ben")]
     chart = client.get(f"{url}/chart", params=[("pgs_ids", "PGS000010"), *names])
