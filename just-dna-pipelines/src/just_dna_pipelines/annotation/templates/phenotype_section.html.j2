@@ -47,22 +47,22 @@
         Read from {{ who.file }}{% if site.matched_by == "rsid" %}, found by its rsID{% elif site.matched_by == "indel_window" %}. {{ who.File }} writes this insertion or deletion at a nearby position, which is a common and equivalent spelling; it is shown here in the module's spelling{% endif %}.
         {%- if site.phase_set is not none %} Phased: the letters sit on the two chromosome copies as {{ site.phased_alleles|join(" | ") }} (phase set {{ site.phase_set }}).{% endif %}
     {%- elif site.evidence == "restored_hom_ref" -%}
-        Not in {{ who.file }}. Read as matching the reference because a variant {{ site.restored_flank_bp }} bp away was read, which suggests this stretch was sequenced. It can also mean this position was not covered.
+        A variant {{ site.restored_flank_bp }} bp away was read.
     {%- else -%}
         {%- if site.dropped or site.unread_reason == "quality_filtered" -%}
-        {{ who.File }} has a reading here that was not clear enough to pass the quality filter{% if site.dropped and site.dropped.qual is not none %} (quality {{ "%.0f"|format(site.dropped.qual) }}{% if site.dropped.AD and site.dropped.AD|length == 2 %}; {{ site.dropped.AD[1] }} of {{ site.dropped.AD|sum }} reads show another letter{% endif %}){% endif %}, so it is not used and nothing is assumed.
+        {{ who.File }} has a reading here that was not clear enough to pass the quality filter{% if site.dropped and site.dropped.qual is not none %} (quality {{ "%.0f"|format(site.dropped.qual) }}{% if site.dropped.AD and site.dropped.AD|length == 2 %}; {{ site.dropped.AD[1] }} of {{ site.dropped.AD|sum }} reads show another letter{% endif %}){% endif %}, so it is not used.
         {%- elif site.unread_reason == "hard_region" -%}
-        Not in {{ who.file }}, and nothing is assumed: this stretch of DNA is hard for any test to read, so a missing entry says nothing.
+        Not listed: this stretch of DNA is hard for any test to read.
         {%- elif site.unread_reason == "requires_callable" -%}
-        Not in {{ who.file }}, and nothing is assumed: the module asks for proof that this position was read.
+        Not listed: the module asks for proof that this position was read.
         {%- elif site.unread_reason == "no_nearby_call" -%}
-        Not in {{ who.file }}, and nothing is assumed: no DNA close enough to it was read.
+        Not listed: no DNA close enough to it was read.
         {%- elif site.unread_reason == "not_on_chip" -%}
-        Not in {{ who.file }}, and nothing is assumed: the genotyping chip did not test this place or gave no result there.
+        Not listed: the genotyping chip did not test this place or gave no result there.
         {%- elif site.unread_reason == "restoration_off" -%}
-        Not in {{ who.file }}, and nothing is assumed: with this kind of file a missing entry cannot be taken to mean the usual letters.
+        Not listed: with this kind of file a missing entry cannot be taken to mean the usual letters.
         {%- else -%}
-        No clear reading in {{ who.file }}, and nothing is assumed. This run did not record why.
+        This run did not record why.
         {%- endif -%}
     {%- endif -%}
 {%- endmacro %}
@@ -392,6 +392,19 @@
 </article>
 {% endmacro %}
 
+{#- What "assumed" and "no data" mean, once above the table and only where a row says so; each row then holds only what
+    is its own (statins repeated the same three sentences in some thirty rows, 2026-12-30). -#}
+{% macro reading_words(sites, who=YOU) %}
+{% set evidence = sites|map(attribute="evidence")|list %}
+{% if "restored_hom_ref" in evidence %}
+<p class="trait-meta reading-words"><strong>Assumed:</strong> {{ who.file }} does not list the position. We read it as matching the reference because
+    a variant close by was read, which suggests this stretch was sequenced. It can also mean the position was not covered.</p>
+{% endif %}
+{% if evidence|reject("in", ["called", "restored_hom_ref"])|list %}
+<p class="trait-meta reading-words"><strong>No data:</strong> {{ who.file }} gives no clear reading at the position, and nothing is assumed. The row says why.</p>
+{% endif %}
+{% endmacro %}
+
 {% macro members_table(mod, who=YOU) %}
 {% set tbody_id = mod.module_name ~ "MembersTBody" ~ who.id %}
 <div class="table-shell trait-members">
@@ -494,6 +507,7 @@
 
         {% if mod.members %}
         <p class="trait-glance-title">The DNA positions this trait reads</p>
+        {{ reading_words(mod.members, who) }}
         {{ members_table(mod, who) }}
         {% endif %}
         {% if folded %}</details>{% endif %}

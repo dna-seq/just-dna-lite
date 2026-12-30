@@ -295,3 +295,17 @@ def test_each_of_several_detailed_texts_names_the_gene_versions_it_is_about() ->
     two = [row("*1", "*20", "Prescribe as usual."), row("*1", "*37", "Prescribe as usual."), row("*19", "*20", "No advice.")]
     assert report_logic.detailed_pairs(two) == {"Prescribe as usual.": "*1 / *20 or *1 / *37", "No advice.": "*19 / *20"}
     assert report_logic.detailed_pairs(two[:2]) == {}          # one text needs no name
+
+
+def test_what_assumed_and_no_data_mean_is_said_once_above_the_positions_table() -> None:
+    """Thirty rows of the statins' table repeated three sentences that differed by a distance alone (2026-12-30)."""
+    page = report_logic.report_environment().get_template("phenotype_section.html.j2").make_module(
+        {"multi_section": False, "phenotype_modules": []})
+    sites = [{"evidence": "restored_hom_ref", "restored_flank_bp": bp} for bp in (53, 216)]
+    unread = {"evidence": "no_call", "unread_reason": "hard_region", "dropped": None}
+    words = " ".join(str(page.reading_words([*sites, unread])).split())
+    assert words.count("It can also mean the position was not covered.") == 1 and "nothing is assumed" in words
+    assert [" ".join(str(page.site_reading(s)).split()) for s in [*sites, unread]] == [
+        "A variant 53 bp away was read.", "A variant 216 bp away was read.",
+        "Not listed: this stretch of DNA is hard for any test to read."]
+    assert "No data" not in str(page.reading_words(sites)) and not str(page.reading_words([{"evidence": "called"}])).strip()
