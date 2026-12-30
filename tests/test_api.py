@@ -205,6 +205,8 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         monkeypatch.setenv(name, str(tmp_path / folder))
     monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "false")
     monkeypatch.setattr(jobs, "create_normalize_job", jobs.new_normalize_job)   # an upload records its reading; nothing is spawned
+    # Which way a score points is read from the published curation, a download that changes: a test states its own.
+    monkeypatch.setattr(cohort_prs, "curated_directions", lambda ids: {})
     return tmp_path
 
 

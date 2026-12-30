@@ -21,7 +21,21 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-29, 17:30 CET)
+## Now (2026-12-30, 04:00 CET)
+
+- **Whole-cohort report:** the first version is in Anton's REPORTS folder. A second one, on the lead's percentile fix
+  (2d74d6de), is being computed on the cluster; the last paragraph of `cohort-1229/README.md` holds the next steps.
+- **Polygenic scores by trait, branch `prs-axis` (f5bf4bc3, local, not landed):** models of one trait that point opposite
+  ways are brought onto one direction before the middle percentile (0.3.29 has the fault; the lead agreed, 656546365);
+  scores that could not be computed are named with a button to try again; the table saves as CSV. The new test fails
+  without the fix and passes with it, but three older score tests now fail (named in `no-reflex-1230/README.md`): read
+  why and repair before landing.
+- **Without the old interface, branch `no-reflex` (f34d2c1d, local, not landed):** includes `prs-axis`. The public demo now
+  fetches its genomes and compares them at its start, as the old one fetched them; its tests pass, its comparison was
+  still running. Open: heritability per trait, removing a score, the remaining clicks, the whole suite and the browser
+  click-through again. State and the feature checklist: the run folder `no-reflex-1230` (`README.md`, `side_by_side.md`).
+
+## Before (2026-12-29, 17:30 CET)
 
 - **The app's scores against PLINK2 are measured (Anton's go, Zulip 656285181).** With just-prs's strand correction off,
   today's app gives the paper's 100 scores exactly; the correction, on by default since, moves 32 of them. Evidence and table:

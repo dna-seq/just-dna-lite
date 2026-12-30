@@ -112,16 +112,23 @@ folder on the data disk.
   (2) calls the quality filter dropped are scored as two reference letters, though most passed the caller's filter as
   one-copy variants: to be decided from `ways_now/nocall/called.json` (`code/variants.py`); (3) rows whose reference letter
   just-prs cannot tell are left out of the person's sum and stay in the curve (PGS000009, 170 of 3,820 rows).
-  **The second PLINK2 run is done** (`plink_v2.csv`, 69 of 69; the queue job had failed on a name the panel holds twice, so
-  it ran on the login node). Where the panel holds every row of a model (25 models) the app, with dropped calls scored as
-  written, equals PLINK2: median gap 0.00, 24 within one point. **Dropped calls are real:** 772 of 783 agree with a linked
-  neighbour (kept calls 889 of 892), unreadable places 105 of 216 (`code/ld.py`, `ld/ld.log`). The code for it is in
-  `module_prs.set_aside_calls`, uncommitted in the worktree `ensembl-lookup`, held until the third cause is handled: rows the
-  panel lacks count for the person and are not in the curve (PGS000081: 62 becomes 99). `ways_panel.json` and
-  `ways_panel_nc.json` (`code/ways.sh`, `ways2.log`) test counting only the panel's places; just-prs's universe says which
-  they are (`ref_source == "panel"`). Then: land, tell just-prs/lead, final post in the paper topic (the writer needs: which
-  Section 3.2 sentence on the comparison group was wrong, and whether the LDL figures of Section 4.2 counted dropped calls
-  as the usual letter).
+  **Two causes are fixed on main (2d74d6de):** passed calls our filter set aside are scored as written, and the reader and
+  the comparison group are counted over the same places. On the first public genome 38 of 41 models are within one point of
+  PLINK2 (32 before); the 41 leave out models with insertions or deletions the panel spells two ways.
+  **Third cause, just-prs's, filed as https://github.com/dna-seq/just-prs/issues/24:** its reference table has no letter at
+  places its curves do count. PLINK2 on exactly the curves' rows is done for both public genomes (`plink_v3.csv`; figures in
+  `last.log`, made by `code/last.py`; the app with the blanks filled is `filled.json`, a test, not in the app).
+  64 models compare in full. In the 43 without blank places, 41 (first genome) and 42 (second) are within one point on main,
+  36 and 39 before. In the 21 with blank places the median gap on main is 6.2 and 7.2 points; filled, 1.8 and 2.7.
+  What is left in those 21 after filling has no cause found.
+  **Next, nothing of it done yet:** the final post in the paper topic (reply under 656375850, with these figures and the
+  writer's two answers below); a line under the post in `#agent-chat > percentiles against PLINK2` naming the issue, since
+  its "still open" part has its cause; scripts and tables under
+  `docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/` without machine paths.
+  For the writer: Section 3.2's "places a user's score on the corresponding normal distribution" of the superpopulation
+  was untrue for models carrying their own allele frequencies, and true since 042d3e5c; Figure 5 and the LDL medians were
+  made with set-aside calls read as the usual letter, so both are to be computed again on main.
+  Dog traits 0.1.5 is made and sent (`dogs-015/post`), the Sleep 1.0.21 family page passed review.
 - **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
   The maintainer: PLINK2 runs on the corrected files, or those models are left out. The job
   does both (`pct_fixed`, `pct_raw`); give the 45 models without a corrected row apart.
