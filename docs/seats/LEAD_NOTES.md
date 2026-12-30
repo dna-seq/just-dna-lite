@@ -115,15 +115,17 @@ folder on the data disk.
   **Two causes are fixed on main (2d74d6de):** passed calls our filter set aside are scored as written, and the reader and
   the comparison group are counted over the same places. On the first public genome 38 of 41 models are within one point of
   PLINK2 (32 before); the 41 leave out models with insertions or deletions the panel spells two ways.
-  **Third cause, just-prs's:** its reference table leaves the letter blank (`unresolved`) at places its curves do count, so
-  the reader gets nothing there. The curves' own row lists (`hf.pull_matched_rows`, fetched into `manifests/`) name the
-  letter. **Running or ready to read:** `code/plink3.sh` (PLINK2 on exactly the curves' rows, both public genomes, writes
-  `plink_v3.csv`), `filled.json` (the app with the blanks filled), `code/judge3.py` compares them; `plink_livia.csv` and
-  `code/livia_judge.py` for the second genome, the independent test since the rules were chosen on the first.
-  **Then:** correct the post in `#agent-chat > percentiles against PLINK2` (its "still open" part has its cause now), file
-  it on just-prs's issues (text in the job's tmp, `i-prs.md`, not filed yet), scripts and tables under
-  `docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/` without machine paths, and the final post in the paper
-  topic. For the writer: Section 3.2's "places a user's score on the corresponding normal distribution" of the superpopulation
+  **Third cause, just-prs's, filed as https://github.com/dna-seq/just-prs/issues/24:** its reference table has no letter at
+  places its curves do count. PLINK2 on exactly the curves' rows is done for both public genomes (`plink_v3.csv`; figures in
+  `last.log`, made by `code/last.py`; the app with the blanks filled is `filled.json`, a test, not in the app).
+  64 models compare in full. In the 43 without blank places, 41 (first genome) and 42 (second) are within one point on main,
+  36 and 39 before. In the 21 with blank places the median gap on main is 6.2 and 7.2 points; filled, 1.8 and 2.7.
+  What is left in those 21 after filling has no cause found.
+  **Next, nothing of it done yet:** the final post in the paper topic (reply under 656375850, with these figures and the
+  writer's two answers below); a line under the post in `#agent-chat > percentiles against PLINK2` naming the issue, since
+  its "still open" part has its cause; scripts and tables under
+  `docs/manuscript/benchmarks/2026-12-30-percentiles-against-plink2/` without machine paths.
+  For the writer: Section 3.2's "places a user's score on the corresponding normal distribution" of the superpopulation
   was untrue for models carrying their own allele frequencies, and true since 042d3e5c; Figure 5 and the LDL medians were
   made with set-aside calls read as the usual letter, so both are to be computed again on main.
   Dog traits 0.1.5 is made and sent (`dogs-015/post`), the Sleep 1.0.21 family page passed review.
