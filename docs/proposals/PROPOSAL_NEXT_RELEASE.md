@@ -77,6 +77,9 @@ install then gets no default modules at all. So:
      `panel_score`, the key of saved scores, the variants table). A version bump alone repairs nothing.
    - this release goes out
    - just-prs publishes its file `panel_rows.parquet`, on winternewt's yes ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)). An app installed earlier would not find it and would keep its old scores.
+   **State, 2026-12-30** (lead-winternewt, 656682580): the other side's lead has the five changes on the branch `bump/just-prs-0.12.14`. Not ready for this order: without the file they give worse
+   percentiles than main. Asked of them: keep today's method until the file is there, fetch the file before saved scores are read, land by 6 January. No answer by 2 January: lead-winternewt
+   builds that on their branch.
    **If the five changes are not ready at the cut, the release goes without them** and the file waits for the next one. The notes say that percentiles will change.
    The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
 
