@@ -1069,10 +1069,12 @@ def test_a_withheld_call_states_the_changes_read_and_names_a_version_only_from_a
     assert "which marks *1" not in text and "proves" not in text and "Intermediate Metabolizer" not in text
 
 
-def _render_calls(tmp_path, calls) -> str:
+def _render_calls(tmp_path, calls, person: str | None = None) -> str:
     _write_calls(calls, tmp_path / "drug_response_phenotypes.parquet")
     manifest = SimpleNamespace(modules=[SimpleNamespace(module="drug_response", kind="phenotype", phenotypes_path=None)])
     mods = report_logic.build_phenotype_report_data(manifest, tmp_path, {})
+    if person:                                                       # as a comparison labels each person's block
+        mods = [{**m, "person_label": person, "person_slot": 0} for m in mods]
     html = report_logic.report_environment().get_template("longevity_report.html.j2").render(
         report_title="t", report_description="d", preview_row_limit=10, user_name="t", sample_name="s",
         longevity=None, other_modules=[], pgx_modules=[], phenotype_modules=mods, credits=[],
@@ -1245,6 +1247,9 @@ def test_the_drug_table_is_not_shown_under_a_result_that_fits_several_pairs(tmp_
     assert "When it applies" not in text and "Expected response" not in text
     assert "If your two gene versions are *17/*3: Other Label" in text
     assert "If your two gene versions are *1/*2:" in text
+    # In a comparison the block is one named person's, so its headings name them.
+    named = _render_calls(tmp_path, [several], person="Livia")
+    assert "If Livia&#39;s two gene versions are *17/*3: Other Label" in named and "If your two gene versions" not in named
     assert "This result assumes two copies of CYP2C19" in text
 
 

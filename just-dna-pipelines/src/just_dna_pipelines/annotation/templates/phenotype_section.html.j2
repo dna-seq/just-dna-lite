@@ -74,10 +74,10 @@
     {%- if c.not_assessable %} (needs a copy-number or structural call this file cannot make){% endif %}
 {%- endmacro %}
 
-{% macro phenotype_reading(r) %}
+{% macro phenotype_reading(r, who=YOU) %}
     <li class="trait-reading">
         {% set named = r.diplotypes and (r.diplotypes|join(" / ") != r.phenotype) %}
-        <strong>{% if named %}If your two gene versions are {{ r.diplotypes|join(" or ") }}: {% endif %}{{ r.phenotype }}</strong>{% if named %} <small class="muted-note">(the term the module's source uses for this result)</small>{% endif %}{% if r.needs_structural_call %} <span class="trait-flag">this file cannot confirm it</span>{% endif %}
+        <strong>{% if named %}If {{ who.your }} two gene versions are {{ r.diplotypes|join(" or ") }}: {% endif %}{{ r.phenotype }}</strong>{% if named %} <small class="muted-note">(the term the module's source uses for this result)</small>{% endif %}{% if r.needs_structural_call %} <span class="trait-flag">this file cannot confirm it</span>{% endif %}
         {% for c in r.distinct %}<p>{% if r.about and r.about[loop.index0] %}<b>{{ r.about[loop.index0] | capitalize }}:</b> {% endif %}{{ c }}</p>{% endfor %}
     </li>
 {% endmacro %}
@@ -306,7 +306,7 @@
         </p>
         {% if all_assumed %}{{ assumed_note(gene, assumed, who) }}{% endif %}
         <ul class="trait-readings">
-            {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
+            {% for r in gene.readings %}{{ phenotype_reading(r, who) }}{% endfor %}
         </ul>
         {% if gene.shared_explanation %}<p class="trait-text">{{ gene.shared_explanation|join(" ") }}</p>{% endif %}
         {% if gene.drug_rows and gene.versions_known %}{{ versions_limit([gene]) }}{% endif %}
@@ -341,7 +341,7 @@
             <summary>What each possible result would mean</summary>
             <p class="trait-text">Each possibility is written as if it were {{ who.yours }}; only one of them is.</p>
             <ul class="trait-readings">
-                {% for r in gene.readings %}{{ phenotype_reading(r) }}{% endfor %}
+                {% for r in gene.readings %}{{ phenotype_reading(r, who) }}{% endfor %}
             </ul>
             {% if gene.shared_explanation %}<p class="trait-text">{{ gene.shared_explanation|join(" ") }}</p>{% endif %}
         </details>
