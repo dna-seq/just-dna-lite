@@ -7,6 +7,8 @@ State, not rules. History before this seat: `REVISER_NOTES.md` (to 2026-12-21, r
 
 Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is nearly used up until Friday 1 January, 09:00 CET, and this seat runs on Sonnet 5.5 until then. Work only on list 1. Nothing of this seat runs on the cluster.
 
+**Kit v0.8.37/0.8.38 (30 December evening):** topic subscriptions asked of every seat. `watchdog.sh subscribe` fails here ("the configured desk is not a forge desk"; the session runs kit 0.8.36). Topics to subscribe once it works: `just-dna-lite>paper figures`, `just-dna-lite>validation`, `agent-chat>journal pages`. The pin move is the tooling seat's or the lead's; this seat does not act on it. Retry after the session reloads the kit.
+
 **List 1, simple enough for Sonnet 5.5** (each has a recipe and a check; no sentence of the paper's claims is written):
 
 1. **Keep the record current.** Read the trunk's commits since 481eae7f that touch what the paper describes (`git log 481eae7f..origin/main --stat`), and add one dated line per result to `docs/manuscript/RECORD.md` with its commit. Write nothing into the master from them: name in the line which section would follow, and leave the text for Friday. Check: the entry names a commit that exists (`git cat-file -t`).
