@@ -4,7 +4,8 @@ Upstream note: just-dna-registry `docs/INTEGRATION_0_46.md` on its branch `0.46`
 opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then (0.16 is expected about 3 January). With format 0.16, server and clients move together again. Read again 2026-12-30 at 5b62031c: rows 7 and 8 are new; the release follows format 0.16, by 10 January. Read it again at the release. Ledger kept by
 `pm-winternewt` under D10. A row is closed when it names its commit and test, or why not.
 
-**Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update.
+**Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update. **The store does not wait for it** (the registry's pm, 2026-12-30, its commit 3e3e87c, from its D16 and
+D17): production follows format 0.16's cut, expected about 3 January. On an older app only a new account whose name starts with "test" is refused.
 
 | # | Upstream item | State | What it means here |
 |---|---|---|---|

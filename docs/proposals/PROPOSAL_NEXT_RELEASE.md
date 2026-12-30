@@ -76,7 +76,7 @@ install then gets no default modules at all. So:
    - our scoring code takes just-prs 0.12.15 and the five changes correspondence-winternewt listed (656616820: the whole reference table or its rows, the calls at unresolved places,
      `panel_score`, the key of saved scores, the variants table). A version bump alone repairs nothing.
    - this release goes out
-   - just-prs publishes its file `panel_rows.parquet`, on winternewt's yes ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)). Every released app locks just-prs 0.12.12 or older, which does not know the file, so publishing it early changes nothing for them.
+   - just-prs publishes its file `panel_rows.parquet`: **winternewt said yes on 2026-12-30** ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)); not uploaded as of 17:00 CET that day. Every released app locks just-prs 0.12.12 or older, which does not know the file, so publishing it early changes nothing for them.
    **State, 2026-12-30: our half is on main** (794d9f06, lead-winternewt, 656748419), with just-prs 0.12.15 or newer (the file's new column needs it), and works with and without the file. Left:
    correspondence-winternewt runs the score tests both ways. The notes say that percentiles change once the file is out.
    The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
@@ -87,12 +87,14 @@ install then gets no default modules at all. So:
    **State, 2026-12-30** (lead-winternewt, 656695887): **done on main** (95a5a447), `.env` kept either way; the installer trial passed with the uninstall step (656699496). Left before the tag: a person
    clicks the new question once on a real Windows computer. **The notes keep "do not uninstall first" in any case**: the uninstaller of an installed 0.3.29 or older still deletes the data.
 
-**Not later than 8 January.** The next store version (registry 0.46) is due by the 10th, and [#74](https://github.com/dna-seq/just-dna-lite/issues/74) has to be out before it. Format 0.16 is expected about 3 January;
-its adoption is not part of this release.
+**Proposed 2026-12-30: 2 or 3 January, no longer "by the 8th".** The registry ruled that day that production takes 0.46 right after format 0.16 is cut (expected about 3 January, not before 31 December) and
+waits for no app (its commit 3e3e87c). If the store moves first, one thing breaks for 0.3.29 and older: an account whose name starts with "test" is refused at registration until its owner updates
+([#74](https://github.com/dna-seq/just-dna-lite/issues/74)). So coming second is a small harm, never a reason to skip a check. Adopting format 0.16 is not part of this release.
+The owner's yes is asked on [desk #1557](https://github.com/fogbank-isles/desk/issues/1557) the same day.
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
 
-**Before the tag:** the installer trials start and check the new interface alone on all three systems; an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings; whole Tests
+**Before the tag:** the installer trials start and check the new interface alone on all three systems (Apple Silicon has not been tried since 0.3.29: its part of the 30 December [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52715906575) was cancelled, Windows and Intel Mac passed); an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings; whole Tests
 green on the exact commit; an owner's yes, told that the old interface is gone.
 
 ## 0.3.29: published 2026-12-29 (proposed 2026-12-28, changed the same day)

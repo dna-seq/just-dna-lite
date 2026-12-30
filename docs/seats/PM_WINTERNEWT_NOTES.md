@@ -56,13 +56,16 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 ## Next: 0.3.30
 
-Scope at the top of the proposal, both leads agree; week of 5 January, not later than the 8th (registry 0.46, due 10 January, needs #74 out). The old interface is
-off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Item 6, the percentiles: our half is on main (794d9f06, just-prs >=0.12.15);
-correspondence-winternewt tests it with and without the file. Left: the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
-the release: released apps ignore it (656683044; the handoff of 2026-12-30 still says after). Tell just-prs/lead-winternewt when the release is out.
-Item 7, added 2026-12-30: the Windows uninstaller asks before it deletes genomes (the open half of #53), on main (95a5a447), trial passed; a person still clicks its question once on a real Windows computer (ask with the owner's yes); the notes keep "do not uninstall first", since old uninstallers still delete.
-Ledgers: format 0.16 (read to 6513ab5a on 2026-12-30; cut about 3 January; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
-0.46 (read to 5b62031c, by 10 January). Read both notes again at their release.
+Scope at the top of the proposal, both leads agree; the program changes are all on main (old interface off, #60, #63, #74, the percentile repair 794d9f06, the Windows uninstaller 95a5a447).
+**Proposed for 2 or 3 January 2027**: the registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut (about 3 January) and waits for no app. Coming second harms only a new
+store account named "test..." on an older app.
+**The owner's yes is [desk #1557](https://github.com/fogbank-isles/desk/issues/1557)** (S1; on silence it is prepared, not published; option 2 there is a person clicking the uninstaller's question on Windows first).
+Left: correspondence-winternewt's score tests with and without the percentile file; whole Tests and the installer trials on the exact commit (Apple Silicon was cancelled in the trial of 2026-12-30); the public demo
+moved. The notes keep "do not uninstall first": the uninstallers of 0.3.29 and older still delete the data.
+**When it is out:** tell just-prs/lead-winternewt, who then uploads `panel_rows.parquet` (approved 2026-12-30, desk #1534; not uploaded as of 17:00 CET). Released apps ignore the file (656683044).
+just-prs 0.12.16 (2026-12-30: a chip's unreadable marker is not scored as the reference) is not in our lock (0.12.15); whether it touches us is correspondence-winternewt's read.
+Ledgers: format 0.16 (read to ceb058ec on 2026-12-30; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
+0.46 (read to 5b62031c). Read both notes again at their release.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 

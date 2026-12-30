@@ -1,6 +1,6 @@
 # Adoption ledger: just-dna-format, compiler and enricher 0.16.0 (preview)
 
-Upstream note: just-dna-compiler `docs/INTEGRATION_0_16.md` on its branch `0.16`, read at 65959520 on 2026-12-29, the day it was opened, and on to 6513ab5a by 2026-12-30, midday (rows 2, 3, 5, 6 and 10 to 12 grew; 14 and 15 are new). **The cut is expected about 2027-01-03**, not before 2026-12-31 (just-dna-compiler/pm); review fixes still
+Upstream note: just-dna-compiler `docs/INTEGRATION_0_16.md` on its branch `0.16`, read at 65959520 on 2026-12-29, the day it was opened, and on to 6513ab5a by 2026-12-30, midday (rows 2, 3, 5, 6 and 10 to 12 grew; 14 and 15 are new). Read on to ceb058ec that evening: only text on mirrored insertions and deletions, which is to leave for 0.17 (row 12). **The cut is expected about 2027-01-03**, not before 2026-12-31 (just-dna-compiler/pm); review fixes still
 land, so read it again at the cut and add what is new. **Probed 2026-12-30** at 51fff045 with registry 0.46, the whole suite: one real break, row 3's; the other failures were the machine's (656557389). **Probed again the same day** at 4a077ce1, with the first review's fixes, on the tests that touch the format libraries and the registry client: 1,515 passed, 2 failed, both row 3 (656730335); row 2 still fails no test. First read against our code by correspondence-winternewt, who also runs the probe once the
 planned items are merged; the rows below were checked again on main that evening. Ledger kept by `pm-winternewt` under D10. A row is closed when it names its
 commit and test, or why not.
