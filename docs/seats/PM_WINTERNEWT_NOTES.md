@@ -70,9 +70,10 @@ correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on 
  Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Third look, 2026-12-26 evening: RM17's checks V5 to V9 are on main (00cb8084); RM20's Family tab is in the cohort view, its landing line to be
  updated by report-ui-builder; RM19 left the plan, done. Next: RM17's eye-colour check on the 28th, RM29 on the 29th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
 
-2026-12-29, 23:25: RM17's 30 December date cannot hold: skin_looks 0.4.14 carries no model, and just-dna-curation's RM38 waits on a legal
-reading with no date. Asked the other side's lead, through the desk's secretary, for a date with the model's table compiled locally
-(PGP people only, nothing published). Write the answer into the item; without one, name the legal reading as the blocker.
+2026-12-30: RM17's eye-colour comparison lands 31 December (the other side's lead): curation's table compiled on their machine, PGP
+people only, no module published. No legal reading is written as its blocker: their lead cites Anton's rule of 2026-12-28, that no
+hold for a legal or ethical reason stands before he has reviewed it.
+Format 0.16's planned items are merged (51fff045); correspondence-winternewt starts the probe of 0.16 with registry 0.46.
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 
