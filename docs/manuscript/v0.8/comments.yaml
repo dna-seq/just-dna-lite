@@ -3109,7 +3109,7 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: Before this check the software read such a file as GRCh38, and a GRCh37 file read so gives wrong results,
+  now: A GRCh37 file read as GRCh38 gives wrong results,
     not slightly shifted ones. In a trial on three simulated genomes, drawn from public allele frequencies, such
     a file lost about 99% of its true results and showed about 47 false ones per person, nearly all of them marked
     pathogenic or likely pathogenic
