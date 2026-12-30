@@ -1927,8 +1927,12 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   curve there (`placed_among_people`): just-prs answers first from the allele frequencies some scoring files carry,
   which read 49 where the Europeans and PLINK2 say 92 (PGS000056); a score without a curve keeps that answer, names no
   group and says so. **A score counts the same rows for the
-  reader as for that group**: just-prs 0.12.13's `PRSResult.panel_score` (from its `panel_rows.parquet`, part of our cache
-  key: without that table it is None and the percentile falls back to the whole sum); every percentile call passes it. **A call the caller passed and our
+  reader as for that group** (`rows_the_curve_counted`): with just-prs's `panel_rows.parquet` on the machine its
+  `PRSResult.panel_score` (0.12.14) is that sum, and every percentile call passes it. Without the file (published only after
+  a release that reads it), and for a file scored without reference restoration, just-prs gives none, so the places the
+  panel lacks are cut on both sides (`panel_places`, kept under `<cache>/prs_panel_places`; `_off_panel`). The file is part of
+  our cache key and `fetch_panel_rows` asks for it before saved scores are read, at most once an hour per process while it is
+  missing: only scoring fetched it, so a person whose scores were all saved would have kept the old percentiles. **A call the caller passed and our
   quality filter set aside is scored as written** (`set_aside_calls`): 772 of 783 such calls agree with a linked neighbour,
   where leaving them out reads two usual letters. Against PLINK2 on 64 models
   of the maintainer's genome: 51 percentiles within one point, 40 with neither rule.

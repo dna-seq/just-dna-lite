@@ -4,6 +4,7 @@ Pytest configuration and shared fixtures for just-dna-pipelines tests.
 """
 
 import os
+import sys
 
 # Thread pools share the physical cores with every other test run on the machine (winternewt, 2026-12-25: "48
 # threads is not speedup, it is slowdown"; then, with many agents' runs stacked, "add yet another 1/2 multiplier").
@@ -154,3 +155,11 @@ def store_modules(store_module_dirs):
         hf_modules.MODULE_INFOS.pop(name, None)
         if name in hf_modules.DISCOVERED_MODULES:
             hf_modules.DISCOVERED_MODULES.remove(name)
+
+
+@pytest.fixture(autouse=True)
+def no_panel_rows_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scoring asks Hugging Face for just-prs's table of counted rows; a test never does."""
+    scoring = sys.modules.get("just_dna_pipelines.annotation.module_prs")
+    if scoring is not None:     # never imported from here: a test may need its own environment first
+        monkeypatch.setattr(scoring, "ensure_panel_rows", lambda folder, build: None)

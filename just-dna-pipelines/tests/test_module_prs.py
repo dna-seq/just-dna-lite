@@ -13,6 +13,7 @@ import polars as pl
 import pytest
 
 from just_prs.models import PercentileResult
+from just_prs.prs import prepare_reference_universe
 
 from just_dna_pipelines.annotation import module_prs, restoration
 from just_dna_pipelines.annotation.module_prs import (
@@ -329,6 +330,9 @@ class _JustPrs:
             SimpleNamespace(pgs_id=i, match_rate=rate, variants_matched=round(rate * 1_000_000),
                             variants_total=1_000_000, score=-0.38) for i in ids])
 
+    def prepare_reference_universe(self, genome_build: str) -> None:
+        return None     # just-prs without its reference table
+
     def best_performance(self) -> pl.LazyFrame:
         return pl.LazyFrame()
 
@@ -474,6 +478,83 @@ def test_the_calls_the_quality_filter_set_aside_are_scored_as_the_caller_wrote_t
     assert _read(module_prs._genotypes(normalized)) == _HELD | {at: gt for at, _, _, gt in _ASIDE if gt}
     (tmp_path / restoration.FILTERED_OUT_CALLS_NAME).unlink()       # a sample from before the record
     assert _read(module_prs._genotypes(normalized)) == _HELD
+
+
+def test_a_score_runs_over_the_places_the_comparison_group_has(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PGS000081 on the maintainer's public genome: two of 14 places are not in the 1000 Genomes panel, so its curve
+    leaves them out; counted for the reader alone they moved the 62nd percentile to the 99th."""
+    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(tmp_path / "cache"))
+    table = tmp_path / "reference_allele_universe.parquet"
+    pl.DataFrame([("GRCh38", "1", 100, "A", "panel"), ("GRCh38", "1", 200, "A", "fasta"),
+                  ("GRCh38", "1", 950, "A", "unresolved"), ("GRCh38", "1", 990, "A", "panel")], orient="row",
+                 schema=["genome_build", "chrom", "pos", "ref", "ref_source"]).write_parquet(table)
+    catalog = SimpleNamespace(prepare_reference_universe=lambda build: prepare_reference_universe(table, genome_build=build))
+    for _ in range(2):      # cut once, then read
+        assert module_prs.panel_places(catalog).frame.collect()["pos"].to_list() == [100, 990]
+    assert len(list((tmp_path / "cache").rglob("*.parquet"))) == 1 and not list((tmp_path / "cache").rglob("*.tmp"))
+    kept = _read(module_prs._genotypes(_sample_with_set_aside_calls(tmp_path), module_prs._off_panel(catalog)))
+    assert kept == {100: "0/1", 300: "1|2", 900: "1/1"}
+
+
+def _reference_tables(folder: Path) -> SimpleNamespace:
+    """just-prs's table of reference letters: two places of the panel, two it lacks; and the catalog that reads it."""
+    table = folder / "reference_allele_universe.parquet"
+    pl.DataFrame([("GRCh38", "1", 100, "A", "panel"), ("GRCh38", "1", 200, "A", "fasta"),
+                  ("GRCh38", "1", 950, "A", "unresolved"), ("GRCh38", "1", 990, "A", "panel")], orient="row",
+                 schema=["genome_build", "chrom", "pos", "ref", "ref_source"]).write_parquet(table)
+    return SimpleNamespace(prepare_reference_universe=lambda build: prepare_reference_universe(table, genome_build=build))
+
+
+@pytest.mark.parametrize("restores", [True, False])
+@pytest.mark.parametrize("published", [True, False])
+def test_the_places_the_panel_lacks_are_left_out_unless_just_prs_does_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, published: bool, restores: bool) -> None:
+    """`panel_score` needs both the table of counted rows and reference restoration. Where either is missing the whole
+    sum is placed, so the places the curve never counted must be out of it (PGS000081: the 62nd, else the 99th)."""
+    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(tmp_path / "cache"))
+    catalog = _reference_tables(tmp_path)
+    if published:
+        pl.DataFrame({"pgs_id": ["PGS000081"]}).write_parquet(tmp_path / module_prs.PANEL_ROWS.name)
+    universe, off_panel = module_prs.rows_the_curve_counted(catalog, restores)
+    places = None if universe is None else universe.frame.collect()["pos"].to_list()
+    read = set(_read(module_prs._genotypes(_sample_with_set_aside_calls(tmp_path), off_panel)))
+    if published and restores:
+        assert universe.panel_rows_path is not None and places == [100, 200, 950, 990] and {200, 950} & read
+    else:
+        assert places == ([100, 990] if restores else None) and not {200, 950} & read
+
+
+def test_the_table_of_counted_rows_is_fetched_before_saved_scores_are_read(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only scoring fetched it, so a person whose scores were all saved kept the percentiles from before it."""
+    cache_dir = tmp_path / "prs_cache"
+    monkeypatch.setattr(module_prs, "resolve_cache_dir", lambda: cache_dir)
+    monkeypatch.setattr(module_prs, "_panel_rows_asked", {})
+    published: list[int] = []
+    asked: list[int] = []
+
+    def ensure(folder: Path, build: str) -> None:
+        asked.append(1)
+        if published:
+            (folder / module_prs.PANEL_ROWS.name).write_bytes(b"rows")
+
+    monkeypatch.setattr(module_prs, "ensure_panel_rows", ensure)
+    sample, scored = _sample(tmp_path), []
+
+    def scorer(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        scored.extend(ids)
+        return [_scored(i) for i in ids]
+
+    ids = ["PGS000018"]
+    for _ in range(2):
+        module_prs.score_ids_cached(sample, ids, "EUR", scorer)
+    assert scored == ids and len(asked) == 1     # saved, and a missing table is not asked for at every read
+    published.append(1)
+    module_prs._panel_rows_asked.clear()         # the next process, or an hour later
+    module_prs.score_ids_cached(sample, ids, "EUR", scorer)
+    assert scored == ids * 2
+    module_prs.score_ids_cached(sample, ids, "EUR", scorer)
+    assert scored == ids * 2
 
 
 def _facet_beside(normalized: Path, **record: object) -> None:

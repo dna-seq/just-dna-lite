@@ -516,6 +516,9 @@ def test_a_chip_is_scored_without_reference_restoration(tmp_path: Path, monkeypa
         def __init__(self, cache_dir: object) -> None:
             pass
 
+        def prepare_reference_universe(self, genome_build: str) -> None:
+            return None
+
         def compute_prs_batch(self, normalized: Path, pgs_ids: list[str], **kwargs: object) -> Batch:
             asked.append(kwargs["reference_restoration"])
             return Batch()

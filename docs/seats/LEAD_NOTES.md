@@ -4,7 +4,17 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 this file, and the kit's role. Rewritten to the present on 2026-12-29, about 14:25 CET.
 
 
-**2026-12-30, just-prs 0.12.13:** branch `scores/panel-score` holds the app's change (uses `panel_score`, drops `panel_places` and `_off_panel`, `MODULE_PRS_VERSION` 6). It lands with the bump, once `panel_rows.parquet` is on Hugging Face. Measured in the percentiles-against-plink2 benchmark folder. Open upstream: a reader's deletion read as the panel's insertion at one place (just-prs issue 24). The LDL figures (Figure 5) are run again after that; the first job was cancelled before it started. Then tell report-ui-builder, who scores the seven-person report again.
+**2026-12-30, percentiles on just-prs 0.12.14:** branch `scores/panel-score-either` works with and without
+`panel_rows.parquet` (the winternewt lead: the file is published only after a release that reads it), and asks for the file
+before saved scores are read. Promised on main before 6 January; the release (0.3.30) is to go out by 8 January. Run folder
+`prs-01214`: `compare_01214.csv` (just-prs alone against PLINK2, within one point 53 and 55 of 64 where main has 45 and 45),
+`real.sbatch` (the app's own scorer, with and without the file). After landing: name the commit for the demo's check to the
+winternewt lead (through the desk's secretary), who has its result by 4 January; the LDL figures (Figure 5) again for the
+writer; tell report-ui-builder, who scores the seven-person report once the file is out.
+
+**2026-12-30, curation's pages:** Dog traits 0.1.7 passed its review. Medicines 0.3.5 was drawn a third time (its table was
+repaired twice) and waits for the model-reviewer's recheck; run folder `family-pages/drug_response-0.3.5`, the invented
+people made by `code/inv.sh`.
 
 ## How this seat works today
 

@@ -1380,6 +1380,9 @@ def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch
         def __init__(self, cache_dir: object) -> None:
             pass
 
+        def prepare_reference_universe(self, genome_build: str) -> None:
+            return None
+
         def compute_prs_batch(self, normalized: Path, pgs_ids: list[str], **kwargs: object) -> PRSBatchResult:
             return PRSBatchResult(outcomes=[PRSBatchOutcome(pgs_id="PGS000027", status="failed",
                                                             error="HTTP 404 for the scoring file")])
@@ -1388,7 +1391,7 @@ def test_just_prs_s_failure_reaches_the_scorer_s_rows_with_its_words(monkeypatch
             return pl.LazyFrame()
 
     monkeypatch.setattr(module_prs, "PRSCatalog", FailingCatalog)
-    monkeypatch.setattr(module_prs, "_genotypes", lambda normalized: pl.LazyFrame())
+    monkeypatch.setattr(module_prs, "_genotypes", lambda normalized, off_panel=None: pl.LazyFrame())
     monkeypatch.setattr(module_prs, "callset_scope", lambda normalized: (module_prs.CallsetScope.WGS, ""))
     rows = module_prs.just_prs_scorer(tmp_path / "n.parquet", ["PGS000027", "PGS000028"], "EUR")
     assert rows == [{"pgs_id": "PGS000027", module_prs.UNSCORED_KEY: "HTTP 404 for the scoring file"},
