@@ -1,0 +1,1244 @@
+{
+ "date": "2026-12-30",
+ "model": "just-dna-curation modules/skin_looks/colour_model/model_terms.csv at b7e4d5c8e, refitted_eye",
+ "people": [
+  {
+   "participant": "huD4E03B",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": null,
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 2,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0005,
+    "intermediate": 0.1863,
+    "brown": 0.8132
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu63165B",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0265,
+    "intermediate": 0.4418,
+    "brown": 0.5317
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huB4DBD7",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.6976,
+    "intermediate": 0.2895,
+    "brown": 0.0129
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu694A23",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": null,
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": null
+   },
+   "places_read": 0,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0,
+    "intermediate": 0.0078,
+    "brown": 0.9922
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huFE0257",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0265,
+    "intermediate": 0.4418,
+    "brown": 0.5317
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu715C3F",
+   "answer": "brown+green+hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0455,
+    "intermediate": 0.4752,
+    "brown": 0.4794
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huE18D82",
+   "answer": "blue+hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": [
+     "C",
+     "T"
+    ],
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0524,
+    "intermediate": 0.7043,
+    "brown": 0.2433
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu7B4393",
+   "answer": "blue+brown+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.6976,
+    "intermediate": 0.2895,
+    "brown": 0.0129
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu4A9989",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0037,
+    "intermediate": 0.2883,
+    "brown": 0.708
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu5268AD",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0037,
+    "intermediate": 0.2883,
+    "brown": 0.708
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu297A5D",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "A"
+    ],
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.8546,
+    "intermediate": 0.1413,
+    "brown": 0.0041
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu27340D",
+   "answer": "blue+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.5893,
+    "intermediate": 0.39,
+    "brown": 0.0207
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huCDD5EE",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.7856,
+    "intermediate": 0.2072,
+    "brown": 0.0072
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huAF469C",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.5893,
+    "intermediate": 0.39,
+    "brown": 0.0207
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu9532BC",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0259,
+    "intermediate": 0.4254,
+    "brown": 0.5487
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huB74692",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 2,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0148,
+    "intermediate": 0.3881,
+    "brown": 0.5971
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu9F7183",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0455,
+    "intermediate": 0.4752,
+    "brown": 0.4794
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huE9E777",
+   "answer": "gray",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.5917,
+    "intermediate": 0.3863,
+    "brown": 0.022
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu2FBC1E",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": [
+     "C",
+     "T"
+    ],
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0526,
+    "intermediate": 0.7164,
+    "brown": 0.231
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu77CC58",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": null,
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 1,
+   "app": "not_assessed",
+   "assumed_probabilities": null,
+   "left_out": "a call at a place was set aside by the quality filter"
+  },
+  {
+   "participant": "huC101E5",
+   "answer": "blue+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0259,
+    "intermediate": 0.4254,
+    "brown": 0.5487
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huC3C30D",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0464,
+    "intermediate": 0.4912,
+    "brown": 0.4624
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huD57BBF",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.3175,
+    "intermediate": 0.6325,
+    "brown": 0.05
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu0878AF",
+   "answer": "brown+green+hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0464,
+    "intermediate": 0.4912,
+    "brown": 0.4624
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huA939D6",
+   "answer": "brown+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "A"
+    ],
+    "rs12896399": null,
+    "rs1800407": [
+     "T",
+     "T"
+    ],
+    "rs12913832": null
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0021,
+    "intermediate": 0.3617,
+    "brown": 0.6362
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu816A0B",
+   "answer": "green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": [
+     "C",
+     "T"
+    ],
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0526,
+    "intermediate": 0.7164,
+    "brown": 0.231
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu365511",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0259,
+    "intermediate": 0.4254,
+    "brown": 0.5487
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu7ECB9C",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 2,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.002,
+    "intermediate": 0.2539,
+    "brown": 0.744
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu5E164C",
+   "answer": "green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.5893,
+    "intermediate": 0.39,
+    "brown": 0.0207
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huCE6228",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": null,
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": null
+   },
+   "places_read": 0,
+   "app": "not_assessed",
+   "assumed_probabilities": null,
+   "left_out": "the file names no assembly"
+  },
+  {
+   "participant": "hu15CCF3",
+   "answer": "blue+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": null,
+   "left_out": "a call at a place was set aside by the quality filter"
+  },
+  {
+   "participant": "hu30888B",
+   "answer": "blue+brown",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.3175,
+    "intermediate": 0.6325,
+    "brown": 0.05
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu4DB380",
+   "answer": "brown+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.5917,
+    "intermediate": 0.3863,
+    "brown": 0.022
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu094BE5",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": [
+     "C",
+     "T"
+    ],
+    "rs12913832": null
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0003,
+    "intermediate": 0.1132,
+    "brown": 0.8865
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu1EE386",
+   "answer": "blue+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 2,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.4735,
+    "intermediate": 0.493,
+    "brown": 0.0335
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huAF3C63",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0455,
+    "intermediate": 0.4752,
+    "brown": 0.4794
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu35389E",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "T",
+     "T"
+    ],
+    "rs1800407": [
+     "C",
+     "T"
+    ],
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0845,
+    "intermediate": 0.7311,
+    "brown": 0.1844
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu474D66",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0069,
+    "intermediate": 0.34,
+    "brown": 0.6531
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huA38896",
+   "answer": "blue",
+   "class": "blue",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.6976,
+    "intermediate": 0.2895,
+    "brown": 0.0129
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu8A71D6",
+   "answer": "brown",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 2,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0148,
+    "intermediate": 0.3881,
+    "brown": 0.5971
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huE5A9A3",
+   "answer": "amber",
+   "class": "brown",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": null,
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "A",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.0265,
+    "intermediate": 0.4418,
+    "brown": 0.5317
+   },
+   "left_out": null
+  },
+  {
+   "participant": "huF5F075",
+   "answer": "hazel",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "G",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": null,
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 3,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.5917,
+    "intermediate": 0.3863,
+    "brown": 0.022
+   },
+   "left_out": null
+  },
+  {
+   "participant": "hu76380E",
+   "answer": "blue+green",
+   "class": "intermediate",
+   "read": {
+    "rs16891982": [
+     "C",
+     "G"
+    ],
+    "rs1393350": [
+     "A",
+     "G"
+    ],
+    "rs12896399": [
+     "G",
+     "T"
+    ],
+    "rs1800407": null,
+    "rs12913832": [
+     "G",
+     "G"
+    ]
+   },
+   "places_read": 4,
+   "app": "not_assessed",
+   "assumed_probabilities": {
+    "blue": 0.3194,
+    "intermediate": 0.6275,
+    "brown": 0.0532
+   },
+   "left_out": null
+  }
+ ]
+}

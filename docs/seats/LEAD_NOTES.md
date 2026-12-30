@@ -53,8 +53,8 @@ The regression check of the reference-site change is finished: with the old temp
    for the week of 5 January without the old interface (`docs/proposals/PROPOSAL_NEXT_RELEASE.md`). Issues 60, 63, 73 and 74 are
    done for it. `serve` in public demo mode is report-ui-builder's to click through first. The whole-cohort report the maintainer
    asked for on 29 December is report-ui-builder's (run folder `cohort-1229`): 22 modules, the ten old ones left out.
-2. The relatedness test on mixed callers is done (`kinship-callers`, docs/KINSHIP.md). **30 December:** the eye-colour model in
-   `skin_looks`; the 90 % rule in the old web UI's score computation.
+2. The relatedness test on mixed callers is done (`kinship-callers`, docs/KINSHIP.md). The eye-colour model comparison is done
+   (`docs/validation/v8_eye_colour_model_2026-12-30.md`, run folder `eye-colour`); again on the chip files once the project's listing site answers. Left: the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
    (https://github.com/dna-seq/just-dna-compiler/issues/66).
 4. **Coat shade bar** after curation's five places; **six dogs again** with the wider dog module; the next family page.
