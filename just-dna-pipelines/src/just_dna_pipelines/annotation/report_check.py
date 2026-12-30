@@ -189,7 +189,7 @@ def _person_label(col: Node) -> str:
     return _squash(heads[0].text()) if heads else ""
 
 
-def _check_evidence(where: str, cell: Node, studies: list[dict]) -> list[Finding]:
+def _check_evidence(where: str, cell: Node, studies: list[dict], record: Optional[dict] = None) -> list[Finding]:
     text = _squash(cell.text())
     if text in ("", "–"):
         return [Finding("evidence", "passed" if not studies else "failed", where,
@@ -209,8 +209,9 @@ def _check_evidence(where: str, cell: Node, studies: list[dict]) -> list[Finding
         out.append(Finding("evidence", "failed" if populations else "passed", where,
                            "'not specified' while the studies table names a population" if populations
                            else "not specified, and the table names none"))
-    elif "(population not coded)" in text:
-        quoted = text.split("(population not coded)")[0].split(" papers")[0]
+    elif "(population not coded)" in text or ((record or {}).get("evidence") or {}).get("population_coverage") == "text":
+        # An animal's report names the breed without the note (`_evidence_summary`), so the manifest says it is words.
+        quoted = re.split(r"\s*\(population not coded\)|\s\d+ papers?\b", text)[0]
         first = quoted.split(";")[0].strip().rstrip("…").strip()
         ok = any(first[:20] in p for p in populations) if first else False
         out.append(Finding("evidence", "passed" if ok else "failed", where,
@@ -782,7 +783,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
             evidence = [c for c in cells if "evidence-cell" in c.classes()]
             if evidence:
                 # A comparison shows a position's studies once, under everyone's results, like a single report's row.
-                findings.extend(_check_evidence(where, evidence[0], _studies(detail) if detail is not None else []))
+                findings.extend(_check_evidence(where, evidence[0], _studies(detail) if detail is not None else [], record))
                 findings.extend(_check_ancestry(where, evidence[0], record))
             if people is not None:
                 findings.extend(_check_comparison_row(where, tr, people))

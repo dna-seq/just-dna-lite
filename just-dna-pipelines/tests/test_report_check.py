@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from just_dna_pipelines.annotation.report_check import _check_ancestry_summaries, check_report, exit_code, parse_html
+from just_dna_pipelines.annotation.report_check import _check_ancestry_summaries, _check_evidence, check_report, exit_code, parse_html
 from just_dna_pipelines.annotation.report_logic import (
     _build_variant,
     apply_ancestry_match,
@@ -99,6 +99,14 @@ def test_each_tampering_is_caught_and_names_its_row(tmp_path: Path, old: str, ne
     failed = [f for f in findings if f.outcome == "failed"]
     assert any(f.check == check and row in f.where for f in failed), failed
     assert exit_code(findings) == 1
+
+
+@pytest.mark.parametrize(("cell", "outcome"), [("Labrador Retrievers", "passed"), ("Poodles", "failed")])
+def test_an_animal_s_breed_is_held_to_the_studies_table_without_the_note(cell: str, outcome: str) -> None:
+    evidence = parse_html(f'<td class="evidence-cell"><small>{cell}</small> 1 paper</td>').find_all("td")[0]
+    found = _check_evidence("rs1", evidence, [{"pmid": "1", "population": "Labrador Retrievers (310 dogs)"}],
+                            {"evidence": {"population_coverage": "text"}})
+    assert [f.outcome for f in found] == ["passed", outcome]
 
 
 def test_a_bar_on_a_row_without_a_per_copy_model_fails(tmp_path: Path) -> None:

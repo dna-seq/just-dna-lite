@@ -3237,6 +3237,15 @@ def test_the_evidence_population_says_how_it_is_known(studies, coverage, populat
     assert summary["population_coverage"] == coverage and summary["population"] == population
 
 
+def test_an_animal_s_evidence_names_the_breed_without_a_note_about_codes() -> None:
+    """The model reviewer, Dog traits 0.1.7: all 38 rows ended "(population not coded)" beside the breed they name. The
+    codes are human ancestries, which no study of dogs can state."""
+    studies = [{"pmid": "1", "ancestry": [], "population": "Labrador Retrievers (310 dogs)"}]
+    assert _evidence_summary(studies, animals=True) == {
+        **_evidence_summary(studies), "population": "Labrador Retrievers"}
+    assert _evidence_summary(studies)["population"] == "Labrador Retrievers (population not coded)"
+
+
 def test_a_row_takes_the_unit_of_the_study_whose_estimate_it_carries() -> None:
     """The model reviewer, Skin 0.3.1: rs12913832's OR 0.74 is the tanning study's, beside a hair-colour beta and
     skin betas in other units; with several units the row got none and showed 'no per-copy model'."""

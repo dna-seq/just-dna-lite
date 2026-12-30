@@ -2998,7 +2998,7 @@ def _short_population(text: str, limit: int = 60) -> str:
     return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
 
 
-def _evidence_summary(studies: list[dict]) -> Optional[dict]:
+def _evidence_summary(studies: list[dict], animals: bool = False) -> Optional[dict]:
     """Papers, analyses and population for the collapsed row (just-dna-curation, 2026-12-14).
 
     Papers are distinct PubMed ids (a DOI where a paper has none), analyses the study rows (one paper often reports several). The
@@ -3009,6 +3009,9 @@ def _evidence_summary(studies: list[dict]) -> Optional[dict]:
     - ``partial``: some do, shown in words with "N studies uncoded";
     - ``text``: none do but some state a `population` in prose, shown shortened, "population not coded";
     - ``missing``: neither, *Population not specified*.
+
+    ANIMALS (a module about another species): the codes are human ancestries, so the breed in words is all a study can
+    state, and "not coded" says nothing about it (Dog traits: on all 38 rows; the model reviewer, 2026-12-30).
 
     ``ancestry_codes`` (the superpopulation codes, upper case) is what the sample's ancestry is matched
     against. Agreement between studies is not computed: no module states it, and reading it off
@@ -3032,7 +3035,7 @@ def _evidence_summary(studies: list[dict]) -> Optional[dict]:
     elif texts:
         coverage = "text"
         shown = "; ".join(texts[:2]) + (f" and {len(texts) - 2} more" if len(texts) > 2 else "")
-        shown += " (population not coded)"
+        shown += "" if animals else " (population not coded)"
     else:
         coverage, shown = "missing", "Population not specified"
     return {
@@ -3159,7 +3162,7 @@ def caller_confidence(row: dict) -> Optional[dict]:
     }
 
 
-def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) -> dict:
+def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]], animals: bool = False) -> dict:
     """The view model for one annotated variant, shared by every report shape.
 
     **Render-if-present, never a fixed field list.** The 0.5 artifact carries 37 columns and the
@@ -3307,7 +3310,7 @@ def _build_variant(row: dict, studies_by_rsid: dict[str, list[dict[str, str]]]) 
         # letter "the study measured" beside "cannot be matched"). The study's allele stays in its evidence.
         variant["effect_copies"] = None
         variant["genotype_marks"] = [{**m, "effect": False} for m in variant.get("genotype_marks") or []]
-    variant["evidence_summary"] = _evidence_summary(variant["studies"])
+    variant["evidence_summary"] = _evidence_summary(variant["studies"], animals)
     if not variant["effect_unit"]:
         variant["effect_unit"] = _study_effect_unit(variant["studies"], variant["effect_allele"],
                                                     row.get("effect_size"), row.get("effect_measure") or "",
@@ -3655,7 +3658,7 @@ def build_module_report_data(
         )
 
         variants: list[dict] = [
-            _build_variant(row, studies_by_rsid) for row in annotated.iter_rows(named=True)
+            _build_variant(row, studies_by_rsid, about_animals(module_info)) for row in annotated.iter_rows(named=True)
         ]
         apply_sample_sex(variants, sex)
 
@@ -3778,7 +3781,7 @@ def build_pharmacogenomics_report_data(
         )
 
         variants = [
-            _build_variant(row, studies_by_rsid) for row in annotated.iter_rows(named=True)
+            _build_variant(row, studies_by_rsid, about_animals(module_info)) for row in annotated.iter_rows(named=True)
         ]
         # A drug-response module weighs nothing and states no direction: every row showed "Weight 0.0" and its AI
         # prompt "Module weight: 0.0" and "Direction: unknown" (just-dna-curation's lead, 2026-12-22, on 433 rows of the
