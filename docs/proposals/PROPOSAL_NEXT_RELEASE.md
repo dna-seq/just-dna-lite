@@ -43,7 +43,45 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## 0.3.29: main as it is, with the new interface (proposed 2026-12-28, changed the same day)
+## 0.3.30: the old interface goes (2026-12-29; both leads agree)
+
+**Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
+(D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.
+
+**Already on main, not in 0.3.29:**
+
+- ancestry: no answer for a file that shows only where the person differs from the reference ([#72](https://github.com/dna-seq/just-dna-lite/issues/72), 4fc8a881; [#73](https://github.com/dna-seq/just-dna-lite/issues/73), 3d60a076)
+- reports: a result that matters in one sex says so (55be06b8); one condition's frequency no longer stands on every row of a mixed section (beba689d); an absence written as two records
+  counts once (0f38a0ac); more conditions in Ages and risks, Finland's figures apart from England's (537bc002)
+- the app: cohorts open without starting Dagster (f4a8e47a); a stopped job really ends (718630e8)
+- the format libraries at 0.15.3, just-prs 0.12.11 and the registry client 0.45.2
+
+**To add:**
+
+1. **The old interface and its packages are removed** (branch `no-reflex`, held by report-ui-builder until 0.3.29 is out). It is safe once each of its features was clicked in both
+   interfaces and what is missing is written down, as D21 asks. The in-app module creator goes with it: the notes say so, and point authors to the just-module-creator plugin.
+   **And `uv run serve` runs the new one**, in public demo mode too, tried on the demo server: today `serve` still starts the old interface (`webui.run:serve`). If that is not
+   ready, the old interface stays one release longer and the rest goes out. (The other side's lead, 2026-12-29. On the branch `serve` starts the new one, `--immutable` in demo
+   mode; report-ui-builder clicks through the demo mode before it lands, and agrees to the week.)
+2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. **Done on main**, 2026-12-29, as is 3.
+3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
+4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29). **Done on main** (4337c80d).
+5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. **Done on main** (0efbecd2). It has to be out before the public store moves
+   ([ledger](../adoption/just-dna-registry-0.46.md)).
+6. just-prs 0.12.12 (proposed 2026-12-30). Up to 0.12.11 a known public genome could be given scores from a table published in August by an older engine: 5 of 10 compared for
+   Anton's genome were off (their lead's figures). The new app never asks that table (`module_prs.py`, `precomputed_policy="off"`). The old PRS tab leaves the policy at its default,
+   which may use it, so **scores saved from that tab for the two public genomes, on the demo too, are to be compared with a fresh run** and computed again where they differ:
+   reports read them. Whether the table ever matched our files is not checked. A person's own genome is not affected.
+
+**Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
+
+**Before the tag:** the installer trials start and check the new interface alone on all three systems; an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings; whole Tests
+green on the exact commit; an owner's yes, told that the old interface is gone.
+
+## 0.3.29: published 2026-12-29 (proposed 2026-12-28, changed the same day)
+
+**[Published](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.29) 2026-12-29, 21:47 CET**, at aaf31536, on winternewt's "Publish" ([desk #1449](https://github.com/fogbank-isles/desk/issues/1449)), a day early. The installer trial passed on all three systems
+before the tag; page, notes and the three downloads checked. What follows is the scope as it was.
 
 **The next release is what main holds now, the new interface included, cut on 30 December if the installer trials pass.** The first version of this section
 wanted the cut before the switch. That fell away within hours: the switch landed (7f1bb312, merged in 578831b3), and with it the installers build and carry the interface.

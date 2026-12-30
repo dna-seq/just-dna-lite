@@ -4312,6 +4312,44 @@ def test_a_result_the_module_marks_for_one_sex_says_so_in_its_badge_and_chip() -
     assert "matters in males only" in html
 
 
+@pytest.mark.parametrize(("sex", "flag", "genotype", "chrom", "badge"), [
+    ("male", "males_only", ["G", "T"], "10", "Higher risk"),
+    ("female", "males_only", ["G", "T"], "10", "Carrier: matters for children"),
+    ("male", "females_only", ["G", "T"], "10", "Carrier: matters for children"),
+    ("", "males_only", ["G", "T"], "10", "Higher risk in males"),
+    ("male", "females_only", ["T", "T"], "chrM", None),     # a man passes no mitochondrial DNA on
+], ids=["same-sex", "other-sex", "other-sex-man", "unknown-sex", "mitochondrial"])
+def test_a_result_for_one_sex_is_red_only_in_that_sex(sex, flag, genotype, chrom, badge) -> None:
+    """Anton, 2026-12-29: "we show as red only the sex matches, otherwise it is just carrier for kids risks"."""
+    row = _build_variant(_effect_row("rs1", genotype, 1.8, "OR", unit="per copy", flags=["tier:S", flag])
+                         | {"phenotype": "Bladder stones", "chrom": chrom, "effect_allele": "T", "direction": "risk"}, {})
+    assert report_logic._reader_sign(row) < 0
+    report_logic.apply_sample_sex([row], sex)
+    module = _module_data([row])
+    module["risk_rows"] = report_logic.apply_risk_order([row], True, "synthetic")
+    apply_effect_bars([row])
+    red = badge is not None and badge.startswith("Higher risk")
+    assert bool(module["risk_rows"]) == red == (row["effect_bar"] is not None) == (report_logic._reader_sign(row) < 0)
+    assert bool(report_logic.standout_rows([row])) == red
+    glance = report_logic.build_opening_summary(None, [module], [], [], {}, {})
+    assert bool(glance["strong"]) == red
+    html = _render(other_modules=[module])
+    assert re.findall(r'<span class="(?:risk|carrier)-badge"[^>]*>([^<]*)</span>', html) == ([badge] if badge else [])
+    assert ("Matters in" in html) == (not red)
+
+
+def test_a_study_only_result_for_one_sex_stays_plain_in_it_and_is_a_carrier_result_in_the_other() -> None:
+    """Prostate cancer's places: no red and no ranking for a man, and a woman is told only what she can pass on."""
+    def row(genotype: list[str]) -> dict:
+        return _build_variant(_effect_row("rs1", genotype, 1.8, "OR", unit="per copy",
+                                          flags=["tier:B", "study_estimate_only", "males_only"])
+                              | {"effect_allele": "T", "direction": "neutral", "state": "neutral"}, {})
+    for sex, genotype, carrier in (("male", ["G", "T"], False), ("female", ["G", "T"], True), ("female", ["G", "G"], False)):
+        v = row(genotype)
+        report_logic.apply_sample_sex([v], sex)
+        assert report_logic.apply_risk_order([v], True, "m") == [] and v["carrier"] is carrier
+
+
 def test_the_caller_numbers_name_each_letter_and_an_inferred_genotype_has_none() -> None:
     got = report_logic.caller_confidence(_called(GT="1|2", alt="A|T", AD=[0, 36, 4], PS=1234))
     assert got["reads_per_letter"] == [{"letter": "G", "reads": 0}, {"letter": "A", "reads": 36}, {"letter": "T", "reads": 4}]
@@ -5420,3 +5458,16 @@ def test_a_condition_one_copy_can_cause_keeps_the_finding_from_being_a_carrier_r
 def test_another_species_gene_of_the_same_name_gets_a_plain_list() -> None:
     env = report_logic.report_environment(human_links=False)
     assert env.filters["condition_groups"](["Dilated cardiomyopathy 1G"], "TTN") == []
+
+
+@pytest.mark.parametrize("parts", [
+    None,                                                                                             # built from the readings
+    {"lead": ["Slow."], "own": ["One.", "Two."], "tail": [], "own_for": ["*1/*4", "*17/*4"], "fits": 2},   # two pairs fit
+])
+def test_a_called_gene_s_question_says_whose_file_it_is(parts: dict | None) -> None:
+    """The list naming each text's pair took over the word for whose file it is: "read from [] DNA file" (2026-12-29)."""
+    gene = {"gene": "CYP2C19", "status": "called", "phenotype": "Slow",
+            "readings": [{"phenotype": "Slow", "conclusions": ["One."], "diplotypes": ["*1/*4"]}], "sites": []}
+    prompt = report_logic._build_phenotype_ai_prompt("Medicines", gene | ({"conclusion_parts": parts} if parts else {}))
+    assert "Positions read from my DNA file:" in prompt
+    assert ("If the gene versions are *17/*4: Two." in prompt) == bool(parts)

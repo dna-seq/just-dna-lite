@@ -4,16 +4,12 @@ The master embeds these files. Standalone copies for submission (`Figure_1.png` 
 
 | Figure | File | Source | Status |
 |---|---|---|---|
-| 1 | figure-1-cohort-interface.png | Drawn by `scripts/manuscript_ui_figures.py` from the running app at a17bd9b2 (version 0.3.28) on 2026-12-28; see `figure-1-cohort-interface.capture.json` | (a) the cohort Anton & Livia on About cohort; (b) two rows (both LPA) of the Coronary Artery Disease table of their comparison report. Numbered marks and legends added by the script |
-| 2 | figure-system-overview.svg, .png and .pdf | Drawn by `uv run --script scripts/manuscript_system_figure.py` from the code and package metadata at c1809b6 | How the components work together: making a module, reading a genome, starting a run. 178 by 162 mm, text 6.5 pt or larger, set as outlines. Redrawn 2026-12-25; the Graphviz source it replaces is in the history |
+| 1 | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/registry/ on 2026-12-13; (b) captured on 2026-12-13 from a local report (see below); `scripts/manuscript_figure1.py` | (a) Module Catalog searched for "Longevity", Details opened on Longevity Map 1.2.2; (b) Longevity Variants section of `longevity_variants_20261213_005008.html` (Longevity Map 2.1.0) for Anton Kulaga's public genome, rs2802292 row open, four of its twelve detail lines |
+| 2 | figure-system-overview.png, .svg and .dot | Graphviz, drawn from the text | Platform overview with a legend for its fills, outlines and arrows |
 | 3 | figure-module-lifecycle.png, .svg and .dot | Graphviz, drawn from the text | Life of a module |
 | 4 | figure-2-worked-annotation.png and .svg | S13 report extract (Longevity Map 2.1.0 report of 2026-12-13); `scripts/manuscript_report_figure.py` | One-column drawing: called genotype at rs2802292, recorded annotation (general ageing, Neutral, tier B) and six study rows |
-| 5 | figure-5-ldl-scores.png | Drawn by `scripts/manuscript_ui_figures.py` from the running app at a17bd9b2 on 2026-12-28; see `figure-5-ldl-scores.capture.json`; percentiles in `../../benchmarks/2026-12-28/figure-5-ldl-percentiles.json` | The cohort's Polygenic scores tab on LDL cholesterol: 106 models for each of the two public genomes, default path. The capture script needed one more click (the filtered trait row now stays closed) |
-| retired | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | Figure 5 until 2026-12-25 (the earlier interface's trait report, one genome). The section "How Figure 5 was captured" below describes this retired picture |
+| 5 | figure-3-prs-ldl-trait-view.png | Captured at https://lite.just-dna.life/ on 2026-10-26 (see below) | PRS trait report for LDL cholesterol on Anton Kulaga's public genome |
 | S1 | figure-2-module-domains.jpg | images/longevity_risks.jpg | Historical Generation I overview, retained in Supplementary S1 |
-| S2 | figure-s-module-catalog.png | Drawn by `scripts/manuscript_ui_figures.py` from the running app on 2026-12-28; see the capture record | The Module Catalog, 39 modules in the public registry on 2026-12-28 |
-| S3 | figure-s-ancestry.png and figure-s-ancestry-mixtures.png | Drawn on 2026-12-28 from the running app at a17bd9b2 by `scripts/manuscript_ui_figures.py` as changed that day (two clips of one page, new marks; on main since 107b389b); see the two capture records | The Ancestry tab for the two public genomes, six models: upper picture the European group, the continental group and the 68 populations; lower picture the gnomAD mixture, the ancient sources and the Neanderthal share. The European and ancient model files were not published; the machine held copies |
-| retired | figure-1-catalog-and-report.png | (a) captured at https://lite.just-dna.life/registry/ on 2026-12-13; (b) captured on 2026-12-13 from a local report (see below); `scripts/manuscript_figure1.py` | Figure 1 until 2026-12-25; kept for Supplementary S13. The section "How Figure 1 is captured" below describes this retired picture |
 
 The author's separate PRS reports summarize a computational run of approximately 4,000 scores followed by selection and summary of interesting findings. They are not evidence that PRS calculation was manual. Their provenance is described in Supplementary S13; they do not supply the model-level metadata needed to reproduce every percentile.
 
@@ -54,12 +50,11 @@ selected) and the figure was 2,320 by 3,554 pixels, 273 mm tall across the page.
 
 ## How Figures 2 and 3 are drawn
 
-Figure 2: `uv run --script scripts/manuscript_system_figure.py` writes the SVG, the PNG (4,205 by 3,833 pixels,
-600 dpi) and the PDF. A line of text wider than its box stops the script.
-
-Figure 3: `dot -Tsvg figure-module-lifecycle.dot -o figure-module-lifecycle.svg` and
-`dot -Tpng -Gdpi=300 figure-module-lifecycle.dot -o figure-module-lifecycle.png` (Graphviz 2.44). It is 713 pt wide
-with 11 pt labels, 7.8 pt in print (2,971 by 908 pixels, 178 by 54 mm).
+`dot -Tsvg figure-system-overview.dot -o figure-system-overview.svg` and
+`dot -Tpng -Gdpi=300 figure-system-overview.dot -o figure-system-overview.png` (Graphviz 2.44), and the same
+for `figure-module-lifecycle`. Figure 2 is 769 pt wide with 12 pt labels, so they print at 7.9 pt across the
+page (3,204 by 1,617 pixels, 178 by 90 mm); its legend is the graph's label. Figure 3 is 713 pt wide with
+11 pt labels, 7.8 pt in print (2,971 by 908 pixels, 178 by 54 mm).
 
 ## How Figure 5 was captured
 

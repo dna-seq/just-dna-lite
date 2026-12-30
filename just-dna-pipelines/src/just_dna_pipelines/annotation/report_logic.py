@@ -571,6 +571,32 @@ def _flag_one_sex(flags: object) -> str:
     return said.pop() if len(said) == 1 else ""
 
 
+def apply_sample_sex(variants: list[dict], sex: str) -> None:
+    """Settle the rows a module marks for one sex by the sample's own (Anton, 2026-12-29: "if something is sex specific
+    we show as red only the sex matches, otherwise it is just carrier for kids risks").
+
+    ``sex`` is "male", "female" or "" (unknown: the badge keeps its condition, "Higher risk in males"). Where it matches,
+    the row is an ordinary one. In the other sex it is never higher risk or protective: ``other_sex`` names whom it
+    matters in, and it is a carrier result where the person's read genotype holds the studied version, which a man's
+    mitochondrial DNA is not (it is not passed on). Call it on fresh rows, before anything is counted from them."""
+    for v in variants:
+        if not v.get("one_sex") or sex not in ("male", "female"):
+            continue
+        whom, v["one_sex"] = v["one_sex"].removeprefix("in "), ""
+        if whom == f"{sex}s":
+            continue
+        v["other_sex"] = whom
+        holds = (_variant_sign(v.get("weight"), v.get("state"), v.get("direction")) < 0 or (v.get("effect_copies") or 0) > 0)
+        passed_on = not (sex == "male" and normalize_chrom(str(v.get("chrom") or "")) == "MT")
+        v["carrier"] = bool(holds and passed_on and not v.get("restored") and not unmatched_to_reader(v))
+        if v.get("clin_sig") in _PATHOGENIC_CLIN_SIG:   # At a glance lists it, with this in place of its inheritance
+            v["inheritance"] = {**(v.get("inheritance") or {}), "kind": "other_sex", "tone": "carrier",
+                                "label": "Carrier: matters for children" if v["carrier"] else f"Matters in {whom} only",
+                                "hint": f"This result matters in {whom} only, so it is not a higher risk here."
+                                        + (" It can be passed on to children." if v["carrier"] else "")}
+        v["ai_explain_links"] = _build_variant_ai_links(v)
+
+
 def _flag_tier(flags: object) -> str:
     """The module's evidence tier from a row's `tier:X` flag, or "" when it states none."""
     items = flags if isinstance(flags, (list, tuple)) else ([flags] if isinstance(flags, str) else [])
@@ -1579,6 +1605,8 @@ def _build_variant_ai_prompt(variant: dict[str, object], animal: Optional[Animal
         )),
         ("Module's result for this genotype", variant.get("phenotype")),
         ("Direction", variant.get("direction")),
+        ("Whom it matters in", f"{variant['other_sex']} only, and this genome is of the other sex"
+         if variant.get("other_sex") else None),
         ("Module weight", variant.get("weight") if variant.get("weight_shown", True) else None),
         ("Module conclusion", variant.get("conclusion")),
         ("ClinVar interpretation", variant.get("clin_sig_label")),
@@ -1676,7 +1704,9 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[A
     """
     whose, build = (f"the {animal.common_name}'s", animal.reference_genome) if animal else ("my", "GRCh38")
     on_build = f"{build}, " if build else ""
-    possible = "; ".join(r["phenotype"] for r in gene.get("readings", []))
+    readings = gene.get("readings", [])
+    one_label = len({r["phenotype"] for r in readings}) < len(readings)  # undecided pairs that share the label
+    possible = "; ".join(f"{r['phenotype']} ({' or '.join(r['diplotypes'])})" if one_label else r["phenotype"] for r in readings)
     possible = f"; possible results: {possible}" if possible else ""
     status_words = {
         "called": f"Result: {gene.get('phenotype')}",
@@ -1711,9 +1741,13 @@ def _build_phenotype_ai_prompt(module_title: str, gene: dict, animal: Optional[A
     explanation = ""
     if gene.get("status") == "called":
         # Sentences the settings share are said once, as on the page.
-        parts = factor_conclusions([c for r in gene.get("readings", []) if r["phenotype"] == gene.get("phenotype")
-                                    for c in r["conclusions"]])
-        explanation = " ".join(parts["lead"] + parts["own"] + parts["tail"])
+        parts = gene.get("conclusion_parts") or factor_conclusions(
+            [c for r in readings if r["phenotype"] == gene.get("phenotype") for c in r["conclusions"]])
+        own_for = parts.get("own_for") or [""] * len(parts["own"])
+        own = [f"If the gene versions are {w}: {c}" if w else c for w, c in zip(own_for, parts["own"])]
+        fits = [f"The file fits {parts['fits']} pairs of gene versions with this same result and cannot tell them apart."
+                ] if parts.get("fits") else []
+        explanation = " ".join(parts["lead"] + fits + own + parts["tail"])
     lines = [
         _ASK_ANIMAL_GENE_RESULT if animal else _ASK_GENE_RESULT,
         "",
@@ -1770,8 +1804,9 @@ def _reader_sign(variant: dict) -> int:
     Such a row said "No effect is shown for you" under a red *Higher risk* badge, was counted among the higher-risk
     results and listed in their chips: an unknown shown as a yes (the module seat's review of Bones, joints and
     pain, 2026-12-23: 13 rows on Anton's report, 11 on Livia's). 0 too for a carrier result, which concerns a
-    person's children and has a mark of its own (`gene_inheritance`)."""
-    if unmatched_to_reader(variant) or variant.get("carrier") or variant.get("susceptibility"):
+    person's children and has a mark of its own (`gene_inheritance`), and for one that matters in the other sex only
+    (`apply_sample_sex`)."""
+    if unmatched_to_reader(variant) or variant.get("carrier") or variant.get("susceptibility") or variant.get("other_sex"):
         return 0
     return _variant_sign(variant.get("weight"), variant.get("state"), variant.get("direction"))
 
@@ -2427,6 +2462,8 @@ def _one_or_two_copies(variant: dict) -> bool:
 
 def _bar_missing_reason(variant: dict) -> Optional[str]:
     """Why a row gets no bar, in the run manifest's words; None when it gets one."""
+    if variant.get("other_sex"):
+        return f"the module says this matters in {variant['other_sex']} only"
     if variant.get("effect_size") in (None, ""):
         return "no estimate given; the module rates this evidence tier D" if variant.get("tier") == "D" \
             else "no effect size"
@@ -2837,7 +2874,7 @@ def _standout_size(v: dict) -> Optional[tuple[float, str, Optional[int]]]:
     ratio for an allele the reader carries (most modules state no per-copy model, so most rows draw no bar: coronary
     and thrombophilia drew none). The study's figure is said as the study's; the reader's copies are returned apart,
     so the template says whose they are ("you carry 1", or a named person's in a comparison)."""
-    if v.get("restored"):
+    if v.get("restored") or v.get("other_sex"):
         return None
     bar = v.get("effect_bar")
     if bar:
@@ -3587,6 +3624,7 @@ def build_module_report_data(
     weights_parquet: Path,
     module_name: str,
     module_info: Optional[ModuleInfo] = None,
+    sex: str = "",
 ) -> dict:
     """
     Build report data for a generic HF annotation module
@@ -3599,6 +3637,7 @@ def build_module_report_data(
         weights_parquet: Path to the user's {module}_weights.parquet
         module_name: Module name
         module_info: Optional ModuleInfo
+        sex: The sample's ("male", "female", "" unknown), for rows the module marks for one sex
 
     Returns:
         Dict with keys: variants, summary, module_name
@@ -3616,6 +3655,7 @@ def build_module_report_data(
         variants: list[dict] = [
             _build_variant(row, studies_by_rsid) for row in annotated.iter_rows(named=True)
         ]
+        apply_sample_sex(variants, sex)
 
         # A pharmacogenomics module carries no weights, so ordering by |weight| would leave it in
         # scan order. Evidence level is its ranking axis: 1A is a prescribing guideline, 2B the
@@ -3930,7 +3970,7 @@ def build_module_exclusions(manifest: Optional[AnnotationManifest]) -> list[dict
     return rows
 
 
-def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
+def phenotype_readings(candidates: list[dict], gene: str = "", by_pair: bool = False) -> list[dict]:
     """Group a gene's candidate diplotypes into the distinct results a reader has to choose between.
 
     A reader cares about *results* ("blood group AB"), not allele pairs: two diplotypes that give
@@ -3938,12 +3978,15 @@ def phenotype_readings(candidates: list[dict], gene: str = "") -> list[dict]:
     is noise. Order is the caller's; each reading keeps its distinct conclusions (normally one) and
     the diplotypes behind it for the technical fold. A candidate needing a structural call keeps
     that flag, so the template can say the file cannot confirm it.
+
+    ``by_pair`` keeps the pairs of one label apart: an undecided result whose pairs share the label disagrees about
+    what the label means (`phenotype_caller._pairs_contradict`), so each is shown under its own pair.
     """
     readings: dict[str, dict] = {}
     for c in candidates:
         label = c.get("phenotype") or f"{c['haplotype_a']} / {c['haplotype_b']}"
         reading = readings.setdefault(
-            label,
+            f"{label} {c['haplotype_a']}/{c['haplotype_b']}" if by_pair else label,
             {"phenotype": label, "conclusions": [], "diplotypes": [], "needs_structural_call": False},
         )
         # A panel line restating "gene pair: label" adds nothing under that label's heading (statin 0.2.1, the model
@@ -3970,13 +4013,37 @@ def _restates_label(text: str, gene: str, candidate: dict) -> bool:
     return bool(label) and text.strip().rstrip(".") in said
 
 
-def factor_conclusions(texts: list[str]) -> dict:
-    """Several conclusions of one called result (one per clinical context) share their opening and closing
-    sentences; printed whole, each repeated them (drug_response 0.1.0 said "Clopidogrel arrives switched off..."
-    three times; the model reviewer, 2026-12-20). The sentences every text opens with are said once before, those
-    every text ends with once after, and each text keeps what is its own. One text is left whole."""
-    if len(texts) < 2:
-        return {"lead": [], "own": texts, "tail": []}
+def _one_label_undecided(status: str, candidates: list[dict]) -> bool:
+    """An undecided gene whose confirmable pairs all carry one label: what they disagree on is not in the label."""
+    return status == "ambiguous" and len({c.get("phenotype") for c in candidates if not c.get("not_assessable")}) == 1
+
+
+def conclusion_parts(candidates: list[dict], gene: str = "") -> dict:
+    """`factor_conclusions` of a called result, and whose each text is where the file fits several pairs of gene
+    versions that say different things (GitHub issue 60: "the other (*1) is the common form" and "the other (*17)
+    works harder" stood as one answer). ``own_for`` goes with ``own``: "*1/*4", "*1/*4 or *17/*4", or "" for a text
+    every fitting pair has. ``fits`` is how many pairs fit, 0 where nothing differs between them."""
+    texts = called_conclusions(candidates, gene)
+    parts = factor_conclusions(texts)
+    pairs: dict[str, list[str]] = {t: [] for t in texts}
+    fitting: list[str] = []
+    for c in candidates:
+        if c.get("not_assessable"):
+            continue
+        pair = f"{c['haplotype_a']}/{c['haplotype_b']}"
+        if pair not in fitting:
+            fitting.append(pair)
+        text = _reader_text(c, gene)
+        if text and pair not in pairs[text]:
+            pairs[text].append(pair)
+    whose = ["" if len(p) == len(fitting) else " or ".join(p) for p in pairs.values()]
+    own = _own_sentences(texts)[1] if len(texts) > 1 else texts
+    return {**parts, "own_for": [w for w, text in zip(whose, own) if text],
+            "fits": len(fitting) if any(whose) else 0}
+
+
+def _own_sentences(texts: list[str]) -> tuple[str, list[str], str]:
+    """The sentences every text opens with, each text's own (which may be ""), and those every text ends with."""
     split = [_SENTENCE_SPLIT.split(t.strip()) for t in texts]
     lead = 0
     while all(len(s) > lead for s in split) and len({s[lead] for s in split}) == 1:
@@ -3984,9 +4051,18 @@ def factor_conclusions(texts: list[str]) -> dict:
     tail = 0
     while all(len(s) > lead + tail for s in split) and len({s[-1 - tail] for s in split}) == 1:
         tail += 1
-    own = [" ".join(s[lead:len(s) - tail]) for s in split]
-    return {"lead": [" ".join(split[0][:lead])] if lead else [],
-            "own": [o for o in own if o], "tail": [" ".join(split[0][len(split[0]) - tail:])] if tail else []}
+    return (" ".join(split[0][:lead]), [" ".join(s[lead:len(s) - tail]) for s in split], " ".join(split[0][len(split[0]) - tail:]))
+
+
+def factor_conclusions(texts: list[str]) -> dict:
+    """Several conclusions of one called result (one per clinical context) share their opening and closing
+    sentences; printed whole, each repeated them (drug_response 0.1.0 said "Clopidogrel arrives switched off..."
+    three times; the model reviewer, 2026-12-20). The sentences every text opens with are said once before, those
+    every text ends with once after, and each text keeps what is its own. One text is left whole."""
+    if len(texts) < 2:
+        return {"lead": [], "own": texts, "tail": []}
+    lead, own, tail = _own_sentences(texts)
+    return {"lead": [lead] if lead else [], "own": [o for o in own if o], "tail": [tail] if tail else []}
 
 
 def called_conclusions(candidates: list[dict], gene: str = "") -> list[str]:
@@ -4273,13 +4349,14 @@ def build_phenotype_report_data(
                 "markers_seen": row.get("markers_seen") or [],
                 "tested_change_found": row.get("tested_change_found"),
                 "open_medicines": row.get("open_medicines") or [],
-                "readings": phenotype_readings(row["candidates"], row["gene"]),
+                "readings": phenotype_readings(row["candidates"], row["gene"],
+                                               by_pair=_one_label_undecided(row["status"], row["candidates"])),
             }
             for row in frame.iter_rows(named=True)
         ]
         for gene in genes:
             gene["called_conclusions"] = called_conclusions(gene["candidates"], gene["gene"]) if gene["status"] == "called" else []
-            gene["conclusion_parts"] = factor_conclusions(gene["called_conclusions"])
+            gene["conclusion_parts"] = conclusion_parts(gene["candidates"], gene["gene"]) if gene["status"] == "called" else factor_conclusions([])
             gene["detailed_conclusions"] = detailed_conclusions(gene["candidates"])
             gene["detailed_pairs"] = detailed_pairs(gene["candidates"])
             # Each pair once: a drug module repeats a pair per clinical context (the model reviewer, 2026-12-20).
@@ -5590,6 +5667,7 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     "not_on_chip": "your file comes from a genotyping chip, which did not test this place in the DNA or gave no result there, so nothing is known here",
     "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
+    "large_change": "this is a large change in the DNA, and a file like yours usually lists only small ones, so whether you have it is not known",
     "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
     "hard_region": "this part of the DNA is hard for any test to read (it repeats), so no result here means nothing",
     "requires_callable": "your test gave no result here, and the module asks for proof this part was read before it assumes the common version",
@@ -6085,7 +6163,8 @@ def build_opening_summary(
                     "review": None, "in_clinvar": False,
                 })
                 pair = {k: v["inheritance"][k] for k in ("label", "hint", "kind", "tone", "two_variants")
-                        if (v.get("inheritance") or {}).get("two_variants") or (v.get("susceptibility") and k != "two_variants")}
+                        if (v.get("inheritance") or {}).get("two_variants")
+                        or ((v.get("susceptibility") or v.get("other_sex")) and k != "two_variants")}
                 entry["inheritance"].update(pair)
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
                 # ClinVar is named only for a row its module marks as in ClinVar: from format 0.13 the
@@ -6096,11 +6175,11 @@ def build_opening_summary(
                 review = v.get("clinvar_review")
                 if review and (entry["review"] is None or review["stars"] > entry["review"]["stars"]):
                     entry["review"] = review
-            elif v["tier"] == "S" and v["direction"] in ("risk", "protective"):
+            elif v["tier"] == "S" and v["direction"] in ("risk", "protective") and not v.get("other_sex"):
                 entry = strong.setdefault(key, _strong_entry(v, name))
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
         for v in variants:
-            if v.get("restored") and v["tier"] == "S" and v["direction"] in ("risk", "protective"):
+            if v.get("restored") and v["tier"] == "S" and v["direction"] in ("risk", "protective") and not v.get("other_sex"):
                 entry = inferred_strong.setdefault((v["rsid"] or v["gene"], v["genotype_str"]), _strong_entry(v, name))
                 entry["modules"].append({"name": name, "display_name": display, "anchor": anchor})
         note = coverage_notes.get(name) or {}
@@ -6404,13 +6483,15 @@ def build_report_context(
     user_name: str = "",
     sample_name: str = "",
     pgs_ids: Optional[list[str]] = None,
+    sex: str = "",
 ) -> dict:
     """Everything one sample's report shows, before rendering: ``context`` (the template's variables) and what its run
     manifest is built from (``module_provenance``, ``registry_ids``, ``sections``, ``ancestry_record``).
 
     `generate_longevity_report` renders it; `compare_report` merges several samples' (RM20). Reads all available
     module parquet files from the modules directory; ``module_names`` limits them, ``pgs_ids`` are PGS Catalog scores
-    the run asked for, scored for the sample beside the web UI's.
+    the run asked for, scored for the sample beside the web UI's. ``sex`` settles rows that matter in one sex only
+    (`apply_sample_sex`).
     """
     with start_action(action_type="build_report_context", modules_dir=str(modules_dir)):
         # Discover module infos
@@ -6489,7 +6570,7 @@ def build_report_context(
             elif mod_name == "longevitymap" and uses_longevity_pathways(mod_name, info):
                 longevity_data = build_longevity_report_data(parquet_path, mod_name, info)
             else:
-                mod_data = build_module_report_data(parquet_path, mod_name, info)
+                mod_data = build_module_report_data(parquet_path, mod_name, info, sex)
                 mod_data["display_name"] = display_name
                 # The curator's reader-facing scope ("a research preview"), shown under the section's heading.
                 mod_data["description"] = module_display(mod_name, info)[1]
@@ -6737,9 +6818,10 @@ def generate_longevity_report(
 ) -> Path:
     """Generate a sample's HTML report from its annotated parquet files (`build_report_context`), with its run
     manifest beside it. ``birth_date`` (ISO, "" when not given) draws the person's age in *Ages and risks*, where
-    ``sex`` ("male", "female", "" unknown) leaves out what is counted in the other sex alone. Returns the report's path."""
+    ``sex`` ("male", "female", "" unknown) leaves out what is counted in the other sex alone, and settles the rows a
+    module marks for one sex (`apply_sample_sex`). Returns the report's path."""
     with start_action(action_type="generate_longevity_report", modules_dir=str(modules_dir)):
-        built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids)
+        built = build_report_context(modules_dir, module_names, user_name, sample_name, pgs_ids, sex)
         environment = report_environment(human_links=not built["other_species"])
         built["context"]["has_score_charts"] = draw_score_charts(built["sections"])
         for section in built["sections"]:

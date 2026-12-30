@@ -6,6 +6,20 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-29, eb671e84..040e84c4 (194 commits, this side's included; read by subject, not each diff)
+
+- **Release** (lead): eight repairs picked onto `release/0.3.29` before its tag, main's own (one copy on a man's X as one letter
+  or two, the list to confirm on a one-module comparison, an interface install stopped halfway); #70 fixed (17196847).
+- **For 0.3.30** (lead): #60, pairs that say different things are no longer one answer (87f40374); #63, no large deletion is called
+  absent from a file that cannot show one (c15c4f9a); #72 and #73, no ancestry for a file that leaves out reference calls
+  (4fc8a881, 3d60a076); libraries at format 0.15.3, just-prs 0.12.11, registry 0.45.2.
+- **Report and app** (report-ui-builder, lead): Ages and risks, with Finland's ages apart; a one-sex result is red in that sex only
+  (4337c80d); the study's figure once per position; cohorts open without Dagster (f4a8e47a); score reading choices (f5ff16a1); a
+  result's text comes from its own module build. The branch without Reflex is tested and waits.
+- **Validation** (lead): 25 modules, 34 FinnGen conditions, 219 dogs, 11,036 surveyed cats, relatedness by four callers 66 of 66;
+  the app's scores against PLINK2 under way. **Paper** (writer): a review panel, Section 1.2 rewritten.
+- **Touches this side:** nothing to build. #60 and #63 are theirs and landed; #74 was this seat's (0efbecd2).
+
 ## 2026-12-28, d97e4b0d..eb671e84 (179 commits, this side's included; read by subject, not each diff)
 
 - **Release and format** (lead): 0.3.28 tagged at 372919cc on Anton's yes. The 0.15 floors are on main (4e8d1206:

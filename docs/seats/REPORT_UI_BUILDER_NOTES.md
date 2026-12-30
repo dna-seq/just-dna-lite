@@ -25,12 +25,19 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 
 - **The app's scores against PLINK2 are measured (Anton's go, Zulip 656285181).** With just-prs's strand correction off,
   today's app gives the paper's 100 scores exactly; the correction, on by default since, moves 32 of them. Evidence and table:
-  `docs/manuscript/benchmarks/2026-12-29-app-against-plink2/`. The wording for Sections 3.2, 3.2.1 and 4.2 is posted for
-  the writer, who edits the paper.
+  `docs/manuscript/benchmarks/2026-12-29-app-against-plink2/`. The writer put it into the
+  paper (6f410093).
 - **Anton's questions to the writer while Fable is out (656295293):** correspondence answers the referees and similar
   papers; this seat answered user surveys (656296578), the writer applies the wording.
-- **The memory test** (`test_a_spike_below_the_process_record_is_sampled_and_the_older_record_not_claimed`) fails in a
-  full run on main as on the branch without Reflex (jobs 7061436, 7061437): the removal did not cause it.
+- **Whole-cohort report under way** (the maintainer, 656395016 and 656411505: every public module for people except those
+  not updated this month): run folder `cohort-1229`, its `README.md` holds the state and the next steps up to the upload.
+- **State at 21:20 CET on 29 December** (the account stop was called off):
+  1. Landed: the memory test in a fresh process; results that matter in one sex are red only in that sex (4337c80d).
+     Cancer risk's next version has to carry `males_only` on its 40 prostate places before real reports change.
+  2. The branch without Reflex at d7df5aef: full suite and the browser click-through (job 7062039) passed. Before it lands:
+     0.3.29 out, newer main merged, both versions clicked through side by side, and `uv run serve --immutable` clicked
+     through (the lead's condition, 656381552). The proposed release is the week of 5 January.
+  3. The percentile against PLINK2 is the lead's measurement (Zulip 656362722); the writer waits for it.
 
 - **The paper's figure is finished:** final picture posted, the writer told, check-report without a failure.
 - **On main last:** in Ages and risks the condition, count and axis stay while the people scroll (bc1f013f); names and

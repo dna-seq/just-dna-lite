@@ -49,11 +49,10 @@ The regression check of the reference-site change is finished: with the old temp
 
 ## Next, in this order
 
-1. **Release 0.3.29** waits for the maintainer (https://github.com/longevity-genie/desk/issues/286): branch
-   `release/0.3.29`, now at aaf31536 (named on the question). Five fixes were added on 29 December: typed text lost in the sample table, a first
-   start that stopped, the score picker failing on a new computer (9484d7b5 on main), and one letter on X read as two
-   (8a074d79 on main), and the list of results to confirm (ed3a84e7 on main). Tests of aaf31536 passed: run 52549746841; the
-   installers passed at b650cc6a. On a yes, tell lead-winternewt through the secretary before anyone tags.
+1. **Release 0.3.29 is published** (29 December, three installers; desk question 286 closed). **The next one, 0.3.30**, is planned
+   for the week of 5 January without the old interface (`docs/proposals/PROPOSAL_NEXT_RELEASE.md`). Issues 60, 63, 73 and 74 are
+   done for it. `serve` in public demo mode is report-ui-builder's to click through first. The whole-cohort report the maintainer
+   asked for on 29 December is report-ui-builder's (run folder `cohort-1229`): 22 modules, the ten old ones left out.
 2. The relatedness test on mixed callers is done (`kinship-callers`, docs/KINSHIP.md). **30 December:** the eye-colour model in
    `skin_looks`; the 90 % rule in the old web UI's score computation.
 3. **Ages and risks:** the reader and a round-trip test of all 1,128 points, once the format has the table
@@ -98,14 +97,44 @@ folder on the data disk.
 - **Reads for the 43 Harvard genomes on hg19:** none are public; whether to write to the project is unanswered.
 - **The visit-counting script in reports**, and a **"by gene" view across modules**: both put to them, no answer.
 
+## Percentiles against PLINK2 (started 29 December, for the paper)
+
+- **Why:** the referees say the percentile a reader sees was never checked against another tool, and the writer holds the
+  Section 4.2 paragraph for this result. Post it in `#just-dna-lite > paper`, whichever way it comes out.
+- **What:** the 69 of the paper's 100 benchmark models that have a reference distribution. PLINK2 scores the 1000 Genomes
+  panel and Anton's genome; its percentile among the European people is compared with the app's default one.
+- **Where:** run folder `percentile-plink2`. `code/fetch.sh` downloads the panel (log `panel/fetch.log`, ends in DONE);
+  `code/chain.sh` waits for it, unpacks and submits `code/job.sbatch`. Both can be started again and go on from what is
+  on disk; check that neither is running first. Results: `app.json` and `plink.csv`; `code/compare.py` compares them.
+  **The first run ended and is not fit to print** (it counted
+  insertions and deletions twice where the panel holds both spellings, and left six corrected models partly uncorrected).
+  Its findings: (1) for files with their own allele frequencies the app showed a percentile from those: fixed (042d3e5c);
+  (2) calls the quality filter dropped are scored as two reference letters, though most passed the caller's filter as
+  one-copy variants: to be decided from `ways_now/nocall/called.json` (`code/variants.py`); (3) rows whose reference letter
+  just-prs cannot tell are left out of the person's sum and stay in the curve (PGS000009, 170 of 3,820 rows).
+  **The second run is job 7062454** (`code/plink2nd.py`, writes `plink_v2.csv`); then `code/judge.py`, the final post in the
+  paper topic (the writer needs: which Section 3.2 sentence on the comparison group was wrong, and whether the LDL figures of
+  Section 4.2 counted dropped calls as the usual letter).
+- **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
+  The maintainer: PLINK2 runs on the corrected files, or those models are left out. The job
+  does both (`pct_fixed`, `pct_raw`); give the 45 models without a corrected row apart.
+
+## Sex of dogs and cats from their genome (asked 29 December)
+
+- **Dogs: done** (`sample_sex.ANIMAL_RULES`). The run folder `animal-sex` holds the 219 public dogs' depths (`dogs2.json`), the rule's test
+  (`code/rule.py`, also thinned to lower depths). Two dogs recorded as female, LJ2 and LJ8, show one X on both measures.
+  The 14 whole dog genomes of EVA PRJEB81786 have a recorded sex but no X in their files, so the app says too few calls.
+- **Cats: done** on the four cats of EVA PRJEB87525, two of each sex (`code/cats.sh`, `code/cats2.py`): 4 of 4 as recorded.
+
 ## Review pages for just-dna-curation (29 December)
 
 - **Seven-person pages** (run folder `family-pages`; `code/one.sh MODULE VERSION DIGEST` annotates who is missing, draws and
-  checks). They hold family results: direct message to the model reviewer and the module seat only. Cleared: Cholesterol
-  3.0.17, Thrombophilia 3.0.15, Gut 0.3.16. Sent again after the wrap fix (5a0a8a7c): Coronary 2.4.19. Being drawn: Eyes and ears
-  0.3.14, then Gut 0.3.17, whose shorter Barrett's line waits for the scout's table (`section_facts.tsv`, copied whole).
-- **Dog traits 0.1.3** (run folder `dogs-013`, pages in `post/`): eight public dogs under two quality rules and four
-  invented dogs, sent to the topic `cohort pages`. If the reviewer passes it, it is the first public dog module.
+  checks). They hold family results: direct message to the model reviewer and the module seat only. All cleared: Cholesterol
+  3.0.17, Thrombophilia 3.0.15, Coronary 2.4.19, Eyes and ears 0.3.14, Gut 0.3.17, Skin 0.4.14. The scout's shorter
+  Barrett's line is still to be copied into `section_facts.tsv` when its table has it.
+- **Dog traits:** 0.1.3 is public. 0.1.4 (run folder `dogs-014`, pages in `post/`) passed review and is public: eight
+  public dogs, five public dogs that carry the new changes, three invented dogs. `code/sites.py` fetches a new version's
+  places for the 219 public dogs; `code/run.py rule` takes about 35 minutes.
 - A copied run keeps the old module's folder in each person's `modules/manifest.json`: point it at the new one, or the page
   shows the old README.
 

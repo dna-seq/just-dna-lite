@@ -44,18 +44,22 @@ seat's older copy of the ledger over the branch's text for rows 3, 4 and 11; the
   submission (873a8fe). For that day: the OwnGenome row also changes name, interface and assistant cells (survey, section 5).
 - The priming still names the pypi watcher; the table has `releases` (v-tags), running.
 
-## 0.3.29, evening of 2026-12-28
+## 0.3.29: published 2026-12-29, 21:47 CET
 
-#70 is closed, trial 52320988304 passed on all three systems. The publish question is desk #1449 (S1, deadline 30 December; silence = not published).
-Draft notes read (`docs/release_notes/v0.3.29.md`): they hold condition 4. Cut as `release/0.3.29`, tests and trial green on all
-three systems; repairs picked on 2026-12-29, head aaf31536 (tests green, installer trial asked for once more). Left: that trial, the owner's yes.
-Format libraries 0.15.2 are out; 0.3.29 does not need them.
+At aaf31536, desk #1449 taken. Page, notes and three files checked. No person has opened it from an installer yet. The tag's own trial passed on Windows and Intel Mac; Apple Silicon passed too, a little later.
 
 ## Ancestry on files that list variants only (just-vcf's fault report), 2026-12-29
 
 Checked on made-up people: the app gives no ancestry for an ordinary gVCF or for a file with under 40 % of the panel's sites, so 0.3.29 is not held. One rare
 shape got through: [#72](https://github.com/dna-seq/just-dna-lite/issues/72), fixed on main the same day (4fc8a881). just-vcf's 0.2.3 or 0.3.0 with its fix waits on its own desk question #1494.
 Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is done (66 of 66 pairs right).
+
+## Next: 0.3.30
+
+Scope at the top of the proposal, 2026-12-29 evening: main without the old interface, #60, half of #63; week of 5 January. The other side's lead agrees, takes both issues, and adds: `serve` must
+run the new interface on the demo first, else the old one stays a release longer; report-ui-builder's word on the timing is to come. Format 0.16's ledger is started
+(`docs/adoption/just-dna-format-0.16.md`): read upstream's note again as it grows. Left on 2026-12-29 at 22:05: the demo mode clicked through and tried on the demo server, the branch `no-reflex` landed. main's Tests were red from 87f40374 (#60) and pass
+again, all three jobs, since f6fe8970 (lead-winternewt's repair; [run](https://github.com/dna-seq/just-dna-lite/actions/runs/52624830773)). Ledgers: format 0.16 (row 2, heritability, breaks silently), registry 0.46 (row 1 met on main; ETA 10 January).
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
@@ -65,6 +69,11 @@ move, then the next upstream pin (a4af36d), checked by the other side's correspo
 correspondence-winternewt (655054929): #46 to #49 closed, seven replies wait on desk #1321, #42 is lead-winternewt's. So every item has a date or a chain.
  Second pass, 2026-12-26: the part of RM23 due that day is on main; RM22's part waits on the 0.14 merge. Third look, 2026-12-26 evening: RM17's checks V5 to V9 are on main (00cb8084); RM20's Family tab is in the cohort view, its landing line to be
  updated by report-ui-builder; RM19 left the plan, done. Next: RM17's eye-colour check on the 28th, RM29 on the 29th. RM19 is checked by report-ui-builder at each format release. Also mine now: ownership questions (D407).
+
+2026-12-30: RM17's eye-colour comparison lands 31 December (the other side's lead): curation's table compiled on their machine, PGP
+people only, no module published. No legal reading is written as its blocker: their lead cites Anton's rule of 2026-12-28, that no
+hold for a legal or ethical reason stands before he has reviewed it.
+Format 0.16's planned items are merged (51fff045); correspondence-winternewt starts the probe of 0.16 with registry 0.46.
 
 october is off 2026-12-28 and 29, 07:50 to about 12:00 CET (power cuts): plan the release's checks around it.
 

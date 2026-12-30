@@ -12,6 +12,8 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
+from just_prs.models import PercentileResult
+
 from just_dna_pipelines.annotation import module_prs, restoration
 from just_dna_pipelines.annotation.module_prs import (
     MODULE_PRS_DIRNAME,
@@ -395,6 +397,49 @@ def test_a_whole_genome_is_scored_as_before(tmp_path: Path, just_prs: _JustPrs) 
     assert (row["percentile"], row["score"], row["z_score"]) == (98.55, -0.38, 2.2)
     assert module_prs.PARTIAL_SCORE_KEY not in row and row["percentile_caveat"] == ""
     assert module_prs.chip_rows(genome.parent, [row]) == [row]
+
+
+class _OwnFrequencies(_JustPrs):
+    """just-prs on a scoring file that carries allele frequencies: it answers from those, whatever group was asked
+    for (PGS000056 on Anton's genome: 48.62, where its own curve of the Europeans and PLINK2 both say 91.6)."""
+
+    def __init__(self, curve: bool) -> None:
+        super().__init__(held=0.013)
+        self.curve = curve
+
+    def compute_prs_batch(self, path: Path, ids: list[str], **how: object) -> SimpleNamespace:
+        batch = super().compute_prs_batch(path, ids, **how)
+        for result in batch.results:
+            result.__dict__.update(percentile=48.62, percentile_method="theoretical", weight_mass_coverage=1.0,
+                                   karyotype=None, x_coding=None)
+        return batch
+
+    def percentile_full(self, score: float, pgs_id: str, ancestry: str, **how: object) -> PercentileResult:
+        if not self.curve:
+            return PercentileResult(method="unavailable")
+        return PercentileResult(percentile={"EUR": 91.6, "AFR": 100.0}[ancestry], method="reference_panel",
+                                z_score=1.38, ancestry=ancestry)
+
+    def enrich(self, result: SimpleNamespace, catalog: object, best: object, **how: object) -> SimpleNamespace:
+        row = super().enrich(result, catalog, best, **how)
+        row.__dict__.update(percentile=48.62, z_score=-0.03, reference_panel_ancestry=None)
+        return row
+
+
+@pytest.mark.parametrize(("curve", "ancestry", "percentile", "z"), [
+    (True, "EUR", 91.6, 1.38), (True, "AFR", 100.0, 1.38),
+    (False, "EUR", 48.62, -0.03),       # no curve: just-prs's own answer stays
+])
+def test_a_percentile_is_among_the_group_the_row_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, curve: bool,
+                                                       ancestry: str, percentile: float, z: float) -> None:
+    fake = _OwnFrequencies(curve)
+    monkeypatch.setattr(module_prs, "PRSCatalog", fake)
+    monkeypatch.setattr(module_prs, "enrich_prs_result", fake.enrich)
+    monkeypatch.setattr(module_prs, "partial_file", lambda normalized: "")
+    row, = module_prs.just_prs_scorer(_callset(tmp_path / "genome", sites=8, spacing=1_000), ["PGS000056"], ancestry)
+    assert (row["percentile"], row["z_score"]) == (percentile, z)
+    assert row["reference_panel_ancestry"] == (ancestry if curve else "")
+    assert ("allele frequencies" in row["percentile_caveat"]) is not curve
 
 
 def _facet_beside(normalized: Path, **record: object) -> None:

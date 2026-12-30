@@ -1269,6 +1269,77 @@ def test_a_resolved_drug_pair_keeps_its_drug_rows_beside_the_lay_text(tmp_path) 
     assert "LAY: your version pair is read" in text and "clopidogrel" in text
 
 
+# --- Two pairs fit and carry one label, but do not say the same (GitHub issue 60) ---------------------------------
+
+_BOTH_FIT = {_S1: ["G", "G"], _S2: ["G", "G"], _S3: ["C", "T"], _S4: ["G", "G"], _S5: ["A", "G"]}
+
+
+def _two_pairs(first: dict, second: dict, drug: str | None = "clopidogrel") -> GeneDefinition:
+    """*4 leaves the letter at rs12248560 open, so *1/*4 and *17/*4 both fit `_BOTH_FIT`, as in drug_response 0.1.3."""
+    gene = _cyp_panel()
+    base = {"phenotype": "Intermediate Metabolizer", "conclusion": "One version does not work. Ask your doctor.", "direction": "risk",
+            "clin_sig": None, "drug": drug, "response": "Avoid" if drug else None, "clinical_context": "ACS" if drug else None,
+            "recommendation_strength": "strong" if drug else None}
+    meta = {**gene.site_meta, _S5: {**gene.site_meta[_S5], "alleles": {"A", "G"}}}
+    return gene.model_copy(update={
+        "site_meta": meta, "haplotype_alleles": {**gene.haplotype_alleles, "*4": {_S1: "G", _S3: "[CT]", _S5: "G"}},
+        "diplotypes": [{"haplotype_a": "*1", "haplotype_b": "*4", **base, **first},
+                       {"haplotype_a": "*17", "haplotype_b": "*4", **base, **second}]})
+
+
+def test_texts_that_differ_between_fitting_pairs_stand_under_their_own_pair(tmp_path) -> None:
+    gene = _two_pairs({"conclusion": "One version does not work. The other is the common form. Ask your doctor."},
+                      {"conclusion": "One version does not work. The other works harder. Ask your doctor."})
+    call = call_gene("drug_response", gene, _evidence(gene, _BOTH_FIT))
+    assert (call.status, call.phenotype) == ("called", "Intermediate Metabolizer") and len(call.drug_rows) == 1
+    text = _render_calls(tmp_path, [call])
+    assert "fits 2 pairs of gene versions here" in text
+    assert "If the two gene versions are *1/*4: The other is the common form." in text
+    assert "If the two gene versions are *17/*4: The other works harder." in text
+    # what they share is said once, for both
+    assert text.count("One version does not work.") == 1 and text.count("Ask your doctor.") == 1
+
+
+def test_fitting_pairs_with_one_text_read_as_one_result(tmp_path) -> None:
+    gene = _two_pairs({}, {})
+    call = call_gene("drug_response", gene, _evidence(gene, _BOTH_FIT))
+    text = _render_calls(tmp_path, [call])
+    assert call.status == "called" and "pairs of gene versions here" not in text and "If the two gene versions are" not in text
+
+
+@pytest.mark.parametrize(("field", "other", "drug"), [
+    ("response", "Use the label dose", "clopidogrel"), ("recommendation_strength", "optional", "clopidogrel"),
+    ("direction", "neutral", "clopidogrel"), ("direction", "neutral", None), ("clin_sig", "benign", None),
+])
+def test_fitting_pairs_whose_advice_or_direction_differs_are_no_single_result(field, other, drug, tmp_path) -> None:
+    """The first pair's "Avoid" stood alone while the other pair said "use the label dose"."""
+    first = {"conclusion": "Text of the first pair.", "clin_sig": "pathogenic"}
+    gene = _two_pairs(first, {**first, "conclusion": "Text of the second pair.", field: other}, drug)
+    call = call_gene("drug_response", gene, _evidence(gene, _BOTH_FIT))
+    assert call.status == "ambiguous" and call.phenotype is None
+    text = _render_calls(tmp_path, [call])
+    assert "When it applies" not in text
+    first_at, second_at = (text.index(f"If your two gene versions are {p}: Intermediate Metabolizer") for p in ("*1/*4", "*17/*4"))
+    assert first_at < text.index("Text of the first pair.") < second_at < text.index("Text of the second pair.")
+
+
+@pytest.mark.parametrize("change", [
+    {"direction": None}, {"response": None}, {"response": "AVOID"}, {"drug": "omeprazole", "response": "Another dose"},
+    {"clinical_context": "NVI", "response": "No advice"},
+], ids=["direction-unstated", "response-unstated", "letter-case", "another-medicine", "another-setting"])
+def test_what_only_one_pair_states_is_no_disagreement(change) -> None:
+    gene = _two_pairs({}, change)
+    call = call_gene("drug_response", gene, _evidence(gene, _BOTH_FIT))
+    assert (call.status, call.phenotype) == ("called", "Intermediate Metabolizer")
+
+
+def test_a_called_result_takes_no_advice_from_a_pair_the_file_cannot_confirm() -> None:
+    gene = _two_pairs({"response": "Avoid"}, {"response": "Use the label dose"})
+    gene = gene.model_copy(update={"structural_alleles": {"*1"}})
+    call = call_gene("drug_response", gene, _evidence(gene, _BOTH_FIT))
+    assert call.status == "called" and [d.response for d in call.drug_rows] == ["Use the label dose"]
+
+
 def test_a_module_without_registers_reads_as_before() -> None:
     gene = _cyp_panel()
     call = call_gene("drug_response", gene, _evidence(gene, {**_CONTROL_1, _S1: ["A", "G"]}))

@@ -1,0 +1,378 @@
+{
+ "as_of": "2026-12-25T12:36:04.943297Z",
+ "registry_key": "prod",
+ "registry_url": "https://module-registry.just-dna.life",
+ "registry_version": "0.43.8",
+ "format_version": "0.13.1",
+ "namespace": "just-dna-seq",
+ "mirror_repo": null,
+ "modules": [
+  {
+   "name": "big_five_personality_snps",
+   "latest_version": "3.2.10",
+   "published_at": "2026-12-23T21:19:06Z",
+   "artifact_digest": "sha256:7ccf7a843041c9f272b3111095864e0c8bc0cca09da8972c71303f6d13841180",
+   "content_signature": "sha256:e6e77e4fb7affc84460a03d44032a7aa64a0f5bc8fad47294243bf5025ecdde4",
+   "versions": [
+    "3.2.6",
+    "3.2.7",
+    "3.2.8",
+    "3.2.9",
+    "3.2.10"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "bodybuilding",
+   "latest_version": "2.0.3",
+   "published_at": "2026-12-23T21:17:49Z",
+   "artifact_digest": "sha256:2866586b029bde5e244187207b691a14ea6201de95b9dc041f12eb6d27232c62",
+   "content_signature": "sha256:29fc96c224e771723735d53a3bca1f0e4e14a8b1a31397e46da1ab0778ea933c",
+   "versions": [
+    "2.0.0",
+    "2.0.1",
+    "2.0.2",
+    "2.0.3"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "bones_joints_pain",
+   "latest_version": "0.1.0",
+   "published_at": "2026-12-24T02:07:16Z",
+   "artifact_digest": "sha256:27a774816b6178d6c88b97a7dc9d7efaa3a9d7bfbbdd113525a7b299a41b05a2",
+   "content_signature": "sha256:7ca527a46b2fc329e0414a08cf30474e01a8ea39f97c94241061dae33f90faa1",
+   "versions": [
+    "0.1.0"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "cancer",
+   "latest_version": "2.1.2",
+   "published_at": "2026-12-23T21:49:42Z",
+   "artifact_digest": "sha256:13834caeb42e3c9cfd61eaca79eaeb6106daeb3e7b07f6d62e20fb4c3e9c21e3",
+   "content_signature": "sha256:0574a18d84eda37f4d8fa48ccab9a43723ce43cce76f6527fae14c2f0bb8d296",
+   "versions": [
+    "2.0.0",
+    "2.0.1",
+    "2.0.2",
+    "2.1.0",
+    "2.1.1",
+    "2.1.2"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "cardio",
+   "latest_version": "2.1.2",
+   "published_at": "2026-12-23T21:55:18Z",
+   "artifact_digest": "sha256:e0abe489647f735a9bf35b34c697d9eef20702554ef005a8b746c7484556c8e2",
+   "content_signature": "sha256:627b53dc3d571daba27d59cbcea15ca81b7064ea6292ddfb0ad9b3f7e3bbf1a0",
+   "versions": [
+    "2.0.0",
+    "2.0.1",
+    "2.0.2",
+    "2.1.0",
+    "2.1.1",
+    "2.1.2"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "cognitive_intelligence",
+   "latest_version": "3.0.1",
+   "published_at": "2026-12-24T23:51:39Z",
+   "artifact_digest": "sha256:1d709a9cb138fe04e810661126af487ef62623bb0a5555b242ebef144003c5b9",
+   "content_signature": "sha256:d9a2abc6d238e08ed3da022e6273f468d4fbba9fbc8bd40d7e4e6c7b64ee7a3a",
+   "versions": [
+    "3.0.0",
+    "3.0.1"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "coronary",
+   "latest_version": "2.4.4",
+   "published_at": "2026-12-23T21:19:59Z",
+   "artifact_digest": "sha256:52a9fe18ce49a399c15d9c55101c625e06d4bde29cbc912a33dc4bcf8e1a8c3e",
+   "content_signature": "sha256:ae44fa49636861c47d8d732005517aba6aff1e6a0617a85e090a9250789077a9",
+   "versions": [
+    "1.1.0",
+    "1.1.1",
+    "1.1.2",
+    "1.1.3",
+    "2.4.1",
+    "2.4.2",
+    "2.4.3",
+    "2.4.4"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "drug_response",
+   "latest_version": "0.1.2",
+   "published_at": "2026-12-23T21:21:07Z",
+   "artifact_digest": "sha256:b52f298a300ba1ef9d82efcb5edb145a0f3e1a03419d43152d8145de399a2fee",
+   "content_signature": "sha256:aa507753fec21af30a208c0e6abafaf495d1001401a95081e2c7a4477703afe9",
+   "versions": [
+    "0.1.0",
+    "0.1.1",
+    "0.1.2"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "eyes_ears",
+   "latest_version": "0.3.2",
+   "published_at": "2026-12-23T21:23:54Z",
+   "artifact_digest": "sha256:6d6b395a91f2e176a41bb0a242821a398df222ce234c6a3d9da2f42e07779cf2",
+   "content_signature": "sha256:14c7d6913e3b54f2fb66cce83464ae584f4230bc72d3a547b52866bd26dd59e0",
+   "versions": [
+    "0.1.1",
+    "0.1.2",
+    "0.1.3",
+    "0.2.0",
+    "0.3.0",
+    "0.3.1",
+    "0.3.2"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "gut_liver_teeth",
+   "latest_version": "0.3.5",
+   "published_at": "2026-12-23T21:24:42Z",
+   "artifact_digest": "sha256:80fcfacc76cf609c5685215033645f8375318eb6be376f04c848ba5da789e7a0",
+   "content_signature": "sha256:b4526edfd83016b3321c89bea7c7c8e0ff74f01b111aea9cf354dc0802d6ac13",
+   "versions": [
+    "0.1.0",
+    "0.3.1",
+    "0.3.3",
+    "0.3.4",
+    "0.3.5"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "lactose_tolerance",
+   "latest_version": "2.0.3",
+   "published_at": "2026-12-23T21:25:42Z",
+   "artifact_digest": "sha256:e65c2e727b781f5bb68d485884c74884342c84f5f16c2ce15923efdd7c19836c",
+   "content_signature": "sha256:0da45d5826239c7224486b9bb784663a59d2b409995922a50f38caa9f52ccba9",
+   "versions": [
+    "2.0.1",
+    "2.0.2",
+    "2.0.3"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "lipidmetabolism",
+   "latest_version": "3.0.8",
+   "published_at": "2026-12-23T21:29:54Z",
+   "artifact_digest": "sha256:e8b5e87eb2d0a86a2382682926d624560f8adf51abb5d2e515c8872bbf3fe1ea",
+   "content_signature": "sha256:6275ecc969b73b4d0bbeb6d76503cde676af9db52d955183e939f4a5d75dfa92",
+   "versions": [
+    "1.1.0",
+    "1.1.1",
+    "1.1.2",
+    "1.1.3",
+    "3.0.3",
+    "3.0.4",
+    "3.0.6",
+    "3.0.7",
+    "3.0.8"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "longevitymap",
+   "latest_version": "3.0.3",
+   "published_at": "2026-12-23T21:29:04Z",
+   "artifact_digest": "sha256:5250e0e8d4bb5a7e52425e801d4490f0c7ec678c49b95bf57c978fa9f25a289c",
+   "content_signature": "sha256:8ebf55f29774be31c273ae5bfcc1b74df74d4c20ffe0d2d4a3cdf9155bf7be5e",
+   "versions": [
+    "1.2.0",
+    "1.2.1",
+    "1.2.2",
+    "1.2.3",
+    "3.0.1",
+    "3.0.2",
+    "3.0.3"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "pathogenic",
+   "latest_version": "2.0.2",
+   "published_at": "2026-12-23T22:12:59Z",
+   "artifact_digest": "sha256:c7b4fa0052b3a21604ad1ab0786cfc70d08f140857d7badc556bf71c855e029d",
+   "content_signature": "sha256:76854d4e4827044cc94b817ede63ce52d70ee075aebf8db269bae64a2313262a",
+   "versions": [
+    "2.0.0",
+    "2.0.1",
+    "2.0.2"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "pharmgkb",
+   "latest_version": "1.0.5",
+   "published_at": "2026-12-23T21:45:36Z",
+   "artifact_digest": "sha256:6260ea6d82995c2c3942b0fbb08af13aba7f239f042922e1305e826d4973a5ab",
+   "content_signature": "sha256:8252a8ea59d169f422e9f80b1ff1cb0193d949401e1bc2eab6b35f342265e683",
+   "versions": [
+    "1.0.0",
+    "1.0.1",
+    "1.0.2",
+    "1.0.3",
+    "1.0.4",
+    "1.0.5"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "skin_looks",
+   "latest_version": "0.4.6",
+   "published_at": "2026-12-24T23:29:44Z",
+   "artifact_digest": "sha256:b6be1e39158748b2bc7a0105816db72a8854a2cbbc39571dce1bed825b226f93",
+   "content_signature": "sha256:5e2248064a64d3b3c9ee386ffe09f2d837b993b212cc514220231fd62ea4c4e3",
+   "versions": [
+    "0.3.2",
+    "0.4.0",
+    "0.4.1",
+    "0.4.2",
+    "0.4.3",
+    "0.4.4",
+    "0.4.5",
+    "0.4.6"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "sleep_rhythm_quirks",
+   "latest_version": "1.0.11",
+   "published_at": "2026-12-24T22:52:16Z",
+   "artifact_digest": "sha256:a23978920ebe3d266d5d6baadc08decf573e39b7e7a583803c46082e1f30edf3",
+   "content_signature": "sha256:44a66dfe7dcac23ad98b1658e86093cf8e0c6abdf0451b9efae954df9820b247",
+   "versions": [
+    "1.0.7",
+    "1.0.8",
+    "1.0.9",
+    "1.0.10",
+    "1.0.11"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "statin_response",
+   "latest_version": "0.3.0",
+   "published_at": "2026-12-23T22:07:46Z",
+   "artifact_digest": "sha256:5ce962830cb422b8043d030b4a6978250753e3eb89ae7f78a47b4fce0e4cb804",
+   "content_signature": "sha256:e6846f1577d630f492a81e707276daec0471c1219006ee1363971ffa821674dd",
+   "versions": [
+    "0.2.1",
+    "0.2.2",
+    "0.2.3",
+    "0.3.0"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "superhuman",
+   "latest_version": "2.4.5",
+   "published_at": "2026-12-23T21:54:24Z",
+   "artifact_digest": "sha256:aa4e6004e01b15f1c7fd5ed3d70117a8aa117608c63d26177690ec0bcf25e157",
+   "content_signature": "sha256:2d825f19c09edd5f4f25f03e209eb30f2d0bfff55918d246dca24ecb3dc9ce98",
+   "versions": [
+    "2.4.0",
+    "2.4.1",
+    "2.4.2",
+    "2.4.3",
+    "2.4.4",
+    "2.4.5"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "thrombophilia",
+   "latest_version": "3.0.4",
+   "published_at": "2026-12-23T21:55:45Z",
+   "artifact_digest": "sha256:e0854f7a3150e797c666cba398a08b05c0c95ac7115ce31f7bd3e73ae5e331cc",
+   "content_signature": "sha256:ffdbe5728b837ba4beb7aa1028ccb79b983e10635bc214722042afd89ad53540",
+   "versions": [
+    "1.1.0",
+    "1.1.1",
+    "1.1.2",
+    "1.1.3",
+    "3.0.0",
+    "3.0.1",
+    "3.0.2",
+    "3.0.3",
+    "3.0.4"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  },
+  {
+   "name": "vo2max",
+   "latest_version": "3.0.3",
+   "published_at": "2026-12-23T21:55:43Z",
+   "artifact_digest": "sha256:ed6e25add545833aca365be0782ff046a301a90fe5d016e21fae70dd6705bd78",
+   "content_signature": "sha256:0f75b23fd2fbc674d2e75fb2b4392abf168cd1d86bef98366e672b03cd1dac4d",
+   "versions": [
+    "1.1.0",
+    "1.1.1",
+    "1.1.2",
+    "1.1.3",
+    "3.0.0",
+    "3.0.1",
+    "3.0.2",
+    "3.0.3"
+   ],
+   "yanked_versions": [],
+   "mirror_version": null,
+   "mirror_digest": null
+  }
+ ]
+}

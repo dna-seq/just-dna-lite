@@ -1,0 +1,343 @@
+{
+  "figure": "figure-1-catalog-and-report.png",
+  "captured": "2026-12-13T06:24:43+00:00",
+  "pixels": [
+    3230,
+    3654
+  ],
+  "print_width_mm": 178.0,
+  "print_height_mm": 201.4,
+  "dpi_at_print_width": 461,
+  "panel_a": {
+    "url": "https://lite.just-dna.life/registry/",
+    "viewport_css_px": [
+      860,
+      435
+    ],
+    "clip_css_px": {
+      "x": 0,
+      "y": 0,
+      "width": 860,
+      "height": 435
+    },
+    "page_header_shown": true,
+    "filter_row_top_css_px": 90.328125,
+    "catalog_pane_top_css_px": 84,
+    "device_scale_factor": 3.6349,
+    "store": "Just-DNA Registry",
+    "cards_before_search": 24,
+    "search": "Longevity",
+    "cards_after_search": 1,
+    "card": [
+      "Longevity Map",
+      "just-dna-seq · v1.2.2",
+      "Longevity-associated variants from the LongevityMap database — 528 rsIDs",
+      "528 variants89 ↓",
+      "Details",
+      " Get"
+    ],
+    "selected_module_panel": [
+      "Selected Module",
+      "Longevity Map",
+      "Not installed",
+      "positional",
+      "just_dna_seq__longevitymap · just-dna-seq",
+      "just-dna-seq",
+      "Longevity-associated genetic variants from LongevityMap database",
+      "528 variants272 genes",
+      "Version",
+      "1.2.0",
+      "1.2.1",
+      "1.2.2",
+      " Get from catalog"
+    ],
+    "version_picker_options": [
+      "1.2.0",
+      "1.2.1",
+      "1.2.2"
+    ],
+    "version_picker_shows": "1.2.2",
+    "text_sizes": [
+      {
+        "font": "Lato",
+        "css_px": 9.0,
+        "pt_at_print_width": 5.11,
+        "examples": [
+          "528 variants",
+          "272 genes",
+          "89 ↓"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 9.52,
+        "pt_at_print_width": 5.41,
+        "examples": [
+          "positional"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 10.08,
+        "pt_at_print_width": 5.72,
+        "examples": [
+          "Not installed"
+        ]
+      },
+      {
+        "font": "monospace",
+        "css_px": 10.08,
+        "pt_at_print_width": 5.72,
+        "examples": [
+          "just-dna-seq · v1.2.2"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 10.5,
+        "pt_at_print_width": 5.96,
+        "examples": [
+          "Version"
+        ]
+      },
+      {
+        "font": "monospace",
+        "css_px": 10.92,
+        "pt_at_print_width": 6.2,
+        "examples": [
+          "just_dna_seq__longevitymap · j",
+          "· just-dna-seq"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 10.92,
+        "pt_at_print_width": 6.2,
+        "examples": [
+          "just-dna-seq",
+          "Show",
+          "Namespace"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 11.0,
+        "pt_at_print_width": 6.25,
+        "examples": [
+          "Medical Disclaimer / RUO"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 11.2,
+        "pt_at_print_width": 6.36,
+        "examples": [
+          "Longevity-associated genetic v"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 11.48,
+        "pt_at_print_width": 6.52,
+        "examples": [
+          "the same module",
+          "Page 1"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 12.0,
+        "pt_at_print_width": 6.81,
+        "examples": [
+          "Search",
+          "Details",
+          "Get"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 12.6,
+        "pt_at_print_width": 7.15,
+        "examples": [
+          "Selected Module",
+          "Longevity Map"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 13.0,
+        "pt_at_print_width": 7.38,
+        "examples": [
+          "Get from catalog"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 14.0,
+        "pt_at_print_width": 7.95,
+        "examples": [
+          "Longevity Map"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 15.12,
+        "pt_at_print_width": 8.59,
+        "examples": [
+          "Annotation",
+          "Module Catalog",
+          "FAQ"
+        ]
+      },
+      {
+        "font": "Lato",
+        "css_px": 19.6,
+        "pt_at_print_width": 11.13,
+        "examples": [
+          "just-dna-lite"
+        ]
+      }
+    ]
+  },
+  "panel_b": {
+    "report": "data/output/users/release-check/antonkulaga/reports/longevity_variants_20261213_005008.html",
+    "report_sha256": "32f39b94dd76f7eec056266e194fa7d41ebb16d284d9d36d37b51d3a7e35dc0a",
+    "viewport_css_px": 1082,
+    "device_scale_factor": 3.0,
+    "clip_width_css_px": 1042,
+    "section_title": "Longevity Variants",
+    "intro": "The Longevity Variants module matched 163 variants. Expand a row to inspect the conclusion, evidence, and any additional authored fields.",
+    "summary_cards": [
+      "69: READ FROM YOUR FILE",
+      "12: POSITIVE, OF 69 READ",
+      "9: NEGATIVE, OF 69 READ",
+      "94: INFERRED"
+    ],
+    "table_heading": "general_ageing · 108 variants",
+    "open_row": [
+      "−",
+      "rs2802292tier B",
+      "G/T",
+      "FOXO3 region, ageing",
+      "G",
+      "T",
+      "different"
+    ],
+    "detail_rows_in_report": [
+      "Conclusion",
+      "Method",
+      "Direction",
+      "Priority, on the module's own scale",
+      "Effect size",
+      "Effect measure",
+      "Effect allele",
+      "Statistical significance",
+      "Possible downsides",
+      "Trait ontology term (EFO or MONDO)",
+      "Flags",
+      "Supporting studies"
+    ],
+    "detail_rows_shown": [
+      "Conclusion",
+      "Direction",
+      "Possible downsides",
+      "Flags"
+    ],
+    "study_rows_in_report": 6,
+    "first_study": [
+      "30642433",
+      "European (UK Biobank and the LifeGen cohorts)",
+      "parental_lifespan_cox",
+      "nominal (p < 0.05), not genome-wide; Timmers 2019's summary statistics (GWAS Catalog GCST009890), SE 0.0040, direction -- in UK Biobank and LifeGen, info 0.99; the co-occurring lifespan study, an input of the multivariate test and not a replication"
+    ],
+    "body_font_family": "Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+    "continues_previous_clip": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ],
+    "text_sizes": [
+      {
+        "font": "Inter",
+        "css_px": 11.52,
+        "pt_at_print_width": 5.4,
+        "examples": [
+          "DETAILS",
+          "RSID",
+          "GENE"
+        ]
+      },
+      {
+        "font": "Inter",
+        "css_px": 12.48,
+        "pt_at_print_width": 5.85,
+        "examples": [
+          "READ FROM YOUR FILE",
+          "POSITIVE, OF 69 READ",
+          "NEGATIVE, OF 69 READ"
+        ]
+      },
+      {
+        "font": "Inter",
+        "css_px": 13.44,
+        "pt_at_print_width": 6.3,
+        "examples": [
+          "rs2802292",
+          "G/T",
+          "FOXO3 region, ageing"
+        ]
+      },
+      {
+        "font": "Inter",
+        "css_px": 15.0,
+        "pt_at_print_width": 7.03,
+        "examples": [
+          "The Longevity Variants module ",
+          "Longevity Variants"
+        ]
+      },
+      {
+        "font": "Inter",
+        "css_px": 16.0,
+        "pt_at_print_width": 7.5,
+        "examples": [
+          "−"
+        ]
+      },
+      {
+        "font": "Inter",
+        "css_px": 18.4,
+        "pt_at_print_width": 8.62,
+        "examples": [
+          "general_ageing · 108 variants"
+        ]
+      },
+      {
+        "font": "Georgia",
+        "css_px": 30.4,
+        "pt_at_print_width": 14.25,
+        "examples": [
+          "69",
+          "12",
+          "9"
+        ]
+      },
+      {
+        "font": "Georgia",
+        "css_px": 32.46,
+        "pt_at_print_width": 15.21,
+        "examples": [
+          "Longevity Variants"
+        ]
+      }
+    ]
+  },
+  "fonts": {
+    "inter": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+    "inter_sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e"
+  }
+}

@@ -2236,7 +2236,7 @@ wheels = [
 
 [[package]]
 name = "just-dna-lite"
-version = "0.3.28"
+version = "0.3.29"
 source = { editable = "." }
 dependencies = [
     { name = "dagster-dg-cli" },
@@ -2279,7 +2279,7 @@ requires-dist = [
     { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
     { name = "just-dna-pipelines", extras = ["compat"], marker = "extra == 'compat'", editable = "just-dna-pipelines" },
     { name = "just-dna-registry", specifier = ">=0.45.1" },
-    { name = "just-prs", specifier = ">=0.12.8" },
+    { name = "just-prs", specifier = ">=0.12.11" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "pyyaml", specifier = ">=6.0.3" },
@@ -2302,7 +2302,7 @@ dev = [
 
 [[package]]
 name = "just-dna-pipelines"
-version = "0.2.9"
+version = "0.2.10"
 source = { editable = "just-dna-pipelines" }
 dependencies = [
     { name = "agno", extra = ["mcp"] },
@@ -2378,7 +2378,7 @@ requires-dist = [
     { name = "just-dna-compiler", specifier = ">=0.15.0" },
     { name = "just-dna-enricher", specifier = ">=0.15.1" },
     { name = "just-dna-format", specifier = ">=0.15.0" },
-    { name = "just-prs", specifier = ">=0.12.8" },
+    { name = "just-prs", specifier = ">=0.12.11" },
     { name = "just-vcf", specifier = ">=0.2.2" },
     { name = "numpy", specifier = ">=2.5.2" },
     { name = "onnxruntime", marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'", specifier = ">=1.32.0" },
@@ -2431,7 +2431,7 @@ wheels = [
 
 [[package]]
 name = "just-prs"
-version = "0.12.10"
+version = "0.12.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -2445,7 +2445,6 @@ dependencies = [
     { name = "just-vcf", extra = ["ancestry"] },
     { name = "numpy" },
     { name = "platformdirs" },
-    { name = "polars-bio" },
     { name = "psutil" },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -2454,9 +2453,9 @@ dependencies = [
     { name = "typer" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/13/6a88d619b36d470c7b4b539caa9002addf3379b9f90d23d4b08b9f9f7b58/just_prs-0.12.10.tar.gz", hash = "sha256:66ff75be9aae279c5caedafd2e19cb5dc65891cdd7b0606f55cf9a37ee1d2f79", size = 544214, upload-time = "2026-12-29T00:55:40.789Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1f/1b/05c15d5deb11e2987c593ac382c3d7a985ff4166743331e89beed6bcf356/just_prs-0.12.12.tar.gz", hash = "sha256:88caa7a34634572c0f640200b023fcb583442770cc8a18ae5d06bb01aba8597f", size = 545558, upload-time = "2026-12-30T00:25:31.675Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/92/39/35399f07a736d9eba3d1df216a8be48156658e17a66f2cc93b3a2fdc6be8/just_prs-0.12.10-py3-none-any.whl", hash = "sha256:e84fd0887ec5fc6295e957413a1851cc40e5eb63c77ec452b1dace07e921e63a", size = 591933, upload-time = "2026-12-29T00:55:39.68Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/ff/0fd9ef9d6ceffd6f98733f9984fac053d2176de70a9cff3a4cf86713464b/just_prs-0.12.12-py3-none-any.whl", hash = "sha256:e7e02853eebb6be6e1209d53130762eb2d0f465e3c9c9ff702e30ec33c0d9760", size = 593476, upload-time = "2026-12-30T00:25:30.391Z" },
 ]
 
 [[package]]

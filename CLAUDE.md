@@ -1040,7 +1040,11 @@ ones, and an unread position says the gate that withheld it (`SiteEvidence.unrea
 of `COVERAGE_REASONS`; a run from before 2026-12-25 says it did not record why). A called result is headed by the
 module's concise line with the panel's term after it (`plain_result`) where every confirmed pair has the same line. A
 comparison with gene types alone shows no "0 modules" count and no maps (the module seat's review of drug_response
-0.1.3, 2026-12-25). Contract and pilots (ABO, FUT2, APOE,
+0.1.3, 2026-12-25). **Several fitting pairs with one label** (issue 60): where they
+disagree on the direction, the clinical significance or a medicine's response or strength (`_pairs_contradict`, only
+what both state), the gene is `ambiguous` and each pair is shown apart; where only their texts differ it stays called
+and `report_logic.conclusion_parts` puts each text under its own pair (`own_for`, `fits`). A called result takes its
+drug rows from confirmed pairs only. Contract and pilots (ABO, FUT2, APOE,
 HFE): [docs/PHENOTYPE_CALLS.md](docs/PHENOTYPE_CALLS.md). Hom-ref sites reuse
 `restoration.restorable_sites`. `validate_modules` drops a module name discovery does not know without
 an error, so a script that imports discovery before `load_env()` silently runs none of the locally
@@ -1166,6 +1170,9 @@ person. **No on/off flag**: `RestorationContext.enabled` measures the callset. G
   boolean): ClinVar never calls the reference genotype pathogenic, so such a hom-ref row is a misspelled indel.
   Cancer 2.0.2, cardio 2.0.2 and pathogenic 2.0.0 carry 150, 65 and 403 of them (one locus, one `ref`, so
   neither guard above sees them), and restored they showed nearly every reader a pathogenic variant.
+- Not about a large change (`without_large_changes`, issue 63): a row whose `alts` hold a symbol (`<DEL:926>`) or a
+  breakend, since a file of small variants lists none of these either way; its position reads `large_change` in the
+  coverage, whatever `requires_callable` says. A one-letter change at the same place is unaffected.
 - `hom_ref_rows` returns `None` for a lead table without `ref`/coordinates (exclusion by schema).
 - **Not a genotyping-chip export** (`restoration.chip_refusal`, from the facet record's `input_kind`, else just-vcf's
   callset type `array`): the file lists what the chip tested, reference genotypes included, so a position it does
@@ -1604,7 +1611,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   direction; in a comparison each protected person's cell is green (`side-prot`) and red wins the row's edge where
   someone else is at higher risk.
 - **A result that matters in one sex says so in its badge** (`report_logic.ONE_SEX_FLAGS`): the module's flag `males_only` or
-  `females_only` makes *Higher risk* read "Higher risk in males"; the row stays marked and counted. Never guessed from text.
+  `females_only` makes *Higher risk* read "Higher risk in males" while the sample's sex is unknown. **A known sex settles it**
+  (`report_logic.apply_sample_sex`, `age_risk.known_sexes`; Anton, 2026-12-29: "we show as red only the sex matches, otherwise
+  it is just carrier for kids risks"): the same sex gets the plain red badge; in the other sex the row is never red, counted,
+  drawn as a bar, named among the largest effects, in At a glance's top tier or as a step to confirm, and is *Carrier: matters
+  for children* where the read genotype holds the studied version (never a man's mitochondrial DNA). A `study_estimate_only`
+  row stays uncoloured for the sex it matters in. The flag alone decides, never the module's text. The run manifest says it
+  as `matters_only_in`. The genome's own answer comes from `sample_sex.read_sex`: people by just-vcf's thresholds, dogs and
+  cats by the depth of X past its shared end against their other chromosomes (`ANIMAL_RULES`: the cuts come from 219 public
+  dogs and from four cats of recorded sex; under 20 reads two X's are never claimed, since the depth filter lifts a single
+  X). Every other animal is not answered until one of known sex was read.
 - **Each read result carries the caller's own numbers, and a weak reading is marked** (`report_logic.caller_confidence`;
   Anton, 2026-12-24: the caller's confidence must be shown). From the run's output row: QUAL, FILTER, GT, GQ, DP, AD,
   PS. Weak for fewer than `WEAK_DEPTH` (15) reads, a GQ under `WEAK_GENOTYPE_QUALITY` (20), or a two-letter result
@@ -1885,7 +1901,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   people (`ancestry_people`), and the chart's titles and percentile labels are reworded after just-prs
   (`_plain_titles`, `_same_rounding`: it cuts decimals off where the table rounds). Scored
   rows are cached in `<sample>/module_prs/<module>.json`, keyed on the normalized file, the ids and the reference
-  ancestry. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_tests`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
+  ancestry. The percentile is always among the 1000 Genomes people of the reader's group where the score has a
+  curve there (`placed_among_people`): just-prs answers first from the allele frequencies some scoring files carry,
+  which read 49 where the Europeans and PLINK2 say 92 (PGS000056); a score without a curve keeps that answer, names no
+  group and says so. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_tests`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
   distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:
   `tests/test_module_prs.py`.
 - **The Source cell never says "not published" of a local copy**: one whose manifest carries a registry's

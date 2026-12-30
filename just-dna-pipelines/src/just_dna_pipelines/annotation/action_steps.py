@@ -42,7 +42,7 @@ def _any_of(names: list[str]) -> str:
 
 def position_step(v: dict, module: str, display_name: str, anchor: str, links: dict) -> Optional[dict]:
     """A read row its module marks actionable, or None."""
-    if v.get("actionability") != ACTIONABLE or v.get("restored"):
+    if v.get("actionability") != ACTIONABLE or v.get("restored") or v.get("other_sex"):
         return None
     return {**links, "key": f"{module}|{v.get('rsid') or v.get('gene')}", "gene": v.get("gene"), "rsid": v.get("rsid"),
             "genotype_str": v.get("genotype_str"), "step": v.get("conclusion_concise") or NO_STEP_TEXT,

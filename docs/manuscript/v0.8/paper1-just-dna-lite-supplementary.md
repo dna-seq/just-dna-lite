@@ -72,8 +72,8 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 | PLINK2 | 100 | 0.602 (0.602–3.51) | 0.753 | 1.0× |
 <!-- @/rev C103 -->
 
-<!-- @rev C13c rounds=9 by=robi:2026-09-25,claude:2026-10-10,codex:2026-10-19,claude:2026-12-13,claude:2026-12-13,claude:2026-12-13,claude:2026-12-22,claude:2026-12-25,claude:2026-12-29 -->
-**S4. Module sources.** For each of the 21 annotation modules the project publishes in the module registry (https://module-registry.just-dna.life, namespace `just-dna-seq`), as of 2026-12-25 12:36 UTC: version, publication date, artifact digest, curator type, the authorship its manifest declares, how its variants were chosen, the source databases with their release, and every paper its rows cite (first author, year, PMID, DOI) with the number of rows citing it. These are the 19 modules the platform installs by default (Table 1) and two that are not installed by default, Bones, joints and pain and Thinking, memory and schooling. Every value is read from the modules' own published files, and later versions may differ. The line on how variants were chosen restates the README each module ships and was not checked against the papers. For the three ClinVar modules the papers are ClinVar's own literature links and are listed in the citations file only. Three earlier tables are kept in the repository: that of 2026-12-22, with the versions the cluster timing of Section 4.1 ran on (`supplementary/S4_2026-12-22/`), that of 2026-12-13, with the ten modules published until then and the versions the HuggingFace source held on that date (`supplementary/S4_2026-12-13/`), and that of 2026-10-10, with the versions used in the speed benchmark (`docs/manuscript/v0.6/supplementary/`). Files: `supplementary/S4_module_sources.md`, `supplementary/S4_module_sources.csv`, `supplementary/S4_module_citations.csv`.
+<!-- @rev C13c rounds=7 by=robi:2026-09-25,claude:2026-10-10,codex:2026-10-19,claude:2026-12-13,claude:2026-12-13,claude:2026-12-13,claude:2026-12-22 -->
+**S4. Module sources.** For each of the 19 annotation modules the project publishes in the module registry (https://module-registry.just-dna.life, namespace `just-dna-seq`), as of 2026-12-22 17:26 UTC: version, publication date, artifact digest, curator type, the authorship its manifest declares, how its variants were chosen, the source databases with their release, and every paper its rows cite (first author, year, PMID, DOI) with the number of rows citing it. These are the modules the platform installs by default (Table 1). Every value is read from the modules' own published files, and later versions may differ. The line on how variants were chosen restates the README each module ships and was not checked against the papers. For the three ClinVar modules the papers are ClinVar's own literature links and are listed in the citations file only. Two earlier tables are kept in the repository: that of 2026-12-13, with the ten modules published until then and the versions the HuggingFace source held on that date (`supplementary/S4_2026-12-13/`), and that of 2026-10-10, with the versions used in the speed benchmark (`docs/manuscript/v0.6/supplementary/`). Files: `supplementary/S4_module_sources.md`, `supplementary/S4_module_sources.csv`, `supplementary/S4_module_citations.csv`.
 <!-- @/rev C13c -->
 
 <!-- @rev J17 rounds=5 by=claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-12-13 -->
@@ -101,33 +101,32 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 <!-- @/rev B23 -->
 
 
-<!-- @rev C36b rounds=12 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13,claude:2026-12-22,claude:2026-12-25,claude:2026-12-25,claude:2026-12-29 -->
-**S7. Comparison with other tools.** The features that Just-DNA-Lite and 24 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper and read again, every cell, on 25 December 2026. BioVault, set aside in October, was read and added on 25 December. The evidence for every cell, with links, is in the repository: the first reading in `docs/manuscript/v0.4/c36-tool-comparison-draft.md`, which also lists the tools considered and not tabulated with the reason for each, and the second reading, with each cell that changed and each page that could not be reached, in `docs/manuscript/v0.8/supplementary/S7_reread_2026-12-25.md`.
+<!-- @rev C36b rounds=9 by=robi:2026-09-25,claude:2026-10-13,codex:2026-10-19,claude:2026-10-26,claude:2026-10-26,claude:2026-10-26,claude:2026-10-27,claude:2026-12-13,claude:2026-12-22 -->
+**S7. Comparison with other tools.** The features that Just-DNA-Lite and 23 tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation document for themselves, read on 10 October 2026 from each project's own documentation, README or paper; the evidence for every cell, with links, is in the repository (`docs/manuscript/v0.4/c36-tool-comparison-draft.md`). The same file lists the tools considered and not tabulated, with the reason for each.
 
-**Table S7.** Documented features of Just-DNA-Lite and tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation, as of 25 December 2026. Feature comparison only; no cell is a claim about accuracy, speed or usability.
+**Table S7.** Documented features of Just-DNA-Lite and tools for personal-genome annotation, polygenic scoring and AI-assisted interpretation, as of 10 October 2026. Feature comparison only; no cell is a claim about accuracy, speed or usability.
 
 | Tool | Runs locally (no upload) | Graphical interface | Add annotation sets without code | PRS (PGS Catalog) | Ancestry-aware percentiles | Human-readable report | AI-assistant (MCP) access | Open source (licence) | Last release (date) | Reference |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Just-DNA-Lite** | Yes | Yes (local web UI) | Yes | Yes | Yes | Yes | Yes | Yes (AGPL-3.0) | v0.3.26 (2026-10-13) | this work |
+| **Just-DNA-Lite** | Yes | Yes (local web UI) | Yes | Yes | Yes | Yes | Yes | Yes (AGPL-3.0) | v0.3.18 (2026-08-16) | this work |
 | *Variant annotation engines* | | | | | | | | | | |
 | Ensembl VEP | Yes (also hosted) | Hosted web form only^a^ | Yes | No | n/a | Partial^b^ | No^c^ | Yes (Apache-2.0) | 116.3 (2026-10-09) | McLaren et al., 2016 |
 | ANNOVAR | Yes (also hosted: wANNOVAR) | Hosted web form only^a^ | Yes | No | n/a | No | No | No (free for non-commercial use)^kk^ | ? (2025-03-02)^d^ | Wang et al., 2010 |
-| SnpEff / SnpSift | Yes | No | Yes | No | n/a | Partial^b^ | Partial^ll^ | Yes (MIT) | 5.4c (2026-02-23) | Cingolani et al., 2012a, 2012b |
-| vcfanno | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.3.10 (2026-11-13) | Pedersen et al., 2016 |
-| echtvar | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.2.4 (2026-04-30)^mm^ | Pedersen & de Ridder, 2023 |
+| SnpEff / SnpSift | Yes | No | Yes | No | n/a | Partial^b^ | No | Yes (MIT) | 5.4c (2026-02-23) | Cingolani et al., 2012a, 2012b |
+| vcfanno | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.3.9 (2026-06-16) | Pedersen et al., 2016 |
+| echtvar | Yes | No | Yes | No | n/a | No | No | Yes (MIT) | 0.2.4 (2026-04-30) | Pedersen & de Ridder, 2023 |
 | *Personal-genome platforms and reports* | | | | | | | | | | |
-| OpenCRAVAT | Yes (also hosted) | Yes (local web UI; also hosted) | Partial^cc^ | No | n/a | Partial^dd^ | Partial^ee^ | Yes (MIT) | 3.2.4 (2026-10-19) | Pagel et al., 2020 |
+| OpenCRAVAT | Yes (also hosted) | Yes (local web UI; also hosted) | Partial^cc^ | No | n/a | Partial^dd^ | Partial^ee^ | Yes (MIT) | 3.2.1 (2026-10-08) | Pagel et al., 2020 |
 | OakVar^e^ | Yes | Yes (local web UI) | Partial^cc^ | ?^ff^ | ?^ff^ | Partial^dd^ | No | No (proprietary; free for non-commercial use after registration) | 2.13.1 (2026-08-30) | Oak Bioinformatics, 2026 (software) |
 | GenomeChronicler | Yes | No | ? | No | n/a | Yes (PDF) | No | ?^gg^ | 0.91 (2019-10-26); fixes merged 2026-07-09 | Guerra-Assunção et al., 2020 |
-| SNPedia / Promethease | No (upload to paid service) | Hosted web form | No | ? | ? | Yes (interactive HTML) | ? | No (closed service; SNPedia content CC BY-NC-SA 3.0) | n/a (service operating 2026-12-25)^hh^ | Cariaso & Lennon, 2012 |
+| SNPedia / Promethease | No (upload to paid service) | Hosted web form | No | ? | ? | Yes (interactive HTML) | ? | No (closed service; SNPedia content CC BY-NC-SA 3.0) | n/a (service operating 2026-10-10)^hh^ | Cariaso & Lennon, 2012 |
 | impute.me (discontinued 2022) | Partial (hosted; local Docker route documented) | Hosted web form | ? | Partial^ii^ | Yes (Z-scores per 1000 Genomes superpopulation) | Partial | n/a | Yes (LGPL-3.0; code no longer on GitHub) | 1.0.7 (2021-11-02)^jj^ | Folkersen et al., 2020 |
 | VCFshiny | Yes | Yes (local web UI) | Partial^f^ | No | n/a | Partial^g^ | No | Yes (MIT) | none tagged; last code commit 2024-10-16 | Chen et al., 2023 |
-| PharmCAT | Yes | No | Partial^h^ | No | n/a | Yes | No | Yes (MPL-2.0) | 3.5.1 (2026-12-18) | Sangkuhl et al., 2020; Li et al., 2023 |
+| PharmCAT | Yes | No | Partial^h^ | No | n/a | Yes | No | Yes (MPL-2.0) | 3.4.0 (2026-07-14) | Sangkuhl et al., 2020; Li et al., 2023 |
 | ACVI-Med | Yes (self-hosted) | Yes (local web UI) | Partial^i^ | ? | n/a | Partial^g^ | No | Yes (MIT) | none tagged; last commit 2026-05-28 | Stadler et al., 2026 |
-| OwnGenome (Personal-Genome-Pipeline until November 2026) | Yes | Partial^nn^ | Partial^j^ | Yes | Yes | Yes | Yes (experimental)^oo^ | Yes (GPL-3.0-or-later) | 1.0.1 (2026-12-14) | GeiserX, 2026 (software) |
-| BioVault (browser app) | Yes (in the browser, WebAssembly) | Yes (web page, in-browser) | Partial^pp^ | No | n/a | Yes (in the app)^qq^ | No^ss^ | Yes (Apache-2.0) | none tagged; web build 0.3.0 (commit 2026-06-06) | Edupalli et al., 2026 (preprint)^rr^ |
+| Personal-Genome-Pipeline | Yes | No | Partial^j^ | Yes | Yes | Yes | No | Yes (GPL-3.0-or-later) | 0.8.2 (2026-07-01) | GeiserX, 2026 (software) |
 | *Polygenic score tools* | | | | | | | | | | |
-| PLINK 2 | Yes | No | n/a^k^ | Partial^l^ | ? | ? | No | Yes (GPL-3.0) | 2.0.0-b.1.6 (2026-12-08) | Chang et al., 2015 |
+| PLINK 2 | Yes | No | n/a^k^ | Partial^l^ | ? | ? | No | Yes (GPL-3.0) | 2.0.0-a.7.11 (2026-10-01) | Chang et al., 2015 |
 | PRSice-2 | Yes | No | n/a^k^ | No^m^ | ? | Partial^n^ | No | Yes (GPL-3.0) | 2.3.5 (2021-09-20)^o^ | Choi & O'Reilly, 2019 |
 | pgsc_calc | Yes | No | n/a^k^ | Yes^p^ | Yes (optional) | Partial^q^ | No | Yes (Apache-2.0) | 2.3.0 (2026-06-03) | Lambert et al., 2024 |
 | GenoPred | Yes | No | n/a^k^ | Yes | Partial^r^ | Yes | No | Yes (GPL-3.0) | 2.3.3 (2025-11-27) | Pain et al., 2024 |
@@ -135,16 +134,8 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 | PRSKB | Yes (CLI; web version computes in the browser) | Yes (web page, in-browser) | n/a^k^ | Partial^t^ | Partial^u^ | Partial^v^ | No | No (free for academic use) | 1.0.0 (2022-06-23); last commit 2024-08-22 | Page et al., 2022 |
 | PGS Browser / pgsb-cli | Yes (scoring); interpretation hosted | Partial^w^ | n/a^k^ | Yes | Partial^x^ | Partial^v^ | No | No (CC BY-NC-ND 4.0) | none tagged; last commit 2026-05-14 | Kolosov et al., 2026 |
 | *AI-assistant and LLM interpretation* | | | | | | | | | | |
-| GeneChat MCP | Yes^y^ | No | No | Yes (4 bundled scores) | No | Partial^z^ | Yes | Yes (MIT) | none tagged; last commit 2026-12-15 | Costello, 2026 (software) |
-| DeepRare | Partial^aa^ | Hosted web app | ? | No | n/a | Yes (hosted app) | No^bb^ | No (CC BY-NC 4.0) | none tagged; last commit 2026-04-14 | Zhao et al., 2026 |
-
-^pp^ An assay package is installed in the app's settings from a GitHub address. The two packages bundled in the source (APOL1, HERC2) each pair YAML files, which describe the variants and the wording of each result, with a short script in the project's own scripting language. The documentation read does not say whether a package can do without a script.
-
-^qq^ Each assay shows a headline, a short text and a caveat for its outcome; the README also names a ClinVar analysis. No report file for download is documented.
-
-^rr^ The preprint describes BioVault's network for running an analysis where the data are held. The browser app for one's own file is described on the project's site and in the README of its source repository (OpenMined/biovault-app), which are what the cells were read from.
-
-^ss^ The project's architecture note lists an AI agent as a client of the app's own WebSocket protocol, marked as scaffolded; no MCP server is documented.
+| GeneChat MCP | Yes^y^ | No | No | Yes (4 bundled scores) | No | Partial^z^ | Yes | Yes (MIT) | none tagged; last commit 2026-04-13 | Costello, 2026 (software) |
+| DeepRare | Partial^aa^ | Hosted web app (by request) | ? | No | n/a | Yes (hosted app) | No^bb^ | No (CC BY-NC 4.0) | none tagged; last commit 2026-04-14 | Zhao et al., 2026 |
 
 **Column definitions.** *Runs locally*: the core analysis runs on the user's machine without uploading the genome to a third-party server; "also hosted" marks tools that additionally offer an upload service. *Graphical interface*: a GUI for the core analysis, either local or hosted (stated). *Add annotation sets without code*: a user adds a new annotation source by supplying data files and configuration, without writing program code (n/a for tools that do not annotate variants). *PRS (PGS Catalog)*: computes scores from PGS Catalog scoring files; Partial when only generic user-formatted weights are accepted. *Ancestry-aware percentiles*: places the score against a reference population matched to, or chosen for, the sample's ancestry. *Human-readable report*: output meant to be read by a person (narrative or interpreted summary), beyond an annotated VCF or table; Partial for run statistics, QC dashboards or interactive tables without interpretation. *AI-assistant access*: an MCP server (or documented LLM tool interface) from the project itself. *Last release*: latest tagged release on GitHub or the official download page; where none exists, the last commit.
 
@@ -154,7 +145,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 
 ^b^ HTML run summary with variant-consequence statistics and charts; no interpretation of individual findings.
 
-^c^ Ensembl offers no MCP access to VEP: its MCP server, a pilot (Ensembl/ensembl-mcp), covers genomes and genes, and its README says variants are outside the pilot. Third-party wrappers exist (e.g. VEPmcp), which call the Ensembl REST API rather than a local VEP.
+^c^ No Ensembl MCP server; third-party wrappers exist (e.g. VEPmcp), which call the Ensembl REST API rather than a local VEP.
 
 ^d^ The 2025-03-02 software update is announced without a version label.
 
@@ -168,7 +159,7 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 
 ^i^ Additional sources are added at the VEP annotation step (`--custom`); the importer then indexes any INFO/CSQ field without code.
 
-^j^ A PGS Catalog score is added by one line in a configuration table (a score the Catalog licenses for academic research only also needs a change in the source code); the annotation databases are a fixed set.
+^j^ A PGS Catalog score is added by one line in a configuration table; the annotation databases are a fixed set.
 
 ^k^ Not a variant-annotation tool.
 
@@ -224,19 +215,11 @@ In the 0.10.2 rerun of Section 4.2, PLINK2 used four compute threads and the jus
 
 ^kk^ The 2010 paper calls ANNOVAR open-source and freely available to the academic community; the current download terms make it free for personal, academic and non-profit use only, with commercial licences from QIAGEN.
 
-^ll^ No MCP server. The project's documentation describes Claude Code skills shipped in its repository, which let that assistant run the local SnpEff and SnpSift commands.
-
-^mm^ The last published release. Tags 0.2.5 and 0.2.6 (both 2026-12-14) have no published release, and the project's change log lists 0.2.5 as unreleased.
-
-^nn^ A local web page shows each person's results and the progress of a run in a browser; runs are started from the command line.
-
-^oo^ An MCP server that is part of the tool's own program, documented as experimental, with two read-only tools over finished results. The boundary of note y applies: every answer goes to the assistant's model provider.
-
 **Cell convention.** "No" means the project's documentation or paper, read in full, describes the tool's scope without the feature; "?" means the material available did not settle it.
 
 ### References for Table S7
 
-Works cited elsewhere in this supplement and not listed here (Byrska-Bishop et al., 2022; Manichaikul et al., 2010; Poplin et al., 2017; Poplin et al., 2018; Zhang et al., 2020; Zook et al., 2016) are in the Bibliography of the main text.
+Works cited elsewhere in this supplement and not listed here (Byrska-Bishop et al., 2022; Manichaikul et al., 2010; Zhang et al., 2020) are in the Bibliography of the main text.
 
 Cariaso, M., & Lennon, G. (2012). SNPedia: a wiki supporting personal genome annotation, interpretation and analysis. *Nucleic Acids Research*, 40(D1), D1308–D1312. doi:10.1093/nar/gkr798.
 
@@ -249,8 +232,6 @@ Choi, S. W., & O'Reilly, P. F. (2019). PRSice-2: Polygenic Risk Score software f
 Cingolani, P., Platts, A., Wang, L. L., Coon, M., Nguyen, T., Wang, L., Land, S. J., Lu, X., & Ruden, D. M. (2012a). A program for annotating and predicting the effects of single nucleotide polymorphisms, SnpEff: SNPs in the genome of *Drosophila melanogaster* strain w1118; iso-2; iso-3. *Fly*, 6(2), 80–92. doi:10.4161/fly.19695.
 
 Cingolani, P., Patel, V. M., Coon, M., Nguyen, T., Land, S. J., Ruden, D. M., & Lu, X. (2012b). Using *Drosophila melanogaster* as a model for genotoxic chemical mutational studies with a new program, SnpSift. *Frontiers in Genetics*, 3, 35. doi:10.3389/fgene.2012.00035.
-
-Edupalli, M., et al. (2026). BioVault: A privacy-first data visitation platform for equitable global collaboration in biomedicine. *bioRxiv* [preprint]. doi:10.64898/2026.02.12.705603.
 
 Folkersen, L., Pain, O., Ingason, A., Werge, T., Lewis, C. M., & Austin, J. (2020). Impute.me: an open-source, non-profit tool for using data from direct-to-consumer genetic testing to calculate and interpret polygenic risk scores. *Frontiers in Genetics*, 11, 578. doi:10.3389/fgene.2020.00578.
 
@@ -290,7 +271,7 @@ Software without a paper (cite as software, accessed 10 October 2026):
 
 Costello, N. (2026). GeneChat MCP server [software]. https://github.com/natecostello/genechat-mcp.
 
-GeiserX (2026). OwnGenome (called Personal-Genome-Pipeline until November 2026), version 1.0.1 [software]. https://github.com/GeiserX/OwnGenome.
+GeiserX (2026). Personal-Genome-Pipeline, version 0.8.2 [software]; renamed OwnGenome in November 2026. https://github.com/GeiserX/OwnGenome.
 
 KarchinLab (2025). OpenCRAVAT MCP server [software]. https://github.com/KarchinLab/oc-mcp.
 
@@ -353,24 +334,24 @@ The benchmark used SSD storage and a workstation with 63 GiB RAM; a laptop and r
 **S12. Reference-genotype restoration in annotation.** The current annotation engine distinguishes called genotypes from inferred homozygous-reference genotypes. For variant-only call sets classified as whole-genome, it can restore a module's authored reference-genotype rows at sites the caller did not emit. Classification requires at least one million sites and at least 75% of the span between the first and last calls on each chromosome, summed across chromosomes, to lie within the configured flank of a call; a restored site must be within 10 kb of a called variant by default. Ambiguously placed module variants are excluded, and so is any row that labels the reference genotype itself pathogenic or likely pathogenic: ClinVar does not assert that, so such a row is a misspelled insertion or deletion, and inferring it would report a false finding. Where the Genome in a Bottle low-mappability and segmental-duplication mask is available, sites inside it are excluded; otherwise, rows explicitly requiring callability evidence are withheld. Reports label restored rows as inferred, show their number on its own and fold them under each variant table; the count of matched variants includes them, while the positive and negative counts and the summed weight count called rows only. A position where the quality filter dropped a record is not restored, since a rejected call is not evidence of the reference genotype, and nothing is restored in a file that marks absent positions as not called (a gVCF) or in a sample lifted from GRCh37. Nearby calls do not establish per-base callability. This annotation procedure is distinct from the optional PRS restoration described in Section 3.2.
 <!-- @/rev T1 -->
 
-<!-- @rev T2 rounds=8 by=codex:2026-10-19,claude:2026-10-27,claude:2026-10-27,claude:2026-10-28,claude:2026-12-13,claude:2026-12-13,claude:2026-12-23,claude:2026-12-25 -->
+<!-- @rev T2 rounds=7 by=codex:2026-10-19,claude:2026-10-27,claude:2026-10-27,claude:2026-10-28,claude:2026-12-13,claude:2026-12-13,claude:2026-12-23 -->
 **S13. A worked Longevity Variants report row.** This example was extracted on 13 December 2026 from an existing report for Anton Kulaga's public genome, made with Longevity Map 2.1.0. The local input's SHA-256 matches the public call set recorded in `docs/manuscript/benchmarks/a3/inputs.json` (Zenodo 18370498). The normalized genotype, annotated Parquet row and rendered HTML agree on rs2802292, G/T, at chromosome 6 position 108,587,315 (GRCh38). The annotated row records the genotype as `called` and carries no weight. The report places it in the general-ageing category, marks it tier B, displays the direction as Neutral and the priority as medium, and gives the result label "FOXO3 region, ageing"; its Gene cell is empty. It links six study rows from five PubMed records (PMIDs 30642433, 30729179, 31413261 twice, 31484785 and 32678081), whose recorded samples are of mostly European ancestry. These are the module's stored descriptions of the studies, not independently re-estimated effects. The tier grades the evidence for the locus and does not quantify a change in lifespan.
 
-The stored report states module version 2.1.0, displays the build-digest prefix `cbf93a1efbfe` and reports that the module's files match its manifest. It names the source as this computer, because the run read a local compile of the module; the digest equals the one in the manifest of `just-dna-seq/annotators` on HuggingFace, read on 13 December 2026. Version 2.1.0 reached that source on 12 December 2026 (23:54 UTC), where it replaced version 1; the platform read that source by default until 20 December 2026, and the module registry held version 1 until 16 December 2026. The module's source tables in the repository (`data/modules/longevitymap_v2/`) reproduce the extracted row and its six study rows. The machine-readable extract, including the report checksum, called genotype, conclusion, the section's summary counts and the linked study records, is provided as `supplementary/S13_worked_report_row.json`. The source HTML and Parquet paths in that extract identify local working files; the source genome is public, and the extract carries the fields used in the main-text example. Until 25 December 2026 Figure 1 of the main text showed this row as the report renders it, beside the Module Catalog of that date; that picture and its capture record are in the repository (`docs/manuscript/v0.8/figures/figure-1-catalog-and-report.png`). Until December 2026 this example showed the same variant in a report made with version 1.2.0 of the module, where the G/T genotype had the direction Protective, a weight of 0.475 and five other study records; that extract is in the repository's history and in `docs/manuscript/v0.6/supplementary/`.
+The stored report states module version 2.1.0, displays the build-digest prefix `cbf93a1efbfe` and reports that the module's files match its manifest. It names the source as this computer, because the run read a local compile of the module; the digest equals the one in the manifest of `just-dna-seq/annotators` on HuggingFace, read on 13 December 2026. Version 2.1.0 reached that source on 12 December 2026 (23:54 UTC), where it replaced version 1; the platform read that source by default until 20 December 2026, and the module registry held version 1 until 16 December 2026. The module's source tables in the repository (`data/modules/longevitymap_v2/`) reproduce the extracted row and its six study rows. The machine-readable extract, including the report checksum, called genotype, conclusion, the section's summary counts and the linked study records, is provided as `supplementary/S13_worked_report_row.json`. The source HTML and Parquet paths in that extract identify local working files; the source genome is public, and the extract carries the fields used in the main-text example. Figure 1b shows the same row, captured from the same report. Both panels of Figure 1 were captured on 13 December 2026 in headless Chromium. Panel a is from https://lite.just-dna.life/registry/. Panel b joins parts of the report section: its title, opening sentence and summary cards, the heading and header of its general-ageing table, and the open row with four of its twelve detail lines; white gaps mark where rows and notes are left out. Until December 2026 this example showed the same variant in a report made with version 1.2.0 of the module, where the G/T genotype had the direction Protective, a weight of 0.475 and five other study records; that extract is in the repository's history and in `docs/manuscript/v0.6/supplementary/`.
 <!-- @/rev T2 -->
 
-<!-- @rev T4 rounds=4 by=codex:2026-10-19,claude:2026-12-13,claude:2026-12-22,claude:2026-12-29 -->
-**Provenance of the supplied report examples.** One of the authors supplied an [annotation report for Anton Kulaga](https://drive.google.com/file/d/1GN3_GwlYOBQtXHfHzC75RAYv7eJkeScQ/view) and a [separate PRS summary](https://drive.google.com/file/d/1WhxN5YvCjP3dRDFfo7p-vcYs_gPB1cvq/view). The annotation report reproduces the version 1.2.0 row and its five study records that S13 showed until December 2026, not the version 2.1.0 row above. By that author's account, the PRS summary followed a separate computation of approximately 4,000 polygenic scores with Just-DNA-Seq and selection and summary of the most interesting findings. The selection and summary were partly manual; the scores themselves were computed by the software. This example is separate from the 100-score engine benchmark. The summary alone does not identify every scoring model or the exact software version and settings; those would be needed to reproduce its quantitative summaries. Figure 4 uses recorded annotation fields; the PRS summary is retained as an example of exploration following computation.
+<!-- @rev T4 rounds=3 by=codex:2026-10-19,claude:2026-12-13,claude:2026-12-22 -->
+**Provenance of the supplied report examples.** One of the authors supplied an [annotation report for Anton Kulaga](https://drive.google.com/file/d/1GN3_GwlYOBQtXHfHzC75RAYv7eJkeScQ/view) and a [separate PRS summary](https://drive.google.com/file/d/1WhxN5YvCjP3dRDFfo7p-vcYs_gPB1cvq/view). The annotation report reproduces the version 1.2.0 row and its five study records that S13 showed until December 2026, not the version 2.1.0 row above. By that author's account, the PRS summary followed a separate computation of approximately 4,000 polygenic scores with Just-DNA-Seq and selection and summary of the most interesting findings. “Semi manual” describes that selection and summary, not manual score calculation. This example is separate from the 100-score engine benchmark. The summary alone does not identify every scoring model or the exact software version and settings; those would be needed to reproduce its quantitative summaries. Figure 4 uses recorded annotation fields; the PRS summary is retained as an example of exploration following computation.
 <!-- @/rev T4 -->
 
-<!-- @rev C85b rounds=5 by=claude:2026-11-20,claude:2026-12-13,claude:2026-12-13,claude:2026-12-22,claude:2026-12-29 -->
+<!-- @rev C85b rounds=4 by=claude:2026-11-20,claude:2026-12-13,claude:2026-12-13,claude:2026-12-22 -->
 **S15. Quality labels, ranking and recovered loci of polygenic scores.** The rules behind the quality labels and the ranking of Section 3.2, and the two ways just-prs recovers scoring loci a genome does not list.
 
 Each computed score carries one of four quality labels, set by how much of the score's weight the genome covers, by the score's AUROC reported in the Catalog and by the genome build it was developed on. A score is *Very low* when the genome covers less than 20% of its absolute weight; *High* when it covers at least 50% and that AUROC, taken from its largest European-ancestry evaluation or, without one, its largest evaluation, is at least 0.7; otherwise *Moderate*, except *Low* for a score developed on another genome build whose AUROC is below 0.6 or not reported. For a score developed on another build, 0.05 is subtracted from a reported AUROC before these thresholds are applied, so it needs a reported AUROC of at least 0.75 to be *High* and at least 0.65 to be *Moderate*; one that reports no AUROC is *Low*. The labels are rules applied to the Catalog's published metrics and to coverage; they do not measure how reliable a score is for the genome scored, and a score that covers enough of its weight but reports no AUROC is rated Moderate by default unless it was developed on another build. The trait view ranks models by a numeric quality score from 0 to 100, which is 100 times the product of a discrimination term (from the reported AUROC or C-index, or approximated at a penalty from a reported beta, odds ratio or hazard ratio), a cohort-size factor (the base-10 logarithm of the evaluation's sample size divided by 5.5, at most 1), the share of the score's variants matched, and 0.9 for a score developed on another build.
 
 For variant-only whole-genome VCFs, just-prs can count absent scoring loci as homozygous reference, using a reference-allele dataset. This raises coverage for many scores, assuming those loci were callable; it is off by default in the just-prs library and not applied to gVCF input. The web interface turns it on for a sample it classifies as whole-genome by record count alone (one million records or more), and the user can turn it off by marking the sample as an array. This rule is simpler than the annotation engine's whole-genome classification (S12).
 
-For consumer arrays (23andMe, AncestryDNA), precomputed linkage disequilibrium (LD) proxy tables estimate untyped scoring variants from typed ones where suitable tables exist; as of October 2026, the just-prs library reads these files but the platform's web upload does not.
+For consumer arrays (23andMe, AncestryDNA), precomputed linkage disequilibrium (LD) proxy tables estimate untyped scoring variants from typed ones where suitable tables exist; as of October 2026, the just-prs library reads these files but the platform's web upload does not (Section 5.4).
 <!-- @/rev C85b -->
 
 <!-- @rev C138 rounds=1 by=claude:2026-11-20 -->
@@ -390,68 +371,3 @@ For consumer arrays (23andMe, AncestryDNA), precomputed linkage disequilibrium (
 
 The reference superpopulation is chosen by a k-nearest-neighbour classifier on principal components, built once from the 1000 Genomes high-coverage panel (Byrska-Bishop et al., 2022) and downloaded as a fixed model (HuggingFace dataset `just-dna-seq/pgs-catalog`, folder `data/ancestry`). Its training data are the panel's unrelated individuals, 2,575 after related ones were removed with a KING kinship list (Manichaikul et al., 2010), each labelled with one of five superpopulations (AFR 681, AMR 351, EAS 507, EUR 525, SAS 511), and 53,526 autosomal biallelic SNVs kept after quality control and linkage pruning in PLINK2 (Chang et al., 2015): minor allele frequency at least 0.05, Hardy–Weinberg *P* at least 10⁻⁴, and *r*² below 0.05 within windows of 1,000 variants. A principal component analysis of these genotypes defines the space. A user's genome is projected into it with the online augmentation, decomposition and Procrustes method of FRAPOSA (Zhang et al., 2020), and its superpopulation is the one most frequent among its 20 nearest reference individuals on the first 10 components (a plurality, not necessarily a majority; a tie goes to the superpopulation whose code comes first alphabetically). Sites (the 53,526 positions the model reads) that a variant-only VCF does not list are coded as homozygous reference, and sites whose alleles disagree with the model are coded as missing. When fewer than 20% of the model's sites can be used, the ancestry is reported as unknown and the user chooses the reference. Sites coded as homozygous reference count as used, so for exome or array input, where most model sites are not read, the call rests largely on assumed genotypes.
 <!-- @/rev C140 -->
-
-<!-- @rev UI1 rounds=4 by=claude:2026-12-25,claude:2026-12-25,claude:2026-12-27,claude:2026-12-29 -->
-**S17. Further screenshots of the web interface.** They were taken on 28 December 2026 from the local installation (version 0.3.28) and the cohort of Figure 1; the numbered marks and the legends were added by the capture script, and a capture record beside each figure file gives the software commit and the module versions.
-
-![](figures/figure-s-module-catalog.png){width=100% alt="Screenshot of the Module Catalog with numbered marks. A left panel holds choices for the store, species, reference genome, listing, namespace and order, a search box and a list headed On this machine with 19 modules and their versions. The main area is headed Module Catalog 39 and shows four module cards, Cancer, Cardio, Coronary, and Cholesterol and blood fats, each with its publisher and name, the species and reference genome it is for, a description, the dates of first release and last update, counts of variants, genes and downloads, labels for the latest and the installed version and a Remove button."}
-
-**Figure S2.** The Module Catalog of the web interface, which listed the 39 modules of the public registry on 28 December 2026: (1) filters; (2) the modules installed on this computer, with their versions; (3) a module's publisher, description, release dates and, where the registry states one, licence; (4) its newest version and the version installed here.
-
-![](figures/figure-s-ancestry.png){width=100% alt="Screenshot of the upper part of the Ancestry tab for a cohort of two people, with numbered marks. Two opening lines say what the tab is good for, the continental group that polygenic scores need, and what it is not, a match for commercial ancestry services. Three blocks follow, one per model, each with a short statement of the model's limit and the two people side by side. Nearest European reference group: Eastern European, Ukrainian reference, at 98 percent and a strong placement for one person; Tuscan, Italy, at 69 percent and a weak placement for the other, with the nearest groups listed under each. Continental group: both closest to European, 98 and 97 percent. Nearest reference populations: for both only the broad group, European, with the note that the model cannot say more about this genome."}
-
-![](figures/figure-s-ancestry-mixtures.png){width=100% alt="Screenshot of the lower part of the Ancestry tab for the same two people, with numbered marks. Mixture over gnomAD's groups: a ring chart for each person, European 97 percent and South Asian 2 percent for one, European 91 percent and Middle Eastern 9 percent for the other. Ancient sources of European ancestry: ring charts of early farmers, steppe herders and hunter-gatherers, 40, 44 and 16 percent for one person and 50, 42 and 8 percent for the other, each with a range. Neanderthal share: 1.8 percent, range 1.1 to 2.5, and 2.1 percent, range 1.4 to 2.7, drawn as dots with bars on an axis from 0 to 4 percent with dashed lines for the averages of present-day groups."}
-
-**Figure S3.** The ancestry models on the two public genomes, as the Ancestry tab showed them on 28 December 2026 (version 0.3.28), in two pictures. First picture: (1) what the tab is for and what it is not; (2) the model for European genomes (Section 3.2.2), which names the nearest of 11 European reference groups and says how firm the placement is; (3) the nearest of five continental groups; (4) the model of 68 reference populations, which gives only the broad group here because both genomes lie outside the panel's usual range (Section 4.4). Second picture: (1) shares that resemble gnomAD's genetic-ancestry groups, which are not evidence of that ancestry; (2) rough shares of three ancient source populations (Sections 3.2.2 and 4.4); (3) the Neanderthal share with its range (Sections 3.2.2 and 4.4). The files of the model for European genomes and of the ancient sources were not published on that day; the machine that made the pictures held copies of them.
-<!-- @/rev UI1 -->
-
-<!-- @rev EX1 rounds=1 by=claude:2026-12-25 -->
-**S18. What the software reads from an exome.** The run behind the exome sentences of Section 5.4. It asks what a user of an exome file is shown, and it found one fault, which was then fixed. It does not measure the accuracy of any result. The full record, with every score and each statement marked as measured or assumed, is `docs/EXOMES.md` in the repository.
-
-*Data.* Nine people of the Genome in a Bottle consortium (Zook et al., 2016), whose data are public: HG001 with her parents NA12891 and NA12892, HG002 with his parents HG003 and HG004, and HG005 with his parents HG006 and HG007. Each has a 100x exome from one capture kit (IDT xGen) on GRCh38, called by two variant callers, DeepVariant 1.0 (Poplin et al., 2018) and the GATK4 HaplotypeCaller (Poplin et al., 2017), which gives 18 files. For comparison, five of the same people (HG001 to HG005) were run as 30x whole genomes called by DeepVariant 1.0. These are full call sets, not the consortium's benchmark truth sets. The runs were made on 24 and 25 December 2026 on a private installation with the 19 default modules as the production registry served them on that day.
-
-*Reading the file.* Table S18a gives what the quality filter of Section 2.1 kept. About half of the records in a DeepVariant file are the caller's own reference calls, which the filter sets aside. Of the calls kept from an exome, 22,636 to 25,049 lie inside the kit's target regions; more than half lie outside them.
-
-**Table S18a.** Records read and kept, as ranges over the files. A record is counted under the first reason that fits, from left to right.
-
-| Files | Records in the file | Kept | Set aside: reference call | Depth under 10 | Quality under 20 |
-|---|---|---|---|---|---|
-| 9 exomes, DeepVariant | 173,226 to 179,688 | 82,830 to 84,279 | 78,429 to 86,080 | 6,348 to 9,479 | 2,301 to 2,539 |
-| 9 exomes, GATK4 | 97,222 to 101,767 | 89,898 to 91,802 | 0 | 7,324 to 10,736 | 0 |
-| 5 whole genomes, DeepVariant | 7.76 to 7.89 million | 4.49 to 4.58 million | 2.92 to 3.07 million | 104,217 to 110,959 | 211,449 to 220,830 |
-
-*Absent positions.* In a whole genome, a position the file does not list can be inferred as reference under the conditions of Supplementary S12. For all 18 exome files this inference was off, and their runs hold no inferred row; each whole genome held 2,947 to 3,364. The software turns the inference off because the file is too small to be a whole genome: an exome here has 82,830 to 91,802 called sites, and the rule asks for 1,000,000.
-
-*Annotation modules.* Table S18b gives, for each module with positions, how many of them an exome reads. Two kinds of module behave differently. A module made from association studies has most of its positions outside genes; an exome reads 2% to 8% of them where a whole genome reads 94% to 98%, and the kit never sequenced most of the rest. A module made from ClinVar or from drug-response genes has 83% to 90% of its unread positions inside the kit's targets. Those positions were sequenced and the person very likely carries the reference there, but a file that lists only differences does not say so, and the software does not know the capture kit. The report therefore gives one reason for every such position, that the file gave no result there and that no result cannot be taken to mean the common version. That sentence is true of both kinds; the report cannot tell them apart.
-
-**Table S18b.** Positions of each default module that a run read, as the median over the nine people. "Read" is a position with a row in the report. The two callers gave the same count except for the pathogenic module (2 with DeepVariant, 5 with GATK4; the smaller is shown). The last column is the share of the exome's unread positions that lie inside the kit's target regions. The three ClinVar modules hold no reference-genotype rows, so their counts are of variants found, in a whole genome as well. The drug_response module reports gene results and has no position count; on the three exome files looked at, its result was that the gene could not be assessed or that no listed pair fitted.
-
-| Module | Positions | Read from an exome | Read from a whole genome | Unread in the exome but inside the kit's targets |
-|---|---|---|---|---|
-| big_five_personality_snps | 1,568 | 25 | 1,531 | 1% |
-| bodybuilding | 244 | 19 | 234 | 6% |
-| cancer | 57,643 | 0 | 0 | 90% |
-| cardio | 52,111 | 0 | 0 | 88% |
-| coronary | 342 | 14 | 333 | 5% |
-| eyes_ears | 643 | 21 | 628 | 4% |
-| gut_liver_teeth | 595 | 25 | 581 | 4% |
-| lactose_tolerance | 6 | 0 | 6 | 0% |
-| lipidmetabolism | 1,061 | 48 | 1,040 | 7% |
-| longevitymap | 171 | 8 | 165 | 10% |
-| pathogenic | 271,814 | 2 | 3 | 86% |
-| pharmgkb | 154 | 7 | 139 | 83% |
-| skin_looks | 349 | 14 | 342 | 6% |
-| sleep_rhythm_quirks | 385 | 14 | 366 | 2% |
-| statin_response | 9 | 2 | 9 | 85% |
-| superhuman | 74 | 4 | 6 | 65% |
-| thrombophilia | 222 | 9 | 200 | 36% |
-| vo2max | 152 | 9 | 144 | 5% |
-
-*Polygenic scores.* We scored 33 scores on the 18 exome files: ten small ones and the 23 that the default modules list. The exomes held a median of 0.6% to 9% of a score's variants for 32 of the 33 scores, and 20% for one (PGS001091). This is where the run found a fault. The report, the scores asked for by identifier and the cohort's score table read every position the exome did not list as the reference. For 504 of the 594 pairs of a file and a score they showed a percentile that was marked reliable, with 85% to 100% of the score counted as matched. Those percentiles were not the person's. For HG002, one score (PGS002213) read the 45th percentile from the exome and the 22nd from the whole genome, a second (PGS001022) the 91st to 92nd against the 8th, and a third (PGS001119) the 1st against the 81st. Since 25 December 2026 a file that is not a whole genome is scored on the positions it holds and is judged by the rule already used for a genotyping chip: a percentile is shown only when the file holds at least 90% of the score's variants. No exome here held more than 22% of any score, so all 594 pairs now show no percentile, and each says why. The older Python interface scores through another path and was not run on an exome.
-
-*Ancestry.* None of the three models of Section 3.2.2 gave an answer for any of the 18 exome files, and none gave a wrong one: the model of 68 populations read 516 to 571 of its 51,802 sites, and the mixture model 3,089 to 3,457 of its 250,292 markers. Without an ancestry, the report cannot mark whether a study's population includes the reader's, and a score has no reference group. On the five whole genomes the answers fit what is known of the families (European for HG001 to HG004, East Asian for HG005), with one limit: the model of 68 populations has no Ashkenazi reference group and placed the HG002 family with the Tuscans, and only the mixture model named them as Ashkenazi.
-
-*Reports and relatedness.* A comparison report for the nine DeepVariant exomes and one for the HG002 trio passed the report checker (`pipelines check-report`; 8,696 and 2,714 checks, none failed), as did HG002's single reports from the exome (1,259 checks) and from the whole genome (27,976). The layout checks, which need a browser, were not run. The relatedness estimates for the same nine people are in Section 2.3.
-
-*What stays open.* A report on one person does not say that its file is an exome. For a ClinVar module the report cannot say that a sequenced position is very likely reference; that would need the capture regions or a file that records reference blocks (a gVCF), and the software reads neither. Exomes from another capture kit, an exome at low depth and a gene panel were not tried, and four of the nine people had no whole genome in the comparison.
-<!-- @/rev EX1 -->

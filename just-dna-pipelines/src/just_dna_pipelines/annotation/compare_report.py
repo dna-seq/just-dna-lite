@@ -604,7 +604,8 @@ def detail_groups(pos: dict, labels: list[str]) -> list[dict]:
         other = (pos.get("elsewhere") or {}).get(slot)
         if cell is not None:
             key: tuple = ("row", cell.get("genotype_str"), bool(cell.get("restored")), cell.get("conclusion"),
-                          cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"), bool(cell.get("texts_withheld")))
+                          cell.get("phenotype"), cell.get("effect_copies"), cell.get("direction"), bool(cell.get("texts_withheld")),
+                          cell.get("one_sex"), cell.get("other_sex"))
             made = {"kind": "row", "cell": cell, "higher_risk": bool(cell.get("higher_risk")), "carrier": bool(cell.get("carrier")),
                     "lower_risk": bool(cell.get("lower_risk"))}
         elif fill:
@@ -991,9 +992,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")
     builts = []
-    for d, label in zip(sample_dirs, labels):
+    sexes = known_sexes(sample_dirs, sample_details)
+    for d, label, sex in zip(sample_dirs, labels, sexes):
         report_progress(len(builts), len(labels), "people", label)
-        builts.append(report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids))
+        builts.append(report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids,
+                                                          sex=sex))
     report_progress(len(labels), len(labels), "people", "putting them side by side")
     mismatched = check_module_versions(builts, labels)
     moved = moved_texts(builts, labels)
@@ -1090,7 +1093,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     # Each person's own rows, as their single report has them, never the merged ones.
     ages = None if other_species else ages_view(
         list(zip(labels, [c.get("other_modules") or [] for c in ctxs], birth_dates(sample_dirs, sample_details))), date.today(),
-        merged_rows(other), known_sexes(sample_dirs, sample_details))
+        merged_rows(other), sexes)
     # The scores computed for each sample, one row per score and a column per person: the first person's section
     # alone stood here, headed "Your percentile" (found 2026-12-23).
     traits = sorted({t["trait"] for c in ctxs for t in c.get("prs_traits") or []}, key=str.lower)
