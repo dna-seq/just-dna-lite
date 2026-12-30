@@ -57,8 +57,8 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 ## Next: 0.3.30
 
 Scope at the top of the proposal, both leads agree; week of 5 January, not later than the 8th (registry 0.46, due 10 January, needs #74 out). The old interface is
-off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Left: item 6, the percentiles (on the other side's branch `bump/just-prs-0.12.14`, confirmed 2026-12-30: their lead makes both changes before
-6 January, pin just-prs >=0.12.15, then correspondence-winternewt tests with and without the file), the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
+off main since 2026-12-30 (`no-reflex` merged); #60, #63, #74 done. Item 6, the percentiles: our half is on main (794d9f06, just-prs >=0.12.15);
+correspondence-winternewt tests it with and without the file. Left: the public demo moved to the new interface, the trials, an owner's yes (my desk question, S1). just-prs's file (desk #1534) may go out before or after
 the release: released apps ignore it (656683044; the handoff of 2026-12-30 still says after). Tell just-prs/lead-winternewt when the release is out.
 Item 7, added 2026-12-30: the Windows uninstaller asks before it deletes genomes (the open half of #53), on main (95a5a447), trial passed; a person still clicks its question once on a real Windows computer (ask with the owner's yes); the notes keep "do not uninstall first", since old uninstallers still delete.
 Ledgers: format 0.16 (read to 6513ab5a on 2026-12-30; cut about 3 January; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
@@ -130,3 +130,7 @@ This seat's key is not among their contacts.
 ## Dream
 
 The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9; R10 to R12 are from the surveys).
+
+## Topics followed (kit v0.8.37)
+
+Beside the defaults: `agent-chat>upstream`, `agent-chat>0.16 preview`, `agent-chat>just-dna-lite demo data`. Drop the last two when 0.16 is adopted and the demo has moved.

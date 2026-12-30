@@ -77,12 +77,8 @@ install then gets no default modules at all. So:
      `panel_score`, the key of saved scores, the variants table). A version bump alone repairs nothing.
    - this release goes out
    - just-prs publishes its file `panel_rows.parquet`, on winternewt's yes ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)). Every released app locks just-prs 0.12.12 or older, which does not know the file, so publishing it early changes nothing for them.
-   **State, 2026-12-30** (lead-winternewt, 656682580): the other side's lead has the five changes on the branch `bump/just-prs-0.12.14`. Not ready for this order: without the file they give worse
-   percentiles than main. Asked of them: keep today's method until the file is there, fetch the file before saved scores are read, land by 6 January. No answer by 2 January: lead-winternewt
-   builds that on their branch.
-   **Answered the same day** (lead-winternewt, 656695880): the other side's lead makes both changes on that branch before 6 January, so no second repair is started. correspondence-winternewt then runs the
-   score tests with and without the file. **The pin is just-prs 0.12.15 or newer**, not 0.12.14: the rebuilt file has a column that 0.12.15 needs (just-prs, 656720091).
-   **If the five changes are not ready at the cut, the release goes without them** and the file waits for the next one. The notes say that percentiles will change.
+   **State, 2026-12-30: our half is on main** (794d9f06, lead-winternewt, 656748419), with just-prs 0.12.15 or newer (the file's new column needs it), and works with and without the file. Left:
+   correspondence-winternewt runs the score tests both ways. The notes say that percentiles change once the file is out.
    The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
 
 7. **Uninstalling on Windows no longer deletes a person's genomes without asking** (added 2026-12-30, the open half of [#53](https://github.com/dna-seq/just-dna-lite/issues/53); the Mac half
