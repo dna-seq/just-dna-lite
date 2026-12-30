@@ -255,8 +255,16 @@ def test_statins_sharing_one_guideline_text_are_not_all_named_over_each_one_s_pa
             "rules": {"medicine_texts": report_logic.medicine_texts(rows)}}
     report_logic.factor_shared_sentences(gene["readings"])
     report_logic.name_medicines(gene)
-    assert gene["readings"][0]["distinct"] == ["For atorvastatin: levels are as usual.", "For simvastatin: levels are as usual."]
-    assert [r["about"] for r in gene["readings"]] == [["", ""], ["", ""]]
+    assert [r["distinct"] for r in gene["readings"]] == [["For atorvastatin: levels are as usual. The same holds for simvastatin."],
+                                                         ["For atorvastatin: no advice is given. The same holds for simvastatin."]]
+    assert [r["about"] for r in gene["readings"]] == [[""], [""]]
+    # Texts that say different things of two medicines stay apart, each without a heading, since each names its own.
+    apart = [{**r, "conclusion_lay": f"For {r['drug']}: {r['phenotype']}, {'low' if r['drug'] == 'atorvastatin' else 'high'}."} for r in rows]
+    gene.update(candidates=apart, readings=report_logic.phenotype_readings(apart, "SLCO1B1"), rules={"medicine_texts": report_logic.medicine_texts(apart)})
+    report_logic.factor_shared_sentences(gene["readings"])
+    report_logic.name_medicines(gene)
+    assert gene["readings"][0]["distinct"] == ["For atorvastatin: Normal, low.", "For simvastatin: Normal, high."]
+    assert gene["readings"][0]["about"] == ["", ""]
     # A text that does not name its own medicine is still headed with it, and with it alone.
     bare = [{**r, "conclusion_lay": f"{r['phenotype']}: {'low' if r['drug'] == 'atorvastatin' else 'high'}."} for r in rows]
     gene.update(candidates=bare, readings=report_logic.phenotype_readings(bare, "SLCO1B1"), rules={"medicine_texts": report_logic.medicine_texts(bare)})

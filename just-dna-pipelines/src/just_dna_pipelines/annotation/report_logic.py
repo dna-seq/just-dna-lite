@@ -4292,6 +4292,21 @@ def medicine_texts(rows: list[dict]) -> dict[str, list[str]]:
     return texts
 
 
+def _say_once_for_like_medicines(about: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Paragraphs that differ only by the name of their one medicine, printed once: the first as the module wrote it,
+    then the medicines the same holds for (five statins said one thing five times, 2026-12-30)."""
+    alike: dict[str, list[tuple[str, list[str]]]] = {}
+    for paragraph, drugs in about.items():
+        blank = re.sub(rf"\b{re.escape(drugs[0])}\b", "\0", paragraph, flags=re.IGNORECASE) if len(drugs) == 1 else paragraph
+        alike.setdefault(blank, []).append((paragraph, drugs))
+    out: dict[str, list[str]] = {}
+    for group in alike.values():
+        paragraph, drugs = group[0]
+        others = sorted(d for _, more in group[1:] for d in more)
+        out[f"{paragraph} The same holds for {_joined(others)}." if others else paragraph] = [*drugs, *others]
+    return out
+
+
 def name_medicines(gene: dict) -> None:
     """Say which medicine each paragraph of a possible result is about (``about``, beside ``distinct``), and print
     paragraphs that came out the same once, naming all of theirs. The sentence that names the medicine is shared by
@@ -4305,6 +4320,7 @@ def name_medicines(gene: dict) -> None:
         for paragraph, text in zip(r["distinct"], r["distinct_from"]):
             named = about.setdefault(paragraph, [])
             named.extend(d for d in drugs_of.get(text, []) if d not in named)
+        about = _say_once_for_like_medicines(about)
         r["distinct"] = list(about)
         r["about"] = [_joined(sorted(drugs)) if drugs and len(about) > 1 and not all(d.lower() in paragraph.lower() for d in drugs)
                       else "" for paragraph, drugs in about.items()]

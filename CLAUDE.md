@@ -1043,7 +1043,8 @@ code on hover only (`clinical_context_words`); an empty possible-results fold is
 the model reviewer, 2026-12-20). **An undecided gene says what every fitting pair has in common** (`shared_by_every_pair`, from the module's
 `allele_function.function_status` alone: "Every pair of versions that fits has at least one copy of TPMT that does not
 work."), never where a usual pair fits or a function is uncertain or unstated; each paragraph of a possible result names
-its medicine (`name_medicines`, matched on the text the reader sees, never on the guideline text several medicines share). **Only positions that tell a gene's versions apart count as assumed** (`telling_sites`:
+its medicine (`name_medicines`, matched on the text the reader sees, never on the guideline text several medicines share;
+paragraphs that differ only by their medicine's name are printed once, "The same holds for …"). **Only positions that tell a gene's versions apart count as assumed** (`telling_sites`:
 some version has another letter there; TPMT's usual version is spelled out at 44 places, three tell versions apart;
 the module seat, 2026-12-28). Tests: `tests/test_phenotype_report.py`. **A result resting partly on assumed positions is marked wherever it is named** (`report_logic.positions_assumed`:
 "partly inferred: 4 of 7 positions assumed", in At a glance, the comparison's gene row and the result's own heading;
