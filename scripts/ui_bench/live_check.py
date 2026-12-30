@@ -219,6 +219,22 @@ def check_nothing_can_be_changed(base: str, read_only: frozenset[str]) -> Check:
     return judged("a visitor changes nothing", problems, f"{asked} writing routes refuse", asked)
 
 
+def check_cores(pgid: int, cpus: int) -> Check:
+    """The server and everything it started really run on CPUS cores: a run on more says nothing about the site."""
+    cores: set[int] = set()
+    count = 0
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            if int(stat.read_text().rsplit(")", 1)[1].split()[2]) == pgid:
+                cores |= os.sched_getaffinity(int(stat.parent.name))
+                count += 1
+        except (OSError, IndexError, ValueError):
+            continue
+    held = count > 0 and len(cores) <= cpus
+    return Check(name="cores", verdict=Verdict.passed if held else Verdict.not_assessed,
+                 detail=f"{count} processes of the launcher's group on {len(cores)} cores, asked for {cpus}")
+
+
 def visitor_steps(labels: list[str], cohort: str) -> list[Step]:
     """Each genome's reports and scores, then the example cohort. `Sample editor` lists the genomes."""
     steps: list[Step] = []
@@ -266,7 +282,7 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
     port, log = free_port(), workdir / "serve.log"
     base = f"http://127.0.0.1:{port}"
     proc = serve_tree(tree, port, workdir, log, data, cpus, dagster, immutable=True)
-    print(f"serve --immutable from {tree} on port {port}, pid {proc.pid}, cores 0-{cpus - 1}, log {log}", flush=True)
+    print(f"serve --immutable from {tree} on port {port}, pid {proc.pid}, {cpus} cores, log {log}", flush=True)
     page: Optional[BenchResult] = None
     try:
         if not wait_for_ping(ping_url_for(base), boot_timeout, alive=proc):
@@ -274,7 +290,7 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
             why = f"serve exited with {gone}" if gone is not None else f"no /api/status answer in {boot_timeout:g} s"
             checks = [Check(name="start", verdict=Verdict.not_assessed, detail=f"{why}; see {log}")]
         else:
-            checks = server_checks(base, data)
+            checks = [check_cores(proc.pid, cpus), *server_checks(base, data)]
             samples = json.loads(ask(f"{base}/api/samples")[1])["samples"]
             examples = json.loads(ask(f"{base}/api/users/{PUBLIC}/example-cohorts")[1])
             steps = visitor_steps([s.get("label") or s["sample"] for s in samples], examples[0]["name"] if examples else "")

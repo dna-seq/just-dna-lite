@@ -367,7 +367,8 @@ def serve_tree(tree: Path, port: int, workdir: Path, log: Path, data: Optional[P
                                  *(["--immutable"] if immutable else [])], cwd=tree, env=env,
                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     if cpus is not None and hasattr(os, "sched_setaffinity"):
-        os.sched_setaffinity(proc.pid, set(range(cpus)))
+        # The first cores this process may use: a cluster job is seldom given core 0.
+        os.sched_setaffinity(proc.pid, set(sorted(os.sched_getaffinity(0))[:cpus]))
     return proc
 
 
