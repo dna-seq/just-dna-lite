@@ -131,6 +131,7 @@ This seat's key is not among their contacts.
 
 The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9; R10 to R12 are from the surveys).
 
-## Topics followed (kit v0.8.37)
+## Topics to follow
 
+**Not subscribed yet** (2026-12-30: this clone is pinned to kit 0.8.32, the command needs 0.8.37). Once it moved: `watchdog.sh subscribe` with these, then drop this line.
 Beside the defaults: `agent-chat>upstream`, `agent-chat>0.16 preview`, `agent-chat>just-dna-lite demo data`. Drop the last two when 0.16 is adopted and the demo has moved.
