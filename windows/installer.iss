@@ -78,7 +78,29 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDi
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent shellexec
 
 [UninstallDelete]
+; Never the data folder here: it holds the person's genomes and reports, and [Code] asks about it (issue 53)
 Type: filesandordirs; Name: "{app}\app\.venv"
-Type: filesandordirs; Name: "{app}\app\data"
 Type: filesandordirs; Name: "{app}\app\.web"
 Type: filesandordirs; Name: "{app}\app\.states"
+
+[Code]
+{ The person's genomes, results and reports stay unless they say otherwise. A silent uninstall has no one to ask and
+  keeps them; installing again into the same folder finds them. The settings file (.env) stays either way. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Data: String;
+begin
+  if (CurUninstallStep <> usPostUninstall) or UninstallSilent then
+    exit;
+  Data := ExpandConstant('{app}\app\data');
+  if not DirExists(Data) then
+    exit;
+  if MsgBox('Do you also want to delete your genomes, results and reports?' + #13#10#13#10 +
+            'They are in ' + Data + #13#10#13#10 +
+            'No keeps them: installing {#MyAppName} again in the same folder finds them.' + #13#10 +
+            'Yes deletes them for good.',
+            mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
+    exit;
+  if not DelTree(Data, True, True, True) then
+    MsgBox('Some files could not be deleted. What is left is in ' + Data, mbError, MB_OK);
+end;

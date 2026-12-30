@@ -2936,9 +2936,11 @@ annotation.
   `nix develop`, `uv sync`, `uv run start`.
 - **Installers** (`release.yml`: Inno Setup `.exe`, two `.dmg`): the Mac app keeps `data/` and `.env` in
   `~/Library/Application Support/JustDNALite`, linked back into the bundle at each launch (`macos/keep_data.sh`, #53);
-  Windows keeps them in the install folder, which a reinstall leaves and an uninstall deletes (`[UninstallDelete]`).
+  Windows keeps them in the install folder, which a reinstall leaves; the uninstaller asks before it deletes `data/`,
+  keeps it by default and in a silent uninstall (`[Code]`; never list it in `[UninstallDelete]`), and never touches `.env`.
   After each build, `try-*` jobs install it, start it until port 3007 answers, write a data and a settings marker,
-  install the same build over it, start again and check both markers (`macos/try_installer.sh`,
+  install the same build over it, start again and check both markers; on Windows also after a silent uninstall and
+  the install that follows it (`macos/try_installer.sh`,
   `windows/try-installer.ps1`; outside CI both refuse to run over an existing install). They report and do not gate
   the release job. No Gatekeeper or SmartScreen dialog appears there: a person still tries the first launch.
 - The AI Module Creator (Agno; OpenAI-compatible local models such as Ollama, vLLM) is a command only since its page

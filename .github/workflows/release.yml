@@ -189,7 +189,7 @@ jobs:
         with:
           name: windows-installer
           path: installer
-      - name: Install, start, update over itself, start again
+      - name: Install, start, update over itself, start again, uninstall, install again
         shell: pwsh
         run: |
           $setup = (Get-ChildItem installer -Filter '*-Setup.exe' | Select-Object -First 1).FullName

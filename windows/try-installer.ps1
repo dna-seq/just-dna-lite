@@ -5,7 +5,8 @@
 #
 # Installs silently for the current user, starts the app through its launcher, waits for the page on port 3007,
 # stops it, writes a marker into its data folder and its settings, installs the same Setup.exe over it, starts it
-# again and checks both markers are still there. It does not show what a person sees (SmartScreen, the wizard).
+# again and checks both markers are still there. Then uninstalls silently, which must keep both, and installs once more
+# (issue 53). It does not show what a person sees (SmartScreen, the wizard, the uninstaller's question).
 # Exit 0 when every check passed; each failure is printed with the start's log tail.
 #
 # TRY_START_TIMEOUT: seconds per start (default 1800). Listeners on 3005 to 3007 are
@@ -67,6 +68,25 @@ function Report-Modules([int]$N) {
     Write-Host "start ${N}: $line"
     if (-not $all -and $env:GITHUB_ACTIONS -eq 'true') { Write-Host "::warning::start ${N}: $line" }
     if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- start ${N}: $line" }
+}
+
+function Uninstall-App([string]$App) {
+    $exe = (Get-ItemProperty -Path $UninstallKey).UninstallString.Trim('"')
+    $p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @(
+        '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$LogDir\uninstall.log`"")
+    if ($p.ExitCode -ne 0) { Fail "the uninstaller exited with $($p.ExitCode) (see uninstall.log)" }
+    if (Test-Path $UninstallKey) { Fail "the uninstaller left its entry for the current user ($UninstallKey)" }
+    foreach ($gone in @('just-dna-lite.bat', 'app\pyproject.toml', 'app\.venv')) {
+        if (Test-Path (Join-Path $App $gone)) { Fail "the uninstaller left $gone" }
+    }
+}
+
+function Check-Kept([string]$After) {
+    $marker = Join-Path $Src 'data\try-installer-marker.txt'
+    if (-not (Test-Path $marker) -or ((Get-Content $marker -TotalCount 1).Trim() -ne $Mark)) { Fail "the data marker is gone after $After" }
+    if (-not (Test-Path $envFile) -or -not (Select-String -Path $envFile -SimpleMatch "JUST_DNA_TRY_INSTALLER_MARKER=$Mark" -Quiet)) {
+        Fail "the setting is gone after $After"
+    }
 }
 
 function Start-App([string]$App, [int]$N) {
@@ -148,9 +168,16 @@ $proc = Start-App $App 2
 Stop-App $proc $App
 
 Say "6. what the person had is still there"
-$marker = Join-Path $Src 'data\try-installer-marker.txt'
-if (-not (Test-Path $marker) -or ((Get-Content $marker -TotalCount 1).Trim() -ne $Mark)) { Fail "the data marker is gone" }
-if (-not (Select-String -Path $envFile -SimpleMatch "JUST_DNA_TRY_INSTALLER_MARKER=$Mark" -Quiet)) { Fail "the setting is gone" }
+Check-Kept "the second setup"
 
-Say "passed: installed, started, installed again over itself, started again; data and settings kept"
+Say "7. uninstall with no one to ask: the app goes, the genome and the setting stay"
+Uninstall-App $App
+Check-Kept "the uninstall"
+
+Say "8. an install after it finds them"
+$App3 = Install-App 3
+if ($App3 -ne $App) { Fail "the setup after the uninstall installed into $App3, not $App" }
+Check-Kept "the setup after the uninstall"
+
+Say "passed: installed, started, installed again over itself, started again, uninstalled, installed again; data and settings kept"
 exit 0
