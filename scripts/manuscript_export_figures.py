@@ -27,8 +27,6 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MASTER = ROOT / "docs" / "manuscript" / "v0.8" / "paper1-just-dna-lite.md"
 PAGE_MM = 178.0
-# Figures drawn for one column; every other figure is set across the page.
-PRINT_WIDTH_MM = {4: 85.0}
 MIN_DPI = 300
 IMAGE = re.compile(r"^!\[[^\]]*\]\((?P<path>[^)\s]+)\)")
 CAPTION = re.compile(r"^\*\*Figure (?P<number>\d+)\.\s*(?P<title>[^*]*)\*\*")
@@ -63,10 +61,9 @@ def main(
     rows: list[str] = []
     notes: list[str] = []
     for number, (source, title) in sorted(embedded_figures(master).items()):
-        width_mm = PRINT_WIDTH_MM.get(number, PAGE_MM)
         with Image.open(source) as image:
             pixels = image.size
-            dpi = pixels[0] / (width_mm / 25.4)
+            dpi = pixels[0] / (PAGE_MM / 25.4)
             image.save(out / f"Figure_{number}.png", dpi=(dpi, dpi), optimize=True)
         names = [f"Figure_{number}.png"]
         for extension in (".svg", ".pdf"):
@@ -74,14 +71,14 @@ def main(
             if vector.exists():
                 shutil.copyfile(vector, out / f"Figure_{number}{extension}")
                 names.append(f"Figure_{number}{extension}")
-        height_mm = width_mm * pixels[1] / pixels[0]
+        height_mm = PAGE_MM * pixels[1] / pixels[0]
         rows.append(
-            f"| {number} | {', '.join(names)} | {pixels[0]} × {pixels[1]} | {width_mm:.0f} × {height_mm:.0f} mm | "
+            f"| {number} | {', '.join(names)} | {pixels[0]} × {pixels[1]} | {PAGE_MM:.0f} × {height_mm:.0f} mm | "
             f"{dpi:.0f} | `{source.relative_to(master.parent)}` | {title} |"
         )
         if dpi < MIN_DPI:
             notes.append(
-                f"Figure {number} is below {MIN_DPI} dpi at {width_mm:.0f} mm; it reaches {MIN_DPI} dpi at "
+                f"Figure {number} is below {MIN_DPI} dpi at {PAGE_MM:.0f} mm; it reaches {MIN_DPI} dpi at "
                 f"{pixels[0] / MIN_DPI * 25.4:.0f} mm wide."
             )
     readme = [
