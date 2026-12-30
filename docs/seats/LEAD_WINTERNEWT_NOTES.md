@@ -6,6 +6,14 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## 2026-12-11: first seating, on october
 
+- **Percentile repair for 0.3.30 (2026-12-30), after the twin's answer, else from 2027-01-02 by this seat:** their branch
+  `bump/just-prs-0.12.14` reads just-prs's `panel_score`. Asked of them (embassy 656682525), read from code, not run: (1) keep
+  `panel_places` and `_off_panel` while `panel_rows.parquet` is not on the machine, so it can ship before the file is published
+  (desk #1534 waits for the release); (2) ask for the file before saved scores are read, since only computing a score fetches it.
+  Land by 6 January, release by the 8th (registry 0.46, #74). The pm knows (656682580).
+- **Done 2026-12-30:** six roadmap items open on a readable state (774c006a); the plan-mirror watcher runs; just-prs 0.12.12's August
+  table never matched our prepared genomes, so no saved score is computed again.
+- **Not looked at yet:** remote branch `release/0.3.29`, worktree `.worktrees/release-0.3.27`.
 - **Seated** at kit v0.1.363 (overlay table from winternewt's desk; account seat-53). `watchdog.py watchers
   lead-winternewt`, 2026-12-11 ~06:45Z (kit v0.1.364): `desk: armed and alive`, `plan: armed and alive`,
   `trunk: armed and alive`, `brief: armed and alive`, `duties: armed and alive`, `automode: armed and alive`.

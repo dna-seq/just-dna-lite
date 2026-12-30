@@ -6,6 +6,18 @@ Read from the read mark `LEAD_WINTERNEWT_READ_TO` beside this file to the trunk'
 alone in its commit. Each entry names the seat (the commit's `Seat:` trailer), what now works in plain words, and what
 touches this side's work or ledgers.
 
+## 2026-12-30, 040e84c4..88b6bf55 (129 commits, this side's included; read by subject, not each diff)
+
+- **The old interface is gone** (report-ui-builder, 82f15ec2): no Reflex on main any more; the top bar links the source.
+- **Percentiles** (lead): placed on the 1000 Genomes curve the row names (042d3e5c); reader and comparison group counted over
+  the same places, set-aside calls scored as written (2d74d6de); checked against PLINK2 on 64 scores in both public genomes.
+  By trait, scores that point the other way are turned round and unreviewed ones left out (b78cf1ef).
+- **Public demo** (report-ui-builder): fetches its genomes and compares its example cohorts at start (b587a3f2); a check for the
+  new interface before a commit is named for it (edb22c12).
+- **Reports** (lead, report-ui-builder): dog reports speak of the dog; medicine tables read again (bb2ef63b); "no change" only
+  where the file has a reading (68b7456b). **Eye colour** compared on 43 public genomes (7920aaf7). **Paper**: Figure 6 split.
+- **Touches this side:** the percentile repair for 0.3.30 is their branch `bump/just-prs-0.12.14`, not landed; see this seat's notes.
+
 ## 2026-12-29, eb671e84..040e84c4 (194 commits, this side's included; read by subject, not each diff)
 
 - **Release** (lead): eight repairs picked onto `release/0.3.29` before its tag, main's own (one copy on a man's X as one letter
