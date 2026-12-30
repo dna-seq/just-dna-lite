@@ -34,7 +34,8 @@ def _merge_modules(into: list[dict], modules: list[dict]) -> None:
 
 
 def _holder(label: str, entry: dict, inferred: bool = False) -> dict:
-    return {"label": label, "genotype_str": entry["genotype_str"], "row": entry.get("row"), "inferred": inferred}
+    return {"label": label, "genotype_str": entry["genotype_str"], "row": entry.get("row"), "inferred": inferred,
+            "weak": entry.get("weak") or []}
 
 
 def _variants(summaries: list[dict]) -> list[dict]:
@@ -189,14 +190,14 @@ def glance_table(findings: dict) -> list[dict]:
         enough = kind != "susceptibility" and (f["zygosity"] == "hom" or kind in ("dominant", "mixed", "x_linked", "two_variants"))
         for p in f["people"]:
             row["cells"][slot[p["label"]]] = {"main": "two copies" if f["zygosity"] == "hom" else "one copy", "sub": p["genotype_str"],
-                                              "target": p["row"], "is_row": True, "tone": "risk" if enough else "", "inferred": False}
+                                              "target": p["row"], "is_row": True, "weak": p["weak"], "tone": "risk" if enough else "", "inferred": False}
     strong = []
     for f in findings["strong"]:
         row = _row(labels, f=f)
         for o in f["outcomes"]:
             for p in o["people"]:
                 row["cells"][slot[p["label"]]] = {"main": "raises risk" if o["direction"] == "risk" else "protective", "sub": p["genotype_str"],
-                                                  "target": p["row"], "is_row": True, "tone": o["direction"], "inferred": p["inferred"]}
+                                                  "target": p["row"], "is_row": True, "weak": p["weak"], "tone": o["direction"], "inferred": p["inferred"]}
         strong.append(row)
     genes = []
     for g in findings["genes"]:

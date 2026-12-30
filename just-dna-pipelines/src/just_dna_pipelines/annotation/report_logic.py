@@ -6109,6 +6109,8 @@ def _glance_links(v: dict, module_name: str) -> dict:
     biology = v.get("biology") or {}
     gene_id = biology.get("gene_id") if biology.get("gene") == v.get("gene") else None
     return {"row": v.get("row_target"), "row_ref": (module_name, v.get("row_anchor")),
+            # Why the letters themselves are doubtful, said beside the result as in its row (the model reviewer, 2026-12-30).
+            "weak": (v.get("caller") or {}).get("weak") or [],
             "gene_url": ensembl_gene_url(gene_id) or hgnc_url(v.get("gene")), "rsid_url": dbsnp_url(v.get("rsid"))}
 
 

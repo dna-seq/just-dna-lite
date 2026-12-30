@@ -1639,7 +1639,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   whose rarer letter has under `WEAK_HET_SHARE` (a quarter) of the reads of the two letters called; a field the file
   does not state is unknown, never weak; an inferred genotype has none. A FILTER other than PASS or `.` is weak too (only a run
   that accepts that filter shows such a record). The genotype cell carries *uncertain reading* ("weak" is a module's word for evidence) with
-  the reasons on hover, the row's Technical details one line per person (`caller_rows`, a list: a nested table was
+  the reasons on hover, and so does the result wherever it is named above the table: the higher-risk list, *What stands out*
+  and *At a glance*, in a comparison in the cell of the person it is about (the model reviewer, 2026-12-30); the row's Technical details one line per person (`caller_rows`, a list: a nested table was
   cut off in its cell), the run manifest the record (`rows[].caller`), and check-report holds the mark to the record
   (`_check_weak_reading`). Marks only: nothing is dropped or judged again. Not yet told apart: a man's X chromosome,
   where half the depth is expected. On Anton and Livia's page 64 results are marked.

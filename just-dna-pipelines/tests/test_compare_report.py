@@ -309,6 +309,15 @@ def test_a_comparison_of_one_module_names_it_in_its_title(monkeypatch, tmp_path,
     assert title == ("M: Anton and Livia, side by side" if named else "Anton and Livia, side by side")
 
 
+def test_a_heading_counts_people_whose_names_would_fill_the_screen_and_the_samples_line_names_them(monkeypatch, tmp_path) -> None:
+    """Sixteen dogs' names stood in the heading's type over the whole first screen (2026-12-30)."""
+    labels = [f"A person with a long name {n}" for n in range(6)]
+    monkeypatch.setattr(report_logic, "build_report_context",
+                        lambda *args, **kw: _built([_module([_row("rs1", ["A", "G"])])], {"m": ("1.0.0", "sha256:aa")}))
+    context = compare_report.build_comparison([tmp_path / str(n) for n in range(6)], labels)["context"]
+    assert context["report_title"] == "M: 6 people, side by side" and all(label in context["sample_name"] for label in labels)
+
+
 @pytest.mark.parametrize("only_anton", [False, True], ids=["everyone-ran-it", "one-person-ran-it"])
 def test_the_description_counts_the_compared_modules_and_names_those_shown_per_person(monkeypatch, tmp_path,
                                                                                        only_anton) -> None:

@@ -2096,6 +2096,30 @@ def test_a_common_susceptibility_shows_a_neutral_mark_on_its_row_and_at_a_glance
     assert cells and all(c["tone"] == "" for c in cells)
 
 
+def test_an_uncertain_reading_is_marked_in_the_higher_risk_list_and_at_a_glance() -> None:
+    """The model reviewer, 2026-12-30: the mark stood in the table only, so the overview named a doubtful result plainly."""
+    def row(rsid: str, gene: str, **reads: object) -> dict:
+        return {**_summary_row(rsid, gene, ["C", "T"], clin_sig="pathogenic", clinvar=True, weight=-1.0, phenotype="Condition",
+                               conclusion="ClinVar: pathogenic (2★)"), **_called(ref="C", alt="T", **reads)}
+    module = _summary_module("pathogenic", [row("rs1", "DOUBTFUL", DP=9, AD=[8, 1]), row("rs2", "SURE")])
+    module["risk_rows"] = report_logic.apply_risk_order(module["variants"], True, "pathogenic")
+    summary = report_logic.build_opening_summary(None, [module], [], [], {}, {})
+    second = _summary_module("traits", [_summary_row("rs9", "OTHER", ["A", "G"])])  # At a glance needs two sections
+    html = _render(other_modules=[module, second], opening_summary=summary)
+    entries = [li for li in re.findall(r"<li>.*?</li>", html, re.S) if "DOUBTFUL" in li or "SURE" in li]
+    glance = [li for li in entries if "ClinVar lists" in li]
+    chips = [li for li in entries if li not in glance]
+    assert len(glance) == 2 and len(chips) >= 2, entries
+    for li in chips + glance:
+        assert ("uncertain reading" in li and "only 9 reads" in li) is ("DOUBTFUL" in li)
+    # side by side the mark stands in the cell of the person it is about, and in no one else's
+    module["variants"][0]["caller"]["weak"], sure = [], summary
+    fine = report_logic.build_opening_summary(None, [module], [], [], {}, {})
+    table = glance_table(glance_findings([{"label": "Anna", "s": sure}, {"label": "Ben", "s": fine}]))
+    cells = {r["f"]["gene"]: [bool(c["weak"]) for c in r["cells"]] for part in table for r in part["rows"]}
+    assert cells == {"DOUBTFUL": [True, False], "SURE": [False, False]}
+
+
 def test_a_clinvar_line_joined_with_bars_is_shown_as_a_list() -> None:
     """Anton, 2026-12-28: "exceptionaly hard to read, all those conditions separated by "|" line"."""
     names = "Myopathy|Myotonia levior|not provided|Tip-toe gait"

@@ -100,6 +100,8 @@ def _missing_words(row: dict, slot: int, label: str, unread: Optional[list[Optio
     return f"{label}: {report_logic.coverage_reason_text(reason, person=True)}"
 
 
+#: The longest list of names a comparison's heading spells out, in characters; a longer one is counted there.
+HEADING_NAMES_MAX = 90
 # At most this many positions are listed per module; a disease panel leaves tens of thousands without a result.
 UNREAD_LISTED = 300
 
@@ -1093,6 +1095,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     count = "; ".join(([f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"] if compared else [])
                       + ([f"{_join_words(separate)} shown separately for each {subj['one']}"] if separate else []))
     shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare]
+    # Sixteen dogs' names filled the first screen in the heading's type (2026-12-30); "Samples" under it names everyone.
+    heading_names = who if len(who) <= HEADING_NAMES_MAX else f"{len(labels)} {subj['many']}"
     # Its own gene pairs, shown per person under their own heading, are still that one module's.
     only_module = shown[0] if len(shown) == 1 and set(separate) <= {report_logic.GENE_RESULTS_TITLE} else ""
     # How to read a row sits beside each table (`compare_table_shell`), so the header stays one line.
@@ -1133,7 +1137,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                                                         for d, c, label in zip(sample_dirs, ctxs, labels)]),
                # One module compared: the heading and the tab's title name it, not only the people (the module seat's
                # reviewer, 2026-12-24, of a page headed by seven names and no trait).
-               "sample_name": who, "report_title": (f"{only_module}: {who}, side by side" if only_module else f"{who}, side by side"),
+               "sample_name": who, "report_title": (f"{only_module}: " if only_module else "") + f"{heading_names}, side by side",
                "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
