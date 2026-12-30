@@ -44,6 +44,8 @@ export default function AppHeader() {
         <Show when={!status.error && status()?.immutable_mode}>
           <span class="ui small yellow label" title="A public demo: it shows public genomes only.">Public Demo</span>
         </Show>
+        <a class="topbar-source" href="https://github.com/dna-seq/just-dna-lite" target="_blank" rel="noopener"
+           title="Source code on GitHub" aria-label="Source code on GitHub"><i class="github icon" aria-hidden="true" /></a>
       </div>
       <nav class="topbar-nav" aria-label="Pages">
         <For each={PAGES}>

@@ -28,6 +28,9 @@ body {
 }
 .topbar-brand { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .topbar-home { display: flex; align-items: center; margin-right: 6px; text-decoration: none; }
+.topbar-source { color: #333; font-size: 1.4rem; line-height: 1; margin-left: 4px; }
+.topbar-source:hover { color: #00b5ad; }
+.topbar-source .icon { margin: 0; }
 .topbar-home img { height: 40px; width: auto; margin-right: 12px; }
 .topbar-home span { font-size: 1.4rem; font-weight: 700; color: #333; }
 .topbar-nav { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 auto; }
