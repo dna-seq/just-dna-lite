@@ -2279,7 +2279,7 @@ requires-dist = [
     { name = "just-dna-pipelines", editable = "just-dna-pipelines" },
     { name = "just-dna-pipelines", extras = ["compat"], marker = "extra == 'compat'", editable = "just-dna-pipelines" },
     { name = "just-dna-registry", specifier = ">=0.45.1" },
-    { name = "just-prs", specifier = ">=0.12.13" },
+    { name = "just-prs", specifier = ">=0.12.14" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "pyyaml", specifier = ">=6.0.3" },
@@ -2378,7 +2378,7 @@ requires-dist = [
     { name = "just-dna-compiler", specifier = ">=0.15.0" },
     { name = "just-dna-enricher", specifier = ">=0.15.1" },
     { name = "just-dna-format", specifier = ">=0.15.0" },
-    { name = "just-prs", specifier = ">=0.12.13" },
+    { name = "just-prs", specifier = ">=0.12.14" },
     { name = "just-vcf", specifier = ">=0.2.2" },
     { name = "numpy", specifier = ">=2.5.2" },
     { name = "onnxruntime", marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'", specifier = ">=1.32.0" },
@@ -2431,7 +2431,7 @@ wheels = [
 
 [[package]]
 name = "just-prs"
-version = "0.12.13"
+version = "0.12.14"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -2453,9 +2453,9 @@ dependencies = [
     { name = "typer" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/04/ee/6336658c8cb475a6e00258cbb683c0d9dfb3d81c4601b8303e314460741d/just_prs-0.12.13.tar.gz", hash = "sha256:c6429b41df7a8750cf9c74ec5b1c46f1199882d359d4b813cd0704a20fdb0515", size = 553637, upload-time = "2026-12-30T05:12:48.256Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/06/cb/d6a15415964c7867d7c63c8942c7ab06ecfae2599ae11ec7d8c894c5b398/just_prs-0.12.14.tar.gz", hash = "sha256:fc4bf2b09073c97b5c9a0d2d9c089567cd56f95198cc1aa081aa2c04a8becd3e", size = 557947, upload-time = "2026-12-30T07:20:23.38Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/8d/d13e2e5400e5b0962859375c2dba37255b43f4b4d973b1d0dbae00372037/just_prs-0.12.13-py3-none-any.whl", hash = "sha256:5ac36b79060929735a10032ad0ec1a6b16f09b8068662e11fa0388edd6e704cf", size = 602194, upload-time = "2026-12-30T05:12:46.826Z" },
+    { url = "https://files.pythonhosted.org/packages/fc/2b/213f6cba60afe98fd6b775f1a79c4f851d4c2fb1111880c8887360a0b8e6/just_prs-0.12.14-py3-none-any.whl", hash = "sha256:583f9ee57fa979d8831b6faa7ce430491bef017476b3aa87d5052a4000c51e4c", size = 606494, upload-time = "2026-12-30T07:20:21.918Z" },
 ]
 
 [[package]]
