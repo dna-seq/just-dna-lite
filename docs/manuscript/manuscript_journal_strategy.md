@@ -379,6 +379,7 @@ then Cell Genomics (Technology), then iScience with the same version; Nucleic Ac
 unless the authors want the long paper judged as it is. This replaces the default of 28 December (Nucleic Acids
 Research first). The question is with Anton as https://github.com/longevity-genie/desk/issues/303, with two other
 options: two papers, the second on the ancestry models; or the long paper to Nucleic Acids Research first. Under the
-default the short version is built as a dated copy beside the master; the master is not cut and nothing is
-submitted before his answer. The ladder files, the requirements file and the record's `ladders` beside the master
+default nothing is cut and no short copy is made: a per-journal copy of the paper waits for his answer. A plan for
+the short version is ready (prose words now and planned for each part, what goes to the methods and the supplement;
+`v0.9/reviews/short-version-plan/`, local): a counted body of about 6,750 words from 11,698, the abstract at 150. The ladder files, the requirements file and the record's `ladders` beside the master
 are still those of 22 December and are regenerated once he answers.
