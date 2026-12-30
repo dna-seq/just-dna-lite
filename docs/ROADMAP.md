@@ -285,7 +285,7 @@ claims stated as facts, and (one reading) coronary study rows citing another row
 
 ## RM17 — Validating published modules for the paper (checks V5 to V9)
 
-**State:** building: V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) landed 2026-12-26; the eye-colour model comparison lands 2026-12-31 (the owner's date, 2026-12-30): just-dna-curation's written table (`modules/skin_looks/colour_model/model_terms.csv`) compiled locally, on the Personal Genome Project's people only, publishing no module; it does not wait for the published one. Checked 2026-12-28: just-dna-curation has refitted eye and hair colour models (its `docs/COLOUR_RESULT.md`), kept outside the skin_looks module until a legal reading, and its plan names 30 December for the module. They were fitted and judged on openSNP people, so our comparison uses the Personal Genome Project's people only. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
+**State:** building: V8 (results against self-reported traits) and V9 (genome, exome and chip of one person) landed 2026-12-26; the eye-colour model comparison landed 2026-12-30 (`docs/validation/v8_eye_colour_model_2026-12-30.md`): curation's written table, compiled locally and published nowhere, on 43 people of the Personal Genome Project. No file has a record at all five places, so the app gives nobody a colour; with a missing record read as two reference letters, 26 of 40 agree. A real test needs the project's chip files (318 people with an eye-colour answer), whose listing site was down on 24 December. Checked 2026-12-28: just-dna-curation has refitted eye and hair colour models (its `docs/COLOUR_RESULT.md`), kept outside the skin_looks module until a legal reading, and its plan names 30 December for the module. They were fitted and judged on openSNP people, so our comparison uses the Personal Genome Project's people only. V5 to V7 on all 27 production modules as served on 2026-12-18 are committed in `docs/validation/production_2026-12-18.md` (V7: no disagreement on any module); V7 and V6 landed 2026-12-14, V5 2026-12-15 (V6 orients each score by just-prs's curated
 direction and keeps single-answer scores apart, at the model reviewer's request; V5 reproduces the handoff's sleep
 counts); V8 (IrisPlex on PGP genomes) after just-dna-curation adds eye colour to skin_looks (its VALIDATION.md, V8 row) · **Owner:** lead
 
@@ -338,6 +338,6 @@ way and not fixed here: the ABO insertion spelled `TA>TCA` by freeBayes matches 
 headerless hg19 file is read as GRCh38; an exome or chip-like file gets a polygenic percentile at a match rate near
 1 that is a median of 19 to 26 points from the genome's; ties in `user_vcf_filtered_out_calls.parquet` come out in
 another order on each run.
-Still open: the eye-colour *model* comparison (IrisPlex) once a module carries `model_terms`;
+The eye-colour *model* comparison is done on 43 whole genomes (2026-12-30) and still open on the project's chip files;
 the full ABO group once an ABO module is published; chip upload itself, which V9 goes around with an all-sites VCF.
 
