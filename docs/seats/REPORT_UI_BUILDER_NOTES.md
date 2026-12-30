@@ -23,12 +23,16 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 
 ## Now (2026-12-30, 09:00 CET)
 
+- **On main since, pictures posted:** the live check, medicine and dog wording (971b95bd); the comparison's At a glance
+  groups conditions by copies needed and says what an undecided gene's results share (230cc3e8); a module's trait index in
+  columns (2c0a1666). The medicine wording passed the model reviewer's recheck (656687950).
+- **The live site's data:** the lead asked lead-winternewt for a copy or a run there (656679389). Waiting.
 - **The check for the live demo** (the lead, 656621962): `scripts/ui_bench/live_check.py`, `docs/UI_BENCH.md`. Runs on a
   stand-in site, run folder `live-check` (`site/`, `live.sbatch`, `out1` to `out4`). It waits for the demo's own
-  comparison, about seven minutes after the start. The real site's data has not been through it yet: ask the lead for a copy
-  before the release in the week of 5 January.
+  comparison, about seven minutes after the start. The real site's data has not been through it yet; the release is
+  in the week of 5 January.
 - **Medicines, 8485f282 on main:** one answer per medicine. The model reviewer's 656660534: "no change" only of places read
-  (branch `animal-words`). Not built, since cautions to a reader wait for Anton's review: "show both findings to your
+  (on main). Not built, since cautions to a reader wait for Anton's review: "show both findings to your
   treating team", "cannot rule out low DPD activity"; "Less" and "Avoid it" stay, on Anton's words of 28 December.
 - **Dog reports:** no "population not coded" beside a named breed; the dog's genotype and DNA, never "your"; offspring, never
   children. The file stays "your file": the owner reads the report.
