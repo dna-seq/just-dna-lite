@@ -107,8 +107,9 @@ def _genes(summaries: list[dict]) -> list[dict]:
                            "assumed": e.get("assumed") or 0, "positions": e.get("positions") or 0,
                            "from_chip": bool(e.get("from_chip"))})
     for label, e in _entries(summaries, "phenotype_undecided"):
-        words = _undecided_words(e)
-        outcome(e, ("undecided", words), decided=False, headline=words, text="").append({"label": label, "anchor": e["anchor"]})
+        # What every pair that fits has in common is known, though the pair is not: people who differ in it stand apart.
+        words, common = _undecided_words(e), e.get("in_common") or ""
+        outcome(e, ("undecided", words, common), decided=False, headline=words, text=common).append({"label": label, "anchor": e["anchor"]})
     for label, e in _entries(summaries, "phenotype_unapplied"):
         words = "Not decided: the module's own definition of this gene could not be applied, whatever the file shows"
         outcome(e, ("unapplied", words), decided=False, headline=words, text="").append({"label": label, "anchor": e["anchor"]})
@@ -202,9 +203,9 @@ def glance_table(findings: dict) -> list[dict]:
         row = _row(labels, f=g, meanings=[])
         for o in g["outcomes"]:
             label = _short_label(g["gene"], o["headline"]) if o["decided"] else "not decided"
-            words = ". ".join(t for t in ((o["headline"] if label != o["headline"] else ""), o["text"]) if t) if o["decided"] else o["headline"]
+            words = ". ".join(t for t in ((o["headline"] if label != o["headline"] else ""), o["text"]) if t)
             if words:
-                row["meanings"].append({"label": label, "text": words})
+                row["meanings"].append({"label": label, "text": words, "people": [p["label"] for p in o["people"]]})
             for p in o["people"]:
                 sub = f"{p['assumed']} of {p['positions']} positions assumed" if p.get("assumed") and not p.get("inferred") else ""
                 row["cells"][slot[p["label"]]] = {"main": label, "sub": sub, "target": p["anchor"], "is_row": False,

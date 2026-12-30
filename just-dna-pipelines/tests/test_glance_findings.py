@@ -95,6 +95,16 @@ def test_a_gene_lists_decided_and_undecided_people_once_each() -> None:
     assert [p["inferred"] for p in genes[0]["outcomes"][0]["people"]] == [False, True]
 
 
+def test_an_undecided_gene_says_what_every_pair_that_fits_has_in_common() -> None:
+    def undecided(common: str) -> dict:
+        return {"phenotype_undecided": [{"gene": "TPMT", "display_name": "PGX", "anchor": "module-pgx", "status": "ambiguous",
+                                         "positions": 3, "in_common": common}]}
+    common = "Every pair of versions that fits has at least one copy of TPMT that does not work."
+    gf = glance_findings(_people(A=undecided(common), B=undecided(""), C=undecided(common)))
+    meanings = glance_table(gf)[0]["rows"][0]["meanings"]
+    assert [(common in m["text"], m["people"]) for m in meanings] == [(True, ["A", "C"]), (False, ["B"])]
+
+
 def test_a_medicine_read_for_one_person_shows_the_others_as_inferred_or_absent() -> None:
     m = glance_findings(_people(A={"drugs": [_drug("warfarin", "row-w")]}, B={"inferred_drugs": [_drug("Warfarin"), _drug("codeine")]}, C={}))["medicines"]
     assert [[c and c["mark"] for c in d["cells"]] for d in m["read"]] == [["read", "inferred", None]]

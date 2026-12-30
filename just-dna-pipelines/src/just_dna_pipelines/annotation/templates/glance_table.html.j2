@@ -6,7 +6,6 @@
     "strong": ("Results in a module's top evidence tier", "Links to a trait that the module's authors grade as their best supported. Well supported does not mean a large effect."),
     "genes": (gene_results_title, "Several positions of one gene read together, such as a blood group. Where a result is not decided, the file cannot say whether a prescribing guideline applies."),
     "medicines": ("Medicines with a prescribing guideline", "A published guideline (ClinPGx level 1A or 1B) exists for the medicine and the gene. Any change to a medicine is the prescriber's decision.")} %}
-{% macro condition_words(c, mixed) %}{{ c.name }}{% if mixed and c.kind != "unknown" %} ({{ c.meaning }}){% endif %}{% endmacro %}
 {% macro mods(modules) %}<span class="gt-where">In {% for m in modules %}<a href="#{{ m.anchor }}">{{ m.display_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endmacro %}
 <div class="gt-tools"><input type="search" placeholder="Search gene, condition, medicine..." aria-label="Search this table" oninput="searchGlance(this)"><span class="gt-count" role="status" aria-live="polite"></span></div>
 <p class="grid-wide" hidden></p>
@@ -24,13 +23,13 @@
             <th scope="row" class="gt-name">{% if group.kind == "medicines" %}<a href="#{{ f.link.target }}"{% if f.link.is_row %} onclick="revealRow(event, '{{ f.link.target }}')"{% endif %}>{{ f.drug }}</a>{% elif group.kind == "genes" %}{{ f.gene }}{% else %}{{ glance_names(f) }}<span class="gt-id">{{ glance_rsid(f) }}</span>{% endif %}</th>
             {% if group.kind == "variants" %}
             <td class="gt-what">{% if r.condition %}{{ r.condition.name }}{% endif %}
-                {% if r.more %}<details><summary>{{ r.more | length }} more condition{{ "s" if r.more | length != 1 }}</summary>{% for c in r.more %}{{ condition_words(c, f.mixed) }}{% if not loop.last %}; {% endif %}{% endfor %}</details>{% endif %}
+                {% if r.more %}<details><summary>All {{ r.more | length + 1 }} conditions</summary>{{ condition_list(f.conditions, f.gene) }}</details>{% endif %}
                 {% for n in r.notes %}<span class="gt-where"{% if n.hint %} title="{{ n.hint }}"{% endif %}>{{ n.text }}</span>{% endfor %}</td>
             <td class="gt-source">{% if f.in_clinvar %}ClinVar{% else %}Its module{% endif %}: {{ f.clin_sig_label | lower }}{% if f.review %} <span class="gt-where">{{ clinvar_stars(f.review) }}</span>{% endif %}{{ mods(f.modules) }}</td>
             {% elif group.kind == "strong" %}
             <td class="gt-what">{% for o in f.outcomes %}<div>{{ o.text }}</div>{% endfor %}</td><td class="gt-source">{{ mods(f.modules) }}</td>
             {% elif group.kind == "genes" %}
-            <td class="gt-what">{% for m in r.meanings %}<div>{% if r.meanings | length > 1 and m.label != "not decided" %}<strong>{{ m.label }}:</strong> {% endif %}{{ m.text }}</div>{% endfor %}</td><td class="gt-source"><span class="gt-where">In {{ f.display_name }}</span></td>
+            <td class="gt-what">{% for m in r.meanings %}<div>{% if r.meanings | length > 1 and m.label != "not decided" %}<strong>{{ m.label }}:</strong> {% endif %}{{ m.text }}{% if m.label == "not decided" and r.meanings | selectattr("label", "equalto", "not decided") | list | length > 1 %} <span class="gt-where">{{ m.people | join(", ") }}</span>{% endif %}</div>{% endfor %}</td><td class="gt-source"><span class="gt-where">In {{ f.display_name }}</span></td>
             {% else %}
             <td class="gt-what">{% for g in f.gene_links %}{% if g.url %}<a href="{{ g.url }}" target="_blank" rel="noopener" title="HGNC: {{ g.gene }} (opens in a new tab)">{{ g.gene }}</a>{% else %}{{ g.gene }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td><td class="gt-source"><span class="gt-where">ClinPGx guideline</span></td>
             {% endif %}
