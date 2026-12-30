@@ -93,6 +93,16 @@ def check(condition: bool, expected: str, seen: object) -> None:
         raise StepFailed(expected, str(seen))
 
 
+def open_page(page: Page, url: str) -> None:
+    """Load *url* and give its requests ten seconds to settle. Each step then checks the content it needs: a logo or a
+    library that hangs on the internet is no fault of the page (one stalled request failed the Catalog's step, 2026-12-30)."""
+    page.goto(url, wait_until="domcontentloaded")
+    try:
+        page.wait_for_load_state("networkidle", timeout=10_000)
+    except PlaywrightTimeout:
+        pass
+
+
 def short(text: str, limit: int = 300) -> str:
     flat = re.sub(r"\s+", " ", text).strip()
     return flat if len(flat) <= limit else flat[:limit] + "…"
@@ -241,7 +251,7 @@ class Walk:
         """The app's main page for the run's folder; a fresh installation's own folder (`local`) needs no address."""
         user = "" if self.settings.user == "local" else f"user={quote(self.settings.user)}"
         parts = [part for part in (user, query) if part]
-        self.page.goto(f"{self.settings.base}/{'?' + '&'.join(parts) if parts else ''}", wait_until="networkidle")
+        open_page(self.page, f"{self.settings.base}/{'?' + '&'.join(parts) if parts else ''}")
 
     def tab(self, name: str) -> Locator:
         return self.page.get_by_role("tab", name=re.compile(rf"^\s*{re.escape(name)}"))
@@ -375,7 +385,7 @@ def step_start_page(walk: Walk) -> str:
         current = nav.get_by_role("link", name=label).get_attribute("aria-current")
         check(current == "page", f"“{label}” marked as the current page", f"aria-current={current}")
         opened.append(path)
-    page.goto(f"{walk.settings.base}/faq/", wait_until="networkidle")
+    open_page(page, f"{walk.settings.base}/faq/")
     page.locator("a.topbar-home").click()
     page.wait_for_load_state("networkidle")
     check(urlparse(page.url).path == "/", "the logo to lead home", page.url)
@@ -512,7 +522,7 @@ def step_new_files(walk: Walk) -> str:
     page.get_by_label("Upload files").set_input_files({"name": f"{broken}.vcf", "mimeType": "text/vcf", "buffer": old})
     row = page.locator("li.sample-card", has_text=broken)
     walk.see(row.locator(".ui.red.label", has_text="could not be normalized"), "the status of a file that cannot be normalized", 180_000)
-    page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
+    open_page(page, f"{walk.settings.base}/catalog/")
     walk.see(page.locator("button.activity-button"), "the top bar's button on another page").click()
     reason = walk.see(page.locator(".activity-panel .activity-error").first, "the reason in its panel").inner_text()
     check("GRCh36" in reason and "Error" not in reason, "the reason to name the build it cannot read, in a sentence", reason)
@@ -956,7 +966,7 @@ def crawl(walk: Walk, path: str, ready: Locator, ready_words: str) -> tuple[int,
     base = walk.settings.base
 
     def load() -> None:
-        page.goto(f"{base}{path}", wait_until="networkidle")
+        open_page(page, f"{base}{path}")
         walk.see(ready, ready_words)
 
     load()
@@ -1068,7 +1078,7 @@ def step_other_species(walk: Walk) -> str:
     walk.see(page.get_by_role("tab", name="Polygenic scores"), "the Polygenic scores tab, back").click()
     walk.see(page.get_by_role("button", name="New analysis"), "the New analysis button, back")
 
-    page.goto(f"{walk.settings.base}/catalog/?species=canis_lupus_familiaris", wait_until="networkidle")
+    open_page(page, f"{walk.settings.base}/catalog/?species=canis_lupus_familiaris")
     walk.see(page.get_by_text("No module on this machine is for dog genomes."), "no module on this machine for a dog")
     choice = walk.see(page.get_by_label("Species the modules are for"), "the species choice of the Catalog")
     check(choice.input_value() == "canis_lupus_familiaris", "the address to choose the dog", choice.input_value())
@@ -1081,14 +1091,14 @@ def step_other_species(walk: Walk) -> str:
     choice.select_option("homo_sapiens")
     walk.see(page.locator(".installed-list li .module-for", has_text="Human · GRCh38").first, "this machine's modules for human")
     check("species=" not in page.url and "assembly=" not in page.url, "human, the default, to need no address", page.url)
-    page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
+    open_page(page, f"{walk.settings.base}/catalog/")
     check(choice.input_value() == "homo_sapiens", "the Catalog to open on human", choice.input_value())
     return "a dog sample shows no scores tab and no New analysis, a human one both; the Catalog opens on human and narrows by species and reference genome"
 
 
 def step_catalog(walk: Walk) -> str:
     page = walk.page
-    page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
+    open_page(page, f"{walk.settings.base}/catalog/")
     banner = page.locator(".banner", has_text="Module Catalog")
     walk.see(banner, "the Module Catalog's banner")
     on_machine = walk.get("/api/modules")
@@ -1134,7 +1144,7 @@ def step_catalog(walk: Walk) -> str:
         walk.see(empty, "the empty search result, naming the search")
         check(cards.count() == 0, "no store card under an empty search result", cards.count())
         store_words = f"{store['total']} store modules shown as cards; a search with no match says so"
-        page.goto(f"{walk.settings.base}/catalog/", wait_until="networkidle")
+        open_page(page, f"{walk.settings.base}/catalog/")
         walk.see(cards, "the store's cards")
         page.wait_for_timeout(SETTLE_MS)
         broken = page.evaluate("[...document.querySelectorAll('.store-card img')].filter(i => i.complete && i.naturalWidth === 0).map(i => i.src)")
@@ -1150,7 +1160,7 @@ def step_catalog(walk: Walk) -> str:
 
 def step_faq(walk: Walk) -> str:
     page = walk.page
-    page.goto(f"{walk.settings.base}/faq/", wait_until="networkidle")
+    open_page(page, f"{walk.settings.base}/faq/")
     heading = page.get_by_role("heading", name="Frequently Asked Questions")
     walk.see(heading, "the FAQ's heading")
     contents = page.get_by_role("navigation", name="Contents").get_by_role("link")
