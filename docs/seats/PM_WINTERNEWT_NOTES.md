@@ -60,7 +60,7 @@ Scope at the top of the proposal, both leads agree; the program changes are all 
 **Proposed for 2 or 3 January 2027**: the registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut (about 3 January) and waits for no app. Coming second harms only a new
 store account named "test..." on an older app. The registry expects its move by 10 January.
 lead-winternewt agrees to the date (656860366) but **has not started: the person stopped it mid-check on 2026-12-30 and it waits for their word** (said on the desk question). Its demo check on 794d9f06 ended, result unread:
-not passed yet. The other side's lead was asked through the secretary (656860129); no answer yet.
+not passed yet. The other side's lead agrees too (656863963), names the date to Anton the same day, and waits for that demo check's result.
 **The owner's yes is [desk #1557](https://github.com/fogbank-isles/desk/issues/1557)** (S1; on silence it is prepared, not published; option 2 there is a person clicking the uninstaller's question on Windows first).
 Item 6 is checked (656862466, 2026-12-30). Left: whole Tests and the installer trials on the exact commit (Apple Silicon was cancelled in the trial of 2026-12-30); the public demo
 moved. The notes keep "do not uninstall first": the uninstallers of 0.3.29 and older still delete the data.

@@ -67,7 +67,7 @@ install then gets no default modules at all. So:
    - a visitor of the public demo could start annotations in the old interface and cannot in the new one
    - the live demo still runs the old interface until it is moved
 2. [#60](https://github.com/dna-seq/just-dna-lite/issues/60): two gene pairs that both fit are printed as one medicine answer although their texts differ. It shows today on a default module. **Done on main**, 2026-12-29, as is 3.
-3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet.
+3. [#63](https://github.com/dna-seq/just-dna-lite/issues/63), the withholding half only: never fill in "you do not have this deletion" from a file that cannot show one. No published module has such a row yet. **Done on main** (c15c4f9a, repaired in bb2ef63b).
 4. A result that matters in one sex is red for that sex only; for the other the report says it can be passed on (Anton, 2026-12-29). **Done on main** (4337c80d).
 5. [#74](https://github.com/dna-seq/just-dna-lite/issues/74): an account named "Test" gets a handle the next store version refuses. **Done on main** (0efbecd2). It has to be out before the public store moves
    ([ledger](../adoption/just-dna-registry-0.46.md)).
@@ -79,7 +79,7 @@ install then gets no default modules at all. So:
    - just-prs publishes its file `panel_rows.parquet`: **winternewt said yes on 2026-12-30** ([desk #1534](https://github.com/fogbank-isles/desk/issues/1534)); not uploaded as of 17:00 CET that day. Every released app locks just-prs 0.12.12 or older, which does not know the file, so publishing it early changes nothing for them.
    **State, 2026-12-30: our half is on main** (794d9f06, lead-winternewt, 656748419), with just-prs 0.12.15 or newer (the file's new column needs it), and works with and without the file. **Checked the same day**
    (correspondence-winternewt, 656862466): 216 score tests pass; on one public genome, 64 scores, 57 are within 5 points of PLINK2 with the file and 48 without, 43 and 40 within 1 point (an older copy of the genome,
-   so lower than the other lead's figures). PGS000106 moves away from PLINK2 with the file on that genome: a question put to just-prs, no reason to hold. just-prs 0.12.16 is not needed. The notes say that percentiles change once the file is out.
+   so lower than the other lead's figures). PGS000106 moves away from PLINK2 with the file on that genome: a question put to just-prs, no reason to hold. just-prs 0.12.16 is not needed. The notes say that percentiles change once the file is out, and that scores saved before the update keep their old percentiles until they are computed again.
    The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
 
 7. **Uninstalling on Windows no longer deletes a person's genomes without asking** (added 2026-12-30, the open half of [#53](https://github.com/dna-seq/just-dna-lite/issues/53); the Mac half
@@ -91,6 +91,7 @@ install then gets no default modules at all. So:
 **Proposed 2026-12-30: 2 or 3 January, no longer "by the 8th".** The registry ruled that day that production takes 0.46 right after format 0.16 is cut (expected about 3 January, not before 31 December) and
 waits for no app (its commit 3e3e87c); it expects the move by 10 January. If the store moves first, one thing breaks for 0.3.29 and older: an account whose name starts with "test" is refused at registration until its owner updates
 ([#74](https://github.com/dna-seq/just-dna-lite/issues/74)). So coming second is a small harm, never a reason to skip a check. Adopting format 0.16 is not part of this release.
+Both leads agree to the date (2026-12-30: 656860366, 656863963), and nothing of the other side's is missing from main.
 The owner's yes is asked on [desk #1557](https://github.com/fogbank-isles/desk/issues/1557) the same day.
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
