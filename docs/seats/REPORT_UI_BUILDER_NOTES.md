@@ -21,7 +21,22 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-30, 18:00 CET)
+## Now (2026-12-30, 23:50 CET)
+
+- **The search for repeated text in the report's tabs is finished.** On main, each with a picture in report steps: what
+  "assumed" and "no data" mean once per positions table (dfbe37be); a called medicine result says shared text once
+  (cbd52bcf); a dog's unread places speak of the dog's DNA, chromosomes in counting order (91f43a24).
+- **Left on purpose:** the short notices above each Statins table (no effect bar, no figure for how common) and the one
+  reason per position in Coronary's closed fold: a reader can jump to one table and read it alone.
+- **Reading a test run:** `-k WORD` that matches no test prints nothing in `tl.sh`, which filters the output; run `raw.sh`
+  before saying a run was cut off. A suite part that ends with `END 2` and import errors had a broken install: the job
+  script now starts its retry from a clean environment.
+- **Pictures still owed in report steps:** comparisons brought to installed modules, the left-out explanation notice, the
+  source line, the animal evidence key, the chart axis.
+- **Next:** the live demo check once the lead passes on the real site's data (before 0.3.30); the seven-person report again
+  once correspondence says the percentile table is published.
+
+## Earlier (2026-12-30, 18:00 CET)
 
 - **On main and posted:** "uncertain reading" beside each affected gene in the higher-risk lists, What stands out and At a
   glance; a comparison of many samples counts them in its heading; `check-report` knows "The dog's genotype"
