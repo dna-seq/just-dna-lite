@@ -1090,7 +1090,7 @@ def test_a_long_table_opens_on_its_strongest_risk_and_protective_rows_apart() ->
     """Anton, 2026-12-23: "focus on something important but also ability to show everything", and "separate best
     protective and best risk positions". The page's own function is run on rows built here: read rows only, the
     strongest first under each heading, a finding with no size kept, an inferred row never picked."""
-    template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text(encoding="utf-8")
+    template = (Path(report_logic.__file__).parent / "templates" / "longevity_report.html.j2").read_text(encoding="utf-8").replace("{{ subj.young }}", "children")
     limit = 10
     def row(i: int, rank: int, effect: float, side: str = "", tier: int = 9) -> dict:
         return {"id": i, "tierSort": tier, "people": [{"rank": rank, "effect": effect, "side": side}, {"rank": 4, "effect": 0, "side": ""}]}

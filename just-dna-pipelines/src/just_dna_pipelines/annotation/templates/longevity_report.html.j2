@@ -1806,7 +1806,7 @@ function gridFilter(grid) {
    the largest effects of a table with no direction. Each heading keeps its strongest GRID_IMPORTANT_EACH rows.
    Returns how many rows were marked; 0 for a table short enough to show whole, or with nothing to single out. */
 const GRID_IMPORTANT_EACH = 12;
-const GRID_GROUPS = ["Higher risk: the strongest read from a file", "Carrier: matters for {{ "offspring" if other_species else "children" }}", "Protective: the strongest read from a file",
+const GRID_GROUPS = ["Higher risk: the strongest read from a file", "Carrier: matters for {{ subj.young }}", "Protective: the strongest read from a file",
     "Best evidence tier in this table", "Largest effects in this table"];
 function markImportantRows(rows) {
     // A module asking for the study's figure only wants no row singled out (`report_logic.STUDY_ONLY_FLAG`).
