@@ -4,7 +4,16 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 this file, and the kit's role. Rewritten to the present on 2026-12-29, about 14:25 CET.
 
 
-**2026-12-30, just-prs 0.12.13:** branch `scores/panel-score` holds the app's change (uses `panel_score`, drops `panel_places` and `_off_panel`, `MODULE_PRS_VERSION` 6). It lands with the bump, once `panel_rows.parquet` is on Hugging Face. Measured in the percentiles-against-plink2 benchmark folder. Open upstream: a reader's deletion read as the panel's insertion at one place (just-prs issue 24). The LDL figures (Figure 5) are run again after that; the first job was cancelled before it started. Then tell report-ui-builder, who scores the seven-person report again.
+**2026-12-30, percentiles on just-prs 0.12.15 are on main**, working with and without `panel_rows.parquet` (published only
+after a release that reads it). Run folders `prs-01214` and `prs-01215`; numbers in the percentiles-against-plink2 benchmark
+folder. The whole suite passed but for five tests that need a direct network, a git checkout or a Gemini key. Next: the
+winternewt lead runs the live demo's check on the named commit (through the desk's secretary); release 0.3.30 by 8 January;
+once the file is on Hugging Face, the LDL figures (Figure 5) again for the writer, and report-ui-builder scores the
+seven-person report once.
+
+**2026-12-30, curation's pages:** Dog traits 0.1.7 and Medicines 0.3.5 passed their reviews (0.3.5 waits on desk 292). Dog
+traits 0.1.8 on sixteen public dogs is being drawn, run folder `dogs-018` (`code/go.sh`; about 5 minutes a dog on a busy
+login node).
 
 ## How this seat works today
 

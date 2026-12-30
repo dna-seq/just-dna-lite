@@ -1926,11 +1926,16 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   ancestry. The percentile is always among the 1000 Genomes people of the reader's group where the score has a
   curve there (`placed_among_people`): just-prs answers first from the allele frequencies some scoring files carry,
   which read 49 where the Europeans and PLINK2 say 92 (PGS000056); a score without a curve keeps that answer, names no
-  group and says so. **A score counts the same places for the
-  reader as for that group** (`panel_places`: just-prs's reference table cut to `ref_source == "panel"`, kept under
-  `<cache>/prs_panel_places`; `_off_panel` takes the reader's calls elsewhere out), and **a call the caller passed and our
+  group and says so. **A score counts the same rows for the
+  reader as for that group** (`rows_the_curve_counted`): with just-prs's `panel_rows.parquet` on the machine its
+  `PRSResult.panel_score` (0.12.15) is that sum, and every percentile call passes it. Without the file (published only after
+  a release that reads it), and for a file scored without reference restoration, just-prs gives none, so the places the
+  panel lacks are cut on both sides (`panel_places`, kept under `<cache>/prs_panel_places`; `_off_panel`). The file is part of
+  our cache key and `fetch_panel_rows` asks for it before saved scores are read, at most once an hour per process while it is
+  missing: only scoring fetched it, so a person whose scores were all saved would have kept the old percentiles. **A call the caller passed and our
   quality filter set aside is scored as written** (`set_aside_calls`): 772 of 783 such calls agree with a linked neighbour,
-  where leaving them out reads two usual letters. Against PLINK2 on 41 models: 38 percentiles within one point, 32 before.
+  where leaving them out reads two usual letters. Against PLINK2 on 64 models:
+  53 and 55 percentiles within one point on the two public genomes with the file, 45 and 45 without it.
   Hand `compute_prs_batch` collected genotypes: a lazy join runs again for every score. just-prs's "higher score = more LDL cholesterol level" is shown as a sentence, its direction untouched (`score_meaning`). **A "High" rating names what else the published test used** (`quality_text`, `published_tests`, read from just-prs's `best_performance.parquet` when the report is written, so no cached score is computed again): most tests also used age and sex; glaucoma's 0.70 is 0.60 without them, a figure just-prs does not keep (the module seat, 2026-12-25). Anton's genome, PGS000018 (coronary): 43rd percentile on 2026-12-16; on 2026-12-22 just-prs's reference
   distributions give it no percentile ("no calibrated population percentile"), so the section shows that caveat. Tests:
   `tests/test_module_prs.py`.
@@ -2814,7 +2819,7 @@ to be and an estimate of relatedness, never a paternity test, and every place th
 - Tests: `just-dna-pipelines/tests/test_kinship.py` and `test_family.py` (families simulated at test time with
   crossovers, `kinship_fixtures.py`), `tests/test_api_kinship.py` (the routes and the worker).
 
-## PRS (`just-prs>=0.12.8`)
+## PRS (`just-prs>=0.12.15`)
 
 Only GRCh38 is fully supported. The **library** scores a GRCh37 sample against the PGS Catalog's **harmonized** scoring
 files for that build. **The app does not reach that path**: it analyses human samples on GRCh38

@@ -50,3 +50,20 @@ two. The test ([same_event.py](same_event.py)) leaves out a reader's call whose 
 reader and the panel are then read alike; it is no independent proof of the genotype. The largest gap left for A.K.,
 PGS000073 at 15 points, is one of ten places without an accepted reading: PLINK2 fills it with the European average, the
 app reads two reference letters. The other gaps left have not been looked into one by one.
+
+## In the app with just-prs 0.12.15 (30 December 2026)
+
+just-prs 0.12.14 stopped counting a reader's deletion as the panel's insertion, the fault described above, and 0.12.15 added a
+column to `panel_rows.parquet`. The app's own scorer (`module_prs.just_prs_scorer`) was run on both genomes with the table
+built here by 0.12.15 and without it ([app_on_just_prs_0_12_15.py](app_on_just_prs_0_12_15.py)). Per model:
+[just-prs-0.12.15.csv](just-prs-0.12.15.csv).
+
+| Percentiles of the 64 against PLINK2 | A.K. | L.Z. |
+|---|---|---|
+| within one point, without the table | 45 | 45 |
+| within one point, with the table | 53 | 55 |
+| within five points, without the table | 50 | 50 |
+| within five points, with the table | 59 | 64 |
+
+The app without the table gives the same percentiles as the version on main that day. The table is published after a release
+that reads it, and the app then scores saved results again. The limits above hold here too.

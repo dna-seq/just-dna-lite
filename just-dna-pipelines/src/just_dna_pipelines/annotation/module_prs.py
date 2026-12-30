@@ -19,6 +19,7 @@ import importlib.metadata
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -27,6 +28,7 @@ from pydantic import BaseModel, Field
 from eliot import log_message, start_action
 from just_prs import resolve_cache_dir
 from just_prs.enrich import enrich_prs_result
+from just_prs.hf import ensure_panel_rows
 from just_prs.models import COVERAGE_TIERS, PercentileResult, PRSResult
 from just_prs.prs import ReferenceUniverse, prepare_reference_universe
 from just_prs.prs_catalog import PRSCatalog
@@ -57,11 +59,15 @@ MODULE_PRS_DIRNAME = "module_prs"
 #: (`partial_file`); every older cache is scored again.
 #: 5: a score whose file carries allele frequencies is placed among the 1000 Genomes people too (`placed_among_people`),
 #: passed calls the quality filter set aside are scored as written (`set_aside_calls`), and a score runs over the
-#: places the comparison group has (`panel_places`).
-MODULE_PRS_VERSION = 5
+#: places the comparison group has.
+#: 6: just-prs 0.12.15 places a reader by the rows the comparison group's curve counted (`PRSResult.panel_score`).
+MODULE_PRS_VERSION = 6
 #: just-prs's reference distributions under its cache; a change to them (a score quarantined, a panel redone)
 #: changes every percentile without a just-prs release, so the cache key reads the file too.
 REFERENCE_DISTRIBUTIONS = Path("percentiles") / "1000g_distributions.parquet"
+#: Which rows of a score the curves counted, where the place alone does not say (`rows_the_curve_counted`). Its
+#: arrival on the machine scores a sample again.
+PANEL_ROWS = Path("reference") / "panel_rows.parquet"
 #: just-prs's one best published test per score, with what else that test used (`covariates`).
 BEST_PERFORMANCE = Path("metadata") / "best_performance.parquet"
 NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
@@ -264,10 +270,13 @@ def reference_key() -> dict:
 
     On 2026-12-16 just-prs withdrew PGS000018's distribution between two runs of the same release, and a
     cached 43rd percentile would have outlived it."""
-    path = Path(resolve_cache_dir()) / REFERENCE_DISTRIBUTIONS
-    stat = path.stat() if path.exists() else None
+    def on_disk(name: Path) -> Optional[dict[str, int]]:
+        path = Path(resolve_cache_dir()) / name
+        stat = path.stat() if path.exists() else None
+        return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns} if stat else None
+
     return {"just_prs": importlib.metadata.version("just-prs"),
-            "distributions": {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns} if stat else None}
+            "distributions": on_disk(REFERENCE_DISTRIBUTIONS), "panel_rows": on_disk(PANEL_ROWS)}
 
 
 #: The columns just-prs scores from.
@@ -326,6 +335,37 @@ def _off_panel(catalog: PRSCatalog) -> Optional[pl.LazyFrame]:
     if whole is None or whole.source_path is None:
         return None
     return pl.scan_parquet(whole.source_path).filter(pl.col("ref_source") != "panel").select("chrom", "pos")
+
+
+def rows_the_curve_counted(catalog: PRSCatalog, restores: bool) -> tuple[Optional[ReferenceUniverse], Optional[pl.LazyFrame]]:
+    """What makes a reader's sum count what the comparison group's curve counted: just-prs's table to score with, and
+    the places whose calls are left out of the reader's file.
+
+    With `PANEL_ROWS` on the machine just-prs itself keeps the sum over the counted rows (`PRSResult.panel_score`), so
+    it gets its whole table and every call. Without it, and for a file scored without reference restoration (just-prs
+    gives those no `panel_score`), the places the panel lacks are taken out on both sides (`panel_places`)."""
+    whole = catalog.prepare_reference_universe("GRCh38") if restores else None
+    if whole is not None and whole.panel_rows_path is not None:
+        return whole, None
+    return panel_places(catalog) if restores else None, _off_panel(catalog)
+
+
+#: How long a process waits before it asks again for a table that was not there.
+PANEL_ROWS_ASK_EVERY_S = 3600.0
+_panel_rows_asked: dict[Path, float] = {}
+
+
+def fetch_panel_rows() -> None:
+    """Bring `PANEL_ROWS` in, or up to date, before saved scores are read: scoring fetches it, so a sample whose scores
+    are all saved would never get it and keep the percentiles from before it. No network, or not published yet: one
+    try an hour per process, and the scores are read as they are."""
+    folder = Path(resolve_cache_dir()) / PANEL_ROWS.parent
+    asked = _panel_rows_asked.get(folder)
+    if asked is not None and time.monotonic() - asked < PANEL_ROWS_ASK_EVERY_S:
+        return
+    _panel_rows_asked[folder] = time.monotonic()
+    folder.mkdir(parents=True, exist_ok=True)
+    ensure_panel_rows(folder, "GRCh38")
 
 
 def _genotypes(normalized: Path, off_panel: Optional[pl.LazyFrame] = None) -> pl.LazyFrame:
@@ -454,7 +494,7 @@ def placed_among_people(catalog: PRSCatalog, result: PRSResult, ancestry: str) -
         return None
     placed = catalog.percentile_full(
         result.score, result.pgs_id, ancestry=ancestry, karyotype=result.karyotype,
-        weight_mass_coverage=result.weight_mass_coverage, x_coding=result.x_coding)
+        weight_mass_coverage=result.weight_mass_coverage, x_coding=result.x_coding, panel_score=result.panel_score)
     return placed if placed.percentile is not None else None
 
 
@@ -475,11 +515,12 @@ def just_prs_scorer(normalized: Path, pgs_ids: list[str], ancestry: str, restore
     catalog = shared_catalog(PRSCatalog, resolve_cache_dir())
     partial = partial_file(normalized)
     # Read once: left lazy, the joins would run again for every score (a whole genome is about 50 MB).
-    genotypes = _genotypes(normalized, _off_panel(catalog)).collect().lazy()
+    restores = restore and not partial
+    universe, off_panel = rows_the_curve_counted(catalog, restores)
+    genotypes = _genotypes(normalized, off_panel).collect().lazy()
     batch = catalog.compute_prs_batch(
         normalized, pgs_ids, genome_build="GRCh38", genotypes_lf=genotypes,
-        reference_universe=panel_places(catalog) if restore and not partial else None,
-        reference_restoration=restore and not partial, sample_build="GRCh38",
+        reference_universe=universe, reference_restoration=restores, sample_build="GRCh38",
         # Its published-result lookup hashes the parquet as read from disk, where polars-bio names the
         # position `start`, and fails ("missing columns for identity hash: ['pos']"): compute instead.
         precomputed_policy="off",
@@ -615,6 +656,7 @@ def _scored_rows_at(sample_dir: Path, cache: Path, declared: list[dict], ancestr
     if not declared or not normalized.exists():
         return None
     ids = sorted(d["pgs_id"] for d in declared)
+    fetch_panel_rows()
     key = {"version": MODULE_PRS_VERSION, "source": _source_key(normalized), "pgs_ids": ids, "ancestry": ancestry,
            "reference": reference_key()}
     if cache.exists():
@@ -857,6 +899,7 @@ def score_ids_cached(sample_dir: Path, pgs_ids: list[str], ancestry: str,
     if not normalized.exists():
         raise FileNotFoundError(f"{sample_dir.name} has no normalized parquet: annotate it first")
     ids = normalize_pgs_ids(pgs_ids)
+    fetch_panel_rows()
     found = {i: r for i in ids if (r := cached_score(sample_dir, i, basis)) is not None and r["ancestry"] == ancestry}
     missing = [i for i in ids if i not in found]
     unscored: dict[str, str] = {}
