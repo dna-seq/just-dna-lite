@@ -63,6 +63,7 @@ from just_dna_pipelines.module_config import is_immutable_mode
 from just_dna_pipelines.prs_files import DEFAULT_BASIS, ScoreBasis
 from just_dna_pipelines.species import SPECIES, Species, SpeciesCapabilities, SpeciesStatus, UnknownSpecies, species_filter
 from just_dna_lite.api.table_filters import BadFilter, filter_expr
+from just_dna_lite.api import demo
 from just_dna_lite.api import store as store_api
 from just_dna_lite.api import sample_files
 from just_dna_lite.api.sample_files import (
@@ -426,6 +427,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Every job and status read needs the Dagster instance; the MCP server exports it the same way.
     ensure_dagster_home()
     server.settle_dead_jobs()
+    demo.prepare_demo_in_background()
     yield
 
 

@@ -78,6 +78,7 @@ from just_dna_pipelines import species as species_vocab
 from just_dna_pipelines.annotation import annotation_runner, cli_annotate
 from just_dna_pipelines.annotation.annotation_runner import AnnotationRequest, run_annotation
 from just_dna_pipelines.lite_mcp import worker as annotation_worker
+from just_dna_lite.api import demo
 from just_dna_lite.api import store as store_api
 from just_dna_lite.local_llm import MAX_PROMPT_CHARS
 
@@ -899,6 +900,42 @@ def test_the_download_worker_places_each_genome_and_names_the_one_that_failed(ho
     listed = {s.sample_id for s in catalog.list_samples().samples}
     assert ids[0] in listed and ids[1] not in listed
     assert examples.pending_public_samples("alice", catalog.list_samples().samples).keys() == {ids[1]}
+
+
+def test_a_public_demo_fetches_its_genomes_and_compares_each_example_once(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fresh demo of the interface without Reflex listed two genomes "to download" and nobody could (2026-12-30)."""
+    started: list[tuple[str, list[str]]] = []
+
+    def fetched(user: str, sample_ids: list[str]) -> jobs.JobRecord:
+        started.append(("download", sample_ids))
+        pending = examples.pending_public_samples(user, catalog.sample_refs())
+        for sample_id in sample_ids:
+            add_sample(home, user, pending[sample_id].filename)
+        record = jobs.new_download_job(sample_ids, jobs.DownloadRequest(
+            user=user, aliases=[examples.alias_of(pending[i]) for i in sample_ids]))
+        record.status = "succeeded"
+        jobs.save_job(record)
+        return record
+
+    def compared(user: str, sample_ids: list[str], labels: list[str]) -> jobs.JobRecord:
+        started.append(("comparison", sample_ids))
+        assert len(labels) == len(sample_ids)
+        return jobs.new_comparison_job(sample_ids, jobs.ComparisonRequest(
+            sample_dirs=[str(home / i) for i in sample_ids], labels=labels, out_dir=str(home / "out"), user=user))
+
+    monkeypatch.setattr(demo.cohort_ops, "start_download", fetched)
+    monkeypatch.setattr(demo.cohort_ops, "start_comparison", compared)
+    wanted = {examples.future_sample_id("public", d) for d in _public_defaults()}
+    demo.prepare_demo(poll_seconds=0)
+    assert [kind for kind, _ in started] == ["download"] + ["comparison"] * len(MODULES_CONFIG.example_cohorts)
+    assert set(started[0][1]) == wanted and all(set(ids) <= wanted for _, ids in started[1:])
+    before = len(started)
+    demo.prepare_demo(poll_seconds=0)                       # a restart while the comparison still waits starts no second one
+    assert len(started) == before
+
+    monkeypatch.setenv("JUST_DNA_IMMUTABLE_MODE", "true")   # an API nobody launched as a demo prepares nothing by itself
+    monkeypatch.delenv(demo.PREPARE_DEMO_ENV, raising=False)
+    assert demo.prepare_demo_in_background() is None
 
 
 def test_cohorts_are_made_changed_and_read_without_opening_dagster(

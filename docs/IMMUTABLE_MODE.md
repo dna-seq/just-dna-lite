@@ -62,7 +62,9 @@ immutable_mode:
 
 ## How it works
 
-1. On first page load, `on_load()` detects immutable mode and calls `resolve_default_samples()`.
+1. At its start the server fetches the configured public genomes and then compares each example cohort once, which also
+   annotates each person with every installed module (`just_dna_lite.api.demo`). Visitors can read from the first moment;
+   the reports appear as they are written. What is already there is left alone at the next start.
 2. Each default sample is resolved cache-first: `data/input/users/public/`, then `~/.cache/just-dna-pipelines/zenodo/`, then Zenodo only if needed.
 3. All users share the `public` user identity — no login, no per-user directories.
 4. The upload form is replaced with a disclaimer box and "Install locally" link.
@@ -78,7 +80,7 @@ To add a new public genome to the demo:
    - A permissive license (CC-Zero, CC-BY, CC-BY-SA, etc.)
    - A `.vcf` or `.vcf.gz` file
 2. Add a new entry under `immutable_mode.default_samples` in `modules.yaml`; include `filename` so startup can hit the local cache without querying Zenodo metadata.
-3. Restart the server — the new genome will be auto-downloaded on first access
+3. Restart the server — the server downloads the new genome at its start
 
 ## Zenodo import (normal mode)
 

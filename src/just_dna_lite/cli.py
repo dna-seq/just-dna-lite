@@ -19,6 +19,7 @@ with environ_guard():
     import just_dna_registry.client_cli  # noqa: F401
 
 from just_dna_lite.api.app import UI_DIST_ENV
+from just_dna_lite.api.demo import PREPARE_DEMO_ENV
 from just_dna_lite.api.cli import API_HOST_ENV, API_PORT_ENV, DEFAULT_API_PORT, resolve_api_port
 from just_dna_lite.api.cli import serve as api_serve
 from just_dna_lite.dagster_sqlite import DagsterDatabaseKeepalive
@@ -436,6 +437,7 @@ def _run_app(
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(1)
     os.environ[UI_DIST_ENV] = str(dist)
+    os.environ[PREPARE_DEMO_ENV] = "true"  # a public demo fetches its genomes and compares them by itself (`api.demo`)
 
     resolved_dagster_host = dagster_host or os.getenv("DAGSTER_HOST", "127.0.0.1")
     resolved_dagster_port = _resolve_dagster_port(dagster_port)
