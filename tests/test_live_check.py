@@ -50,7 +50,8 @@ class Site:
             return 200, {"samples": [{"sample_id": s, "sample": s.split("/")[1], "normalized": self.normalized} for s in self.samples]}
         if parts[-1] == "reports" or parts[-1] == "comparisons":
             folder = self.data / "output" / "public" / ("comparisons" if parts[-1] == "comparisons" else f"{parts[3]}/reports")
-            return 200, [{"name": p.name, "url": f"/file/{p.relative_to(self.data)}"} for p in folder.glob("*.html")
+            return 200, [{"name": p.name, "url": f"/file/{p.relative_to(self.data)}", "samples": ["public/ann", "public/li.hard-filtered"]}
+                         for p in folder.glob("*.html")
                          if p.name not in self.hidden_reports]
         if parts[-1] == "prs":
             sample = f"public/{parts[3]}"
@@ -151,6 +152,20 @@ def test_a_site_that_never_wrote_a_comparison_loses_none(site) -> None:
     state, base = site
     (state.data / "output" / "public" / "comparisons" / "comparison_1.html").unlink()
     assert verdicts(state, base)["comparisons"] == (Verdict.passed, "the site holds none yet")
+
+
+def test_the_demo_s_own_comparison_is_waited_for_and_a_failed_job_says_why(site) -> None:
+    state, base = site
+    wanted = {"public/ann", "public/li.hard-filtered"}
+    found = live_check.check_prepares_itself(base, state.data / "interim", wanted, 5)
+    assert found.verdict is Verdict.passed and found.detail.startswith("comparison_1.html answered 200")
+    state.hidden_reports.add("comparison_1.html")
+    job = state.data / "interim" / "lite_mcp" / "jobs" / "j1" / "job.json"
+    job.parent.mkdir(parents=True)
+    job.write_text(json.dumps({"kind": "comparison", "status": "failed", "error": "no room on the disk",
+                               "samples": [{"sample_id": s} for s in sorted(wanted)]}))
+    found = live_check.check_prepares_itself(base, state.data / "interim", wanted, 5)
+    assert (found.verdict, found.detail) == (Verdict.failed, "its job is failed: no room on the disk")
 
 
 def test_the_cores_are_read_from_the_children_too() -> None:

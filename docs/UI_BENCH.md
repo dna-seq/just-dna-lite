@@ -93,6 +93,7 @@ Only the public folders are read, into a copy of the check's own, so the folder 
 | Is what the site holds still there? | a genome, a report, a comparison or a saved score is missing, does not open, or a score's percentile changed |
 | Can a visitor change anything? | one of the server's writing routes, read from its own `/openapi.json`, answers anything but 403 |
 | Does the page work, and stay quick? | a step of a visitor's path fails (each genome, its scores, the example cohort), or `/api/status` took over 8 s |
+| Does the demo do its own work? | the comparison of the example cohort, which it writes by itself at its start, does not come or does not open |
 
 It also reads back which processors the server really ran on. Exit 0 passes, 1 fails, 4 says that something could not
 be assessed: no Chromium, a server that never started, or a folder with nothing to compare, such as no saved scores.

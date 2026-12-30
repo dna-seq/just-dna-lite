@@ -13,10 +13,12 @@ asks:
    listed and opens; every saved score that may be shown (`prs_files.readable_rows`) is served with the percentile the
    file holds; every comparison on disk is listed and opens. An upgrade once hid 354 saved scores for 20 minutes.
 2. **A visitor changes nothing.** Every route that writes, read from the server's own description of itself, answers 403.
-3. **The page.** In headless Chromium: each genome's reports and scores, then the example cohort's three tabs. A step
-   whose slowest `/api/status` answer took over `--max-ping` fails.
+3. **The page.** In headless Chromium: each genome and its scores, then the example cohort's reports, while the demo
+   prepares itself on the same cores. A step whose slowest `/api/status` answer took over `--max-ping` fails.
+4. **The demo's own work.** It compares the example cohort at its start, since no visitor may: the comparison is waited
+   for, then opened on the page.
 
-Exit 0: all three passed; 1: one failed; 4: not assessed (no Chromium, the server never started, or DIR holds nothing to
+Exit 0: all of it passed; 1: one failed; 4: not assessed (no Chromium, the server never started, or DIR holds nothing to
 compare, such as no saved scores). Only a 0 clears a commit for the site.
 """
 
@@ -25,6 +27,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -36,7 +39,7 @@ import typer
 from just_dna_pipelines.prs_files import PRS_CHECKPOINT_FILENAME, readable_rows
 from pydantic import BaseModel
 
-from bench import (EXIT_CODES, BenchResult, Step, Verdict, bench_workdir, drive, free_port, ping_url_for,
+from bench import (EXIT_CODES, BenchResult, Step, StepKind, Verdict, bench_workdir, drive, free_port, ping_url_for,
                    report as report_page, serve_tree, stop_group, wait_for_ping)
 
 PUBLIC = "public"
@@ -57,7 +60,7 @@ class Check(BaseModel):
 class LiveCheckResult(BaseModel):
     verdict: Verdict
     checks: list[Check]
-    page: Optional[BenchResult] = None
+    pages: list[BenchResult] = []
 
 
 class Held(BaseModel):
@@ -239,17 +242,54 @@ def check_cores(pid: int, cpus: int) -> Check:
                  detail=f"{count} processes of the server on {len(cores)} cores, asked for {cpus}")
 
 
-def visitor_steps(labels: list[str], cohort: str) -> list[Step]:
-    """Each genome's reports and scores, then the example cohort. `Sample editor` lists the genomes."""
+def first_trait(base: str, sample_id: str) -> str:
+    """A trait the genome's scores are served under: text its Polygenic scores tab shows only once it has them."""
+    status, body = ask(f"{base}/api/samples/{quote(sample_id)}/prs")
+    traits = json.loads(body)["traits"] if status == 200 else []
+    return str(traits[0]["label"]) if traits else ""
+
+
+def visitor_steps(genomes: list[tuple[str, str]], cohort: str) -> list[Step]:
+    """Each genome (its name, a trait it has scores for), then the example cohort's tabs."""
     steps: list[Step] = []
-    for label in labels:
-        steps += [Step.parse("click:Sample editor"), Step.parse(f"until:{label}:60"), Step.parse(f"click:{label}"),
+    for name, trait in genomes:
+        steps += [Step.parse("click:Sample editor"), Step.parse(f"until:{name}:60"), Step.parse(f"click:{name}"),
                   Step.parse("until:Analysis runs:60"), Step.parse("click:Polygenic scores"),
-                  Step.parse("until:By trait:120")]
+                  Step(kind=StepKind.until, arg=trait or "By trait", limit=120)]
     if cohort:
         steps += [Step.parse(f"click:{cohort}"), Step.parse("until:About cohort:60"), Step.parse("click:Reports"),
-                  Step.parse("wait:2"), Step.parse("click:Polygenic scores"), Step.parse("until:An example is read-only:60")]
+                  Step.parse("until:Individual reports:60")]
     return steps
+
+
+def comparison_steps(cohort: str) -> list[Step]:
+    return [Step.parse(f"click:{cohort}"), Step.parse("click:Reports"), Step.parse("until:Open comparison:60"),
+            Step.parse("click:Open comparison"), Step.parse("until:All reports:60")]
+
+
+def check_prepares_itself(base: str, interim: Path, wanted: set[str], limit: float) -> Check:
+    """The demo compares the example cohort by itself at its start (`api.demo`), since no visitor may: wait until the
+    comparison is listed and opens, or until its job ended without one."""
+    name, start = "the demo prepares its comparison", time.monotonic()
+    said = "no job was started"
+    while time.monotonic() - start < limit:
+        status, body = ask(f"{base}/api/users/{PUBLIC}/comparisons")
+        found = [c for c in json.loads(body) if set(c["samples"]) == wanted] if status == 200 else []
+        if found:
+            status, page = ask(base + found[0]["url"])
+            opens = status == 200 and b"</html>" in page[-200:]
+            return Check(name=name, verdict=Verdict.passed if opens else Verdict.failed,
+                         detail=f"{found[0]['name']} answered {status}, {len(page)} bytes, "
+                                f"{time.monotonic() - start:.0f} s after the first look")
+        for path in (interim / "lite_mcp" / "jobs").glob("*/job.json"):
+            job = json.loads(path.read_text(encoding="utf-8"))
+            if job.get("kind") != "comparison" or {s["sample_id"] for s in job["samples"]} != wanted:
+                continue
+            said = f"its job is {job['status']}" + (f": {job['error']}" if job.get("error") else "")
+            if job["status"] in ("failed", "canceled"):
+                return Check(name=name, verdict=Verdict.failed, detail=said)
+        time.sleep(5)
+    return Check(name=name, verdict=Verdict.failed, detail=f"nothing in {limit:g} s; {said}")
 
 
 def combine(verdicts: list[Verdict]) -> Verdict:
@@ -279,6 +319,7 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
          max_ping: float = typer.Option(DEFAULT_MAX_PING_SEC, help="Fail a step whose slowest /api/status took longer"),
          name: str = typer.Option("live-check", help="Work folder under <cache>/ui-bench"),
          boot_timeout: float = typer.Option(900.0, help="Seconds for the first build and start"),
+         prepare_timeout: float = typer.Option(3600.0, help="Seconds for the demo to compare its example cohort by itself"),
          json_out: Optional[Path] = typer.Option(None, "--json", help="The result as JSON")) -> None:
     """Check TREE on a copy of the site's data before it is named for the site."""
     workdir = bench_workdir(name)
@@ -287,7 +328,7 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
     base = f"http://127.0.0.1:{port}"
     proc = serve_tree(tree, port, workdir, log, data, cpus, dagster, immutable=True)
     print(f"serve --immutable from {tree} on port {port}, pid {proc.pid}, {cpus} cores, log {log}", flush=True)
-    page: Optional[BenchResult] = None
+    pages: list[BenchResult] = []
     try:
         if not wait_for_ping(ping_url_for(base), boot_timeout, alive=proc):
             gone = proc.poll()
@@ -297,17 +338,26 @@ def main(tree: Path = typer.Argument(..., help="Worktree of the commit to name, 
             checks = [check_cores(proc.pid, cpus), *server_checks(base, data)]
             samples = json.loads(ask(f"{base}/api/samples")[1])["samples"]
             examples = json.loads(ask(f"{base}/api/users/{PUBLIC}/example-cohorts")[1])
-            steps = visitor_steps([s.get("label") or s["sample"] for s in samples], examples[0]["name"] if examples else "")
-            page = asyncio.run(drive(f"{base}/", f"{len(samples)} sample", steps, workdir, workdir / "page.png",
-                                     ready_timeout=180.0, max_ping=max_ping))
-            checks.append(Check(name="page", verdict=page.verdict, detail=page.reason))
+            cohort = examples[0]["name"] if examples else ""
+            named = [(x.get("label") or x["sample"], first_trait(base, x["sample_id"])) for x in samples]
+            ready = f"{len(samples)} sample"
+            pages.append(asyncio.run(drive(f"{base}/", ready, visitor_steps(named, cohort), workdir, workdir / "page.png",
+                                           ready_timeout=180.0, max_ping=max_ping)))
+            checks.append(Check(name="page", verdict=pages[-1].verdict, detail=pages[-1].reason))
+            wanted = {m["sample_id"] for m in examples[0]["members"] if m["on_this_machine"]} if examples else set()
+            if len(wanted) > 1:
+                checks.append(check_prepares_itself(base, data / "interim", wanted, prepare_timeout))
+                if checks[-1].verdict is Verdict.passed:
+                    pages.append(asyncio.run(drive(f"{base}/", ready, comparison_steps(cohort), workdir,
+                                                   workdir / "comparison.png", ready_timeout=180.0, max_ping=max_ping)))
+                    checks.append(Check(name="comparison on the page", verdict=pages[-1].verdict, detail=pages[-1].reason))
     finally:
         stop_group(proc)
-    result = LiveCheckResult(verdict=combine([c.verdict for c in checks]), checks=checks, page=page)
+    result = LiveCheckResult(verdict=combine([c.verdict for c in checks]), checks=checks, pages=pages)
     print(result.verdict.value)
     for check in checks:
         print(f"  {check.verdict.value:12} {check.name}: {check.detail}")
-    if page is not None:
+    for page in pages:
         report_page(page, None)
     if json_out is not None:
         json_out.parent.mkdir(parents=True, exist_ok=True)
