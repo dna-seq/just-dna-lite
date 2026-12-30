@@ -80,13 +80,16 @@ install then gets no default modules at all. So:
    **State, 2026-12-30** (lead-winternewt, 656682580): the other side's lead has the five changes on the branch `bump/just-prs-0.12.14`. Not ready for this order: without the file they give worse
    percentiles than main. Asked of them: keep today's method until the file is there, fetch the file before saved scores are read, land by 6 January. No answer by 2 January: lead-winternewt
    builds that on their branch.
+   **Answered the same day** (lead-winternewt, 656695880): the other side's lead makes both changes on that branch before 6 January, so no second repair is started. correspondence-winternewt then runs the
+   score tests with and without the file.
    **If the five changes are not ready at the cut, the release goes without them** and the file waits for the next one. The notes say that percentiles will change.
    The August table of published scores (just-prs 0.12.12) needs nothing: our prepared files never matched it (lead-winternewt, 656520164).
 
 7. **Uninstalling on Windows no longer deletes a person's genomes without asking** (added 2026-12-30, the open half of [#53](https://github.com/dna-seq/just-dna-lite/issues/53); the Mac half
    is out since 0.3.27). `windows/installer.iss` removes the whole `data` folder at every uninstall; since 0.3.27 only the release notes warn of it. The uninstaller asks, and keeps the data unless
    the person says to delete it; a silent uninstall keeps it. Checked in `windows/try-installer.ps1`: after a silent uninstall the marker is still there, and an install after it finds it.
-   If it is not ready at the cut, the release goes without it and the notes keep their warning.
+   **State, 2026-12-30** (lead-winternewt, 656695887): written, on the branch `windows-uninstall-keeps-data`, `.env` kept either way; it lands when its installer trial passes. If it is not ready at the cut,
+   the release goes without it. **The notes keep "do not uninstall first" in any case**: the uninstaller of an installed 0.3.29 or older still deletes the data.
 
 **Not later than 8 January.** The next store version (registry 0.46) is due by the 10th, and [#74](https://github.com/dna-seq/just-dna-lite/issues/74) has to be out before it. Format 0.16 is expected about 3 January;
 its adoption is not part of this release.
