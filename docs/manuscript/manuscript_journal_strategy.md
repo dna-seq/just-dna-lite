@@ -359,3 +359,26 @@ alternatives") has a comparison to rest on, and it sets no word limit, so the wr
 Nucleic Acids Research first with nothing cut, Cell Reports Methods as the fallback. Its pages were not read again
 on this day.
 
+
+## Venues, 30 December 2026: after the referee panel and the readers
+
+The improvement run of 29 December simulated 24 referees on the draft of that day (run folder
+`v0.8/reviews/20261228T234558Z-e6c7a819`, local; its `manuscript-peer-review/stage-report.md`). As a Methods article
+at Nucleic Acids Research all six recommend rejection, three of them with a transfer; what decides it there is the
+article type and the missing comparison with existing tools. As a Technology article at Cell Genomics, an Article at
+Cell Reports Methods and a Research Article at iScience, all eighteen recommend major revision; the panel's report
+calls Cell Reports Methods the best fit and the most likely to be sent to review once the paper is shortened. The
+correspondence seat's search of accepted papers (Zulip 656296853) found the closest ones at Cell Reports Methods
+(Metapipeline-DNA, Governome). A report-only reading by eight simulated readers on v0.9 (run folder
+`v0.9/reviews/20261229T211347Z-c0fc2656`, local) lists passages they skipped that hold about 6,200 of the body's
+20,141 words, most of them the finer ancestry models (Section 3.2.2 after its first paragraph, Section 4.4 after its
+second).
+
+**The writer's default, not yet the authors' decision:** one paper, a short version for Cell Reports Methods first,
+then Cell Genomics (Technology), then iScience with the same version; Nucleic Acids Research is off the ladder
+unless the authors want the long paper judged as it is. This replaces the default of 28 December (Nucleic Acids
+Research first). The question is with Anton as https://github.com/longevity-genie/desk/issues/303, with two other
+options: two papers, the second on the ancestry models; or the long paper to Nucleic Acids Research first. Under the
+default the short version is built as a dated copy beside the master; the master is not cut and nothing is
+submitted before his answer. The ladder files, the requirements file and the record's `ladders` beside the master
+are still those of 22 December and are regenerated once he answers.
