@@ -21,7 +21,21 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-30, 09:00 CET)
+## Now (2026-12-30, 18:00 CET)
+
+- **On main and posted:** "uncertain reading" beside each affected gene in the higher-risk lists, What stands out and At a
+  glance; a comparison of many samples counts them in its heading; `check-report` knows "The dog's genotype"
+  (0ddcaacf, b9df9861; the lead's 656792526, answered with pictures).
+- **In the cluster suite:** d1e7b4ba, a comparison's undecided gene says "If Livia's two gene versions are ...". Push
+  when only the four known cluster failures are left (three proxy tests, the Gemini one).
+- **What is left of "your" in a comparison** is module text, written to one reader on purpose; the app's own headings are
+  clean (counted on the comparison of Anton and Livia).
+- **The release 0.3.30 is proposed for 2 or 3 January**, so the live check on the real site's data has to fit before it.
+- **Test environment:** `envs/report-ui` under the account's data folder, all groups, just-prs 0.12.15. Run tests from it;
+  the shared one in `/tmp` is behind main and other programs run from it. On the login node the comparison tests can run
+  out of time while Python is still importing: send them to the cluster.
+
+## Earlier the same day (09:00 CET)
 
 - **On main since, pictures posted:** the live check, medicine and dog wording (971b95bd); the comparison's At a glance
   groups conditions by copies needed and says what an undecided gene's results share (230cc3e8); a module's trait index in
@@ -29,8 +43,8 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 - **The live site's data:** the lead asked lead-winternewt for a copy or a run there (656679389). Waiting.
 - **The check for the live demo** (the lead, 656621962): `scripts/ui_bench/live_check.py`, `docs/UI_BENCH.md`. Runs on a
   stand-in site, run folder `live-check` (`site/`, `live.sbatch`, `out1` to `out4`). It waits for the demo's own
-  comparison, about seven minutes after the start. The real site's data has not been through it yet; the release is
-  in the week of 5 January.
+  comparison, about seven minutes after the start. The real site's data has not been through it yet; the release was
+  then planned for the week of 5 January.
 - **Medicines, 8485f282 on main:** one answer per medicine. The model reviewer's 656660534: "no change" only of places read
   (on main). Not built, since cautions to a reader wait for Anton's review: "show both findings to your
   treating team", "cannot rule out low DPD activity"; "Less" and "Avoid it" stay, on Anton's words of 28 December.
