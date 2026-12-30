@@ -328,3 +328,42 @@ gatekeeping is not built, by any seat, until Anton has read it and agreed. It go
 What Anton already decided stays: the red warning over the results that call for a step (D16, D20).
 
 Rejected: letting a review round's recommendation of this kind be built like any other finding.
+
+## D23 — A reviewer silent for five minutes is replaced by a reviewer agent, and that is said (2026-12-23)
+
+Anton, in `#just-dna-lite > comparison report`, to the lead and the report and UI builder
+(https://longevity-genie.zulipchat.com/#narrow/channel/656392/topic/comparison%20report/near/654275257): "for
+model-reviewer and astra overall: if they do not answer within 5 minutes, substitute them with reviewer subagents that
+you spawn". The night before, a review had not happened because the reviewer seat had not run for 45 hours and nobody
+told Anton.
+
+Decided: a review asked of another seat that brings no answer in five minutes is done by an independent reviewer agent
+the asking seat starts, and the seat says so where it reports the work. Both seats took the rule the same morning.
+
+Rejected: waiting for the reviewer seat, or reporting work as reviewed when nobody read it.
+
+## D24 — How a report puts the important first works for any module, with no curation module by module (2026-12-23)
+
+Anton, in `#just-dna-lite > comparison report`, on modules with about 300 variants
+(https://longevity-genie.zulipchat.com/#narrow/channel/656392/topic/comparison%20report/near/654280666): "we have to have a
+good way to actually show stuff with focus on something important but also ability to show everything", and "the code must
+be more or less universal so we will not have to do extra additional module-specific curation".
+
+Decided: what a report shows first is worked out from the fields every module may carry, and everything else stays
+reachable. "More or less" is Anton's: it states the aim and does not forbid a field that a module fills in when it has one.
+
+Rejected: a hand-made list of highlights, or display code, for each module.
+
+## D25 — Main moves to the latest dependencies as soon as they work, and what breaks is ported (2026-12-23)
+
+Anton, in `#just-dna-lite > upstreams`, as main stood behind on the format libraries, the registry client and just-prs
+(https://longevity-genie.zulipchat.com/#narrow/channel/656392/topic/upstreams/near/654413212): "we have to move to the latest
+dependencies ASAP and if there are problems, port all the modules and other stuff to them".
+
+Decided: a new release of a library this repository stands on is taken as soon as it is tested here, and a break is
+answered by porting our code and modules. A format release still lands together with the module stores, since a
+client one format minor apart is refused by them. The pins and ceilings in `CLAUDE.md`, each with its reason, stay. The
+seats' reading: a short wait for a release of our own that is days away is a matter of timing and does not go against
+this.
+
+Rejected: staying on an older version because the newer one breaks something of ours.
