@@ -310,6 +310,13 @@ h3.summary-heading { margin: 1.4rem 0 0.4rem; color: #102a43; font-size: 1.05rem
 .condition-list { margin: 0.25rem 0 0 1.1rem; padding: 0; font-size: 0.93em; line-height: 1.4; }
 .condition-list li { margin: 0 0 0.3rem; }
 .condition-mode { display: inline-block; padding: 0 0.4rem; border: 1px solid #9fb3c8; border-radius: 4px; background: #f0f4f8; color: #243b53; font-size: 0.88em; }
+.trait-index { margin: 0 0 1.2rem; }
+.trait-index p { margin-bottom: 0.4rem; }
+.trait-index ul { columns: 22rem auto; column-gap: 2.5rem; margin: 0; padding: 0; list-style: none; }
+.trait-index li { break-inside: avoid; padding: 0.2rem 0; line-height: 1.4; }
+.trait-index .trait-count { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
+.trait-index details { margin-top: 0.6rem; }
+.trait-index details > ul { margin-top: 0.4rem; }
 table.condition-table { width: 100%; max-width: 46rem; border-collapse: collapse; line-height: 1.4; border: 0; }
 .condition-table tr > th, .condition-table tr > td { padding: 0.2rem 0.8rem 0.2rem 0 !important; text-align: left; vertical-align: top; border: 0 !important; background: none !important; width: auto; }
 .condition-table thead th { font-weight: 400 !important; color: var(--muted) !important; }
@@ -3282,6 +3289,7 @@ window.addEventListener("scroll", function() {
 </div></details>
 {% endmacro %}
 
+{% macro trait_link(mod, g) %}<li><a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> <span class="trait-count">{% if mod.people and g.positions is defined %}{{ (g.positions | length) + (g.unread_count or 0) }}{% if g.positions and g.unread_count %}, {{ g.unread_count }} without a result{% endif %}{% else %}{{ g.variants | length }}{% endif %}</span></li>{% endmacro %}
 {# What the evidence letters mean. The letters stand on every row, so a comparison says it once above its tables: it was two
    folds deep, repeated under each person's name (thrombophilia 3.0.7's review, 2026-12-25). The legend names the grades
    the module uses: statin's are G, E and N, under "S strongest, then A to D" (the module seat, 2026-12-23). #}
@@ -4021,8 +4029,11 @@ window.addEventListener("scroll", function() {
         {{ meta_findings_block(mod.meta_findings or []) }}
         {% if mod.groups and mod.groups | length > 2 %}
         {# A module of several traits opens on an index of them rather than a summary (RM14). #}
-        <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module:
-            {% for g in mod.groups %}<a href="#module-{{ mod.module_name }}-{{ g.title | anchor_slug }}">{{ g.title }}</a> ({% if mod.people and g.positions is defined %}{{ (g.positions | length) + (g.unread_count or 0) }}{% if g.unread_count %}, {{ g.unread_count }} with no result for {{ subj.anyone }}{% endif %}{% else %}{{ g.variants | length }}{% endif %}){% if not loop.last %} · {% endif %}{% endfor %}{% if mod.pgs_compare or mod.pgs_scores %} · <a href="#module-{{ mod.module_name }}-pgs">Polygenic scores</a> ({{ (mod.pgs_compare or mod.pgs_scores) | length }}){% endif %}</p></nav>
+        {% set own = [] %}{% set empty = [] %}{% for g in mod.groups %}{% set _ = (empty if (mod.people and g.positions is defined and not g.positions) else own).append(g) %}{% endfor %}
+        <nav class="trait-index" aria-label="Traits in {{ mod.display_name }}"><p class="section-intro">Traits in this module: each with its number of {{ "positions" if mod.people else "variants" }}.</p>
+            {# A list in columns: 45 dog traits in one running line were a wall of links (2026-12-30). #}
+            <ul>{% for g in own %}{{ trait_link(mod, g) }}{% endfor %}{% if mod.pgs_compare or mod.pgs_scores %}<li><a href="#module-{{ mod.module_name }}-pgs">Polygenic scores</a> <span class="trait-count">{{ (mod.pgs_compare or mod.pgs_scores) | length }}</span></li>{% endif %}</ul>
+            {% if empty %}<details{% if not own %} open{% endif %}><summary>{{ empty | length }} trait{{ "s" if empty | length != 1 }} with no result for {{ subj.anyone }}</summary><ul>{% for g in empty %}{{ trait_link(mod, g) }}{% endfor %}</ul></details>{% endif %}</nav>
         {% endif %}
         {% if mod.people and (mod.positions is defined or mod.groups) %}{{ compare_help() }}{% endif %}
         {% if mod.groups %}

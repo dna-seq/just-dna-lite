@@ -116,6 +116,7 @@ def main(
                     page.locator(".report-tab", has_text=tab).first.click()
                     page.wait_for_timeout(800)
                 # The index's own link: the "In this tab" row may hold the same one.
+                page.evaluate("() => document.querySelectorAll('.trait-index details').forEach((d) => { d.open = true; })")
                 page.locator(f'.trait-index a[href="#{target}"]').first.click()
                 page.wait_for_timeout(int(wait * 1000))
                 off, at_end = page.evaluate(f"""() => {{ const e = document.getElementById({target!r}); const top = e.getBoundingClientRect().top;

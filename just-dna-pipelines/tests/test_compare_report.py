@@ -2114,11 +2114,11 @@ def test_a_shared_drug_table_keeps_its_id_so_drug_links_are_not_dead() -> None:
     assert compare_report._person_renames(ctx, 2, frozenset({"pgx"})) == {"module-own": "module-own-2"}
 
 
-def _lead_module(folder: Path) -> ModuleInfo:
+def _lead_module(folder: Path, more: tuple = ()) -> ModuleInfo:
     """A module on disk with four positions in two traits, as `module_places` reads it."""
     folder.mkdir()
     rows = [("rs1", 100, "Naps", "tier:B", "GA"), ("rs2", 200, "Naps", "tier:A", "GB"),
-            ("rs3", 300, "Naps", "tier:S", "GC"), ("rs4", 400, "Snoring", "tier:C", "GD")]
+            ("rs3", 300, "Naps", "tier:S", "GC"), ("rs4", 400, "Snoring", "tier:C", "GD"), *more]
     pl.DataFrame([{"rsid": r, "chrom": "1", "start": s, "ref": "A", "genotype": g, "flags": [t]}
                   for r, s, _, t, _ in rows for g in (["A", "A"], ["A", "G"])]).write_parquet(folder / "weights.parquet")
     pl.DataFrame([{"rsid": r, "gene": gene, "category": c, "phenotype": "p", "conclusion": "c"}
@@ -2160,6 +2160,19 @@ def test_a_position_no_one_has_a_row_at_is_listed_with_why_for_each_person(monke
     assert "Snoring · 1 position, 1 with no result for anyone</h3>" in html
     recorded = json.loads(page.with_suffix(".manifest.json").read_text())["unread_by_everyone"]["m"]
     assert recorded["count"] == 2 and [p["rsid"] for p in recorded["listed"]] == ["rs2", "rs4"]   # tier A, then C
+
+
+def test_the_trait_index_folds_the_traits_that_gave_nobody_a_result(monkeypatch, tmp_path) -> None:
+    """45 dog traits in one running line were a wall of links, 20 of them without a result for any dog (2026-12-30)."""
+    info = _lead_module(tmp_path / "module", (("rs5", 500, "Dreams", "tier:C", "GE"),))
+    rows = [{**_row(r, ["A", "G"]), "chrom": "1", "start": s, "category": c} for r, s, c in (("rs1", 100, "Naps"), ("rs5", 500, "Dreams"))]
+    monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: {
+        **_built([_module([dict(r) for r in rows])], {"m": ("1.0.0", "sha256:aa")}), "module_infos": {"m": info}})
+    html = _page(compare_report.write_comparison([tmp_path / "A", tmp_path / "B"], ["Anton", "Livia"], tmp_path / "out"))
+    index = re.search(r'<nav class="trait-index".*?</nav>', html, re.S)[0]
+    shown, fold = index.split("<details>")
+    assert "1 trait with no result for anyone" in fold and re.findall(r'href="#module-m-([a-z]+)"', fold) == ["snoring"]
+    assert sorted(re.findall(r'href="#module-m-([a-z]+)"', shown)) == ["dreams", "naps"]
 
 
 def test_a_run_without_the_unread_record_says_so_and_a_long_list_is_cut_to_the_strongest(monkeypatch) -> None:
