@@ -14,7 +14,7 @@ from just_prs.contributions import extract_prs_contributions
 from just_prs.prs_catalog import PRSCatalog
 from pydantic import BaseModel
 
-from just_dna_pipelines.annotation.module_prs import _genotypes, _off_panel, panel_places, partial_file
+from just_dna_pipelines.annotation.module_prs import _genotypes, partial_file
 from just_dna_pipelines.prs_files import shared_catalog
 from just_dna_pipelines.runtime import load_env
 
@@ -41,14 +41,14 @@ def write_score_variants(asked: ScoreVariantsRequest) -> float:
     polars-bio calls ``start``, and fails."""
     catalog = shared_catalog(PRSCatalog, resolve_cache_dir())
     restore = asked.restore and not partial_file(asked.normalized)
-    genotypes = _genotypes(asked.normalized, _off_panel(catalog))
+    genotypes = _genotypes(asked.normalized)
     names = genotypes.collect_schema().names()
     parquet = asked.output.with_suffix(".parquet")
     result = extract_prs_contributions(
         asked.normalized, asked.pgs_id, genome_build="GRCh38", cache_dir=resolve_cache_dir() / "scores",
         pgs_id=asked.pgs_id, genotypes_lf=genotypes.select([c for c in GENOTYPE_COLUMNS if c in names]),
         reference_restoration=restore,
-        reference_universe=panel_places(catalog) if restore else None,
+        reference_universe=catalog.prepare_reference_universe("GRCh38") if restore else None,
         top_n=asked.top, output=parquet, sample_build="GRCh38",
         strand_flips=catalog.resolve_strand_flips(None, "GRCh38"))
     if asked.output.suffix == ".csv":

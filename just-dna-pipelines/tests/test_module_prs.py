@@ -13,7 +13,6 @@ import polars as pl
 import pytest
 
 from just_prs.models import PercentileResult
-from just_prs.prs import prepare_reference_universe
 
 from just_dna_pipelines.annotation import module_prs, restoration
 from just_dna_pipelines.annotation.module_prs import (
@@ -210,14 +209,15 @@ def test_a_failed_request_keeps_its_rows_with_the_reason(tmp_path: Path) -> None
     assert requested_prs_rows(sample, [], "AFR", broken) == []
 
 
-def test_new_reference_distributions_are_scored_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("name", [module_prs.REFERENCE_DISTRIBUTIONS, module_prs.PANEL_ROWS])
+def test_new_reference_tables_are_scored_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: Path) -> None:
     """just-prs withdrew PGS000018's distribution on 2026-12-16 without a release; a cached percentile must not
-    outlive the distributions it was placed in."""
+    outlive the distributions it was placed in, nor the list of rows they counted."""
     cache_dir = tmp_path / "prs_cache"
     monkeypatch.setattr(module_prs, "resolve_cache_dir", lambda: cache_dir)
     sample = _sample(tmp_path)
     calls: list[int] = []
-    distributions = cache_dir / module_prs.REFERENCE_DISTRIBUTIONS
+    distributions = cache_dir / name
 
     def scorer(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
         calls.append(1)
@@ -329,9 +329,6 @@ class _JustPrs:
             SimpleNamespace(pgs_id=i, match_rate=rate, variants_matched=round(rate * 1_000_000),
                             variants_total=1_000_000, score=-0.38) for i in ids])
 
-    def prepare_reference_universe(self, genome_build: str) -> None:
-        return None     # just-prs without its reference table
-
     def best_performance(self) -> pl.LazyFrame:
         return pl.LazyFrame()
 
@@ -415,10 +412,11 @@ class _OwnFrequencies(_JustPrs):
         batch = super().compute_prs_batch(path, ids, **how)
         for result in batch.results:
             result.__dict__.update(percentile=48.62, percentile_method="theoretical", weight_mass_coverage=1.0,
-                                   karyotype=None, x_coding=None)
+                                   karyotype=None, x_coding=None, panel_score=0.21)
         return batch
 
     def percentile_full(self, score: float, pgs_id: str, ancestry: str, **how: object) -> PercentileResult:
+        assert how["panel_score"] == 0.21     # the sum over the rows the curve counted, never the whole score
         if not self.curve:
             return PercentileResult(method="unavailable")
         return PercentileResult(percentile={"EUR": 91.6, "AFR": 100.0}[ancestry], method="reference_panel",
@@ -476,22 +474,6 @@ def test_the_calls_the_quality_filter_set_aside_are_scored_as_the_caller_wrote_t
     assert _read(module_prs._genotypes(normalized)) == _HELD | {at: gt for at, _, _, gt in _ASIDE if gt}
     (tmp_path / restoration.FILTERED_OUT_CALLS_NAME).unlink()       # a sample from before the record
     assert _read(module_prs._genotypes(normalized)) == _HELD
-
-
-def test_a_score_runs_over_the_places_the_comparison_group_has(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """PGS000081 on the maintainer's public genome: two of 14 places are not in the 1000 Genomes panel, so its curve
-    leaves them out; counted for the reader alone they moved the 62nd percentile to the 99th."""
-    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(tmp_path / "cache"))
-    table = tmp_path / "reference_allele_universe.parquet"
-    pl.DataFrame([("GRCh38", "1", 100, "A", "panel"), ("GRCh38", "1", 200, "A", "fasta"),
-                  ("GRCh38", "1", 950, "A", "unresolved"), ("GRCh38", "1", 990, "A", "panel")], orient="row",
-                 schema=["genome_build", "chrom", "pos", "ref", "ref_source"]).write_parquet(table)
-    catalog = SimpleNamespace(prepare_reference_universe=lambda build: prepare_reference_universe(table, genome_build=build))
-    for _ in range(2):      # cut once, then read
-        assert module_prs.panel_places(catalog).frame.collect()["pos"].to_list() == [100, 990]
-    assert len(list((tmp_path / "cache").rglob("*.parquet"))) == 1 and not list((tmp_path / "cache").rglob("*.tmp"))
-    kept = _read(module_prs._genotypes(_sample_with_set_aside_calls(tmp_path), module_prs._off_panel(catalog)))
-    assert kept == {100: "0/1", 300: "1|2", 900: "1/1"}
 
 
 def _facet_beside(normalized: Path, **record: object) -> None:
