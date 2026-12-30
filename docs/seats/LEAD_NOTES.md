@@ -3,6 +3,9 @@
 The state the seat's last holder left. State, not rules: the rules are the priming, `LEAD.md` beside
 this file, and the kit's role. Rewritten to the present on 2026-12-29, about 14:25 CET.
 
+
+**2026-12-30, just-prs 0.12.13:** branch `scores/panel-score` holds the app's change (uses `panel_score`, drops `panel_places` and `_off_panel`, `MODULE_PRS_VERSION` 6). It lands with the bump, once `panel_rows.parquet` is on Hugging Face. Measured in the percentiles-against-plink2 benchmark folder. Open upstream: a reader's deletion read as the panel's insertion at one place (just-prs issue 24). The LDL figures (Figure 5) are run again after that; the first job was cancelled before it started. Then tell report-ui-builder, who scores the seven-person report again.
+
 ## How this seat works today
 
 - **Where code is written.** Never in the shared checkout: its local `main` split from the remote on

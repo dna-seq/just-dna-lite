@@ -27,3 +27,26 @@ https://github.com/dna-seq/just-prs/issues/24. What is left in the 21 models aft
 
 **Files.** `percentiles.csv` holds every percentile, `compare.txt` what `compare.py` printed. The scripts are kept as run, with
 folders replaced by `WORK_DIR`, `JUST_PRS_CACHE` and `APP_CACHE`; `compare.py` also needs the intermediate files of the others.
+
+## The same comparison with just-prs 0.12.13 (30 December 2026)
+
+just-prs 0.12.13 sums a reader's score over the rows the comparison group's curve counted (`panel_score`). Its table
+`panel_rows.parquet` was not published yet, so it was built here for 68 models with just-prs's own builder. 64 models
+are comparable in each genome. Per model: [just-prs-0.12.13.csv](just-prs-0.12.13.csv).
+
+| Percentiles within one point of PLINK2, of 64 | A.K. | L.Z. |
+|---|---|---|
+| the app on main (just-prs 0.12.8, commit 2d74d6de) | 45 | 45 |
+| just-prs 0.12.13 | 51 | 49 |
+| just-prs 0.12.13, a call of another event left out | 52 | 58 |
+
+**What the last row changes.** The panel can hold a deletion and an insertion of the same letters at one place (chromosome 8,
+127248524: `TTTTA>T` and `T>TTTTA`), and the curve counts one of them. just-prs compares only the letters, so a reader's
+deletion is counted as one copy of the insertion record's shorter form, where the panel's people with that deletion have
+two. The test ([same_event.py](same_event.py)) leaves out a reader's call whose REF differs from the counted record's.
+20 of the 68 models have such a call in each genome.
+
+**Limits.** The PLINK2 input was made by the same rule (a record matches by its exact REF), so this agreement shows that the
+reader and the panel are then read alike; it is no independent proof of the genotype. The largest gap left for A.K.,
+PGS000073 at 15 points, is one of ten places without an accepted reading: PLINK2 fills it with the European average, the
+app reads two reference letters. The other gaps left have not been looked into one by one.
