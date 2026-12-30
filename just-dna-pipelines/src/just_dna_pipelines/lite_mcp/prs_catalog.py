@@ -11,7 +11,7 @@ distribution), since a score without one is scored with a match rate and a cavea
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Literal, Optional, get_args
 
 import httpx
@@ -82,6 +82,16 @@ def catalog() -> tuple[PRSCatalog, frozenset[str]]:
                 ) from exc
             _CATALOG, _WITH_REFERENCE = built, ids
         return _CATALOG, _WITH_REFERENCE
+
+
+def curated_directions(pgs_ids: Iterable[str]) -> dict[str, dict[str, object]]:
+    """just-prs's curated direction of each of *pgs_ids* as published today (`SCORE_DIRECTION_COLUMNS`), an id it does
+    not curate left out. Read from the curation tables alone, so saved scores can be shown before the list of scores is
+    on this computer; without the tables nothing is curated."""
+    with _LOCK:
+        built = _CATALOG
+    frame = (built or PRSCatalog(cache_dir=resolve_cache_dir())).score_directions()
+    return {str(row["pgs_id"]): row for row in frame.filter(pl.col("pgs_id").is_in(list(pgs_ids))).iter_rows(named=True)}
 
 
 def distributions() -> pl.DataFrame:
