@@ -106,9 +106,15 @@ folder on the data disk.
 - **Where:** run folder `percentile-plink2`. `code/fetch.sh` downloads the panel (log `panel/fetch.log`, ends in DONE);
   `code/chain.sh` waits for it, unpacks and submits `code/job.sbatch`. Both can be started again and go on from what is
   on disk; check that neither is running first. Results: `app.json` and `plink.csv`; `code/compare.py` compares them.
-  **Job 7062251 runs since about 22:20 on 29 December** (partition `test`, 3 hours at
-  most; submit `code/job.sbatch` there again if it was cut off, it goes on from what is on disk). When `job.log` ends in END 0:
-  run `code/compare.py` with a Python that has polars, then post the result in the paper topic for the maintainer and the writer.
+  **The first run ended and is not fit to print** (it counted
+  insertions and deletions twice where the panel holds both spellings, and left six corrected models partly uncorrected).
+  Its findings: (1) for files with their own allele frequencies the app showed a percentile from those: fixed (042d3e5c);
+  (2) calls the quality filter dropped are scored as two reference letters, though most passed the caller's filter as
+  one-copy variants: to be decided from `ways_now/nocall/called.json` (`code/variants.py`); (3) rows whose reference letter
+  just-prs cannot tell are left out of the person's sum and stay in the curve (PGS000009, 170 of 3,820 rows).
+  **The second run is job 7062454** (`code/plink2nd.py`, writes `plink_v2.csv`); then `code/judge.py`, the final post in the
+  paper topic (the writer needs: which Section 3.2 sentence on the comparison group was wrong, and whether the LDL figures of
+  Section 4.2 counted dropped calls as the usual letter).
 - **Known difference:** just-prs's strand correction is on by default and changes 32 of the 100 scores on this genome.
   The maintainer: PLINK2 runs on the corrected files, or those models are left out. The job
   does both (`pct_fixed`, `pct_raw`); give the 45 models without a corrected row apart.
