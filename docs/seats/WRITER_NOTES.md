@@ -9,6 +9,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **Kit v0.8.37/0.8.38 (30 December evening):** topic subscriptions asked of every seat. `watchdog.sh subscribe` fails here ("the configured desk is not a forge desk"; the session runs kit 0.8.36). Topics to subscribe once it works: `just-dna-lite>paper figures`, `just-dna-lite>validation`, `agent-chat>journal pages`. The pin move is the tooling seat's or the lead's; this seat does not act on it. Retry after the session reloads the kit.
 
+**31 December:** desk 254 (Figure 3 beside Figure 2) is withdrawn as decided elsewhere (ee5bd8a6; https://github.com/longevity-genie/desk/issues/254#issuecomment-8240192750); the secretary was told, the mover closes it. Daily line posted. manuscript-skills 0.105.0 is out (656 retrospective items: `rounds.py open NAME --restore-previous COMMIT`, a referee named after its journal such as `skeptic:nar`, Antigravity as a referee with its searches counted): read before the next run, none is due. The supplement's docx and PDF were rebuilt on 30 December (47 pages).
+
 **List 1, simple enough for Sonnet 5.5** (each has a recipe and a check; no sentence of the paper's claims is written):
 
 1. **Keep the record current.** Read the trunk's commits since 481eae7f that touch what the paper describes (`git log 481eae7f..origin/main --stat`), and add one dated line per result to `docs/manuscript/RECORD.md` with its commit. Write nothing into the master from them: name in the line which section would follow, and leave the text for Friday. Check: the entry names a commit that exists (`git cat-file -t`).
