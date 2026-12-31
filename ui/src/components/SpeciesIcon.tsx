@@ -1,8 +1,7 @@
 import { Show } from "solid-js";
 import glyphs from "../../../just-dna-pipelines/src/just_dna_pipelines/annotation/icons/species.json";
 
-// The app and offline reports share these drawings. Animal portraits are original SVGs.
-// The human glyph is Phosphor duotone (MIT, https://phosphoricons.com).
+// The app and offline reports share these original SVG portraits.
 type Glyph = { colour: string; name: string; box: string; stroke: boolean; portrait?: boolean; body: string };
 
 const GLYPHS: Record<string, Glyph> = glyphs;
