@@ -911,6 +911,7 @@ body:has(.faq-page) { background: #f9fafb; }
 .species-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%;
   vertical-align: middle; line-height: 1; }
 .species-icon svg { width: 66%; height: 66%; }
+.species-icon.species-portrait svg { width: 92%; height: 92%; }
 .species-icon .species-unknown { font-weight: 700; font-size: 0.85em; }
 .ui.label .species-icon { margin: -0.3em 0.45em -0.3em -0.3em; }
 .sample-select .species-icon { margin-right: 0.6rem; }

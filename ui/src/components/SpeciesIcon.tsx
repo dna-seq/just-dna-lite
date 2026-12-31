@@ -1,11 +1,9 @@
 import { Show } from "solid-js";
 import glyphs from "../../../just-dna-pipelines/src/just_dna_pipelines/annotation/icons/species.json";
 
-// One icon per species, in a disc tinted with the species' own colour (Anton's pick of option B, 2026-12-24, 654772518).
-// Icons: Phosphor duotone (MIT, https://phosphoricons.com); mouse and rat share Lucide's `rat` (ISC, https://lucide.dev),
-// told apart by colour, as Phosphor has no rodent. Keyed on the API's `species_id` (GET /api/species); a species the
-// app does not know gets a neutral disc with a question mark, never the human icon. The drawings are the report's own file, so both show one icon.
-type Glyph = { colour: string; name: string; box: string; stroke: boolean; body: string };
+// The app and offline reports share these drawings. Animal portraits are original SVGs.
+// The human glyph is Phosphor duotone (MIT, https://phosphoricons.com).
+type Glyph = { colour: string; name: string; box: string; stroke: boolean; portrait?: boolean; body: string };
 
 const GLYPHS: Record<string, Glyph> = glyphs;
 
@@ -17,7 +15,7 @@ export function SpeciesIcon(props: { id: string | null | undefined; label?: stri
   const size = () => props.size ?? 28;
   const title = () => props.label || glyph()?.name || "Species not known to the app";
   return (
-    <span class="species-icon" role="img" aria-label={title()} title={title()}
+    <span class="species-icon" classList={{ "species-portrait": glyph()?.portrait }} role="img" aria-label={title()} title={title()}
           style={{ width: `${size()}px`, height: `${size()}px`, color: speciesColour(props.id),
                    background: `${speciesColour(props.id)}22` }}>
       <Show when={glyph()} fallback={<span class="species-unknown" aria-hidden="true">?</span>}>
