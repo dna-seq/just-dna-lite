@@ -71,11 +71,13 @@ button { font: inherit; }
 .ages-head > .ages-axis { min-height: max(5.6rem, calc(3rem + 1.15rem * var(--ages, 0))); } .ages-axis b { position: absolute; top: 0; left: 0; right: 0; text-align: center; color: var(--muted); font-weight: 600; }
 .ages-axis i { position: absolute; top: 1.35rem; transform: translateX(-50%); font-style: normal; font-weight: 400; color: var(--muted); }
 .ages-axis u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
-.ages-axis s { position: absolute; top: 0; bottom: 0; border-left: 2px dotted #b3541e; margin-left: -1px; z-index: 1; }
-.ages-axis em { position: absolute; display: flex; left: var(--at); max-width: calc(100% - var(--at) + 1.1rem); bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; box-sizing: border-box; white-space: nowrap; line-height: 1.15rem; font-style: normal; color: #b3541e; } .ages-axis em.before { left: auto; right: calc(100% - var(--at)); max-width: var(--at); } .ages-axis em span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ages-axis s, .ages-group-lines s { position: absolute; top: 0; bottom: 0; border-left: 2px dotted #b3541e; margin-left: -1px; z-index: 4; pointer-events: none; text-decoration: none; }
+.ages-head .ages-axis s.ages-head-line { top: auto; bottom: 0; height: calc(0.65rem + 1.15rem * var(--row, 0)); }
+.ages-axis em { position: absolute; display: flex; left: var(--at); max-width: calc(100% - var(--at) + 1.1rem); bottom: calc(0.1rem + 1.15rem * var(--row, 0)); padding: 0 0.3rem; box-sizing: border-box; white-space: nowrap; line-height: 1.15rem; font-style: normal; color: #b3541e; z-index: 5; } .ages-axis em.before { left: auto; right: calc(100% - var(--at)); max-width: var(--at); } .ages-axis em span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ages-half { display: inline-block; height: 0.7rem; border-radius: 0.35rem; background: #aebdc9; } .ages-middle { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: #36495a; border: 2px solid #fff; }
 .ages-axis .ages-half { position: absolute; top: 50%; transform: translateY(-50%); } .ages-axis .ages-middle { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
-.ages-group { margin: 0; padding: 1rem 0.9rem 0.4rem; border-top: 2px solid var(--line); font-size: 1rem; } .ages-group small { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; } .ages-group:first-child { border-top: 0; } .ages-group > span { position: sticky; left: 0.9rem; display: inline-block; max-width: min(60rem, calc(100cqw - 1.8rem)); }
+.ages-group { position: relative; margin: 0; padding: 1rem 0.9rem 0.4rem; border-top: 2px solid var(--line); font-size: 1rem; } .ages-group small { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; } .ages-group:first-child { border-top: 0; } .ages-group > span:not(.ages-group-lines) { position: sticky; left: 0.9rem; display: inline-block; max-width: min(60rem, calc(100cqw - 1.8rem)); z-index: 2; }
+.ages-group-lines { position: absolute; top: 0; bottom: 0; left: calc(var(--name) + var(--count)); width: var(--axis); pointer-events: none; z-index: 4; }
 .ages-axis .ages-sex { position: absolute; top: 28%; transform: translate(-50%, -50%); z-index: 2; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid #36495a; background: #fff; color: #36495a; font-size: 0.68rem; font-weight: 700; line-height: calc(1.15rem - 4px); text-align: center; box-sizing: border-box; } .ages-axis .ages-sex.men { top: 72%; background: #36495a; color: #fff; }
 .ages-axis .ages-unknown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 0 0.5rem; background: var(--paper); color: var(--muted); font-size: 0.85rem; z-index: 2; }
 .ages-key { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0; color: var(--muted); font-size: 0.88rem; } .ages-key .ages-half { width: 2rem; } .ages-key .ages-middle { margin-left: 0.9rem; }
@@ -84,7 +86,7 @@ button { font: inherit; }
 @container (max-width: 45.5rem) {
     .ages-rows { width: auto; } .ages-row { grid-template-columns: 1fr auto; padding: 0 0.9rem; } .ages-row > span, .ages-row > .ages-cell { padding: 0.25rem 0; }
     .ages-row > .ages-name, .ages-row > .ages-count, .ages-row > .ages-axis { position: relative; left: auto; } .ages-row > .ages-axis { grid-column: 1 / -1; } .several .ages-row > .ages-axis { border-right: 0; } .ages-plot { left: 0.6rem; right: 0.6rem; } .ages-head > span:not(.ages-axis) { display: none; }
-    .ages-row:not(.ages-head) > .ages-axis { min-height: 1.7rem; } .ages-row > .ages-axis:has(.ages-sex) { min-height: 2.6rem; } .ages-cell { grid-column: 1 / -1; } .ages-cell::before, .ages-count::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
+    .ages-row:not(.ages-head) > .ages-axis { min-height: 1.7rem; } .ages-row > .ages-axis:has(.ages-sex) { min-height: 2.6rem; } .ages-group-lines { left: 0.9rem; right: 0.9rem; width: auto; } .ages-cell { grid-column: 1 / -1; } .ages-cell::before, .ages-count::before { content: attr(data-label) " "; color: var(--muted); font-size: 0.8rem; }
 }
 .by-gene-table { width: 100%; } .by-gene-table .gene-lines { width: 100%; font-size: 0.92rem; }
 .by-gene-table .gene-lines td { vertical-align: top; overflow-wrap: anywhere; }
@@ -573,7 +575,20 @@ table.compare-table { font-size: .88rem; }
 table.ui.variants.compare-table td.effect-column { width: auto; min-width: 12rem; max-width: 18rem; }
 table.ui.variants.compare-table td.finding-cell { min-width: 8.5rem; }
 /* A table jumped to stands without its rows for a moment, under a line saying they are all shown: it says they are coming. */
-table.compare-table > tbody:not(:has(tr))::after { content: "Loading the rows\2026"; display: block; min-height: 12rem; padding: 0.8rem; color: var(--muted); }
+table.compare-table > tbody:not(:has(tr))::after { content: "Loading the rows\2026"; display: block; min-height: 12rem; padding: 1.4rem 0.9rem 0.8rem; color: var(--muted); background: linear-gradient(90deg, #002fa2 0%, #006fc0 22%, #00c7d6 40%, #00c691 56%, #00b90b 70%, #db9d09 86%, #ef2109 100%) no-repeat 0.9rem 0.5rem / 10rem 0.35rem; }
+/* Initial loading progress overlay for large self-contained HTML reports (removed once tabs and tables settle). */
+#report-loader { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 24px; background: var(--canvas); transition: opacity 180ms ease; }
+#report-loader.done { opacity: 0; pointer-events: none; }
+.report-loader-card { width: min(520px, 100%); background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(22, 38, 61, 0.06), 0 20px 44px -24px rgba(22, 38, 61, 0.28); }
+.report-loader-stripe { height: 5px; background: linear-gradient(90deg, #0054b4 25%, #00c264 25% 50%, #db9d09 50% 75%, #ef2109 75%); }
+.report-loader-body { padding: 26px 28px 24px; display: grid; gap: 12px; }
+.report-loader-brand { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.report-loader-title { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--ink); }
+.report-loader-track { position: relative; height: 10px; border-radius: 999px; background: #e8eef5; overflow: hidden; }
+.report-loader-fill { height: 100%; width: 42%; border-radius: 999px; background: linear-gradient(90deg, #002fa2 0%, #006fc0 22%, #00c7d6 40%, #00c691 56%, #00b90b 70%, #db9d09 86%, #ef2109 100%); animation: report-loader-glide 1.35s ease-in-out infinite; }
+@keyframes report-loader-glide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+.report-loader-status { margin: 0; font-size: 13.5px; color: var(--muted); }
+@media print { #report-loader { display: none !important; } }
 table.compare-table th.person-group { text-align:center; border-bottom: 2px solid var(--line); }
 table.compare-table .person-start { border-left: 2px solid #9fb3c8; }
 table.compare-table th.person-0, table.compare-table td.person-0 { background: #f4f7fe; }
@@ -2672,10 +2687,30 @@ window.addEventListener("scroll", function() {
     const button = document.getElementById("toTop");
     if (button) button.style.display = window.scrollY > 300 ? "block" : "none";
 });
+document.addEventListener("DOMContentLoaded", function() {
+    const loader = document.getElementById("report-loader");
+    if (!loader) return;
+    requestAnimationFrame(function() {
+        loader.classList.add("done");
+        setTimeout(function() { loader.remove(); }, 200);
+    });
+});
 </script>
+<noscript><style>#report-loader { display: none !important; }</style></noscript>
 </head>
 
 <body>
+<div id="report-loader" role="status" aria-live="polite" aria-label="Opening report">
+    <div class="report-loader-card">
+        <div class="report-loader-stripe"></div>
+        <div class="report-loader-body">
+            <div class="report-loader-brand"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="jdl-loader-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#002fa2"/><stop offset="38%" stop-color="#00c691"/><stop offset="72%" stop-color="#db9d09"/><stop offset="100%" stop-color="#ef2109"/></linearGradient></defs><path d="M7 2c0 5 10 5 10 10s-10 5-10 10M17 2c0 5-10 5-10 10s10 5 10 10M8.5 6h7M8.5 18h7M10 12h4" fill="none" stroke="url(#jdl-loader-g)" stroke-width="2.2" stroke-linecap="round"/></svg>Just-DNA-Seq</div>
+            <p class="report-loader-title">{{ document_title }}</p>
+            <div class="report-loader-track" role="progressbar" aria-label="Loading report"><div class="report-loader-fill"></div></div>
+            <p class="report-loader-status">Preparing report tabs and tables&hellip;</p>
+        </div>
+    </div>
+</div>
 {% macro table_controls(tbody_id, row_count, searchable=false) %}
 <div class="table-toolbar">
     {# RM14 item 9: a module table runs to about 1,000 rows (Lipid metabolism on a public genome).
