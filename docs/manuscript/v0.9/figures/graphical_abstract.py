@@ -4,13 +4,15 @@
 # ///
 """Draw the paper's graphical abstract.
 
-    uv run --script docs/manuscript/v0.8/figures/graphical_abstract.py [OUT.svg]
+    uv run --script docs/manuscript/v0.9/figures/graphical_abstract.py [OUT.svg]
 
 Text is set in Inter 4.1 and written as outlines, with the drawing class of scripts/manuscript_system_figure.py,
 so the SVG looks the same in every viewer. The pictures are schematic: they show no one's data. The counts on it
 (35 modules in the registry, 19 installed by default, 16 further model outputs) are those of 25 December 2026.
 """
-import sys, math
+import json
+import math
+import sys
 from pathlib import Path
 import cairosvg
 ROOT = Path(__file__).resolve().parents[4]
@@ -44,16 +46,19 @@ def doc(x,y,w,h,c,label=None,fold=10):
     a(f'<path d="M{x},{y} h{w-fold} l{fold},{fold} v{h-fold} h{-w} z" fill="#fff" stroke="{c}" stroke-width="1.8" stroke-linejoin="round"/>')
     a(f'<path d="M{x+w-fold},{y} v{fold} h{fold}" fill="none" stroke="{c}" stroke-width="1.4"/>')
     if label: text(x+w/2,y+h/2+5,label,12,c,"700","middle")
-def person(cx,cy,s,c):
-    a(f'<circle cx="{cx}" cy="{cy}" r="{6*s}" fill="{c}"/><path d="M{cx-10*s},{cy+26*s} q0,-18 {10*s},-18 q{10*s},0 {10*s},18 z" fill="{c}"/>')
-def animal(cx,cy,c,kind):
-    # body, head, ears, tail: simple pictograms
-    if kind=="dog":
-        a(f'<ellipse cx="{cx}" cy="{cy}" rx="15" ry="8" fill="{c}"/><circle cx="{cx+16}" cy="{cy-8}" r="7" fill="{c}"/><path d="M{cx+12},{cy-13} l-5,8 l8,-2 z" fill="{c}"/><path d="M{cx+21},{cy-7} l8,2 l-7,4 z" fill="{c}"/><path d="M{cx-14},{cy-3} q-8,-10 -2,-14" stroke="{c}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M{cx-9},{cy+5} v10 M{cx+9},{cy+5} v10" stroke="{c}" stroke-width="3.4" stroke-linecap="round"/>')
-    if kind=="cat":
-        a(f'<ellipse cx="{cx}" cy="{cy+2}" rx="12" ry="9" fill="{c}"/><circle cx="{cx+12}" cy="{cy-9}" r="7" fill="{c}"/><path d="M{cx+6},{cy-13} l1,-9 l6,6 z M{cx+13},{cy-16} l6,-6 l1,9 z" fill="{c}"/><path d="M{cx-11},{cy+4} q-12,2 -9,-14" stroke="{c}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M{cx-6},{cy+8} v8 M{cx+7},{cy+8} v8" stroke="{c}" stroke-width="3.2" stroke-linecap="round"/>')
-    if kind=="mouse":
-        a(f'<ellipse cx="{cx}" cy="{cy+4}" rx="13" ry="8" fill="{c}"/><path d="M{cx+8},{cy+1} l14,5 l-12,5 z" fill="{c}"/><circle cx="{cx+7}" cy="{cy-5}" r="5.5" fill="{c}"/><path d="M{cx-12},{cy+6} q-14,4 -16,-8" stroke="{c}" stroke-width="2" fill="none" stroke-linecap="round"/>')
+# Use the same embedded vector artwork as the UI and standalone reports.
+icons = ROOT / "just-dna-pipelines/src/just_dna_pipelines/annotation/icons/species.json"
+species = json.loads(icons.read_text(encoding="utf-8"))
+
+def sample_badge(cx, cy, species_id):
+    icon = species[species_id]
+    colour = icon["colour"]
+    size = 46 if icon.get("portrait") else 36
+    a(f'<circle cx="{cx}" cy="{cy}" r="25" fill="{colour}" fill-opacity="0.13"/>')
+    a(f'<svg x="{cx-size/2}" y="{cy-size/2}" width="{size}" height="{size}" '
+      f'viewBox="{icon["box"]}" fill="{colour}">{icon["body"]}</svg>')
+    text(cx, cy+41, icon["name"].lower(), 12.5, MUTED, anchor="middle")
+
 def helix(x,y,w,h,c):
     n=24; up=[];dn=[]
     for i in range(n+1):
@@ -91,8 +96,8 @@ text(30,64,"Dashed: exists, not connected to the application yet.",13,MUTED)
 arrow("M592,328 C592,640 560,772 684,772",PIPE,dash=True)
 # 1 samples
 text(30,118,"1  Who is sequenced",15,INK,"700")
-person(52,138,1.1,FILE); animal(108,156,FILE,"dog"); animal(168,156,FILE,"cat"); animal(222,156,FILE,"mouse")
-lines(30,196,["human · dog · cat · mouse"],12.5)
+for index, species_id in enumerate(("homo_sapiens", "canis_lupus_familiaris", "felis_catus", "mus_musculus")):
+    sample_badge(51 + index * 57, 156, species_id)
 helix(30,222,200,30,FILE)
 for i,(lab) in enumerate(["FASTQ","BAM","CRAM"]): doc(34+i*66,276,54,44,FILE,lab)
 lines(30,342,["raw reads: short reads,","nanopore or PacBio HiFi"],12.5)
