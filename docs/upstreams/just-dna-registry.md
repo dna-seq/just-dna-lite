@@ -9,6 +9,12 @@ Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`).
 
 ## Entries
 
+### 0.45.3 (read 2026-12-31)
+
+Wheel diffed against 0.45.2: server files only, the client is the same. Both public stores answer 0.45.3 (format 0.15.3) as of 23:35 CET. 119 tests of
+the store, the account and publishing pass on it at main 7de076f0 (full suite not run). Its fix for `anyio` 4.17 concerns who runs the server; our lock holds 4.16.0 and our app runs only
+the client. Verdict: **no action**; the lock (0.45.2) picks it up at the next relock.
+
 ### 0.35.0 (read 2026-11-28)
 
 Floors `just-dna-format>=0.9.0` (and compiler/enricher 0.9 in its extras), the registry's half of the format 0.9 move. Added to the held bump `bump/just-dna-format-0.9` (registry floor `>=0.35.0`; registry tests 48 passed). Both servers still report registry 0.34.4 and format 0.8.10 (2026-11-28), so the branch stays unmerged until one reports format 0.9. Verdict: **bump ready, waits on the servers**.
