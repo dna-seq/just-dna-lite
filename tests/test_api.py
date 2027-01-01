@@ -92,6 +92,8 @@ POLL_SECONDS = 0.05
 
 EXPECTED_ROUTES = {
     ("GET", "/api/status"),
+    ("GET", "/api/conversion-data"),
+    ("POST", "/api/conversion-data"),
     ("GET", "/api/samples"),
     ("GET", "/api/samples/formats"),
     ("GET", "/api/species"),
@@ -2270,6 +2272,7 @@ def test_a_comparison_path_that_leaves_the_folder_is_refused(home: Path, name: s
         ("POST", "/api/users/public/cohorts/from-example/anton-livia", None),
         ("GET", "/api/users/alice/example-cohorts", None),
         ("POST", "/api/users/public/downloads", {"samples": ["public/x"]}),
+        ("POST", "/api/conversion-data", None),
         ("DELETE", "/api/samples/public/s", None),
         ("DELETE", "/api/samples/public/s/prs?pgs_ids=PGS000018", None),
         ("DELETE", "/api/users/public/cohorts/c-0123abcd/prs?pgs_ids=PGS000018", None),
