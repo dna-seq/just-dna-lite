@@ -1,0 +1,92 @@
+{#-
+    Prediction models on a page for several people (`compare_report.compare_models`): one table per model, a row per
+    outcome in the module's own order and a column per person, every probability shown and none named as the result.
+    A person without a result says so in their column, with the reason under the table. `check-report` holds each
+    column to that person's own record (`data-person`, `data-outcome`, `data-probability`, `data-status`).
+    The module's own paragraphs stand outside the article: the check for "you" reads the report's words only.
+-#}
+{% for mod in model_compare | default([]) %}
+<section class="report-section" id="{{ mod.anchor }}" data-tab-label="{{ mod.tab_label }}">
+    <p class="section-kicker">Prediction from a statistical model</p>
+    <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
+    {{ module_for(mod.icon) }}
+    {% set files_module = mod.module_name %}{% include "files_mismatch.html.j2" %}
+    {% if mod.version_note %}<p class="section-intro">{{ mod.version_note }}</p>{% endif %}
+    {% if mod.description %}<p class="section-intro">{{ mod.description }}</p>{% endif %}
+
+    {% for m in mod.models %}
+    <article class="trait-result model-compare" data-module="{{ mod.module_name }}" data-model="{{ m.model }}" data-link="{{ m.link }}">
+        <div class="trait-head"><h4>{{ m.title }}</h4></div>
+        <p class="trait-text">
+            {% if m.link == "multinomial_logit" %}How likely each outcome is for each {{ subj.one }}, from {{ m.sites }} position{% if m.sites != 1 %}s{% endif %}
+            in the DNA. Every outcome is shown: the largest probability is not a result by itself. Each column adds up to 100%, apart from rounding.
+            {% else %}Each {{ subj.one }}'s score from {{ m.sites }} position{% if m.sites != 1 %}s{% endif %} in the DNA. The number has no unit, and compares only within this row.{% endif %}
+        </p>
+        <div class="table-shell"><div class="table-scroll">
+        <table class="ui compare-scores keep-first model-people">
+            <thead><tr><th>{% if m.link == "multinomial_logit" %}Outcome{% else %}Result{% endif %}</th>
+                {% for p in m.people %}<th class="score-person" data-person="{{ p.label }}" data-status="{{ p.status }}" data-sites-called="{{ p.read }}" data-sites-inferred="{{ p.assumed }}">{{ p.label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for row in m.rows %}
+            <tr class="model-row"><td><strong>{{ row.label }}</strong></td>
+                {% for c in row.cells %}{% set p = m.people[loop.index0] %}
+                <td class="model-cell" data-person="{{ p.label }}" data-outcome="{{ row.outcome }}"{% if c and c.probability is not none %} data-probability="{{ c.probability }}"{% endif %}>
+                    {%- if c %}<span class="model-pct">{{ c.text }}</span>{% if c.percent is not none %}<span class="model-bar" aria-hidden="true"><span style="width: {{ c.percent }}%"></span></span>{% endif %}
+                    {%- else %}<span class="muted-note">no result</span>{% endif -%}
+                </td>{% endfor %}</tr>
+            {% endfor %}
+            <tr class="model-read"><td>Positions read from the file</td>{% for p in m.people %}<td>{% if p.sites %}{{ p.read }} of {{ p.sites }}{% else %}none{% endif %}</td>{% endfor %}</tr>
+            <tr class="model-read"><td>Positions assumed</td>{% for p in m.people %}<td>{% if p.sites %}{{ p.assumed }}{% else %}none{% endif %}</td>{% endfor %}</tr>
+            </tbody>
+        </table>
+        </div></div>
+        {% for p in m.people if p.reason %}
+        <p class="trait-text model-no-result" data-person="{{ p.label }}"><strong>{{ p.label }}: no result.</strong> The reason: {{ p.reason }}.</p>
+        {% endfor %}
+        {% for p in m.people if p.partial %}
+        <p class="trait-text"><strong>{{ p.label }}:</strong> the score comes from part of the model, without {{ p.partial }}. The module allows that.</p>
+        {% endfor %}
+        {% for p in m.people %}{% for line in p.reference_lines %}<p class="trait-text"><strong>{{ p.label }}:</strong> {{ line }}</p>{% endfor %}{% endfor %}
+        {% if m.any_assumed %}
+        <p class="trait-text">A position is assumed when the file does not list it and positions close by were read: it is then
+            taken to match the reference genome. If it was in fact not sequenced, the result would change.</p>
+        {% endif %}
+        <details class="model-positions-fold">
+            <summary>How each position was read</summary>
+            <div class="table-shell"><div class="table-scroll">
+            <table class="ui compare-scores keep-first">
+                <thead><tr><th>Position</th><th>Counted letter</th>{% for p in m.people %}<th class="score-person">{{ p.label }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                {% for s in m.positions %}
+                <tr><td>{% if s.rsid %}{% if s.rsid|dbsnp_url %}<a href="{{ s.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ s.rsid }}</a>{% else %}{{ s.rsid }}{% endif %}{% elif s.chrom %}chr{{ s.chrom }}:{{ s.start }}{% else %}not placed{% endif %}{% if s.gene %}<br><small>{{ s.gene }}</small>{% endif %}</td>
+                    <td>{{ s.effect_allele }}</td>
+                    {% for c in s.cells %}<td>{% if c and c.observed %}{{ c.observed | join("/") }}<br><small class="muted-note">{% if c.evidence == "restored_hom_ref" %}assumed{% else %}read{% endif %}</small>{% else %}<small class="muted-note">not read</small>{% endif %}</td>{% endfor %}</tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div></div>
+        </details>
+        <p class="trait-text">
+            {% if m.ancestry_note %}{{ m.ancestry_note }} {% endif %}
+            {% for p in m.people if p.ancestry_apart %}{{ p.ancestry_apart }} {% endfor %}
+            The model does not see the rest of the DNA, the age or anything else that shapes the trait, so {{ subj.many }}
+            with the same result can differ. It is a research result.
+            {% if m.pmid %}The model is cited to <a href="https://pubmed.ncbi.nlm.nih.gov/{{ m.pmid }}/" target="_blank" rel="noopener">PubMed {{ m.pmid }}</a>.{% endif %}
+        </p>
+    </article>
+    {% endfor %}
+
+    {% if mod.accuracy %}
+    <p class="trait-subhead">How accurate the {{ "models are" if mod.models | length > 1 else "model is" }}, as {{ "their" if mod.models | length > 1 else "its" }} authors report</p>
+    {% for paragraph in mod.accuracy %}<p class="trait-text">{{ paragraph }}</p>{% endfor %}
+    {% else %}
+    <p class="trait-text">The module does not state how accurate the model was when it was tested.</p>
+    {% endif %}
+    {% if mod.how_it_works %}
+    <details class="trait-how">
+        <summary>How this works</summary>
+        {% for paragraph in mod.how_it_works %}<p>{{ paragraph | bold }}</p>{% endfor %}
+    </details>
+    {% endif %}
+</section>
+{% endfor %}

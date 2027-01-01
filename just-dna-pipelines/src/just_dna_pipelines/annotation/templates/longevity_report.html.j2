@@ -222,6 +222,10 @@ h1 {
 .model-outcome .model-bar > span { display: block; height: 100%; background: #9fb3c8; }
 .model-outcome.model-top .model-bar > span { background: var(--teal); }
 .model-outcome.model-top .model-label, .model-outcome.model-top .model-pct { font-weight: 700; }
+.model-cell .model-pct { display: block; text-align: left; font-weight: 600; }
+.model-cell .model-bar { display: block; height: 0.5rem; margin-top: 0.25rem; min-width: 4rem; background: #e6edf3; border-radius: 0.25rem; overflow: hidden; }
+.model-cell .model-bar > span { display: block; height: 100%; background: #9fb3c8; }
+.model-read td { color: var(--muted, #5b6b7b); font-size: 0.88rem; }
 .model-pct { text-align: right; font-variant-numeric: tabular-nums; }
 /* Phenotype results (phenotype_section.html.j2): open blocks with a status rule, not nested cards. */
 .trait-glance { margin: 0 0 1.4rem; }
@@ -3574,7 +3578,7 @@ document.addEventListener("DOMContentLoaded", function() {
 <button id="toTop" type="button" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
 {% set model_modules = model_modules | default([]) %}
-{% set result_sections = (model_modules|length) + (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
+{% set result_sections = (model_modules|length) + (model_compare | default([]) | length) + (phenotype_modules|length) + (1 if longevity else 0) + (other_modules|length) + (pgx_modules|length) + (1 if prs_traits else 0) %}
 {% set multi_section = result_sections > 1 %}
 {# A report of several sections is tabbed (Anton, 2026-12-20: "a tabbed report instead of a long html one, where the
    first page is stats and the list of what was run and the others are a tab per module"). Each section says which
@@ -4257,6 +4261,7 @@ document.addEventListener("DOMContentLoaded", function() {
     {% include "phenotype_section.html.j2" %}
 
     {% include "model_section.html.j2" %}
+    {% include "model_compare.html.j2" %}
 
     {% include "ancestry_section.html.j2" %}
 

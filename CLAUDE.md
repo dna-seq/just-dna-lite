@@ -1128,11 +1128,17 @@ path for a model beside another lead table), and `model_terms` without the `meta
   in the run manifest's `predictions`, and `check-report` holds the page to it (`_check_predictions`: one finding per
   prediction, `failed` for a fault on the page with or without a manifest, `not_assessed` for a consistent page with
   no manifest, never both; the named outcome against ties, the threshold and the manifest).
+- **A page for several people** (`compare_report.compare_models`, `model_compare.html.j2`, context `model_compare`;
+  `model_modules` is emptied there, or the first person's section stands alone as "you", as it did on seven people's page,
+  2027-01-01): one table per model, a row per outcome in the module's order, a column for **every** person, no outcome
+  named; no result says so in the column, its reason under the table; positions read and assumed per person. The
+  comparison manifest's `predictions` holds each person's own record, and `report_check._check_model_comparison` holds
+  each column to it, counts the people and refuses "you". Tests: `tests/test_model_comparison.py`.
 - **The MCP and the API**: the worker snapshots `{module}_model.parquet` with the other outputs (`catalog.RESULT_KINDS`),
   `get_results` returns `model_status` and `model_predictions` (`model_caller.prediction_summaries`; a model-only
   module is `annotated`, not `no_output`), and a sample's `annotated_modules` counts a module by any of its outputs
   (`catalog.annotated_module_names`), so a model-only or pairs-only module is listed.
-- Not built: the comparison report, *At a glance* and the app's own views do not show predictions;
+- Not built: *At a glance* and the app's own views do not show predictions;
   `validate_module` refuses a model module with the reason.
 
 Tests: `just-dna-pipelines/tests/test_model_caller.py`, on two synthetic specs compiled at test time

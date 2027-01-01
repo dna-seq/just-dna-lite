@@ -575,6 +575,74 @@ def _check_confirm_first(root: Node, manifest: Optional[dict]) -> list[Finding]:
     return [Finding("steps", "failed" if bad else "passed", "confirm-first", "; ".join(bad) or "the warning stands above the steps")]
 
 
+def _percent_words(probability: float) -> str:
+    percent = probability * 100
+    return "under 1%" if percent < 1 else "over 99%" if percent > 99 else f"{round(percent)}%"
+
+
+_YOU = re.compile(r"\byou(?:r|rs)?\b", re.I)
+
+
+def _check_model_comparison(root: Node, manifest: Optional[dict]) -> list[Finding]:
+    """Prediction models on a page for several people: everyone on the page has a column in each model's table, and
+    it holds that person's own probabilities, or "no result" with its reason; "you" stands nowhere in it. A page of
+    seven people showed the first one's alone, as "you", and passed 8,901 checks (the lead, 2027-01-01)."""
+    out = [Finding("prediction", "failed", f"prediction {b.attrs.get('data-module')}/{b.attrs.get('data-model')}",
+                   "one person's prediction stands on a page for several people") for b in root.find_all("article", "model-prediction")]
+    blocks = {(b.attrs.get("data-module") or "", b.attrs.get("data-model") or ""): b for b in root.find_all("article", "model-compare")}
+    labels = list((manifest or {}).get("labels") or [])
+    recorded = (manifest or {}).get("predictions")
+    records = {(r["module"], r["model"]): r["people"] for r in recorded or []}
+    for module, model in sorted(set(records) - set(blocks)):
+        out.append(Finding("prediction", "failed", f"prediction {module}/{model}", "recorded, and not on the page"))
+    for key, block in blocks.items():
+        where, bad = f"prediction {key[0]}/{key[1]}", []
+        heads = [th for table in block.find_all("table", "model-people") for th in table.find_all("th", "score-person")]
+        columns = [th.attrs.get("data-person") or "" for th in heads]
+        if labels and columns != labels:
+            bad.append(f"{len(columns)} of the page's {len(labels)} people have a column ({', '.join(columns) or 'none'})")
+        if (said := _YOU.search(_squash(" ".join(_visible_text(block))))) is not None:
+            bad.append(f"says {said.group(0)!r} to several people")
+        reasons = {p.attrs.get("data-person") for p in block.find_all("p", "model-no-result")}
+        cells = block.find_all("td", "model-cell")
+        for th, person in zip(heads, columns):
+            own = [c for c in cells if c.attrs.get("data-person") == person]
+            shown = {c.attrs.get("data-outcome") or "": float(c.attrs["data-probability"]) for c in own if "data-probability" in c.attrs}
+            status = th.attrs.get("data-status") or ""
+            for c in own:
+                if "data-probability" in c.attrs:
+                    text, value = _squash(c.text()), float(c.attrs["data-probability"])
+                    if text != _percent_words(value):
+                        bad.append(f"{person}, {c.attrs.get('data-outcome')}: shows {text!r} for {value:.4f}")
+            if status in ("not_assessed", "not_run"):
+                if shown or any(_squash(c.text()) != "no result" for c in own):
+                    bad.append(f"{person} has no result, yet the column shows one")
+                if person not in reasons:
+                    bad.append(f"{person} has no result and no reason is given")
+            elif block.attrs.get("data-link") == "multinomial_logit" and abs(sum(shown.values()) - 1) > 1e-6:
+                bad.append(f"{person}: probabilities add up to {sum(shown.values()):.6f}, not 1")
+            if key not in records:
+                continue
+            record = records[key].get(person)
+            if (record or {}).get("status", "not_run") != status:
+                bad.append(f"{person}: shows status {status}; the manifest records {(record or {}).get('status', 'not_run')}")
+            theirs = {o["outcome"]: o["probability"] for o in (record or {}).get("outcomes") or []}
+            if set(theirs) != set(shown) or any(abs(theirs[k] - shown[k]) > 1e-9 for k in theirs):
+                bad.append(f"{person}: the probabilities shown differ from the manifest's")
+            counts = (str((record or {}).get("sites_called", 0)), str((record or {}).get("sites_inferred", 0)))
+            if counts != (th.attrs.get("data-sites-called"), th.attrs.get("data-sites-inferred")):
+                bad.append(f"{person}: the positions read and assumed differ from the manifest's")
+        if recorded is not None and key not in records:
+            bad.append("the manifest records no such prediction")
+        if bad:
+            out.append(Finding("prediction", "failed", where, "; ".join(bad)))
+        elif recorded is None:
+            out.append(Finding("prediction", "not_assessed", where, "no record of the predictions to hold the page to"))
+        else:
+            out.append(Finding("prediction", "passed", where, f"all {len(labels)} people, as recorded"))
+    return out
+
+
 def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
     """Each prediction model shown (RM24): the percentages are its probabilities' own, they add up to one, the
     outcome named most likely has the largest, one that was not assessed shows no probability, the inferred
@@ -596,9 +664,7 @@ def _check_predictions(root: Node, manifest: Optional[dict]) -> list[Finding]:
             if not shown or abs(total - 1) > 1e-6:
                 bad.append(f"probabilities add up to {total:.6f}, not 1")
             for outcome, probability, text in shown:
-                percent = probability * 100
-                expected = "under 1%" if percent < 1 else "over 99%" if percent > 99 else f"{round(percent)}%"
-                if text != expected:
+                if text != _percent_words(probability):
                     bad.append(f"{outcome}: shows {text!r} for {probability:.4f}")
             named = block.attrs.get("data-most-likely") or ""
             if shown:
@@ -808,7 +874,7 @@ def check_report(report: Path, layout: bool = True) -> list[Finding]:
     findings.extend(_check_ancestry_summaries(root))
     findings.extend(_check_empty_displays(root, manifest))
     findings.extend(_check_confirm_first(root, recorded))
-    findings.extend(_check_predictions(root, manifest))
+    findings.extend(_check_model_comparison(root, recorded) if comparison else _check_predictions(root, manifest))
     if layout:
         findings.extend(_check_layout(html))
     return findings

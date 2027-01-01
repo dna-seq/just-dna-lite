@@ -4707,6 +4707,8 @@ def build_model_report_data(
                 "status": first["status"],
                 "reason": first["reason"],
                 "outcomes": outcomes,
+                # As the module lists them, a model without a result included: a table for several people keeps it.
+                "outcome_order": [r["outcome"] for r in rows if r["outcome"]],
                 "best": best,
                 "tied": tied,
                 "tied_text": (f"{_listed([o['label'] for o in tied])} are level at {tied[0]['text']}" if tied else ""),

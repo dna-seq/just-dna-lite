@@ -33,7 +33,7 @@ from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_di
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, read_unread_sites
 from just_dna_pipelines.annotation.run_progress import report_progress
-from just_dna_pipelines.annotation.run_manifest import _variant_record, report_code_revision
+from just_dna_pipelines.annotation.run_manifest import _prediction_records, _variant_record, report_code_revision
 from just_dna_pipelines.annotation.score_chart import score_charts
 from just_dna_pipelines.annotation.site_genotypes import SiteGenotype, site_genotypes
 from just_dna_pipelines.annotation.resources import get_user_output_dir
@@ -554,6 +554,72 @@ def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
 
 
 _LABEL_FIGURE = re.compile(r"\s*\((\d+(?:\.\d+)?)×[^()]*\b(?:odds|risk)\b[^()]*\)$")
+
+
+def _model_person(model: Optional[dict], ran: bool, label: str, superpopulation: Optional[str]) -> dict:
+    """One person's column of a model's table: whether it gave a result, why not, and how its positions were read."""
+    if model is None:
+        why = "the version of the module read for this file has no such model" if ran else "this module was not run for this file"
+        return {"label": label, "status": "not_run", "reason": why, "sites": 0, "read": 0, "assumed": 0, "partial": "",
+                "reference_lines": [], "ancestry_apart": ""}
+    assessed = model["status"] != "not_assessed"
+    codes = {c.upper() for c in model["training_ancestry"] if c}
+    apart = assessed and superpopulation and codes and "MULTI" not in codes and superpopulation.upper() not in codes
+    return {"label": label, "status": model["status"],
+            "reason": "" if assessed else report_logic.about_person(model["reason"] or "not recorded"),
+            "sites": model["sites"], "read": model["sites_called"], "assumed": model["sites_inferred"],
+            "partial": _join_words(model["missing_sites"]) if assessed and model["missing_sites"] else "",
+            "reference_lines": [line.replace("your score is", "the score is") for line in model["reference_lines"]],
+            "ancestry_apart": (f"{label}'s DNA looks closest to the {report_logic.ancestry_text(superpopulation)} reference "
+                               "group, which the model was not built from, so it may be less accurate there.") if apart else ""}
+
+
+def compare_models(entries_each: list[list[dict]], labels: list[str],
+                   superpopulations: Optional[list[Optional[str]]] = None) -> list[dict]:
+    """Each module's prediction models side by side (`model_compare.html.j2`): one table per model, a row per outcome
+    in the module's order, a cell per person. Everyone has a column, one without a result too: the first person's
+    section alone stood here, addressed as "you", and six of seven people were missing without a word (the lead,
+    2027-01-01). No outcome is named as anyone's result."""
+    supers = superpopulations or [None] * len(labels)
+    by_module = [{e["module_name"]: e for e in entries} for entries in entries_each]
+    compared = []
+    for name in dict.fromkeys(n for each in by_module for n in each):
+        entries = [each.get(name) for each in by_module]
+        models = []
+        for handle in dict.fromkeys(m["model"] for e in entries if e for m in e["models"]):
+            each = [next((m for m in e["models"] if m["model"] == handle), None) if e else None for e in entries]
+            held = [m for m in each if m]
+            people = [_model_person(m, e is not None, label, s) for m, e, label, s in zip(each, entries, labels, supers)]
+            if held[0]["link"] == "identity":
+                rows = [{"outcome": "score", "label": "Score", "cells": [
+                    {"probability": None, "percent": None, "text": m["score_text"]} if m and m["score_text"] is not None else None
+                    for m in each]}]
+            else:
+                rows = [{"outcome": o, "label": o, "cells": [
+                    next((x for x in m["outcomes"] if x["label"] == o), None) if m else None for m in each]}
+                    for o in dict.fromkeys(o for m in held for o in m["outcome_order"])]
+            places: dict[tuple, dict] = {}
+            for slot, m in enumerate(each):
+                for p in m["positions"] if m else []:
+                    place = places.setdefault((p["rsid"], p["chrom"], p["start"], p["effect_allele"]), {
+                        **{k: p[k] for k in ("rsid", "chrom", "start", "gene", "effect_allele")}, "cells": [None] * len(labels)})
+                    place["cells"][slot] = {"observed": p["observed"], "evidence": p["evidence"]}
+            words = handle.replace("_", " ").strip()
+            models.append({"model": handle, "link": held[0]["link"], "title": words[:1].upper() + words[1:],
+                           "sites": max(m["sites"] for m in held), "people": people, "rows": rows,
+                           "positions": list(places.values()), "any_assumed": any(p["assumed"] for p in people),
+                           "ancestry_note": report_logic.model_ancestry_note(held[0]["training_ancestry"], None),
+                           "pmid": held[0]["pmid"]})
+        compared.append({**next(e for e in entries if e), "models": models})
+    return compared
+
+
+def model_records(entries_each: list[list[dict]], labels: list[str]) -> list[dict]:
+    """Each person's own record of each prediction model (`run_manifest._prediction_records`), for check-report; None
+    for a person the model was not run for."""
+    records = [{(r["module"], r["model"]): r for e in entries for r in _prediction_records(e)} for entries in entries_each]
+    return [{"module": module, "model": model, "people": {label: each.get((module, model)) for label, each in zip(labels, records)}}
+            for module, model in dict.fromkeys(k for each in records for k in each)]
 
 
 def finding_beside_the_measure(variant: dict) -> str:
@@ -1082,6 +1148,14 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     combined = compare_gene_pairs([[p for p in phenotype if p["person_slot"] == slot] for slot in range(len(labels))],
                                   labels)
     by_gene = genes_across_modules(other + pgx_compare, combined, len(labels))
+    models_each = [c.get("model_modules") or [] for c in ctxs]
+    models = compare_models(models_each, labels, [c.get("sample_superpopulation") for c in ctxs])
+    for mod in models:
+        if mod["module_name"] in mismatched:
+            mod["version_note"] = "Versions differ: " + ", ".join(
+                f"{label} {v}" for label, (v, _) in mismatched[mod["module_name"]].items()) + "."
+    # A module of prediction models alone has no variant table that already counts it.
+    model_only = [m for m in models if m["module_name"] not in names]
     who = _join_words(labels)
     # Any member of another species makes the page one about animals, without human identifier links.
     other_species = next((c["other_species"] for c in ctxs if c.get("other_species")), {})
@@ -1094,11 +1168,11 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                        if p["module_name"] not in pgx_shared})
     if any(c.get("phenotype_modules") for c in ctxs):
         separate.append(report_logic.GENE_RESULTS_TITLE)
-    compared = len(other) + len(pgx_compare)
+    compared = len(other) + len(pgx_compare) + len(model_only)
     # None compared is not counted: "0 modules compared side by side" headed a page of gene types (2026-12-25).
     count = "; ".join(([f"{compared} {'module' if compared == 1 else 'modules'} compared side by side"] if compared else [])
                       + ([f"{_join_words(separate)} shown separately for each {subj['one']}"] if separate else []))
-    shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare]
+    shown = [m["display_name"] for m in other] + [m["display_name"] for m in pgx_compare + model_only]
     # Sixteen dogs' names filled the first screen in the heading's type (2026-12-30); "Samples" under it names everyone.
     heading_names = who if len(who) <= HEADING_NAMES_MAX else f"{len(labels)} {subj['many']}"
     # Its own gene pairs, shown per person under their own heading, are still that one module's.
@@ -1125,6 +1199,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     context = {**ctxs[0], "other_modules": other, "phenotype_modules": phenotype, "pgx_modules": pgx,
                "longevity": None, "coverage_notes": coverage, "prs_traits": [], "prs_compare": prs,
                "pgx_compare": pgx_compare,
+               "model_modules": [], "model_compare": models,
                "has_score_charts": any(r.get("chart") for m in other for r in m.get("pgs_compare") or []),
                "expression_shown": any(c.get("expression_shown") for c in ctxs),
                "combined_compare": combined,
@@ -1151,8 +1226,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "other_species": other_species,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}
     return {"context": context, "labels": labels, "mismatched": mismatched, "texts_moved": moved, "not_compared": not_compared,
-            "modules": [m["module_name"] for m in other + pgx_compare], "per_person": separate,
+            "modules": [m["module_name"] for m in other + pgx_compare + model_only], "per_person": separate,
             "rows": manifest_rows(other + pgx_compare, labels),
+            "predictions": model_records(models_each, labels),
             "confirm_first": step_records(confirm_first),
             "by_gene": [{"gene": g["gene"], "modules": sorted(g["modules"]),
                          "rows": [x["row"] for x in g["lines"] if x["row"]]} for g in by_gene],
@@ -1223,6 +1299,8 @@ def write_comparison(sample_dirs: list[Path], labels: list[str], out_dir: Path, 
                     # Each person's row at each compared position, for check-report; a manifest without this key
                     # predates it.
                     "rows_recorded": True, "rows": built["rows"],
+                    # Each person's record of each prediction model shown.
+                    "predictions": built["predictions"],
                     # The By gene tab: each gene two or more modules read, with the rows it lists.
                     "by_gene": built["by_gene"],
                     # The results that would call for a step, as listed under the warning.
