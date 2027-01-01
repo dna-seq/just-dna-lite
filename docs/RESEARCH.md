@@ -1,7 +1,8 @@
 # Research list
 
 Questions not yet worth building, each dated, with what would settle it. Kept by `pm-winternewt`. An entry is not a
-plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026-10-19 ([DREAMS.md](DREAMS.md)).
+plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026-10-19 ([DREAMS.md](DREAMS.md)),
+R13 to R16 from the dream of 2027-01-01.
 
 | # | Question | Opened | What would settle it |
 |---|---|---|---|
@@ -17,3 +18,7 @@ plan: the plan is [ROADMAP.md](ROADMAP.md). R1 to R8 come from the dream of 2026
 | R10 | Should APOE and similar results stay closed until the reader opens them, and before an assistant reads them? | 2026-12-25 | the person's decision; today they are shown at once |
 | R11 | Can the build be told from the data when the file does not name it? | 2026-12-25 | **Answered on simulated genomes the same day: yes, with a 0.8 MB table** ([probe](probes/BUILD_FROM_DATA.md)); proposed to the leads on #57. Left: the same on real public genomes of each build with their headers removed |
 | R12 | May PGS Catalog scores with terms of their own be republished in a mirror labelled CC BY 4.0 as a whole? | 2026-12-25 | a lawyer's reading; the survey counted 93 of 7,043 scores with own terms, 39 of them limiting use |
+| R13 | Can a depth file (mosdepth, samtools) say that an unlisted place was really read, instead of the app inferring it? | 2027-01-01 | how many people get such a file, or a BAM to make one from, with their results; then one public genome with its depth file: how many inferred places it confirms, and how many it refutes |
+| R14 | How often do two people both carry a variant for the same recessive condition, and is a page about it worth reading? | 2027-01-01 | a count on pairs of public reference genomes with the published ClinVar modules; then one such page written by hand |
+| R15 | Would a reader answer "is this true of you?" beside a result, with the answer kept on their computer, and what would it give them? | 2027-01-01 | a list of results a person can check on themselves (lactose, eye colour, caffeine); then a few people asked |
+| R16 | For an undecided result, can the report say what would settle it: a relative's file, phased data, one lab test, or nothing? | 2027-01-01 | a count of undecided gene results on public genomes, each marked with what would settle it from what the caller already records |

@@ -140,6 +140,7 @@ This seat's key is not among their contacts.
 ## Dream
 
 The dream of 2026-10-19 has its verdicts (`docs/DREAMS.md`; open questions in `docs/RESEARCH.md`, R1 to R9; R10 to R12 are from the surveys).
+The dream of 2027-01-01 has its verdicts there too (R13 to R16 opened; epic [desk #1634](https://github.com/fogbank-isles/desk/issues/1634), its one question [#1635](https://github.com/fogbank-isles/desk/issues/1635): does the app tell people when a result changes; default: nothing built, a trial by hand on made-up data for R1). Raw answers: the private survey store, `dream-2027-01-01/` (a8625cd). `report-ui-builder` told of just-vcf's depth reader (RM14 item 6, 657884910).
 
 ## Topics to follow
 

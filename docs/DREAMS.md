@@ -170,3 +170,43 @@ One verdict per idea, against the repository at 1bd38c4. "Research" means a date
 | Imputation for chip files (Argon) | research (R8) | the other side claimed chip files in the UI on 2026-12-24; imputation is a separate question |
 | N-of-1 experiments (Opus) | let go | as E |
 | Keep the skips (Grok) | landed | the run manifest, the unread-site files and *Modules not read* keep them |
+
+# The dream of 2027-01-01
+
+Run by the monthly schedule on 1c0094d6, on a copy without data files and without the documents that hold people's results.
+It is inspiration, not a plan. This file, the research list, the landscape and the closed roadmap were kept out of the copy.
+
+| Run | Ideas | Bet |
+|---|---|---|
+| Claude Opus, medium (the compiler's own) | 8 | readers' own answers as evidence |
+| GPT-6.1 Sol, medium | 8 | the genome that keeps learning |
+| Grok 4.7, medium | 9 | the question as the front door |
+| Gemini 4 Carbon, medium | 8 | DNA beside labs and medicines |
+
+**How far to trust the agreement.** Most themes repeat October's. `STRATEGY.md` and the question probe stayed in the copy
+and already raise ideas 1 and 6, so agreement there is partly those pages read back. The Opus run had read the research
+list and the landscape before it answered: its vote on 1, 3, 4 and 6 counts for less.
+
+## Verdicts (pm-winternewt, 2027-01-01)
+
+| # | Idea | Runs | Verdict | Why |
+|---|---|---|---|---|
+| 1 | The genome stays current; the app says what changed and why | 4 of 4 | asked as [desk #1635](https://github.com/fogbank-isles/desk/issues/1635); R1 | the first open question of `STRATEGY.md`, and a real fork |
+| 2 | Labs, medicines and history beside the genome | 4 of 4 | let go, as E in October | the app reads a genome file and holds nothing else about a person. Reopens if the strategy changes |
+| 3 | Start from the reads | 4 of 4 | calling let go; reading a depth file is research (R13) | just-vcf 0.2.2 reads mosdepth and samtools depth files, and nothing here uses it. Bears on RM14 item 6 |
+| 4 | Two people, their children, phase from the parents | 4 of 4 | phase is R2; what both carry is research (R14) | D19 marks a carrier result and stops there. D22 does not bar the idea; a limit added to it for ethical reasons would need Anton's review |
+| 5 | Readers' own answers as evidence | 4 of 4, in four forms | research (R15), only where the answer stays on the computer | sending counts out needs consent, a holder and an owner's word, as R3 |
+| 6 | A question as the front door | 3 of 4 | planned: [#64](https://github.com/dna-seq/just-dna-lite/issues/64); the rest R6 | the probe settled the first step |
+| 7 | No install | 3 of 4 | browser build let go, as C in October; installers exist | just-vcf needs polars-bio, a native extension |
+| 8 | Reliability measured all the time, in public | 2 of 4 | partly landed (RM17, V5 to V9); the rest let go here | a claim demoted by itself is the registry's matter |
+| 9 | A page for a doctor or pharmacist | 2 of 4 | with R4 | waits for the strategy's second open question |
+| 10 | Say what would settle an undecided result | 1 of 4 (Sol) | research (R16) | the caller already records `phase_would_decide`, `undecided_sites` and why a place is unread |
+| 11 | Score every private variant with the sequence model | 1 of 4 (Gemini) | not now | 43 s a variant on four cores; the note under RM29 on more of the model's outputs stays |
+| 12 | Animals as a product for breeders and vets | 1 of 4 (Grok) | let go as an audience; RM22 goes on | it would widen whom the app serves while that is unconfirmed |
+| 13 | Modules as arguments, competing readings side by side | 1 of 4 (Sol) | partly landed | authorities that disagree and contested directions are shown |
+
+**Claims that did not hold:** Gemini said more than half of the probe's questions get no answer (5 of 16), and that D22
+bars a child simulator. Grok said the app has read thousands of private genomes (the repository holds no user count), and
+counted the optional 14 GB Ensembl snapshot as part of starting.
+
+**Not covered by any run:** methylation (#14), and who pays.

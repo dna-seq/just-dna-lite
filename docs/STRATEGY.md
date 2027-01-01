@@ -29,6 +29,7 @@ Taken from rules already in force; each names its source.
 In the order they would be asked, one at a time:
 
 1. Does the app stay a tool for reading, or does it come to keep a genome up to date as knowledge changes
-   ([RESEARCH.md](RESEARCH.md), R1)?
+   ([RESEARCH.md](RESEARCH.md), R1)? **Asked 2027-01-01** as [desk #1635](https://github.com/fogbank-isles/desk/issues/1635); until an
+   answer it stays a tool for reading.
 2. Is anything meant for a clinician to use (R4)?
 3. What, if anything, would ever be paid for?
