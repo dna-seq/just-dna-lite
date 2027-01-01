@@ -136,7 +136,7 @@ def test_a_broken_connection_is_told_keeps_what_is_whole_and_only_the_rest_is_fe
     assert len(_readings()) == 1                                                 # nothing is read for nothing
     (ensembl / "target.fa.gz").write_bytes(whole)
     (ensembl / "source.fa.gz").unlink()                                          # asked for again, it would fail
-    second = client.post(f"/api/jobs/{broken.job_id}/again")
+    second = client.post(f"/api/jobs/{broken.job_id}/again", json={})
     assert second.status_code in (200, 202), second.text
     assert conversion_data_worker.run_conversion_data(jobs.job_dir(second.json()["job_id"])).status == "succeeded"
     assert len(_readings()) == 2
