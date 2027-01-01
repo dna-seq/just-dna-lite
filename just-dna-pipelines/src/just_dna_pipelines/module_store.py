@@ -10,17 +10,22 @@ installed one is never replaced. Called by the launchers on start and by `pipeli
 
 from __future__ import annotations
 
+import errno
+import gzip
 import json
 import shutil
 import tarfile
 import tempfile
 import time
+import zlib
 from pathlib import Path
 from typing import Optional
 
 import httpx
 from eliot import log_message, start_action
+from filelock import FileLock
 from just_dna_format.identity import parse_version
+from just_dna_format.integrity import IntegrityError
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from just_dna_pipelines.module_config import MODULES_CONFIG, default_registry_store
@@ -70,6 +75,15 @@ class Installed(BaseModel):
 class UnreadableVersion(LookupError):
     """The store holds no version this app's format can read that the install may take: the version asked for by
     name is not readable here, or none is. Its text names what the store has and what this app can take."""
+
+
+class InstallCutShort(RuntimeError):
+    """The module could not be put on this computer whole: a damaged or cut download, a full disk, files in use. Its
+    text is the sentence the person reads. What was installed before is untouched."""
+
+    def __init__(self, text: str, *, on_this_computer: bool) -> None:
+        super().__init__(text)
+        self.on_this_computer = on_this_computer
 
 
 def _readable(client: RegistryClient, namespace: str, name: str, version: str) -> bool:
@@ -129,6 +143,9 @@ def install_registry_module(namespace: str, name: str, version: Optional[str], u
     of an older version) is installed only if this app reads it, else `UnreadableVersion`, never another version in
     its place. Another API version still refuses (`VersionMismatchError`), as does a store's own refusal. A flaky
     `/version` does not block, and any real transport error surfaces from the download itself.
+
+    The installed folder changes only once the new one is whole beside it (`_put_in_place`); an install cut short
+    raises `InstallCutShort` and leaves what was there.
     """
     dest = (modules_dir or CUSTOM_MODULES_DIR) / local_key(namespace, name)
     passed_over: Optional[str] = None
@@ -146,7 +163,7 @@ def install_registry_module(namespace: str, name: str, version: Optional[str], u
                 other_format = False
             if not other_format:
                 version = version or _latest_version(client, namespace, name)
-                client.get_tarball(namespace, name, version, tarball)
+                _download(client, namespace, name, version, tarball, dest)
         if other_format:
             with RegistryClient(url, token, check_version=False) as client:
                 if version is None:
@@ -157,15 +174,102 @@ def install_registry_module(namespace: str, name: str, version: Optional[str], u
                         "(the module store is on another format); choose another version, or install a newer app")
                 log_message(message_type="store_install_across_formats", module=f"{namespace}/{name}",
                             version=version, passed_over=passed_over)
-                client.get_tarball(namespace, name, version, tarball)
-        if dest.exists():
-            shutil.rmtree(dest)
-        dest.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(tarball, "r:gz") as tf:
-            tf.extractall(dest, filter="data")
+                _download(client, namespace, name, version, tarball, dest)
+        _put_in_place(tarball, dest, f"{namespace}/{name} {version}")
     register_downloaded_module(dest)
     _record_passed_over(dest.parent, dest.name, version, passed_over)
     return Installed(path=dest, version=version, passed_over=passed_over)
+
+
+# Where a module is unpacked before it takes its place, on the modules' own disk so that the move is a rename. Discovery
+# looks for modules directly in the modules folder, so nothing two levels down is ever listed.
+STAGING = ".installing"
+_NEW, _OLD = "new", "old"
+
+
+def _cut_short(what: str, dest: Path, error: Exception) -> InstallCutShort:
+    """The sentence for one failed install, by what stopped it, and whether an earlier version still works."""
+    kept = "The version you had is still installed." if missing_part(dest) is None else "Nothing was installed."
+    if isinstance(error, OSError) and not isinstance(error, tarfile.TarError) and error.errno is not None:
+        reason = ("there is not enough free space on this computer" if error.errno in (errno.ENOSPC, errno.EDQUOT)
+                  else f"its files could not be written on this computer ({error.strerror})")
+        return InstallCutShort(f"{what} was not installed: {reason}. {kept}", on_this_computer=True)
+    return InstallCutShort(f"{what} was not installed: the download arrived incomplete or damaged. {kept} Try again.",
+                           on_this_computer=False)
+
+
+def _download(client: RegistryClient, namespace: str, name: str, version: str, tarball: Path, dest: Path) -> None:
+    """Fetch the archive. A store that cannot be reached raises as it is (`store_is_away` reads it)."""
+    try:
+        client.get_tarball(namespace, name, version, tarball)
+    except (ConnectionError, TimeoutError):
+        raise
+    except (OSError, IntegrityError) as e:
+        raise _cut_short(f"{namespace}/{name} {version}", dest, e) from e
+
+
+def missing_part(module_dir: Path) -> Optional[str]:
+    """Why an installed module is not whole, None when it is: its manifest is absent or unreadable, or a file the
+    manifest lists is absent or shorter than stated. An install of 0.3.30 or older that was cut short left such a
+    folder. Sizes only, since every page asks; whether the contents match is `hf_modules.check_module_files`."""
+    try:
+        manifest = json.loads((module_dir / "manifest.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return "it has no manifest.json"
+    except ValueError:
+        return "its manifest.json cannot be read"
+    for entry in (manifest.get("artifact") or {}).get("files") or []:
+        path = module_dir / entry["name"]
+        if not path.is_file():
+            return f"{entry['name']} is missing"
+        if path.stat().st_size < (entry.get("size") or 0):
+            return f"{entry['name']} is cut short"
+    return None
+
+
+def _finish_interrupted(modules_dir: Path) -> None:
+    """Tidy what an install that was killed left in `STAGING`, under the install lock: a module moved out of the way
+    whose successor never took its place goes back, everything else there is a copy and is removed."""
+    staging = modules_dir / STAGING
+    if not staging.is_dir():
+        return
+    for old in sorted(staging.glob(f"*/{_OLD}")):
+        home = modules_dir / old.parent.name
+        if not home.exists():
+            old.rename(home)
+            log_message(message_type="store_install_interrupted_restored", module=home.name)
+    shutil.rmtree(staging, ignore_errors=True)
+
+
+def install_lock(modules_dir: Path) -> FileLock:
+    """One install at a time puts files in place: the launcher, the API and the command line are separate processes."""
+    modules_dir.mkdir(parents=True, exist_ok=True)
+    return FileLock(modules_dir / ".install.lock")
+
+
+def _put_in_place(tarball: Path, dest: Path, what: str) -> None:
+    """Unpack *tarball* beside the modules, check that it is whole, and only then let it take *dest*'s place."""
+    with install_lock(dest.parent):
+        _finish_interrupted(dest.parent)
+        staging = dest.parent / STAGING / dest.name
+        new, old = staging / _NEW, staging / _OLD
+        try:
+            new.mkdir(parents=True)
+            with gzip.open(tarball) as raw, tarfile.open(fileobj=raw, mode="r:") as tf:
+                tf.extractall(new, filter="data")
+                while raw.read(1 << 20):  # its checksum is compared at its very end, past the last file
+                    pass
+            lacking = missing_part(new)
+            if lacking is not None:
+                raise tarfile.ReadError(lacking)
+            if dest.exists():
+                dest.rename(old)
+            new.rename(dest)
+        except (OSError, EOFError, zlib.error, tarfile.TarError) as e:
+            _finish_interrupted(dest.parent)
+            log_message(message_type="store_install_cut_short", module=what, error=f"{type(e).__name__}: {e}")
+            raise _cut_short(what, dest, e) from e
+        shutil.rmtree(dest.parent / STAGING, ignore_errors=True)
 
 
 def _behind_path(modules_dir: Path) -> Path:
@@ -231,13 +335,13 @@ def decline_default(namespace: str, name: str, modules_dir: Optional[Path] = Non
 
 
 def missing_defaults(modules_dir: Optional[Path] = None) -> list[tuple[str, str, Optional[str]]]:
-    """The default modules (namespace, name, pinned version) neither installed nor removed by the user: what a start
-    could not install, the store being out of reach (issue 66)."""
+    """The default modules (namespace, name, pinned version) neither installed whole nor removed by the user: what a
+    start could not install, the store being out of reach (issue 66), or an install cut short left in pieces."""
     target = modules_dir or CUSTOM_MODULES_DIR
     declined = set(_read_ledger(target)["declined"])
     parts = [parse_default(entry) for entry in MODULES_CONFIG.default_modules]
     return [(ns, name, pin) for ns, name, pin in parts
-            if f"{ns}/{name}" not in declined and not (target / local_key(ns, name) / "manifest.json").exists()]
+            if f"{ns}/{name}" not in declined and missing_part(target / local_key(ns, name)) is not None]
 
 
 def _latest_version(client: RegistryClient, namespace: str, name: str) -> str:
@@ -265,7 +369,8 @@ def store_is_away(error: Exception) -> bool:
 
 def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[str] = None,
                             token: Optional[str] = None, modules_dir: Optional[Path] = None) -> dict[str, list[str]]:
-    """Install each default module not yet present and not declined; report what happened to each.
+    """Install each default module not yet present and not declined; report what happened to each. One an earlier
+    install left in pieces (`missing_part`) is not present: it is installed again.
 
     Returns ``installed``, ``present``, ``declined`` and ``failed`` (with the reason), so the caller can say why a
     fresh install has fewer modules than listed (offline, a refused version, an unpublished name), and ``behind``:
@@ -276,6 +381,9 @@ def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[
     kept 12 of 19 defaults until the app was started again (issue 66).
     """
     target = modules_dir or CUSTOM_MODULES_DIR
+    if (target / STAGING).is_dir():  # nothing is written where nothing was interrupted
+        with install_lock(target):
+            _finish_interrupted(target)
     entries = MODULES_CONFIG.default_modules if defaults is None else defaults
     store_url = url or default_registry_store().url
     declined = set(_read_ledger(target)["declined"])
@@ -288,9 +396,12 @@ def install_default_modules(defaults: Optional[list[str]] = None, url: Optional[
             if ident in declined:
                 report["declined"].append(ident)
                 continue
-            if (target / local_key(namespace, name) / "manifest.json").exists():
+            broken = missing_part(target / local_key(namespace, name))
+            if broken is None:
                 report["present"].append(ident)
                 continue
+            if (target / local_key(namespace, name)).exists():
+                log_message(message_type="default_module_repaired", module=ident, reason=broken)
             pauses = list(RETRY_PAUSES_S) if store_answers else []
             while True:
                 try:

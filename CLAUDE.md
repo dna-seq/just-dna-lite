@@ -2974,7 +2974,10 @@ annotation.
   production modules); `module_store.install_default_modules` installs each one not yet present from the production
   store into `CUSTOM_MODULES_DIR/{namespace}__{name}` (the Catalog's own path, `install_registry_module`). The
   launchers (`start`, `serve`) run it in a child process before anything else (`process.install_default_modules_first`,
-  so the launcher never loads Polars), and `pipelines install-defaults` runs it by hand. An installed module is never
+  so the launcher never loads Polars), and `pipelines install-defaults` runs it by hand. **An install is whole or changes nothing** (2027-01-01): the archive is unpacked in `.installing/<key>/new` inside the modules folder
+  (two levels down, so discovery never lists it), read to its checksum and checked against the manifest's file sizes, then takes the old folder's
+  place by rename under `.install.lock`; anything else is `InstallCutShort`, a sentence (502, or 507 where this computer could not store it), and a
+  default left in pieces by an older app (`missing_part`) is installed again at the next start. An installed module is never
   replaced; one the user removes in the Catalog is recorded (`decline_if_default`, the ledger
   `.default_modules.json` in the install folder) and never reinstalled; offline, each failure is printed and the app
   starts with what is installed. A default the store did not serve because it was away (`module_store.store_is_away`: 502, 503, 504, a dropped connection) is tried again after each of `RETRY_PAUSES_S`; after one module exhausts them the rest are tried once (issue 66). `just-dna-seq/annotators` is in `module_config.RETIRED_SOURCES` and dropped at load

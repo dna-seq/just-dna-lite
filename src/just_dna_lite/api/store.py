@@ -30,8 +30,8 @@ from just_dna_pipelines.module_config import (
     get_registry_stores,
 )
 from just_dna_pipelines.module_registry import CUSTOM_MODULES_DIR, unregister_custom_module
-from just_dna_pipelines.module_store import (Installed, UnreadableVersion, decline_if_default, install_registry_module, local_key,
-                                             missing_defaults, newer_needs_newer_app, parse_default, version_order)
+from just_dna_pipelines.module_store import (InstallCutShort, Installed, UnreadableVersion, decline_if_default,
+                                             install_registry_module, local_key, missing_defaults, newer_needs_newer_app, parse_default, version_order)
 from just_dna_pipelines.runtime import environ_guard
 from just_dna_pipelines.species import RequirementSource, module_requirement, our_assembly, resolve_species
 from just_dna_lite.registry_errors import describe_contract_mismatch
@@ -264,7 +264,8 @@ def install(namespace: str, name: str, body: StoreInstall, client: Optional[Clie
             installer: Optional[Callable[..., Installed]] = None) -> StoreInstalled:
     """Install the version named, else the newest this app's format reads (#68): on a store one format minor ahead
     or behind, the newest the store has may not be the one installed, and the answer says which was passed over. A
-    version named that this app cannot read is a 409 saying so, never another version in its place."""
+    version named that this app cannot read is a 409 saying so, never another version in its place. An install cut
+    short is a sentence too: 502 for a damaged download, 507 where this computer could not store it."""
     store = resolve_store(body.store)
     client = client or RegistryClient
     installer = installer or install_registry_module
@@ -279,6 +280,9 @@ def install(namespace: str, name: str, body: StoreInstall, client: Optional[Clie
         installed = installer(namespace, name, body.version, store.base_url, token)
     except UnreadableVersion as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except InstallCutShort as exc:
+        raise HTTPException(status_code=status.HTTP_507_INSUFFICIENT_STORAGE if exc.on_this_computer
+                            else status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     except (RegistryError, httpx.HTTPError) as exc:
         raise _registry_failure(store, exc) from exc
     catalog.refresh()

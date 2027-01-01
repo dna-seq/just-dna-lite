@@ -17,9 +17,11 @@ import tarfile
 from pathlib import Path
 
 import httpx
+import polars as pl
 import pytest
 
 from just_dna_pipelines import module_config, module_store
+from just_dna_pipelines.annotation import hf_modules
 
 
 class _FakeClient:
@@ -149,6 +151,142 @@ def test_a_store_that_stays_away_costs_one_round_of_waiting_not_one_per_module(s
         "lipidmetabolism", "skin"]
     assert not any((modules_dir / module_store.local_key("just-dna-seq", n)).exists()
                    for n in ("coronary", "lipidmetabolism", "skin"))
+
+
+# --- An install cut short (just-dna-registry's report, 2027-01-01) ---------------------------------------------------
+
+KEY = "just_dna_seq__coronary"
+WEIGHTS = {"1.0.0": b"PAR1" + b"old" * 3000 + b"PAR1", "2.0.0": b"PAR1" + os.urandom(20_000) + b"PAR1"}
+
+
+def _archive(version: str, leave_out: bool = False) -> bytes:
+    """A module archive as the store serves it: its manifest first, listing each file with its size."""
+    manifest = {"identity": {"version": version},
+                "artifact": {"files": [{"name": "weights.parquet", "size": len(WEIGHTS[version])}]}}
+    files = [("manifest.json", json.dumps(manifest).encode())] + ([] if leave_out else [("weights.parquet", WEIGHTS[version])])
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for fname, data in files:
+            info = tarfile.TarInfo(fname)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def _flipped(data: bytes) -> bytes:
+    middle = len(data) // 2
+    return data[:middle] + bytes([data[middle] ^ 0xFF]) + data[middle + 1:]
+
+
+def _serve(monkeypatch, content) -> None:
+    def get_tarball(self, namespace, name, version, dest: Path):
+        if isinstance(content, Exception):
+            raise content
+        dest.write_bytes(content)
+        return dest
+    monkeypatch.setattr(_FakeClient, "get_tarball", get_tarball)
+
+
+def _install(monkeypatch, modules_dir: Path, version: str, content=None) -> module_store.Installed:
+    _serve(monkeypatch, _archive(version) if content is None else content)
+    return module_store.install_registry_module("just-dna-seq", "coronary", version, "https://store", modules_dir=modules_dir)
+
+
+def _files(folder: Path) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in folder.iterdir()} if folder.exists() else {}
+
+
+def _fail_unpacking(monkeypatch) -> None:
+    def extractall(self, path, **_):
+        (Path(path) / "manifest.json").write_text("{}", encoding="utf-8")
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(module_store.tarfile.TarFile, "extractall", extractall)
+
+
+@pytest.mark.parametrize("before", [True, False], ids=["an-update", "a-first-install"])
+@pytest.mark.parametrize(("fault", "said", "here"), [
+    ("cut", "incomplete or damaged", False), ("flipped", "incomplete or damaged", False),
+    ("not-an-archive", "incomplete or damaged", False), ("a-file-left-out", "incomplete or damaged", False),
+    ("client-says-damaged", "incomplete or damaged", False), ("disk-full-unpacking", "not enough free space", True),
+    ("disk-full-downloading", "not enough free space", True), ("files-in-use", "could not be written", True),
+])
+def test_an_install_cut_short_changes_nothing_and_says_so(store, monkeypatch, before, fault, said, here) -> None:
+    """The old folder was deleted before the new archive was unpacked: one cut at two thirds left the new manifest
+    beside a third of a table, and the working module was gone."""
+    modules_dir, registered = store
+    if before:
+        _install(monkeypatch, modules_dir, "1.0.0")
+    was, registered_before = _files(modules_dir / KEY), list(registered)
+    whole = _archive("2.0.0")
+    content = {"cut": whole[: len(whole) * 2 // 3], "flipped": _flipped(whole), "not-an-archive": b"<html>busy</html>",
+               "a-file-left-out": _archive("2.0.0", leave_out=True),
+               "client-says-damaged": module_store.IntegrityError("archive digest differs"),
+               "disk-full-downloading": OSError(28, "No space left on device")}.get(fault, whole)
+    with monkeypatch.context() as broken:
+        if fault == "disk-full-unpacking":
+            _fail_unpacking(broken)
+        if fault == "files-in-use":
+            rename = Path.rename
+
+            def refuse_the_new_one(self, target):
+                if self.name == "new":
+                    raise PermissionError(13, "Permission denied")
+                return rename(self, target)
+            broken.setattr(Path, "rename", refuse_the_new_one)
+        with pytest.raises(module_store.InstallCutShort, match=said) as caught:
+            _install(broken, modules_dir, "2.0.0", content)
+    assert caught.value.on_this_computer is here
+    assert ("still installed" if before else "Nothing was installed") in str(caught.value)
+    assert _files(modules_dir / KEY) == was and (modules_dir / KEY).exists() is before
+    assert registered == registered_before and not (modules_dir / module_store.STAGING).exists()
+    assert _install(monkeypatch, modules_dir, "2.0.0").version == "2.0.0"      # and the next try goes through
+    assert _files(modules_dir / KEY)["weights.parquet"] == WEIGHTS["2.0.0"]
+
+
+def test_a_store_out_of_reach_keeps_its_own_error_so_it_is_still_tried_again(store, monkeypatch) -> None:
+    with pytest.raises(ConnectionError) as caught:
+        _install(monkeypatch, store[0], "2.0.0", ConnectionError("connection reset"))
+    assert module_store.store_is_away(caught.value)
+
+
+@pytest.mark.parametrize("damage", ["cut-table", "missing-table", "cut-manifest"])
+def test_a_default_an_older_app_left_in_pieces_is_missed_and_installed_again_at_the_next_start(
+        store, monkeypatch, damage) -> None:
+    modules_dir, _ = store
+    monkeypatch.setattr(module_config.MODULES_CONFIG, "default_modules", ["just-dna-seq/coronary@2.0.0"])
+    _install(monkeypatch, modules_dir, "2.0.0")
+    assert module_store.missing_defaults(modules_dir) == []
+    table, manifest = modules_dir / KEY / "weights.parquet", modules_dir / KEY / "manifest.json"
+    if damage == "missing-table":
+        table.unlink()
+    else:
+        cut = table if damage == "cut-table" else manifest
+        cut.write_bytes(cut.read_bytes()[: cut.stat().st_size // 3])
+    assert module_store.missing_defaults(modules_dir) == [("just-dna-seq", "coronary", "2.0.0")]
+    report = module_store.install_default_modules(url="https://store", modules_dir=modules_dir)
+    assert report["installed"] == ["just-dna-seq/coronary@2.0.0"] and report["present"] == []
+    assert table.read_bytes() == WEIGHTS["2.0.0"] and module_store.missing_defaults(modules_dir) == []
+
+
+def test_a_module_moved_aside_when_the_app_was_killed_comes_back_at_the_next_start(store, monkeypatch) -> None:
+    """Killed between the two renames: the old module waits beside the new one, and nothing is in its place."""
+    modules_dir, _ = store
+    _install(monkeypatch, modules_dir, "1.0.0")
+    was = _files(modules_dir / KEY)
+    aside = modules_dir / module_store.STAGING / KEY
+    (aside / "new").mkdir(parents=True)
+    (modules_dir / KEY).rename(aside / "old")
+    report = module_store.install_default_modules(["just-dna-seq/coronary"], url="https://store", modules_dir=modules_dir)
+    assert report["present"] == ["just-dna-seq/coronary"] and _files(modules_dir / KEY) == was
+    assert not (modules_dir / module_store.STAGING).exists()
+
+
+def test_what_is_being_unpacked_is_never_listed_as_a_module(tmp_path) -> None:
+    for folder in (tmp_path / module_store.STAGING / KEY / "new", tmp_path / "whole"):
+        folder.mkdir(parents=True)
+        pl.DataFrame({"rsid": ["rs1"], "genotype": ["A/A"]}).write_parquet(folder / "weights.parquet")
+    found = hf_modules.discover_modules_from_source(module_config.Source(url=str(tmp_path), kind="collection"))
+    assert set(found) == {"whole"}
 
 
 def test_removing_an_installed_default_declines_it(store, monkeypatch) -> None:

@@ -2651,6 +2651,18 @@ def test_the_app_names_its_default_modules_that_are_not_installed(client: TestCl
     assert client.get("/api/store/missing-defaults").json() == []
 
 
+@pytest.mark.parametrize(("on_this_computer", "answer"), [(False, 502), (True, 507)])
+def test_an_install_cut_short_is_answered_with_its_sentence_never_a_500(
+        client: TestClient, store_home: Path, monkeypatch: pytest.MonkeyPatch, on_this_computer: bool, answer: int) -> None:
+    def cut_short(*_: object) -> module_store.Installed:
+        raise module_store.InstallCutShort("It was not installed. The version you had is still installed.",
+                                           on_this_computer=on_this_computer)
+    monkeypatch.setattr(store_api, "install_registry_module", cut_short)
+    card = STORE_CARDS[0]
+    got = client.post(f"/api/store/modules/{card['namespace']}/{card['name']}/install", json={"version": "1.0.0"})
+    assert (got.status_code, got.json()["detail"]) == (answer, "It was not installed. The version you had is still installed.")
+
+
 def test_the_store_lists_its_modules_with_what_is_installed_here_and_which_are_defaults(
         client: TestClient, store_home: Path) -> None:
     stores = client.get("/api/store/stores").json()
