@@ -23,10 +23,10 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 
 ## Now (2027-01-01, 15:45 CET)
 
-- **Seven-person report, third version, under way** on the lead's word (657804530): run folder `cohort-1229`, `log3/`, jobs
-  7065240 (people, all ended well) and 7065241 (page and check). Main at 90d2bb6f, percentile table `panel_rows.parquet`,
-  Sleep 1.0.21. Left: read the check, compare percentiles with the page of 30 December, click it, pack, upload to
-  REPORTS, post under 656395016, tell the lead. Do not touch the worktree `cohort-now` before that.
+- **Seven-person report, third version, delivered** (posted under 656395016 as 657827524): run folder `cohort-1229`, its
+  README has the checks and the Drive id. Against 30 December, 58 of 126 percentiles moved, the largest by 6 points;
+  genotypes and directions are the same. The worktree `cohort-now` is free again. Still open: Cancer risk does not mark
+  its prostate places as males only.
 - **Ancestry tab on main** (ea2e9877): the report's two sentences and test table in each model's fold, the long account one
   fold deeper; the demo's top bar wraps on a phone. Full click-through passed; pictures in report steps (657822509).
 - **Live demo check:** the real site's data has not come; release 0.3.30 is out. Still due before the live demo moves.
