@@ -120,9 +120,12 @@ off 0.3.27 as 0.44 cut off 0.3.26: a release on 0.15 must be ready with it.
 
 ## Rival watch (duty rival-watch)
 
-reflect after 2026-12-31: rival-watch
+reflect after 2027-01-06: rival-watch
 
-The first weekly read, on Grok unless the person names another family; compare it with the three surveys of 2026-12-25.
+Grok unless the person names another family. The first roster, 2027-01-01, is on the private surveys branch (`roster-2027-01-01/report.md`): compare the next one with it.
+It named 21 projects that turn a local genome file into a report; Allelix, Genomi and Gnomancer are active and closest. **In flight: a survey of Allelix** (1 January). Next if it earns it: Gnomancer
+(family mode, a monthly ClinVar watch). SNPedia answers 403, so its users look for a replacement. An outside reader took our old open issues (#8 chips, #12 ancestry) as the state of the app:
+one more reason for desk #1321.
 
 ## State post (duty milestones)
 
