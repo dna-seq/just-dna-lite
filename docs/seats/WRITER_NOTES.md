@@ -30,6 +30,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **1 January, late:** the lifespan restructure was checked as printed. Section 2.3 cited Figure 5 before Figure 4; its pointer now reads "(one is shown in Section 3.1)" (c24f8799, with the C66 ledger quote). Lint 184 segments, 0 errors; quotes 116 of 116; paper 82 pages, supplement 47, both rebuilt. Kit v0.8.53 and v0.8.54: takes run with `--root` of the main checkout, both held for the batch of 2 January 10:05 CET; take the newest release then.
 
+**2 January, 01:00 CET: Anton asks for reports and polygenic scores on the Austrian genomes for the validation section** (658040035). The lead already queued it (SLURM 7065882, run folder `v8-austria-0102` under the runs folder, outputs `v8.md` and `v8.json`); answered Anton (658040655): the page gives sex for 23, ages, colours for two (PGA21, PGA23) and the project's own findings per person, no trait survey. Asked the lead whether the job also computes scores. Owed: write the result into Section 4.6 when `v8.md` exists; the record still says "The Austrian cohort has no genome yet".
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
