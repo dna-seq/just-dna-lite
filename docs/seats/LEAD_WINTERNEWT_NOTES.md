@@ -32,8 +32,9 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   (657843929). Waits for winternewt's word on the sysadmin's desk item; then tell Anton's lead it is up, who clicks through it. Going back means
   restoring the copy of the whole data folder, never 0.3.28 on data 0.3.30 wrote. Anton's lead computes the 350 saved scores again and sends
   a file: it must be `prs_results.json` (a `prs_scores/` file is refused by modification time, `cached_score`); run it through `run.sh` first.
-  The two current files went to Anton's side 2027-01-01 in 14 encrypted parts (hand-a6452e579e2f5d5ce3201d21); receipt not confirmed yet.
-  Winternewt has the command for the move since 17:00 CET; at 18:28 the live site still ran the old version.
+  **The recalculated files came back (657920480) and passed the live check on 0.3.30, 2027-01-01 20:21 CET:** 354 scores shown, kept in
+  `~/data/jdl-demo-20261230/scores-0330/`. The sysadmin is asked to put them in before 0.3.30's first start, since its reports and comparison
+  are written from them. At 20:25 CET the live site still ran the old version; winternewt has the command for the move.
 - **Windows uninstall (#53) on main 2026-12-30** (95a5a447): nobody has clicked the question on a real Windows computer yet; the person chose to publish without that.
 - **Done 2026-12-30:** six roadmap items open on a readable state (774c006a); the plan-mirror watcher runs; just-prs 0.12.12's August
   table never matched our prepared genomes, so no saved score is computed again.
