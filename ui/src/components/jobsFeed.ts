@@ -106,10 +106,16 @@ export function readingOf(jobs: JobView[] | undefined, sampleId: string, isRead:
 
 const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
 
+/** Whether a reading stopped only for want of the human conversion data, by the command its refusal names
+ * (`normalization.waits_for_conversion_data`); the notice on top of the page offers it. */
+export const waitsForConversionData = (reading: Reading | null): boolean =>
+  reading?.state === "failed" && /uv run pipelines prepare-liftover(?! --species)/.test(reading.reason);
+
 /** Where the reading of one file stands, in a few words; null when it is read and nothing is wrong. */
 export function readingWords(reading: Reading | null, isRead: boolean): string | null {
   if (reading?.state === "reading") return "Normalizing now";
   if (reading?.state === "queued") return reading.ahead > 0 ? `Waiting its turn, ${runs(reading.ahead)} first` : "Waiting its turn";
+  if (waitsForConversionData(reading)) return "Waits for the conversion data, offered at the top of the page";
   if (reading?.state === "failed") return `Could not be normalized: ${reading.reason}`;
   if (reading?.state === "paused") return "Normalization paused";
   return isRead ? null : "Not normalized yet";

@@ -64,8 +64,9 @@ PREDICTION_WORKER_MODULE = "just_dna_pipelines.lite_mcp.predict_worker"
 MODULE_BUILD_WORKER_MODULE = "just_dna_pipelines.lite_mcp.module_build_worker"
 VCF_EXPORT_WORKER_MODULE = "just_dna_pipelines.lite_mcp.vcf_export_worker"
 NORMALIZE_WORKER_MODULE = "just_dna_pipelines.lite_mcp.normalize_worker"
+CONVERSION_DATA_WORKER_MODULE = "just_dna_pipelines.lite_mcp.conversion_data_worker"
 JobKind = Literal["annotation", "comparison", "download", "prs", "prediction", "module_build", "vcf_export", "ancestry", "kinship",
-                  "normalize"]
+                  "normalize", "conversion_data"]
 
 
 class Progress(BaseModel):
@@ -645,6 +646,17 @@ def create_vcf_export_job(export: VcfExportRequest) -> JobRecord:
     """Record a VCF export job and start its worker (``lite_mcp.vcf_export_worker``). Returns immediately: a whole
     genome's combined export reads every call and once held 48 GB inside the API (2026-12-22)."""
     return _spawn_worker(new_vcf_export_job(export), VCF_EXPORT_WORKER_MODULE)
+
+
+def create_conversion_data_job() -> JobRecord:
+    """Record the download of the human conversion data and start its worker (``lite_mcp.conversion_data_worker``).
+    One entry, which names no sample: its progress is the bytes fetched."""
+    job_id, directory = _new_job_dir()
+    record = JobRecord(job_id=job_id, kind="conversion_data", request=JobRequest(samples=[], modules=[]),
+                       samples=[SampleRun(requested="conversion data")], created_at=utc_now(),
+                       log_path=str(directory / "worker.log"))
+    save_job(record)
+    return _spawn_worker(record, CONVERSION_DATA_WORKER_MODULE)
 
 
 def new_normalize_job(user: str, sample_ids: list[str]) -> JobRecord:

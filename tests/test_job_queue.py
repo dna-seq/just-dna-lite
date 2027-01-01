@@ -261,7 +261,7 @@ def test_a_download_neither_waits_for_a_heavy_job_nor_makes_one_wait(home: Path)
 
 def test_every_kind_of_job_is_either_heavy_with_a_stated_reason_or_the_download(home: Path) -> None:
     kinds = set(jobs.JobKind.__args__)
-    assert jobs.HEAVY_KINDS == kinds - {"download"}
+    assert jobs.HEAVY_KINDS == kinds - {"download", "conversion_data"}     # both wait on the network
 
 
 @pytest.mark.parametrize("raw, expected", [("", 1), ("3", 3), ("0", 1), ("-2", 1), ("many", 1), (" 2 ", 2)])

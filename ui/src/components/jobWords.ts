@@ -12,6 +12,7 @@ export const KIND: Record<string, { words: string; icon: string }> = {
   ancestry: { words: "Ancestry", icon: "globe" },
   kinship: { words: "Relatedness", icon: "sitemap" },
   module_build: { words: "Module build", icon: "cubes" },
+  conversion_data: { words: "Download of the conversion data", icon: "download" },
 };
 export const kindOf = (job: JobView) => KIND[job.kind] ?? { words: job.kind, icon: "cog" };
 

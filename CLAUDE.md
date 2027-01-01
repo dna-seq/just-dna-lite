@@ -326,6 +326,11 @@ job: scores, ancestry and relatedness read an unread file first (`dagster_run.re
 `preparing`), and a comparison annotates a person nothing was run on (below). A route refuses only what the app cannot
 do: a file that is not on this machine (`cohort_prs.cannot_run_reason`), another species. A prediction still needs the
 file read, since its variants come from an annotation or a region. Tests: `tests/test_reading_new_files.py`.
+**The human conversion data is offered on the page** (issue 75, 2027-01-01; `lite_mcp.conversion_data`, `ConversionData.tsx`): a GRCh37 or chip file
+whose reading stopped for want of it (`normalization.waits_for_conversion_data`, by the command its refusal names) makes the page ask once, with the size;
+`POST /api/conversion-data` starts a job of kind `conversion_data` (no Dagster run, no turn in the queue: it waits on the network), which keeps the store alone
+(`liftover.fetch_for_app`), fetches only what is missing when run again, and then starts a reading of every file that waited. It never starts by itself.
+Another species' data stays a command. Tests: `tests/test_conversion_data.py`, the browser step `02f-conversion-data`.
 **Normalizing starts by itself, annotating and comparing are started one by one** (Anton, 2026-12-26: "should I not be
 able to first get normalization myself before running full cohort? Also, I should be able to add annotations before I
 decide on running the cohort", then "normalize should start automatically by default without the manual button pushing

@@ -41,6 +41,7 @@ from just_dna_pipelines.lite_mcp import (
     cohort_ops,
     cohort_prs,
     cohorts,
+    conversion_data,
     jobs,
     prediction_ops,
     prs_catalog,
@@ -959,6 +960,28 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """Change some of a sample's details; what the body leaves out stays."""
         with ops_errors():
             return cohort_ops.change_sample_details(safe_component(user, "user"), sample, body)
+
+    @app.get("/api/conversion-data", tags=["samples"], operation_id="getConversionData")
+    def get_conversion_data() -> conversion_data.ConversionData:
+        """Whether files on GRCh37 and genotyping-chip files can be read here, which samples wait for the data that
+        takes, its size, and its download if one goes on. A public demo reads no new file, so it asks for nothing."""
+        return conversion_data.ConversionData(ready=True) if is_immutable_mode() else conversion_data.state()
+
+    @app.post(
+        "/api/conversion-data",
+        tags=["samples"],
+        operation_id="downloadConversionData",
+        status_code=status.HTTP_202_ACCEPTED,
+        dependencies=[refuse_when_immutable("Downloading the conversion data")],
+    )
+    def download_conversion_data(response: Response) -> JobView:
+        """Fetch the data that converts GRCh37 and chip files, in a worker process; answers at once with the job. The
+        files that waited are read by themselves afterwards. 409 while it is going on or already here, 400 on a full disk."""
+        with ops_errors():
+            record = conversion_data.start()
+        log_message(message_type="api:conversion_data_started", job_id=record.job_id)
+        response.headers["Location"] = f"/api/jobs/{record.job_id}"
+        return server._view(record)
 
     @app.post(
         "/api/users/{user}/downloads",

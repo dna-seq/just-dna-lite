@@ -1064,4 +1064,4 @@ body:has(.faq-page) { background: #f9fafb; }
 }
 
 /* The notice that some of the app's standard modules are not installed. */
-.missing-modules { margin-bottom: 1rem; } .missing-names { margin-top: 0.5rem; } .missing-names > summary { cursor: pointer; }
+.missing-modules, .conversion-data { margin-bottom: 1rem; } .missing-names { margin-top: 0.5rem; } .missing-names > summary { cursor: pointer; }

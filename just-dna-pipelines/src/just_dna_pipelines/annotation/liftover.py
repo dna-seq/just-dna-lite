@@ -28,12 +28,13 @@ from pathlib import Path
 import aiohttp
 import fsspec
 import just_vcf
+import psutil
 from eliot import log_message, start_action
 from pydantic import BaseModel
 
 from just_dna_pipelines.annotation.builds import LIFT_SOURCE_BUILD, TARGET_BUILD
 from just_dna_pipelines.annotation.resources import get_cache_dir
-from just_dna_pipelines.predictions.reference import ensure_reference_fasta
+from just_dna_pipelines.predictions.reference import GRCH38_FASTA_URL, ensure_reference_fasta, reference_fasta_candidates
 
 
 class ChainSource(BaseModel):
@@ -57,6 +58,13 @@ GRCH37_FASTA_URL = (
     "https://ftp.ensembl.org/pub/grch37/release-113/fasta/homo_sapiens/dna/"
     "Homo_sapiens.GRCh37.dna.primary_assembly.fa.gz"
 )
+
+#: What each assembly's download weighs (Content-Length, 2027-01-01), and where it is.
+FASTA_URLS = {LIFT_SOURCE_BUILD: GRCH37_FASTA_URL, TARGET_BUILD: GRCH38_FASTA_URL}
+FASTA_DOWNLOAD_BYTES = {LIFT_SOURCE_BUILD: 869_923_173, TARGET_BUILD: 881_964_081}
+#: What the store keeps of one assembly.
+STORE_BYTES_PER_BUILD = 1_100_000_000
+BUILD_WORDS = {LIFT_SOURCE_BUILD: "the older human genome map (GRCh37)", TARGET_BUILD: "the human genome map (GRCh38)"}
 
 #: The store's two collections, by the label each is asserted under.
 STORE_BUILDS = (LIFT_SOURCE_BUILD, TARGET_BUILD)
@@ -132,10 +140,11 @@ def liftover_problems(inputs: LiftoverInputs) -> list[str]:
     return problems
 
 
-def download(url: str, destination: Path, sha256: str | None = None, on_progress: Callable[[int], None] | None = None) -> Path:
+def download(url: str, destination: Path, sha256: str | None = None, on_progress: Callable[[int], None] | None = None,
+             report_every: int = 256 * 1024 * 1024) -> Path:
     """Copy `url` to `destination` byte for byte, through a name unique to this process renamed into place,
     so a cut download never lands under the final name. With `sha256`, a file that does not match is refused
-    and removed. `on_progress` gets the bytes written so far, every 256 MiB."""
+    and removed. `on_progress` gets the bytes written so far, each time `report_every` more are there."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(f"{destination.name}.{os.getpid()}.downloading")
     timeout = aiohttp.ClientTimeout(total=None, sock_read=SOCKET_READ_TIMEOUT_S)
@@ -148,7 +157,7 @@ def download(url: str, destination: Path, sha256: str | None = None, on_progress
                     target.write(chunk)
                     digest.update(chunk)
                     written += len(chunk)
-                    if on_progress is not None and written - reported >= 256 * 1024 * 1024:
+                    if on_progress is not None and written - reported >= report_every:
                         on_progress(written)
                         reported = written
             if sha256 is not None and digest.hexdigest() != sha256:
@@ -215,10 +224,67 @@ def prepare_liftover(
         say(f"adding {build} to the reference store {inputs.reference} from {fasta.name}")
         with start_action(action_type="liftover_store_add", build=build, fasta=str(fasta)):
             just_vcf.ReferenceStore.open(inputs.reference).add_fasta(fasta, assembly_label=build)
-        if temporary:
+        if temporary:   # with the index the store wrote beside it, `<name without .fa.gz>.rgsi`
             fasta.unlink(missing_ok=True)
+            fasta.with_name(fasta.name.removesuffix(".gz").removesuffix(".fa") + ".rgsi").unlink(missing_ok=True)
         added.append(build)
     left = liftover_problems(inputs)
     if left:
         raise ValueError("; ".join(left))
     return PreparedLiftover(inputs=inputs, chain_fetched=chain_fetched, builds_added=added)
+
+
+class ConversionStep(BaseModel):
+    """Where `fetch_for_app` stands: what it does now, in words for the person waiting, and the bytes fetched of all."""
+
+    doing: str
+    done_bytes: int
+    total_bytes: int
+
+
+def missing_downloads(inputs: LiftoverInputs) -> dict[str, int]:
+    """What the app would fetch to make `inputs` ready, in bytes, by assembly. A GRCh38 FASTA already here (the
+    predictions' own) is read where it is and costs no download."""
+    here = {TARGET_BUILD} if any(path.is_file() for path in reference_fasta_candidates()) else set()
+    return {build: 0 if build in here else FASTA_DOWNLOAD_BYTES[build] for build in missing_store_builds(inputs.reference)}
+
+
+def space_needed(inputs: LiftoverInputs) -> int:
+    """Free bytes the preparation needs at its fullest: what the store will keep and one download beside it."""
+    downloads = missing_downloads(inputs)
+    return STORE_BYTES_PER_BUILD * len(downloads) + max(downloads.values(), default=0)
+
+
+def sweep_cut_downloads(folder: Path) -> None:
+    """Remove what a killed download left in `folder`: a `*.<pid>.downloading` whose process is gone."""
+    for partial in folder.glob("*.downloading"):
+        pid = partial.name.split(".")[-2]
+        if not (pid.isdigit() and psutil.pid_exists(int(pid))):
+            partial.unlink(missing_ok=True)
+
+
+def fetch_for_app(inputs: LiftoverInputs, on_step: Callable[[ConversionStep], None]) -> PreparedLiftover:
+    """`prepare_liftover` as the app's button runs it (GitHub issue 75): each assembly is fetched gzipped and deleted
+    once stored, so that only the store stays (about 2.2 GB; the command keeps the 3 GB GRCh38 FASTA for predictions
+    too), and every 16 MiB is reported."""
+    folder = get_cache_dir() / "liftover"
+    sweep_cut_downloads(folder)
+    downloads = missing_downloads(inputs)
+    total, done = sum(downloads.values()), 0
+
+    def fasta_for(build: str) -> tuple[Path, bool]:
+        nonlocal done
+        url, words = FASTA_URLS[build], BUILD_WORDS[build]
+        if downloads[build] == 0:
+            path, temporary = ensure_reference_fasta(), False
+        else:
+            before = done
+            say = lambda written: on_step(ConversionStep(  # noqa: E731
+                doing=f"Downloading {words}", done_bytes=min(before + written, total), total_bytes=total))
+            say(0)
+            path, temporary = download(url, folder / url.rsplit("/", 1)[1], on_progress=say, report_every=COPY_CHUNK_BYTES), True
+            done += downloads[build]
+        on_step(ConversionStep(doing=f"Storing {words}", done_bytes=done, total_bytes=total))
+        return path, temporary
+
+    return prepare_liftover(inputs, fasta_for, chain_source=LIFT_CHAIN)

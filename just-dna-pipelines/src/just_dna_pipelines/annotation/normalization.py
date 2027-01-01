@@ -141,6 +141,13 @@ NORMALIZED_PARQUET_NAME = "user_vcf_normalized.parquet"
 #: The command that puts the lift's inputs in place (`just_dna_lite.cli`).
 PREPARE_LIFTOVER_COMMAND = "uv run pipelines prepare-liftover"
 
+
+def waits_for_conversion_data(reason: str | None) -> bool:
+    """Whether a reading failed only because the human conversion data is not here, by the command its refusal names
+    (the refusals of 0.3.30 and older name it too). Another species' command ends in `--species`: the app's button does
+    not fetch that."""
+    return PREPARE_LIFTOVER_COMMAND in (reason or "") and f"{PREPARE_LIFTOVER_COMMAND} --species" not in (reason or "")
+
 #: Of a lift's rows, the share that must arrive: under it the file is refused, because a lift that carries
 #: next to nothing (rows named by accession, which just-vcf cannot place on the source assembly) would leave
 #: a sample that looks analysed and holds almost none of its calls.
@@ -1016,7 +1023,7 @@ def _lift(
     if problems:
         raise UnsupportedBuildError(
             f"the file is on {source_label} and must be lifted to {TARGET_BUILD}, but {'; '.join(problems)}; "
-            f"run `{PREPARE_LIFTOVER_COMMAND}` first"
+            f"download the conversion data in the app, or run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
 
@@ -1181,7 +1188,7 @@ def _chip_calls(
         raise UnsupportedBuildError(
             f"a chip export states no reference allele, so each position's is read from the reference genome "
             f"(and an export on {', '.join(sorted(LIFTABLE_BUILDS))} is then lifted to {TARGET_BUILD}), but "
-            f"{'; '.join(problems)}; run `{PREPARE_LIFTOVER_COMMAND}` first"
+            f"{'; '.join(problems)}; download the conversion data in the app, or run `{PREPARE_LIFTOVER_COMMAND}` first"
         )
     store = just_vcf.ReferenceStore.open(inputs.reference)
     as_file = loaded.calls.select(

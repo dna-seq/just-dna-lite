@@ -460,6 +460,13 @@ export const moduleDownloadUrl = (name: string): string => `/api/modules/${encod
 export interface MissingDefault { namespace: string; name: string; title: string; version: string | null }
 export const listMissingDefaults = (): Promise<MissingDefault[]> => get("/api/store/missing-defaults");
 
+/** Whether files on GRCh37 and chip files can be read here, and which samples wait for the data that takes. */
+export interface ConversionData {
+  ready: boolean; waiting: string[]; download_bytes: number; disk_bytes: number; job_id: string | null; problem: string | null;
+}
+export const getConversionData = (): Promise<ConversionData> => get("/api/conversion-data");
+export const downloadConversionData = (): Promise<JobView> => request("/api/conversion-data", { method: "POST" });
+
 export const installStoreModule = (m: { namespace: string; name: string }, store: string | null, version?: string): Promise<{ version: string; local_key: string; passed_over?: string | null; note?: string | null }> =>
   request(`${storeModulePath(m)}/install`, { method: "POST", body: { ...(version ? { version } : {}), ...(store ? { store } : {}) } });
 

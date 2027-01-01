@@ -86,6 +86,7 @@ def installation_env(root: Path, port: int) -> dict[str, str]:
         ("JUST_DNA_PIPELINES_INPUT_DIR", "input"),
         ("DAGSTER_HOME", "dagster"),
         ("JUST_VCF_CACHE_DIR", "just-vcf-cache"),
+        ("JUST_VCF_REFERENCE_DIR", "reference-store"),     # empty: the conversion data is not here, whatever this machine has
     ):
         (root / folder).mkdir(parents=True, exist_ok=True)
         env[name] = str(root / folder)

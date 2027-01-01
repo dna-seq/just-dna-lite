@@ -27,6 +27,7 @@ import { kindOf } from "./jobWords";
 import { readingOf, readingWords, runsOf, useJobs } from "./jobsFeed";
 import { SampleSources } from "./SampleSources";
 import { SampleView } from "./SampleView";
+import { ConversionData } from "./ConversionData";
 import { MissingModules } from "./MissingModules";
 import { StartView } from "./StartView";
 
@@ -517,6 +518,7 @@ export default function SampleBrowser() {
       </aside>
       <div class="main-area">
         <MissingModules />
+        <ConversionData readOnly={readOnly()} label={(id) => samples().find((s) => s.sample_id === id)?.label ?? id.split("/").pop() ?? id} />
         <Switch
           fallback={
             <StartView

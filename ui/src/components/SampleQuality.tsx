@@ -3,7 +3,7 @@ import {
   cancelJob, changeSampleDetails, finishedJob, getSampleDetails, getSampleQc, listSpecies, type JobView, type QcSpread, type SampleDetails, type SampleInfo, type SampleQc,
 } from "../api/client";
 import { lasted } from "./jobWords";
-import { readingOf, readingWords, underWay, useJobs } from "./jobsFeed";
+import { readingOf, readingWords, underWay, useJobs, waitsForConversionData } from "./jobsFeed";
 import { SEXES, SPECIES, TISSUES } from "./sampleOptions";
 
 const NOT_RECORDED = "not recorded";
@@ -322,6 +322,7 @@ export function SampleQualityTable(props: {
                 {(c) => (
                   <td data-label={columns().length > 1 ? c.label() : undefined}>
                     <Switch>
+                      <Match when={waitsForConversionData(c.reading())}>{readingWords(c.reading(), false)}</Match>
                       <Match when={c.reading()?.state === "failed"}><span class="field-failed">{readingWords(c.reading(), false)}</span><br />{normalizeButton(c, "Try again")}</Match>
                       <Match when={underWay(c.reading())}>{bar(c)}</Match>
                       <Match when={c.sample()?.normalized}><i class="green check icon" aria-hidden="true" />Yes</Match>
