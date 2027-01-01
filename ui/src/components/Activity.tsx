@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { dagsterRunUrl, finishedJob, type JobView } from "../api/client";
 import { dagsterRuns, doing, kindOf, lasted } from "./jobWords";
-import { useJobs } from "./jobsFeed";
+import { useJobs, wantsConversionData } from "./jobsFeed";
 
 const SEEN_KEY = "jdl-runs-seen";
 /** How many ended runs the panel names. */
@@ -12,6 +12,9 @@ const sampleHref = (sampleId: string) => {
   const user = new URLSearchParams(window.location.search).get("user") ?? window.sessionStorage.getItem("jdl-user");
   return `/?${user ? `user=${encodeURIComponent(user)}&` : ""}sample=${encodeURIComponent(sampleId)}`;
 };
+
+/** In place of a refusal that names a terminal command: the page itself offers the data. */
+const CONVERSION_WORDS = "waits for the conversion data, offered at the top of the samples page";
 
 /** Everything the app is working on, in the top bar of every page (Anton, 2026-12-26: "if any work is happening as a
  * user I should be informed about it in ui"): how many runs go and wait, and in the panel each one with its people,
@@ -55,9 +58,9 @@ export function Activity() {
         </span>
       </div>
       <Show when={doing(job, nameOf)}>{(now) => <div class="activity-now">{now()}</div>}</Show>
-      <Show when={finishedJob(job) && job.error}><div class="activity-error">{job.error}</div></Show>
+      <Show when={finishedJob(job) && job.error}><div class="activity-error">{wantsConversionData(job.error) ? CONVERSION_WORDS : job.error}</div></Show>
       <For each={finishedJob(job) && !job.error ? (job.samples ?? []).filter((s) => s.error) : []}>
-        {(s) => <div class="activity-error">{nameOf(s.sample_id ?? s.requested)}: {s.error}</div>}
+        {(s) => <div class="activity-error">{nameOf(s.sample_id ?? s.requested)}: {wantsConversionData(s.error) ? CONVERSION_WORDS : s.error}</div>}
       </For>
       <div class="activity-links">
         <For each={(job.samples ?? []).filter((s) => s.sample_id)}>

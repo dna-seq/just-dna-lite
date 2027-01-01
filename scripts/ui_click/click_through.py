@@ -558,7 +558,15 @@ def step_conversion_data(walk: Walk) -> str:
     walk.see(notice.get_by_text("1 file cannot be read yet: my_chip."), "the page to say which file waits, without a reload", 180_000)
     said = notice.inner_text()
     check(f"{state['download_bytes'] / 1e9:.1f} GB" in said and "2.2 GB" in said and "uv run" not in said, "the download's size and its place on disk, and no command", said)
-    page.screenshot(path=str(walk.settings.shots / "02f-conversion-data.png"))
+    page.screenshot(path=str(walk.settings.shots / "02f-conversion-data-asked.png"))
+
+    card = page.locator("li.sample-card", has_text=chip)
+    walk.see(card.locator(".ui.orange.label", has_text="waits for conversion data"), "the file's card to say that it waits, not that it failed")
+    walk.see(page.locator("button.activity-button"), "the top bar's button").click()
+    panel = walk.see(page.locator(".activity-panel"), "its panel")
+    walk.see(panel.get_by_text("waits for the conversion data"), "the panel to say the same")
+    check("uv run" not in panel.inner_text(), "no terminal command in the panel", panel.inner_text())
+    page.keyboard.press("Escape")
 
     asked: list[str] = []
     def refuse(route: Route) -> None:

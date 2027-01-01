@@ -24,7 +24,7 @@ import { Notice } from "./Fomantic";
 import { SampleDetailsForm, type DetailsDraft } from "./SampleDetailsForm";
 import { FamilyLabel } from "./KinshipTab";
 import { kindOf } from "./jobWords";
-import { readingOf, readingWords, runsOf, useJobs } from "./jobsFeed";
+import { readingOf, readingWords, runsOf, useJobs, waitsForConversionData } from "./jobsFeed";
 import { SampleSources } from "./SampleSources";
 import { SampleView } from "./SampleView";
 import { ConversionData } from "./ConversionData";
@@ -63,7 +63,9 @@ function StatusLabel(props: { sample: SampleInfo }) {
   return (
     <Switch>
       <Match when={reading()?.state === "failed"}>
-        <span class="ui small red label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>could not be normalized</span>
+        <Show when={!waitsForConversionData(reading())} fallback={<span class="ui small orange label" title={readingWords(reading(), false) ?? undefined}>waits for conversion data</span>}>
+          <span class="ui small red label" title={readingWords(reading(), props.sample.normalized) ?? undefined}>could not be normalized</span>
+        </Show>
       </Match>
       <Match when={reading()?.state === "paused"}>
         <span class="ui small grey label" title="Resume it on the sample's Files tab"><i class="pause icon" aria-hidden="true" />paused</span>

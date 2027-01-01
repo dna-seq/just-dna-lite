@@ -108,8 +108,10 @@ const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
 
 /** Whether a reading stopped only for want of the human conversion data, by the command its refusal names
  * (`normalization.waits_for_conversion_data`); the notice on top of the page offers it. */
+export const wantsConversionData = (reason: string | null | undefined): boolean =>
+  /uv run pipelines prepare-liftover(?! --species)/.test(reason ?? "");
 export const waitsForConversionData = (reading: Reading | null): boolean =>
-  reading?.state === "failed" && /uv run pipelines prepare-liftover(?! --species)/.test(reading.reason);
+  reading?.state === "failed" && wantsConversionData(reading.reason);
 
 /** Where the reading of one file stands, in a few words; null when it is read and nothing is wrong. */
 export function readingWords(reading: Reading | null, isRead: boolean): string | null {
