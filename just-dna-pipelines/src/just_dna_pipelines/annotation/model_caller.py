@@ -13,8 +13,8 @@ The two links are the format's own (``just_dna_format.scoring.VALID_LINKS``):
 
 * ``multinomial_logit``: one softmax. Each non-reference outcome has a linear predictor (its constant plus
   coefficient times dosage over its terms); the reference outcome's is 0. Every term is needed.
-* ``identity``: the sum of coefficient times dosage is the score itself, with no constant and no outcome
-  class. ``weight_coverage_floor`` (empty means 1.0) is the share of the absolute weight that must be read.
+* ``identity``: the sum of coefficient times dosage is the score itself, added to a starting value where the
+  module states one (one ``constant`` row, format 0.16, RM757; else 0), with no outcome class. ``weight_coverage_floor`` (empty means 1.0) is the share of the absolute weight that must be read.
 
 Positions are read exactly as the diplotype caller reads its defining sites
 (:func:`phenotype_caller.gather_site_evidence`): by position with an agreeing ``ref``, by rsID, an indel

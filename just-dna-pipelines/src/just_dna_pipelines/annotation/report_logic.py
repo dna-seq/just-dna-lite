@@ -5199,9 +5199,11 @@ def heritability_words(h: Optional[dict]) -> dict:
     if h.get("estimates"):
         # The module's data file states the figures; the README's cells are their prose, never parsed for a bar.
         bars = h["estimates"]
+        not_applicable = all(b["status"] == "not_applicable" for b in bars)
         return {"found": True, "parts": [f"{b['kind']} {b['text']}" for b in bars if b["low"] is not None],
                 "none": [b["kind"] for b in bars if b["low"] is None and b["scale"] == "differences"],
-                "meaning": h.get("meaning") or "", "bars": bars, "gap": heritability_gap(bars)}
+                "meaning": h.get("meaning") or (bars[0]["note"] if not_applicable else ""), "bars": bars,
+                "gap": heritability_gap(bars), "not_applicable": not_applicable}
     measures = (("genes overall", h["genes"]), ("common DNA spots", h["spots"]))
     missing = [name for name, cell in measures if cell.strip().lower() in (HERITABILITY_NOT_FOUND, "")]
     bars = [b for (name, cell), kind in zip(measures, HERITABILITY_KINDS) for b in heritability_bars(name, kind, cell)]
@@ -5404,6 +5406,11 @@ def readme_heritability(module_dir: Optional[Path]) -> list[dict]:
 # The data file just-dna-curation's `curate export` writes beside a module (its module seat, 2026-12-24, 115e3734):
 # `category,kind,low,high,status,groups,pmid,note`, one line per report section and estimate, `low`/`high` shares 0-1.
 HERITABILITY_FILE = "heritability.csv"
+# The same facts as a table of the format (0.16, RM648; `just_dna_format.trait_facts.HeritabilityRow`): `category, trait,
+# population, status, kind, low, high, bound, pmid, doi, caption, note`. Read before the CSV, which older modules carry.
+HERITABILITY_TABLE = "heritability.parquet"
+# The word for "a figure is stated": the curators' CSV, then the format.
+_HERITABILITY_STATED = frozenset({"found", "estimated"})
 # A note this short is printed beside its bar; a longer one waits in the fold.
 HERITABILITY_CAPTION_CHARS = 100
 # Each kind as the bar names it. `twin_or_family` (also written `twin`) and `common_variants` are shares of the
@@ -5427,19 +5434,25 @@ _HERITABILITY_OWN_SCALE = {
 # What each absence is said as: none of them is a zero.
 HERITABILITY_STATUS_WORDS = {
     "not_yet_found": HERITABILITY_NO_ESTIMATE,
+    "not_estimated": HERITABILITY_NO_ESTIMATE,
     "not_applicable": "does not apply to this section",
     "unknown": "not known",
 }
 
 
 def heritability_estimates(module_dir: Optional[Path]) -> dict[str, list[dict]]:
-    """The module's ``heritability.csv`` by report section, each line as one bar (`estimate_bar`), in the order
-    twin or family, common DNA spots, share of the inherited part. ``{}`` where the module has no such file."""
-    path = module_dir / HERITABILITY_FILE if module_dir is not None else None
-    if path is None or not path.exists():
+    """The module's ``heritability.parquet``, else its ``heritability.csv``, by report section, each line as one bar
+    (`estimate_bar`), in the order twin or family, common DNA spots, share of the inherited part. ``{}`` where the
+    module has neither file."""
+    if module_dir is None:
         return {}
-    with path.open(encoding="utf-8", newline="") as handle:
-        lines = list(csv.DictReader(handle))
+    if (module_dir / HERITABILITY_TABLE).exists():
+        lines = pl.read_parquet(module_dir / HERITABILITY_TABLE).to_dicts()
+    elif (module_dir / HERITABILITY_FILE).exists():
+        with (module_dir / HERITABILITY_FILE).open(encoding="utf-8", newline="") as handle:
+            lines = list(csv.DictReader(handle))
+    else:
+        return {}
     by_section: dict[str, list[dict]] = {}
     for line in lines:
         by_section.setdefault((line.get("category") or "").strip(), []).append(estimate_bar(line))
@@ -5448,8 +5461,11 @@ def heritability_estimates(module_dir: Optional[Path]) -> dict[str, list[dict]]:
             for section, bars in by_section.items() if section}
 
 
-def _share(value: Optional[str]) -> Optional[float]:
-    """A share from 0 to 1 as a percent, None where the cell is empty or not such a share."""
+def _share(value: str | float | None) -> Optional[float]:
+    """A share from 0 to 1 as a percent, None where the cell is empty or not such a share. The format's table holds
+    numbers, a zero among them; the CSV holds text."""
+    if isinstance(value, (int, float)):
+        return value * 100 if 0 <= value <= 1 else None
     text = (value or "").strip()
     if not re.fullmatch(r"\d+(?:\.\d+)?", text):
         return None
@@ -5465,26 +5481,31 @@ _HERITABILITY_BOUND_WORDS = {"at_most": "at most", "at_least": "at least"}
 
 
 def estimate_bar(line: dict) -> dict:
-    """One line of ``heritability.csv`` as a bar, the shape `heritability_bar` gives a README cell, plus ``scale``
+    """One line of ``heritability.parquet`` or ``heritability.csv`` as a bar, the shape `heritability_bar` gives a README cell, plus ``scale``
     (``differences`` for a share of the differences between people, ``inherited`` for a share of the inherited part,
-    which is shown in words only, as is ``region``, one stretch's share), the line's ``pmid``, ``groups`` and ``short``
-    (the few words written for a reader beside the bar; an optional column, absent from older exports). A line with no
+    which is shown in words only, as is ``region``, one stretch's share), the line's ``pmid``, or its ``doi``
+    where the paper is not in PubMed, ``groups``, ``short`` (the few words written for a reader beside the bar: the
+    format's ``caption``, the CSV's optional ``short``) and ``measured`` (the format's ``trait`` and ``population``:
+    what was measured where the section does not say it, and in whom). A line with no
     figure keeps its row and says which absence it is (`HERITABILITY_STATUS_WORDS`), never a bar at zero."""
     source_kind = (line.get("kind") or "").strip()
     status = (line.get("status") or "").strip()
     low, high = _share(line.get("low")), _share(line.get("high"))
+    pmid, trait, population = ((line.get(column) or "").strip() for column in ("pmid", "trait", "population"))
     if low is not None and high is None:
         high = low
     bar = {"name": source_kind or "estimate", "source_kind": source_kind,
            "kind": HERITABILITY_FILE_KINDS.get(source_kind, "estimate"),
            "scale": _HERITABILITY_OWN_SCALE.get(source_kind, ("differences", ""))[0],
            "low": None, "high": None, "text": "", "note": (line.get("note") or "").strip(),
-           "pmid": (line.get("pmid") or "").strip(), "groups": (line.get("groups") or "").strip(),
-           "short": (line.get("short") or "").strip()}
+           "pmid": pmid if pmid.isdigit() else "", "doi": "" if pmid.isdigit() else (line.get("doi") or "").strip(),
+           "status": status, "measured": ", ".join(part for part in (trait, population) if part),
+           "groups": (line.get("groups") or "").strip(),
+           "short": (line.get("caption") or line.get("short") or "").strip()}
     # What a reader sees beside the bar: the `short` cell, else a note short enough to read there. Several lines of one
     # kind in one section (Lipid's three twin figures) were three identical labels until each said whose figure it is.
-    bar["caption"] = bar["short"] or (bar["note"] if len(bar["note"]) <= HERITABILITY_CAPTION_CHARS else "")
-    if status != "found" or low is None or high is None or high < low:
+    bar["caption"] = bar["short"] or bar["measured"] or (bar["note"] if len(bar["note"]) <= HERITABILITY_CAPTION_CHARS else "")
+    if status not in _HERITABILITY_STATED or low is None or high is None or high < low:
         return {**bar, "text": HERITABILITY_STATUS_WORDS.get(status, HERITABILITY_STATUS_WORDS["unknown"])}
     shown = f"{_percent_text(low)} to {_percent_text(high)} %" if high > low else f"{_percent_text(low)} %"
     bound = _HERITABILITY_BOUND_WORDS.get((line.get("bound") or "").strip())
