@@ -786,10 +786,14 @@ def sample_facts(sample_dir: Path) -> dict:
     warn: list[str] = []
     # just-vcf's reading of the file's kind: said first, since an exome or a panel reads a small part of every
     # module and nothing is inferred for it (docs/EXOMES.md).
+    origin = report_logic.file_origin(sample_dir)
     kind = FILE_KIND_WORDS.get(str(facet.get("callset_type") or ""))
     if kind:
         short.append(kind)
-        lines.append(f"The file is {kind}: it holds results only where it was sequenced or typed")
+        lines.append(f"The file is {kind}: " + ("many of its genotypes may have been calculated from the DNA around them, not measured"
+                     if origin["imputed"] else "it holds results only where it was sequenced"))
+        if origin["imputed"]:
+            warn.append("an imputed file: many genotypes may be calculated, not measured")
     depth = (qc.get("depth") or {}).get("median")
     if depth is not None:
         spread = qc["depth"]
@@ -825,7 +829,7 @@ def sample_facts(sample_dir: Path) -> dict:
         warn.append(f"inferred results are switched off: the file is not a whole genome ({qc.get('callset_scope_reason') or scope})")
     if refusal or (scope and scope != "wgs"):
         short.append("no inferred results")
-    return {"short": " · ".join(short), "lines": lines + [w[:1].upper() + w[1:] for w in warn], "warn": warn}
+    return {"short": " · ".join(short), "lines": lines + [w[:1].upper() + w[1:] for w in warn], "warn": warn, "imputed": origin["imputed"]}
 
 
 def relatedness(sample_dirs: list[Path], labels: list[str]) -> Optional[dict]:
@@ -1141,6 +1145,8 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
                "report_description": description,
                # The people compared, so shared text speaks of their files, never of "your file" (astra's round 2).
                "comparison_labels": labels,
+               "file_origin": {},
+               "imputed_people": [label for label, d in zip(labels, sample_dirs) if report_logic.file_origin(d)["imputed"]],
                "texts_moved": moved,
                "other_species": other_species,
                "module_exclusions": [e for c in ctxs for e in c.get("module_exclusions") or []]}

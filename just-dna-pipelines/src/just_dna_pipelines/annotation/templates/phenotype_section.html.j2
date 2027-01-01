@@ -250,6 +250,14 @@
     </p>
 {% endmacro %}
 
+{#- Issue 77: pairs rest on exact letters at several places, and an imputed file may have calculated any of them. -#}
+{% macro imputed_note(who=YOU) %}
+    <p class="trait-text trait-assumed trait-imputed">
+        {{ who.File }} is imputed: some or all of the letters behind this result may have been calculated from nearby DNA, not
+        measured. One wrong letter can change it. A lab test confirms it.
+    </p>
+{% endmacro %}
+
 {% macro trait_result(gene, who=YOU) %}
 {% set sites = gene.telling_sites or gene.sites %}
 {% set assumed = sites|selectattr("evidence", "equalto", "restored_hom_ref")|list|length %}
@@ -328,7 +336,7 @@
             {{ who.File }} has no clear reading at {{ gene.undecided_sites|unique|join(", ") }}, a position this result must read, and the
             answer depends on it, so no result, gene-version pair or drug advice is given. We do not guess.
             {% if gene.markers_seen %}</p>
-        <p class="trait-text">What {{ who.file }} does show, read directly: {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}.
+        <p class="trait-text">What {{ who.file }} does show{% if not gene.from_imputed %}, read directly{% endif %}: {% for m in gene.markers_seen %}{{ m }}{% if not loop.last %}; {% endif %}{% endfor %}.
             A change that marks one version shows that version is on at least that many copies; a change several versions
             carry shows none of them on its own.{% endif %}
             {% else %}
@@ -357,6 +365,7 @@
 
     {% if assumed and not all_assumed and gene.status in ("called", "ambiguous") %}{{ assumed_note(gene, assumed, who) }}{% endif %}
     {% if gene.from_chip and gene.status in ("called", "ambiguous") %}{{ chip_note(gene, who) }}{% endif %}
+    {% if gene.from_imputed and gene.status in ("called", "ambiguous") %}{{ imputed_note(who) }}{% endif %}
 
     {#- Only under a decided result: with several pairs fitting, the rows pool every pair's, and "strong" stood under a
         possibility whose text says the guideline gives no advice. A column no row fills is not printed ("not stated"

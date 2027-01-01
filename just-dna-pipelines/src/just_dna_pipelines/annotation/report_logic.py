@@ -28,6 +28,7 @@ from just_dna_format.meta import parse_members
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
+from just_vcf.schema import CallsetType
 from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.age_risk import ages_view
 from just_dna_pipelines.annotation.section_facts import section_facts
@@ -5790,7 +5791,7 @@ COVERAGE_REASON_TEXT: dict[str, str] = {
     "quality_filtered": "your DNA was read here, but not clearly enough to trust the result",
     # A genotyping-chip export (`restoration.chip_refusal`): no "probe", "array" or "position".
     "not_on_chip": "your file comes from a genotyping chip, which did not test this place in the DNA or gave no result there, so nothing is known here",
-    "restoration_off": "your test gave no result here, and with this kind of file no result cannot be taken to mean the common version",
+    "restoration_off": "your file lists no difference here, and with this kind of file that cannot be taken to mean the common version",
     "no_reference_row": "your test gave no result here, which usually means the common version, but the module says nothing about the common version",
     "large_change": "this is a large change in the DNA, and a file like yours usually lists only small ones, so whether you have it is not known",
     "ambiguous_position": "your test gave no result here, and this variant sits in more than one place in the DNA, so nothing can be assumed",
@@ -5831,6 +5832,26 @@ def chip_file_notes(sample_dir: Path) -> dict:
         "no_result": chip.get("no_calls"),
         "indel_codes": chip.get("indel_codes"),
     }
+
+
+def file_origin(sample_dir: Path) -> dict[str, bool]:
+    """What the sample's file holds beside measured differences, by just-vcf's record (`VCF_FACET_NAME`): ``imputed``,
+    genotypes calculated from the DNA around them (GitHub issue 77), and ``blocks``, a gVCF's stretches read and found
+    like the reference, which normalization does not keep yet (issue 76). Both False without a record."""
+    path = sample_dir / VCF_FACET_NAME
+    record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return {"imputed": record.get("callset_type") == CallsetType.IMPUTED.value, "blocks": record.get("absence_means") == "blocks"}
+
+
+def mark_imputed(sections: list[dict], phenotype_modules: list[dict], model_modules: list[dict]) -> None:
+    """Mark every result taken from an imputed file, in place: no place of it is said to be read directly. The file
+    mixes measured and calculated places and the prepared copy does not keep which is which, so all are marked."""
+    for v in (v for section in sections for v in section_rows(section)):
+        v["imputed"] = not v.get("restored")
+    for gene in (g for entry in phenotype_modules for g in entry["genes"]):
+        gene["from_imputed"] = True
+    for model in (m for entry in model_modules for m in entry["models"]):
+        model["reading"] = model["reading"].replace("read directly from your file", "taken from your file, which is imputed")
 
 
 def coverage_reason_text(reason: Optional[str], person: bool = False) -> str:
@@ -6806,6 +6827,11 @@ def build_report_context(
                 model["ancestry_note"] = model_ancestry_note(model["training_ancestry"], superpopulation)
 
 
+        origin = file_origin(modules_dir.parent)
+        if origin["imputed"]:
+            mark_imputed(([longevity_data] if longevity_data else []) + other_modules_data + pgx_modules_data,
+                         phenotype_modules, model_modules)
+
         report_title = report_title_for_modules(reported_modules)
         report_description = report_description_for_modules(reported_modules)
         if len(reported_modules) == 1:
@@ -6867,6 +6893,8 @@ def build_report_context(
             # Empty unless the sample's file is a genotyping-chip export: then nothing is inferred, and the
             # report says what a chip reads and what it does not.
             chip_file=chip_file_notes(modules_dir.parent),
+            # An imputed file and a gVCF: what each holds beside measured differences.
+            file_origin=origin,
             # Some row says what GTEx measured: its terms ask for a notice, in *How to read this report*.
             expression_shown=expression_rows > 0,
             # The run's species as its manifest states it (None when unstated), for a comparison's ancestry view.

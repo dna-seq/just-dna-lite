@@ -35,10 +35,10 @@ def answer_key(row: dict) -> tuple[str, str, str, str]:
 
 def _place(place: dict, row: Optional[dict], drug: str, why: str) -> dict:
     if row is None:
-        return {**place, "status": UNREAD, "genotype_str": "", "restored": False, "result": "", "why": why, "conclusion": ""}
+        return {**place, "status": UNREAD, "genotype_str": "", "restored": False, "imputed": False, "result": "", "why": why, "conclusion": ""}
     line = short_result(row.get("conclusion_concise"), drug)
     return {**place, "status": NO_CHANGE if _NO_CHANGE.match(line) else FOUND, "genotype_str": row.get("genotype_str") or "",
-            "restored": bool(row.get("restored")), "result": line, "why": "", "conclusion": row.get("conclusion") or ""}
+            "restored": bool(row.get("restored")), "imputed": bool(row.get("imputed")), "result": line, "why": "", "conclusion": row.get("conclusion") or ""}
 
 
 def _no_change(read: int, places: int) -> str:
