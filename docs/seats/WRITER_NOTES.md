@@ -28,6 +28,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **1 January, night (unattended):** Section 3.1 rebuilt as the lifespan section on Anton's idea (record entry "Direction: genomics along the lifespan"); figures renumbered (ages 4, report row 5, LDL 6; file names unchanged, so `figures/README.md` and the export script's numbering need a look before submission copies). Not asked on the desk: the A-or-B question (his own proposal was A), the direction question (default applied). Still wanting his word: a dashboard-stage run so `todo.py mark` can record ST-3, ST-10, ST-16, ST-26; whether the Conclusion should carry the lifespan idea. The correspondence seat says the Drive login of desk 167 is not on this cluster (no `gdrive` remote): the Drive upload stays blocked on that.
 
+**1 January, late:** the lifespan restructure was checked as printed. Section 2.3 cited Figure 5 before Figure 4; its pointer now reads "(one is shown in Section 3.1)" (c24f8799, with the C66 ledger quote). Lint 184 segments, 0 errors; quotes 116 of 116; paper 82 pages, supplement 47, both rebuilt. Kit v0.8.53 and v0.8.54: takes run with `--root` of the main checkout, both held for the batch of 2 January 10:05 CET; take the newest release then.
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
