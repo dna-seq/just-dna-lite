@@ -9,7 +9,9 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 - **0.3.30 is out (2027-01-01, 03:03 CET)**, tag `v0.3.30` at 8adb7e44, on winternewt's yes (desk #1557, option 1); merged to main as c95fff67.
   Before the tag: all tests, and the installer trials on all three systems, each over itself and over the published 0.3.29. That last trial found
   that after an update 0.3.29's own uninstall entry still deleted `data/`; fixed by `UninstallLogMode=overwrite`. The trials on the tag itself:
-  run 53072931094. **Next:** just-prs uploads `panel_rows.parquet` (they were told); then the demo's 350 saved percentiles can be computed again.
+  run 53072931094, all six passed. `panel_rows.parquet` is up
+  (2027-01-01 03:09 CET, sha256 618aaa20); a clean 0.3.30 fetched it into an empty cache and set older saved scores aside. Left: the live
+  demo still shows percentiles of the older method until it is moved to 0.3.30 and scored again (the twin's and the sysadmin's step).
   #53 stays open until a person clicks the uninstall question on a real Windows computer.
 - **The stop of 2026-12-30 was not the person's:** october/bosun's helper pressed Escape to end a usage-limit wait (657572945).
 - **Live demo check:** passed on 794d9f06 too (350 saved scores, 44 writing routes refused), sent to the twin 2027-01-01. A later
