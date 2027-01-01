@@ -1,8 +1,9 @@
 #!/bin/bash
 # Try a built DMG the way a person installs and updates it, on a Mac with no one at it (release 1, condition 2; #53).
 #
-#   try_installer.sh DMG [LOG_DIR]
+#   try_installer.sh DMG [LOG_DIR] [OLDER_DMG]
 #
+# With OLDER_DMG the first install is that version, as for a person who updates.
 # Installs the app from the DMG, starts it, waits for the page on port 3007, stops it, writes a marker into its data
 # folder and its settings, installs the same DMG over it (the old app replaced, as Finder's Replace does), starts it
 # again and checks both markers are still there and that data and settings live outside the bundle (keep_data.sh).
@@ -16,6 +17,7 @@ set -euo pipefail
 
 DMG="${1:?Usage: try_installer.sh DMG [LOG_DIR]}"
 LOGS="${2:-$PWD/try-installer-logs}"
+FIRST="${3:-$DMG}"
 APPS="${TRY_APPS_DIR:-/Applications}"
 TIMEOUT="${TRY_START_TIMEOUT:-1800}"
 APP="$APPS/JustDNALite.app"
@@ -31,6 +33,7 @@ fi
 
 mkdir -p "$LOGS"
 DMG="$(cd "$(dirname "$DMG")" && pwd)/$(basename "$DMG")"
+FIRST="$(cd "$(dirname "$FIRST")" && pwd)/$(basename "$FIRST")"
 
 say() { printf '\n== %s\n' "$*"; }
 fail() {
@@ -42,9 +45,9 @@ fail() {
 }
 
 install_app() {
-    local mnt
+    local mnt dmg="$1"
     mnt="$(mktemp -d)"
-    hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$DMG" >/dev/null
+    hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
     [ -d "$mnt/JustDNALite.app" ] || { hdiutil detach "$mnt" >/dev/null; fail "the DMG holds no JustDNALite.app"; }
     rm -rf "$APP"
     ditto "$mnt/JustDNALite.app" "$APP"
@@ -124,8 +127,8 @@ outside_bundle() {
     esac
 }
 
-say "1. install $(basename "$DMG") into $APPS"
-install_app
+say "1. install $(basename "$FIRST") into $APPS"
+install_app "$FIRST"
 
 say "2. first start"
 start_app 1
@@ -143,8 +146,8 @@ if [ ! -f "$APP_SRC/.env" ]; then
 fi
 echo "JUST_DNA_TRY_INSTALLER_MARKER=$MARK" >>"$APP_SRC/.env"
 
-say "4. install the same DMG over it"
-install_app
+say "4. install $(basename "$DMG") over $(basename "$FIRST")"
+install_app "$DMG"
 [ -e "$APP_SRC/data" ] && fail "the new bundle already holds data before its first start"
 
 say "5. second start"
@@ -160,4 +163,4 @@ for aside in "$SUPPORT"/*.from-app-* "$SUPPORT"/.*.from-app-*; do
     [ -e "$aside" ] && fail "a copy was set aside as $(basename "$aside"): the new bundle came with data of its own"
 done
 
-say "passed: installed, started, updated over itself, started again; data and settings kept"
+say "passed: installed $(basename "$FIRST"), started, updated to $(basename "$DMG"), started again; data and settings kept"
