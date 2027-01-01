@@ -64,6 +64,8 @@ Windows question (#53, open). The next release has no scope yet: format 0.16 and
 
 ## Next: format 0.16 and registry 0.46
 
+**In the next release's scope (2027-01-01): a module install cut short must leave the old module whole** (8f6835ef, reproduced by correspondence-winternewt; the delete before the unpack read here in `install_registry_module`). A default module left so is not repaired at the next start. It matters more once the store rebuilds every module, since every user then has updates to press. The fix is lead-winternewt's.
+
 The registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut and waits for no app. **Format 0.16.0 is cut** (701589e0, 1 January; not on PyPI at 11:45 CET, the upload is the maintainer's step; the finished note is read, no new row);
 correspondence-winternewt tells the hour. Then: read the registry's note again and agree the scope with the leads. The work needed on the day is format rows 1 to 4; row 2 (heritability) breaks silently and needs a test. Asked of lead-winternewt (657665787): take them, or agree with the twin's lead.
 Ledgers: format 0.16 (the finished note, d7af6312; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
