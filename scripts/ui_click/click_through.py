@@ -570,6 +570,10 @@ def step_conversion_data(walk: Walk) -> str:
     notice.get_by_role("button", name="Download the conversion data").click()
     walk.see(notice.get_by_text("This disk is too full for it."), "a refusal in the notice, in the server's words")
     check(len(asked) == 1, "one request for the download", asked)
+    # The browser logs the refusal this script sent; that one line is expected, and nothing else is.
+    refusals = [p for p in walk.problems if "status of 400" in p and "/api/conversion-data" in p]
+    check(len(refusals) == 1, "the refusal alone in the browser's console", walk.problems)
+    walk.problems.remove(refusals[0])
     page.unroute(re.compile(r"/api/conversion-data$"))
 
     def with_download(route: Route) -> None:
