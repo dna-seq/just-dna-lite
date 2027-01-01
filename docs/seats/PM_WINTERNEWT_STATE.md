@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2027-01-01, 12:54 CET)
+**just-dna-lite: where it stands** (updated 2027-01-01, 13:28 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. **Version 0.3.30 is out** since the night of 1 January ([download and notes](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.30)).
 
@@ -17,5 +17,6 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 **Next**
 1. ⏳ The public demo moves to the new interface.
 2. ⏳ The app follows the module store, which moves to its next version by about 10 January, perhaps within days. 0.3.30 is built to go on installing modules from it.
-3. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
-4. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
+3. ⏳ In the next release: a 23andMe file or an older-build genome gets its conversion data from a button in the app (ready for testing about 2 January), a failed module download no longer breaks the module you had (done), and a file with guessed (imputed) results says so. The release itself has no date yet; it follows the store.
+4. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
+5. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
