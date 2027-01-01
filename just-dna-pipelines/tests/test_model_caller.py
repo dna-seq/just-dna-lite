@@ -207,6 +207,28 @@ class TestMultinomialLogit:
         rows = _predict(colour, [("1", 1000000, "AT", "A", "0/1"), (*SITE_2, "0/1")])
         assert {r.status for r in rows} == {"not_assessed"} and rows[0].missing_sites == ["rs900000001"]
 
+    @pytest.mark.parametrize("records", [
+        [(*SITE_1, "0/1"), (*SITE_2, "0/1")], [(*SITE_1, "1/1"), (*SITE_2, "1/1")], [(*SITE_1, "0/1"), (*SITE_2, "1/1")]])
+    def test_a_term_that_states_no_other_letters_is_read_all_the_same(self, colour, records) -> None:
+        """Skin and looks 0.5.0 names each position by rsID and its counted letter; the compiler fills `ref` and
+        leaves `alts` empty. An empty list read as "no other letter exists" withheld both its models from everyone,
+        whether the counted letter is the reference one (rs900000002) or not (rs900000001)."""
+        unstated = colour.model_copy(update={"terms": [t.model_copy(update={"alts": []}) for t in colour.terms]})
+        assert _unreadable_terms(unstated) is None
+        assert _predict(unstated, records) == _predict(colour, records)
+        assert {r.status for r in _predict(unstated, records)} == {"called"}
+
+    def test_with_no_other_letters_stated_a_third_letter_is_no_copy_and_an_indel_is_not_counted(self, colour) -> None:
+        unstated = colour.model_copy(update={"terms": [t.model_copy(update={"alts": []}) for t in colour.terms]})
+        rows = _predict(unstated, [("1", 1000000, "A", "G,T", "1/2"), (*SITE_2, "0/1")])
+        assert next(i for i in rows[0].inputs if i.rsid == "rs900000001").dosage == 1 and rows[0].status == "called"
+        rows = _predict(unstated, [("1", 1000000, "A", "AT", "0/1"), (*SITE_2, "0/1")])
+        assert {r.status for r in rows} == {"not_assessed"} and "AT at rs900000001" in rows[0].reason
+
+    def test_a_stated_list_of_letters_still_refuses_a_letter_outside_it(self, colour) -> None:
+        rows = _predict(colour, [("1", 1000000, "A", "T", "0/1"), (*SITE_2, "0/1")])
+        assert {r.status for r in rows} == {"not_assessed"} and "T at rs900000001" in rows[0].reason
+
     @pytest.mark.parametrize(("sample", "status", "said"), [
         (None, "not_assessed", "sex is not recorded"), ("male", "not_assessed", "recorded as male"),
         ("female", "called", None)])

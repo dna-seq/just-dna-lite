@@ -21,7 +21,9 @@ Positions are read exactly as the diplotype caller reads its defining sites
 respelled nearby (both rewritten into the term's spelling), then a reference genotype restored under the
 restoration gates. A position that is neither called nor restorable is never counted as zero: the model is
 ``not_assessed`` and names it. Nor is a reading the term cannot hold counted: one letter where two are
-expected, or a letter that is neither the term's ``ref`` nor one of its ``alts``, withholds the model.
+expected, or a letter that is neither the term's ``ref`` nor one of its ``alts``, withholds the model. A term
+may leave ``alts`` empty (a one-letter term named by its rsID; the compiler then fills ``ref`` alone): its other
+letters are unstated, so any single letter that is not the counted one is no copy of it.
 
 The result is one row per outcome in ``{module}_model.parquet`` with a ``status``: ``called`` (every position
 read from the file), ``inferred`` (at least one restored reference genotype), ``partial`` (an identity score
@@ -57,6 +59,7 @@ IDENTITY = "identity"
 # Dosage on these contigs depends on sex and on how the model coded a single copy, which the format does
 # not state (the compiler: "sex and X dosage coding have no reference columns yet").
 _HAPLOID_CONTIGS = frozenset({"X", "Y", "MT"})
+_BASES = frozenset("ACGT")
 
 
 class ModelTerm(BaseModel):
@@ -279,7 +282,7 @@ def _unreadable_terms(definition: ModelDefinition) -> Optional[str]:
     if symbolic:
         return f"the model counts a structural allele a small-variant file cannot show: {', '.join(symbolic)}"
     unlisted = [f"{t.effect_allele} at {t.name} (the module lists {', '.join([t.ref, *t.alts])})"
-                for t in definition.terms if t.effect_allele not in {t.ref, *t.alts}]
+                for t in definition.terms if t.alts and t.effect_allele not in {t.ref, *t.alts}]
     if unlisted:
         return ("the model counts a letter that is neither the reference letter nor one of the other letters the "
                 f"module lists at that position, so no reading of the file can be counted against it: "
@@ -318,6 +321,11 @@ def _reading_problem(term: ModelTerm, evidence: SiteEvidence) -> Optional[str]:
     if len(evidence.observed) != 2:
         many = "one letter" if len(evidence.observed) == 1 else f"{len(evidence.observed)} letters"
         return f"the file gives {many} at {term.name} ({shown}), where the model counts copies among two"
+    if not term.alts:
+        # The module states no other letters here, so there is no list to hold the reading against.
+        longer = sorted({a for a in evidence.observed if a.upper() not in _BASES})
+        return (f"the file shows {', '.join(longer)} at {term.name}, where the model counts single letters"
+                if longer else None)
     listed = {a for a in (term.ref, *term.alts) if a}
     other = sorted({a for a in evidence.observed if a.upper() not in listed})
     if other:
