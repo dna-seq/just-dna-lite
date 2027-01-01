@@ -20,6 +20,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 5. **Relay answers.** An answer of Anton's in chat to desk 303, 307, 254 or 247 goes on the desk first as an `**Answer:**` line in his words; then note it here. Do not act on it in the text.
 6. **Daily line** in `#just-dna-lite > daily` if work landed, and acknowledgements of notices that ask nothing.
 
+**1 January, afternoon: the lead's final LDL numbers arrived** (commits ae0db439 and 390e9db5, folder `docs/manuscript/benchmarks/2027-01-01-ldl-percentiles`): Figure 5 caption medians A.K. 1.51 to 1.45, L.Z. 47.68 to 46.75, spread 19.0 to 16.6 and 23.0 to 21.5; Section 4.2 paragraph recomputed (98 and 94 of 106 Moderate; medians 1.33/1.50 and 44.56/42.44; 17 of 98 and 32 of 94 differ by more than 5 points; PGS000340 5.65 and 0.0 and 16.21 and 0.0); last two sentences of the paragraph may go; PGS003974 example not checked by PLINK2. Figure 5 needs redrawing on 0.3.30 (`scripts/manuscript_ui_figures.py`; the lead offers to draw it). Not written into the paper: it is a claim edit, list 2, waits for the model switch back (no line from frida or Anton yet).
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
