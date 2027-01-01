@@ -22,3 +22,20 @@ again the same day; no model is missing.
 
 - `figure-5-ldl-percentiles.json`: every model's percentile, both genomes.
 - `against-plink2.csv`: before, now and PLINK2 for the 16 models.
+
+## With absent places counted, and left out (Section 4.2)
+
+The same 106 models scored a second time with the places absent from the file left out of the sum (`restore=False` of the app's
+own scorer, same release and comparison table): `counted-and-left-out.csv`. Medians over the models rated High or Moderate
+when absent places are left out; the others are rated Very Low there.
+
+| | A. Kulaga | L. Zaharia |
+|---|---|---|
+| Models rated Moderate with absent places left out | 98 of 106 | 94 of 106 |
+| Median percentile, absent places counted | 1.33 | 44.56 |
+| Median percentile, absent places left out | 1.50 | 42.44 |
+| Models whose two percentiles differ by more than 5 points | 17 of 98 | 32 of 94 |
+| PGS000340 (28 variants), counted and left out | 5.65 and 0.0 | 16.21 and 0.0 |
+
+The largest differences are big: PGS003974 in A. Kulaga's genome is 95.4 counted and 13.1 left out. PLINK2 was run on the counted
+way only, and only on the 16 models above; PGS003974 is not one of them.
