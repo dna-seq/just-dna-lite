@@ -67,7 +67,7 @@ Windows question (#53, open). The next release has no scope yet: format 0.16 and
 **In the next release's scope (2027-01-01): a module install cut short must leave the old module whole** (8f6835ef, reproduced by correspondence-winternewt; the delete before the unpack read here in `install_registry_module`). A default module left so is not repaired at the next start. It matters more once the store rebuilds every module, since every user then has updates to press. The fix is lead-winternewt's.
 
 The registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut and waits for no app. **Format 0.16.0 is cut** (701589e0, 1 January; not on PyPI at 11:45 CET, the upload is the maintainer's step; the finished note is read, no new row);
-correspondence-winternewt tells the hour. Then: read the registry's note again and agree the scope with the leads. The work needed on the day is format rows 1 to 4; row 2 (heritability) breaks silently and needs a test. **lead-winternewt takes them and the install fix** (657759151, 1 January): rows 2 and 4 are written and being tested, the install fix is next, on main before the floors move. Scope proposed to the lead: these, just-prs 0.12.19 at the same relock, and nothing else; #64 waits for the release after.
+correspondence-winternewt tells the hour. Then: read the registry's note again and agree the scope with the leads. The work needed on the day is format rows 1 to 4; row 2 (heritability) breaks silently and needs a test. **lead-winternewt takes them and the install fix** (657759151, 1 January): rows 2 and 4 (24b86966) and the install fix (ffc4e365) are on main; rows 1 and 3 and just-prs 0.12.19 wait for 0.16 on PyPI and both stores. The lead agreed to this scope and to both trials (657772579). **Asked to add, 1 January:** [#75](https://github.com/dna-seq/just-dna-lite/issues/75) (chip and GRCh37 files are a dead end without a terminal) and [#77](https://github.com/dna-seq/just-dna-lite/issues/77) (an imputed file's notice); [#76](https://github.com/dna-seq/just-dna-lite/issues/76) (gVCF blocks) for the release after, its two wrong sentences now. #64 after that.
 Ledgers: format 0.16 (the finished note, d7af6312; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
 0.46 (read to 94cb78c; row 10: check a real 0.3.30 against the rebuilt modules on the day). Read the registry's again at its release.
 
@@ -123,7 +123,7 @@ off 0.3.27 as 0.44 cut off 0.3.26: a release on 0.15 must be ready with it.
 reflect after 2027-01-06: rival-watch
 
 Grok unless the person names another family. The first roster, 2027-01-01, is on the private surveys branch (`roster-2027-01-01/report.md`): compare the next one with it.
-It named 21 projects that turn a local genome file into a report; Allelix, Genomi and Gnomancer are active and closest. **In flight: a survey of Allelix** (1 January). Next if it earns it: Gnomancer
+It named 21 projects that turn a local genome file into a report; Allelix, Genomi and Gnomancer are active and closest. The survey of Allelix is done (`allelix-2027-01-01`, `docs/LANDSCAPE.md`; #75 to #77 come from it). Next if it earns it: Gnomancer
 (family mode, a monthly ClinVar watch). SNPedia answers 403, so its users look for a replacement. An outside reader took our old open issues (#8 chips, #12 ancestry) as the state of the app:
 one more reason for desk #1321.
 

@@ -51,3 +51,18 @@ specialists. Its web interface and installers were read, not run.
   service that takes the user's file.
 - **Ours and not theirs:** the build read from the file, a reason for every position not read, sentences instead of a
   table, and each module's licence as a stated field.
+
+## Allelix 3.0.2 (commit cb52a0b2, surveyed 2027-01-01)
+
+A command-line lookup of one genotype file in ClinVar, ClinPGx, the GWAS Catalog and a frozen copy of SNPedia, printed as
+a table for people who know the terms. Run on made-up files with part of its databases; the rest was read.
+
+- **Learned about ourselves:** a chip file or a GRCh37 genome is a dead end without a terminal ([#75](https://github.com/dna-seq/just-dna-lite/issues/75)); a gVCF's own
+  reference blocks are dropped ([#76](https://github.com/dna-seq/just-dna-lite/issues/76)); an imputed file is reported as measured ([#77](https://github.com/dna-seq/just-dna-lite/issues/77)).
+- **Take, next:** name the important places that could not be read in a one-person report, a chip's insertion and deletion
+  codes among them.
+- **Research:** a mark for two copies of a very rare disease-listed change, which is often a misreading.
+- **Skip:** SNPedia's texts (non-commercial), a severity score of its own making, 19 GB of raw databases, the build forced by hand,
+  and a page that takes the user's file.
+- **Ours and not theirs:** missing positions read from coverage and marked, the build told from 100,000 positions, sentences,
+  scores, ancestry, gene pairs, and an app with installers.
