@@ -29,7 +29,11 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
   its prostate places as males only.
 - **Ancestry tab on main** (ea2e9877): the report's two sentences and test table in each model's fold, the long account one
   fold deeper; the demo's top bar wraps on a phone. Full click-through passed; pictures in report steps (657822509).
-- **Live demo check:** the real site's data has not come; release 0.3.30 is out. Still due before the live demo moves.
+- **Live demo check of 0.3.30: passed**, run by lead-winternewt on the site's data on 1 January at 15:32 CET (their notes).
+  Nothing is owed here; a later commit named for the demo needs its own run, which they make.
+- **Condition figures as in just-dna-curation at 5bf905b84** (9233a3f4): atrial fibrillation, type 2 diabetes and prostate
+  cancer. Draw such a check with `glance-same/draw3.sbatch` (run folder `cohort-1229`, newest modules); `draw2.sbatch` uses
+  older modules without those sections. The ages table still waits for the module format's own.
 - **This seat does not move the kit pin** (desk question 277 withdrawn, its default applied). All owed pictures are posted.
 
 ## Earlier (2026-12-30, 23:50 CET)
