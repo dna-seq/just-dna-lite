@@ -6,18 +6,16 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## 2026-12-11: first seating, on october
 
-- **Percentile repair for 0.3.30 (2026-12-30), the twin's lead builds it:** their branch
-  `bump/just-prs-0.12.14` reads just-prs's `panel_score`; they agreed on 2026-12-30 to do both points themselves (656695007), and it must
-  require just-prs >=0.12.15 (a new column in the file). Correspondence runs the score tests once it is pushed. Asked of them (embassy 656682525), read from code, not run: (1) keep
-  `panel_places` and `_off_panel` while `panel_rows.parquet` is not on the machine, so it can ship before the file is published
-  (desk #1534 waits for the release); (2) ask for the file before saved scores are read, since only computing a score fetches it.
-  Land by 6 January, release by the 8th (registry 0.46, #74). The pm knows (656682580).
-- **Live demo check for 0.3.30:** passed on main 230cc3e8 (2026-12-30) on whale's own data, 4 cores: 350 saved scores, both reports, 44 writing
-  routes refused, slowest answer 2.5 s; the demo's comparison came after 55 minutes on busy october. **Next:** run it again on the commit the
-  twin names for the demo. The copy is `~/data/jdl-demo-20261230` (`run.sh TAG`, needs a synced worktree `.worktrees/live-check` of that
-  commit; `stage/` is the layout the check expects, results `TAG.out`); then tell october-mx/sysadmin it may go. Not covered: whale's processor
-  has no AVX2, so it runs the compat builds; october does not.
-- **Windows uninstall (#53) on main 2026-12-30** (95a5a447): left is one click on the question on a real Windows computer before the tag.
+- **0.3.30 is being released (2027-01-01).** Publishing is approved: desk #1557, option 1, "A: 1" (winternewt, 2027-01-01), once the
+  automatic checks pass on the exact commit. Branch `release/0.3.30` at 3ce1bbc4, cut from main 465be816 (worktree
+  `.worktrees/release-0.3.30`, locked). Runs: Tests 53066956183, installers 53066958979. **Next:** both green, including `try-windows` and both
+  `try-macos` jobs, then tag `v0.3.30` on that commit (the tag publishes), check the release page and its three files, tell
+  just-prs/lead-winternewt that `panel_rows.parquet` may go up, bring the branch's version and notes to main, tell the pm.
+- **The stop of 2026-12-30 was not the person's:** october/bosun's helper pressed Escape to end a usage-limit wait (657572945).
+- **Live demo check:** passed on 794d9f06 too (350 saved scores, 44 writing routes refused), sent to the twin 2027-01-01. A later
+  commit named for the demo needs its own run: the data copy is `~/data/jdl-demo-20261230` (`run.sh TAG`, a synced worktree
+  `.worktrees/live-check`). Not covered: whale's processor has no AVX2.
+- **Windows uninstall (#53) on main 2026-12-30** (95a5a447): nobody has clicked the question on a real Windows computer yet; the person chose to publish without that.
 - **Done 2026-12-30:** six roadmap items open on a readable state (774c006a); the plan-mirror watcher runs; just-prs 0.12.12's August
   table never matched our prepared genomes, so no saved score is computed again.
 - **Not looked at yet:** remote branch `release/0.3.29`, worktree `.worktrees/release-0.3.27`.
