@@ -36,6 +36,7 @@ from just_dna_pipelines.annotation.ancestry_report import (
     short_name,
 )
 from just_dna_pipelines.annotation.ancestry_words import PLACED, PLAIN, TESTED
+from just_dna_pipelines.annotation.report_check import parse_html
 from just_dna_pipelines.annotation.report_logic import report_environment
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
 
@@ -345,6 +346,17 @@ def test_a_stale_answer_says_so_on_its_card(family) -> None:
     assert [c["label"] for c in cards if c["stale"]] == ["Dad"]
     in_sight, _ = _sight_and_fold(_page(ancestry_models=ancestry_models_view(family)))
     assert in_sight.count("Out of date: run it again") == 1
+
+
+def test_every_ancestry_table_is_cards_on_a_phone(family) -> None:
+    """At 390 px all six tables of a seven-person page ran to 677 px: the script that makes cards did not ask for them
+    (the model reviewer, 2027-01-01)."""
+    html = _page(ancestry_models=ancestry_models_view(family))
+    (section,) = [n for n in parse_html(html).find_all("section") if n.attrs.get("id") == "ancestry"]
+    tables = section.find_all("table")
+    assert tables and all("anc-table" in (t.parent.attrs.get("class") or "").split() and t.find_all("thead") for t in tables)
+    (asked,) = re.findall(r'const PHONE_CARD_TABLES = "([^"]+)"', html)
+    assert ".anc-table table" in asked.split(", ")
 
 
 def test_a_page_without_answers_has_no_ancestry_section() -> None:

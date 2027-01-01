@@ -1243,6 +1243,8 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
        first had none on a phone, 2026-12-24). */
     table.compare-scores.phone-cards > tbody > tr > td { padding-left: 0.45rem; font-weight: inherit; }
     table.compare-scores.phone-cards > tbody > tr > td[data-label]::before { content: attr(data-label); float: none; display: block; width: auto; margin: 0.4rem 0 0.15rem; color: #243b53; font-size: 0.9rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
+    /* A part of the group above it ("Northern", under "European"): its card is set in. */
+    table.phone-cards > tbody > tr.anc-part { margin-left: 1rem; border-top-width: 1px; }
     .table-toolbar { flex-wrap: wrap; gap: 0.5rem; }
     .table-search { flex: 1 1 100%; }
 }
@@ -2379,7 +2381,7 @@ function searchGlance(input) {
 
 /* On a phone every table that is not a variant table reads as cards (CSS `phone-cards`): each body cell takes its
    column's header text as data-label, counting colspans; a cell spanning the whole row keeps none. */
-const PHONE_CARD_TABLES = "table.ui:not(.variants):not(.detail-table), table.trait-table";
+const PHONE_CARD_TABLES = "table.ui:not(.variants):not(.detail-table), table.trait-table, .anc-table table";
 
 function labelPhoneTables() {
     document.querySelectorAll(PHONE_CARD_TABLES).forEach(labelPhoneTable);
