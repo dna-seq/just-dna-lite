@@ -1,7 +1,10 @@
 # Try a built Setup.exe the way a person installs and updates it, on a Windows machine with no one at it
 # (release 1, condition 2).
 #
-#   pwsh windows/try-installer.ps1 -Setup dist\JustDNALite-<version>-Setup.exe [-LogDir try-installer-logs]
+#   pwsh windows/try-installer.ps1 -Setup dist\JustDNALite-<version>-Setup.exe [-From OLDER-Setup.exe] [-LogDir try-installer-logs]
+#
+# With -From the first install is that older version, as for a person who updates: what it left in the install folder and
+# in its uninstall record is then there too.
 #
 # Installs silently for the current user, starts the app through its launcher, waits for the page on port 3007,
 # stops it, writes a marker into its data folder and its settings, installs the same Setup.exe over it, starts it
@@ -14,6 +17,7 @@
 
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
+    [string]$From = "",
     [string]$LogDir = "try-installer-logs"
 )
 
@@ -22,6 +26,7 @@ $Timeout = if ($env:TRY_START_TIMEOUT) { [int]$env:TRY_START_TIMEOUT } else { 18
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $LogDir = (Resolve-Path $LogDir).Path
 $Setup = (Resolve-Path $Setup).Path
+$First = if ($From) { (Resolve-Path $From).Path } else { $Setup }
 $Mark = "try-installer-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())-$PID"
 $AppId = '{B9F4C2A1-7D3E-4A5B-8C1F-2E6D9A3B7C4D}_is1'
 $UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$AppId"
@@ -43,8 +48,8 @@ function Fail([string]$Text) {
     exit 1
 }
 
-function Install-App([int]$N) {
-    $p = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
+function Install-App([int]$N, [string]$Exe = $Setup) {
+    $p = Start-Process -FilePath $Exe -Wait -PassThru -ArgumentList @(
         '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/LOG=`"$LogDir\setup-$N.log`"")
     if ($p.ExitCode -ne 0) { Fail "setup $N exited with $($p.ExitCode) (see setup-$N.log)" }
     $key = $UninstallKey
@@ -141,8 +146,8 @@ function Stop-App($Proc, [string]$App) {
     if ($still) { Fail "port 3007 still answers after the app was stopped" }
 }
 
-Say "1. install $(Split-Path $Setup -Leaf) for the current user"
-$App = Install-App 1
+Say "1. install $(Split-Path $First -Leaf) for the current user"
+$App = Install-App 1 $First
 Write-Host "installed in $App"
 $Src = Join-Path $App 'app'
 
@@ -159,7 +164,7 @@ $envFile = Join-Path $Src '.env'
 if (-not (Test-Path $envFile)) { Copy-Item (Join-Path $Src '.env.template') $envFile }
 Add-Content -Path $envFile -Value "JUST_DNA_TRY_INSTALLER_MARKER=$Mark" -Encoding ascii
 
-Say "4. install the same Setup.exe over it"
+Say "4. install $(Split-Path $Setup -Leaf) over $(Split-Path $First -Leaf)"
 $App2 = Install-App 2
 if ($App2 -ne $App) { Fail "the second setup installed into $App2, not $App" }
 
@@ -179,5 +184,5 @@ $App3 = Install-App 3
 if ($App3 -ne $App) { Fail "the setup after the uninstall installed into $App3, not $App" }
 Check-Kept "the setup after the uninstall"
 
-Say "passed: installed, started, installed again over itself, started again, uninstalled, installed again; data and settings kept"
+Say "passed: installed $(Split-Path $First -Leaf), started, installed $(Split-Path $Setup -Leaf) over it, started again, uninstalled, installed again; data and settings kept"
 exit 0
