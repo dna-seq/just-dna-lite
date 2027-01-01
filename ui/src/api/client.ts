@@ -290,6 +290,8 @@ export interface PrsPersonSummary {
   most_reliable: string | null;
   most_reliable_percentile: number | null;
   absolute_risk: string | null;
+  /** What the absolute risk counts, of whom and where, or why none is shown. */
+  absolute_risk_basis?: string;
   signal: string | null;
   consistency: string | null;
   /** Models listed but left out of the median, each with why. */

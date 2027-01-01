@@ -17,6 +17,8 @@ from typing import Literal, Optional, get_args
 import httpx
 import polars as pl
 from just_prs import resolve_cache_dir
+from just_prs.enrich import _compute_z_score
+from just_prs.ontology import TraitMetadataIndex, normalize_trait_id
 from just_prs.prs_catalog import PRSCatalog
 from just_prs.trait_search import group_aliases
 from pydantic import BaseModel, Field
@@ -103,6 +105,73 @@ def heritability_rows(trait_ids: list[str]) -> list[dict]:
         return (built or PRSCatalog(cache_dir=resolve_cache_dir())).heritability_for_trait(trait_ids)
     except (OSError, httpx.HTTPError):
         return []
+
+
+#: What a figure of how common a disease is counts (just-prs's `POPULATION_PREVALENCE_TYPES`), in words.
+PREVALENCE_WORDS: dict[str, str] = {"lifetime": "chance of getting it over a lifetime",
+                                    "point": "share of people who have it or have had it"}
+_SEX_WORDS = {"male": "men", "female": "women"}
+ABSOLUTE_RISK_BASIS = "absolute_risk_basis"
+
+
+def _basis_words(figure: dict) -> str:
+    """What one row of just-prs's table of how common diseases are counts: which share, of whom, where, whose."""
+    people = _SEX_WORDS.get(figure.get("sex") or "", "women and men")
+    age = str(figure.get("age_range") or "").strip()
+    country = str(figure.get("source_detail") or "").split(",")[0].strip()
+    of = ", ".join(x for x in (people, f"ages {age}" if age[:1].isdigit() else age, country) if x)
+    return f"{PREVALENCE_WORDS[figure['prevalence_type']]} ({of}; {figure.get('source') or 'source not stated'})"
+
+
+def with_absolute_risk(rows: list[dict], sex: str, ancestry: str) -> list[dict]:
+    """*rows* of one person, each with just-prs's absolute risk at the percentile the row shows, and what the figure
+    counts (`ABSOLUTE_RISK_BASIS`).
+
+    Worked out when read, never saved with the score: it follows the percentile shown (which `just_prs_scorer` may
+    have placed anew) and today's table of how common each disease is, and scores saved earlier get it too. *sex* is
+    "male", "female" or "" where not known. just-prs takes the other sex's figure when a disease has only that one
+    (breast, prostate), so a figure of one sex is shown to that sex alone, the reason given to everyone else. Nothing
+    is downloaded; without the table, or for a figure whose row cannot be told, a row carries no absolute risk."""
+    with _LOCK:
+        built = _CATALOG
+    prs = built or PRSCatalog(cache_dir=resolve_cache_dir())
+    path, listed = prs.metadata_dir / "trait_prevalence.parquet", prs.metadata_dir / "scores.parquet"
+    if not (path.is_file() and listed.is_file()):
+        return rows
+    index = TraitMetadataIndex(pl.read_parquet(path), "efo_id")
+    traits = {i: str(t or "").split(",") for i, t in pl.scan_parquet(listed).select("pgs_id", "trait_efo_id")
+              .filter(pl.col("pgs_id").is_in([str(r.get("pgs_id")) for r in rows])).collect().iter_rows()}
+    return [{**row, **_absolute_risk(prs, index, traits.get(str(row.get("pgs_id")), []), row, sex, ancestry)}
+            for row in rows]
+
+
+def _absolute_risk(prs: PRSCatalog, index: TraitMetadataIndex, trait_ids: list[str], row: dict, sex: str,
+                   ancestry: str) -> dict:
+    # A figure saved with the row (the previous interface did) belongs to another day's table: always replaced.
+    none = {"absolute_risk_percent": None, "population_average_percent": None, "risk_ratio_value": None,
+            "absolute_risk_text": "", "absolute_risk_status": "unavailable"}
+    z_score = _compute_z_score(row.get("percentile"))
+    if z_score is None:
+        return none
+    bundle = prs.absolute_risk_bundle(str(row["pgs_id"]), z_score, sex=sex or None, selected_ancestry=ancestry,
+                                      allow_network=False)
+    best = bundle.best_estimate
+    if best is None:
+        return {**none, "absolute_risk_status": str(bundle.status), "odds_ratio_vs_average": bundle.odds_ratio_vs_average}
+    requested = [i for raw in trait_ids if (i := normalize_trait_id(raw)) is not None]
+    figures = [f for f in index.rows(index.expand(requested)) if f["source"] == best.prevalence_source
+               and f["prevalence"] == best.population_prevalence and f["prevalence_type"] in PREVALENCE_WORDS]
+    if not figures:
+        return none
+    figure = next((f for f in figures if f["sex"] in (None, sex)), None)
+    if figure is None:
+        only = _SEX_WORDS.get(figures[0]["sex"], figures[0]["sex"])
+        return {**none, ABSOLUTE_RISK_BASIS: f"not shown: the figure for this disease is for {only} only"
+                                     + ("" if sex else ", and this person's sex is not known")}
+    mine, average = best.absolute_risk * 100, best.population_prevalence * 100
+    return {"absolute_risk_percent": mine, "population_average_percent": average, "risk_ratio_value": best.risk_ratio,
+            "absolute_risk_status": str(bundle.status),
+            "absolute_risk_text": f"{mine:.1f}% (pop. avg: {average:.1f}%)", ABSOLUTE_RISK_BASIS: _basis_words(figure)}
 
 
 def distributions() -> pl.DataFrame:

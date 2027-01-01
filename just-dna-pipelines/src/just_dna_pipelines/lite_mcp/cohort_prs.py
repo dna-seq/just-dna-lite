@@ -27,8 +27,11 @@ from just_prs.viz import build_prs_ai_prompt, plot_trait_scores
 from pydantic import BaseModel, Field
 
 from just_dna_pipelines.annotation.score_chart import none_below_zero, people_labels_in_rows
+from just_dna_pipelines.annotation.age_risk import known_sexes
+from just_dna_pipelines.lite_mcp import samples as sample_details
 from just_dna_pipelines.lite_mcp.catalog import write_json
-from just_dna_pipelines.lite_mcp.prs_catalog import curated_directions, distributions, heritability_rows
+from just_dna_pipelines.lite_mcp.prs_catalog import curated_directions, distributions, heritability_rows, with_absolute_risk
+from just_dna_pipelines.lite_mcp.prs_catalog import ABSOLUTE_RISK_BASIS
 
 from just_dna_pipelines.annotation.module_prs import (
     NORMALIZED_PARQUET_NAME,
@@ -361,6 +364,8 @@ class PersonTraitSummary(BaseModel):
     most_reliable: Optional[str] = Field(description="The PGS id ranked first by quality")
     most_reliable_percentile: Optional[float]
     absolute_risk: str
+    absolute_risk_basis: str = Field("", description="What the absolute risk counts, of whom and where, or why "
+                                     "none is shown; empty when nothing is known")
     signal: str
     consistency: str
     not_counted: list[dict[str, str]] = Field(default_factory=list, description="Models listed but not counted, with why")
@@ -427,19 +432,23 @@ def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[s
     rows = _member_rows(members, basis)
     wanted = set(pgs_ids)
     people = []
+    sexes = dict(zip(members, known_sexes([sample_dir(m) for m in members], sample_details)))
     heritable = trait_heritability(sorted(wanted), {a for kept in rows.values() for i, (r, _) in kept.items()
                                                     if i in wanted and (a := _ancestry(r))})
     for member in members:
         scored = [dict(row) for i, (row, _) in sorted(rows[member].items()) if i in wanted]
         ancestry = Counter(a for r in scored if (a := _ancestry(r))).most_common(1)
         primary = ancestry[0][0] if ancestry else "EUR"
+        scored = with_absolute_risk(scored, sexes[member], primary)
         stats = summarize_trait_rows(scored, model_scope=models, selected_ancestry=primary)
         best = stats.best_row or {}
         people.append(PersonTraitSummary(
             member=member, label=labels[member], ancestry=primary, n_models=len(scored),
             n_counted=stats.n_scoped, median_percentile=stats.median_pct, spread=stats.std_pct,
             most_reliable=best.get("pgs_id"), most_reliable_percentile=stats.best_model_pctl,
-            absolute_risk=stats.absolute_risk, signal=stats.overall_signal, consistency=stats.consistency,
+            absolute_risk=stats.absolute_risk,
+            absolute_risk_basis="; ".join(dict.fromkeys(r[ABSOLUTE_RISK_BASIS] for r in scored if r.get(ABSOLUTE_RISK_BASIS))),
+            signal=stats.overall_signal, consistency=stats.consistency,
             not_counted=stats.not_counted, axis=stats.curated_axis or stats.curated_concept, turned=stats.flipped_ids,
             heritability=heritable.get(primary),
         ))
