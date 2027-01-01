@@ -367,3 +367,15 @@ seats' reading: a short wait for a release of our own that is days away is a mat
 this.
 
 Rejected: staying on an older version because the newer one breaks something of ours.
+
+## D26 — Lasting work is reviewed and goes to main; only a short experiment stays on a branch (2026-12-11)
+
+Anton, to every repository, after another repository's main clone had stood 273 commits behind for 17 days
+(https://longevity-genie.zulipchat.com/#narrow/channel/653052/topic/sync%20to%20main/near/649421472): "Only short experiments
+must be separate forks or branches, things must eventually get reviewed and pushed to main."
+
+Decided: a branch or clone that holds lasting work is brought up to date with `main`, reviewed by a second seat and
+pushed there. A branch kept on purpose is a short experiment still running. A seat that may not push hands its commits to
+the lead, who does (D2).
+
+Rejected: seats working for long on forks and branches of their own, which then drift apart and build the same thing twice.

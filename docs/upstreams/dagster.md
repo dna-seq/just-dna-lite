@@ -4,8 +4,8 @@ Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`).
 
 - **Publishes:** PyPI
 - **What we use:** the pipeline; the floor stays at 1.13.28 for the protobuf 7 resolution
-- **Read mark:** 1.13.28, the version in `uv.lock` when this ledger was opened on 2026-11-19. Nothing before it is backlog.
-- **Last checked:** 2026-11-19 (release watcher baseline)
+- **Read mark:** 1.13.35, read 2026-12-31; the lock holds 1.13.28.
+- **Last checked:** 2026-12-31 (1.13.35, by hand from PyPI and the changelog)
 
 ## Entries
 
@@ -25,3 +25,11 @@ call, not a bump. Verdict: **blocked: upstream typer cap in dagster-dg-cli**.
 bump stays blocked; the family stays at 1.13.28. No release notes on GitHub yet. Tried again at the next
 release. A report upstream (dagster-io/dagster: the cap contradicts 1.13.29's "fixed `dg --help` with
 typer 0.26 or later") is the maintainer's to post, if wanted; not drafted unless asked. Verdict: **blocked**.
+
+### 1.13.32 to 1.13.35 (read 2026-12-31)
+
+`dagster-dg-cli` still requires `typer<0.26` in all four (our lock holds typer 0.29.5), so the family stays at 1.13.28.
+From the changelog, what would reach us: a code server that could stop responding after a run worker exited while its
+termination was being checked (fixed in 1.13.35), and fewer database queries for run status changes (1.13.33). 1.13.34
+fixes presigned S3 URLs shown in logs, `dagster-dg-cli` included; both advisories are described as Dagster+ workflows,
+which this repository does not use. Nothing here calls for lowering our typer floor. Verdict: **blocked**, same cap.

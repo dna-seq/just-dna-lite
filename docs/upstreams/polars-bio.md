@@ -5,7 +5,7 @@ Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`).
 - **Publishes:** PyPI
 - **What we use:** VCF reading and writing
 - **Read mark:** 0.38.0, read 2026-11-19.
-- **Last checked:** 2026-11-19 (release watcher baseline)
+- **Last checked:** 2026-12-31 (0.38.0 is still the latest)
 
 ## Entries
 

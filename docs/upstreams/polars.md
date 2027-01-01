@@ -5,7 +5,7 @@ Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`).
 - **Publishes:** PyPI
 - **What we use:** every table; the streaming engine's row order rules are in `CLAUDE.md`
 - **Read mark:** 2.2.0, read 2026-11-25.
-- **Last checked:** 2026-11-25 (release watcher)
+- **Last checked:** 2026-12-31 (2.2.0 is still the latest; polars-bio 0.38.0 still requires `polars<2.2`)
 
 ## Entries
 
