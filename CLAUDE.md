@@ -1597,7 +1597,8 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   **Heritability is a bar per kind of estimate** (`heritability_bar`: twin or family, common DNA spots; blue to the
   lowest figure the cell opens with, yellow on to the highest, the rest of the cell beside it, an empty hatched bar
   where there is no figure), under "Heritability of the whole trait ... not for any single row". **The figures come
-  from the module's `heritability.csv` where it has one** (`heritability_estimates`, `estimate_bar`; just-dna-curation's
+  from the module's `heritability.parquet` (format 0.16: `status: estimated`, `trait` and `population` for what was
+  measured and in whom, a `doi` where `pmid` is `NONE`), else its `heritability.csv`, where it has one** (`heritability_estimates`, `estimate_bar`; just-dna-curation's
   export, 115e3734 and 171b8462: `category,kind,low,high,status,groups,pmid,note[,short]`, shares 0 to 1), the README
   table being the fallback and its text kept as the label's meaning: one bar per line, twin or family first; only
   `twin_or_family` (or `twin`) and `common_variants` share the 0 to 100 % scale, while `share_of_heritable` (a share of

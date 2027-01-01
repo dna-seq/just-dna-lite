@@ -4210,6 +4210,56 @@ def test_one_regions_share_is_words_only_and_a_short_cell_is_printed_beside_its_
     assert "her-fill" in rows[0] and ">twins<" in rows[0]
 
 
+# The columns the 0.16.0 compiler writes for `heritability.csv` (`module` first, then `HeritabilityRow`'s).
+_HERITABILITY_TABLE_SCHEMA = {
+    **dict.fromkeys(("module", "category", "trait", "population", "status", "bound", "pmid", "doi", "caption", "note",
+                     "kind"), pl.String), "low": pl.Float64, "high": pl.Float64}
+
+
+def _heritability_table(module_dir: Path, rows: list[dict]) -> None:
+    pl.DataFrame([{**dict.fromkeys(_HERITABILITY_TABLE_SCHEMA), "module": "m", **row} for row in rows],
+                 schema=_HERITABILITY_TABLE_SCHEMA).write_parquet(module_dir / report_logic.HERITABILITY_TABLE)
+
+
+def test_the_formats_heritability_table_is_read_and_goes_before_the_old_file(tmp_path) -> None:
+    """Format 0.16 (RM648): the facts come as `heritability.parquet` with other words and columns. Read as the old file
+    is, its stated figures would vanish from a report without an error."""
+    (tmp_path / report_logic.HERITABILITY_FILE).write_text(_HERITABILITY_CSV, encoding="utf-8")
+    rows = [
+        {"category": "Lipids", "status": "estimated", "trait": "HDL", "kind": "common_variants", "low": 0.0, "high": 0.0,
+         "pmid": "NONE", "doi": "10.1101/2024.01.01.24300001", "caption": "a measured zero"},
+        {"category": "Lipids", "status": "estimated", "trait": "LDL", "population": "Danish twins",
+         "kind": "twin_or_family", "low": 0.655, "high": 0.655, "pmid": "30498476"},
+        {"category": "Lipids", "status": "not_estimated", "trait": "Lp(a)", "note": "nobody has published one"},
+        {"category": "Acne", "status": "estimated", "kind": "twin_or_family", "low": 0.85, "high": 0.85,
+         "bound": "at_most", "pmid": "36922633"},
+        {"category": "Blood group", "status": "not_applicable", "note": "A blood group is read, not estimated"},
+    ]
+    _heritability_table(tmp_path, rows)
+    found = report_logic.heritability_estimates(tmp_path)
+    assert set(found) == {row["category"] for row in rows}   # nothing of the old file beside it
+    twin, zero, absent = found["Lipids"]
+    assert (twin["low"], twin["high"], twin["text"], twin["caption"]) == (65.5, 65.5, "65.5 %", "LDL, Danish twins")
+    assert (zero["low"], zero["text"], zero["caption"], zero["pmid"]) == (0.0, "0 %", "a measured zero", "")
+    assert absent["low"] is None and absent["text"] == report_logic.HERITABILITY_NO_ESTIMATE and absent["caption"] == "Lp(a)"
+    (acne,) = found["Acne"]
+    assert acne["low"] is None and acne["text"] == "at most 85 %"
+
+    table = report_logic.readme_heritability(tmp_path)
+    module = _module_data([_build_variant(_trait_row("rs1", 0.0, "risk"), {})])
+    def label(section: str) -> str:
+        html = _render(other_modules=[{**module, "heritability": report_logic.heritability_for(table, [section], only_table=False)}])
+        return html.split('class="heritability-label"')[1].split('<div class="table-shell')[0]
+    drawn = label("Lipids").split('class="her-row"')[1:]
+    assert 'style="width: 65.5%"' in drawn[0] and "pubmed.ncbi.nlm.nih.gov/30498476/" in drawn[0]
+    # A paper outside PubMed is linked by its DOI, never as PubMed's "NONE"; what was measured stays in the fold.
+    assert "https://doi.org/10.1101/2024.01.01.24300001" in drawn[1] and "pubmed" not in drawn[1].lower().replace("not in pubmed", "")
+    assert "Measured: HDL." in drawn[1] and 'class="her-fill"' in drawn[1] and "her-empty" not in drawn[1]
+    assert "her-empty" in drawn[2]
+    plain = label("Blood group")
+    assert 'data-heritability="not-applicable"' in plain and "A blood group is read" in plain and "her-bar" not in plain
+
+
 def test_two_rows_for_one_section_are_ambiguous(tmp_path) -> None:
     (tmp_path / "README.md").write_text(_HERITABILITY_README.replace(
         "| HDL cholesterol |", "| LDL cholesterol (LDL) | about 50 % | x | y |\n| HDL cholesterol |"), encoding="utf-8")

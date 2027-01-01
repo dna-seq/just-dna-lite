@@ -240,6 +240,11 @@ class TestIdentity:
         assert (row.link, row.status, row.outcome, row.probability) == ("identity", "called", None, None)
         assert row.linear_predictor == pytest.approx(1.3) and row.weight_coverage == pytest.approx(1.0)
 
+    def test_a_starting_value_is_added_to_the_sum(self, score) -> None:
+        """Format 0.16 (RM757): an identity model may state one `constant` row, read under the outcome ""."""
+        (row,) = _predict(score.model_copy(update={"constants": {"": -2.0}}), self.FULL)
+        assert row.status == "called" and row.linear_predictor == pytest.approx(1.3 - 2.0)
+
     def test_above_the_modules_floor_the_score_is_given_and_the_gap_named(self, score) -> None:
         # rs900000013 (weight 0.5 of 1.0) unread: coverage 0.5 meets the authored floor of 0.5. 0.4 - 0.1 = 0.3.
         # The score is given, as a score from part of the model: "partial", never plain "called".
