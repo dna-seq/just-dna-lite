@@ -44,7 +44,7 @@ def _row(pgs_id, percentile, **more):
 def test_the_risk_is_the_one_of_the_percentile_shown_not_of_the_rows_own_z(catalog):
     """`just_prs_scorer` may place a score anew, so a row's figure must follow the percentile beside it: here the row
     also carries another z-score and another group's percentile, as a placed row does."""
-    [row] = with_absolute_risk([_row("PGS900001", 92.0, z_score=0.0, pct_EUR=49.0)], "male", "EUR")
+    [row] = with_absolute_risk([_row("PGS900001", 92.0, z_score=0.0, pct_EUR=49.0)], lambda: "male", "EUR")
     expected = estimate_absolute_risk_or(_compute_z_score(92.0), 1.5, 0.10).absolute_risk
     at_49 = estimate_absolute_risk_or(_compute_z_score(49.0), 1.5, 0.10).absolute_risk
     assert row["absolute_risk_percent"] == pytest.approx(expected * 100)
@@ -55,7 +55,7 @@ def test_the_risk_is_the_one_of_the_percentile_shown_not_of_the_rows_own_z(catal
 @pytest.mark.parametrize("sex, shown", [("female", True), ("male", False), ("", False)])
 def test_a_figure_of_one_sex_is_shown_to_that_sex_only(catalog, sex, shown):
     """The saved figure is of another day: it goes either way."""
-    [row] = with_absolute_risk([_row("PGS900002", 80.0, absolute_risk_percent=99.0)], sex, "EUR")
+    [row] = with_absolute_risk([_row("PGS900002", 80.0, absolute_risk_percent=99.0)], lambda: sex, "EUR")
     assert (row["absolute_risk_percent"] is not None) is shown and row["absolute_risk_percent"] != 99.0
     words = row[ABSOLUTE_RISK_BASIS]
     assert ("over a lifetime (women, ages 18+, US" in words) if shown else ("for women only" in words)
@@ -63,17 +63,26 @@ def test_a_figure_of_one_sex_is_shown_to_that_sex_only(catalog, sex, shown):
 
 
 def test_lifetime_risk_and_the_share_who_have_it_now_are_never_worded_alike(catalog):
-    now, life = with_absolute_risk([_row("PGS900001", 50.0), _row("PGS900002", 50.0)], "female", "EUR")
+    now, life = with_absolute_risk([_row("PGS900001", 50.0), _row("PGS900002", 50.0)], lambda: "female", "EUR")
     assert "have it or have had it" in now[ABSOLUTE_RISK_BASIS] and "lifetime" not in now[ABSOLUTE_RISK_BASIS]
     assert "lifetime" in life[ABSOLUTE_RISK_BASIS]
 
 
 def test_a_studys_share_of_cases_gives_no_figure(catalog):
-    [row] = with_absolute_risk([_row("PGS900003", 80.0)], "female", "EUR")
+    [row] = with_absolute_risk([_row("PGS900003", 80.0)], lambda: "female", "EUR")
     assert row["absolute_risk_percent"] is None and ABSOLUTE_RISK_BASIS not in row
 
 
 def test_without_the_table_rows_are_returned_as_they_are(catalog):
     (catalog.metadata_dir / "trait_prevalence.parquet").unlink()
     rows = [_row("PGS900001", 80.0)]
-    assert with_absolute_risk(rows, "male", "EUR") == rows
+    assert with_absolute_risk(rows, lambda: "male", "EUR") == rows
+
+
+def test_the_sex_is_looked_up_only_for_a_disease_with_a_figure_of_one_sex(catalog):
+    """Finding it reads the sample's record, and its genome where the record says nothing."""
+    asked = []
+    both = with_absolute_risk([_row("PGS900001", 80.0), _row("PGS900003", 80.0)], lambda: asked.append(1) or "male", "EUR")
+    assert both[0]["absolute_risk_percent"] is not None and asked == []
+    with_absolute_risk([_row("PGS900002", 80.0)], lambda: asked.append(1) or "male", "EUR")
+    assert asked == [1]

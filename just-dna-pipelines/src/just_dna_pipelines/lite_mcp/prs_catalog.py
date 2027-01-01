@@ -123,14 +123,15 @@ def _basis_words(figure: dict) -> str:
     return f"{PREVALENCE_WORDS[figure['prevalence_type']]} ({of}; {figure.get('source') or 'source not stated'})"
 
 
-def with_absolute_risk(rows: list[dict], sex: str, ancestry: str) -> list[dict]:
+def with_absolute_risk(rows: list[dict], sex_of: Callable[[], str], ancestry: str) -> list[dict]:
     """*rows* of one person, each with just-prs's absolute risk at the percentile the row shows, and what the figure
     counts (`ABSOLUTE_RISK_BASIS`).
 
     Worked out when read, never saved with the score: it follows the percentile shown (which `just_prs_scorer` may
-    have placed anew) and today's table of how common each disease is, and scores saved earlier get it too. *sex* is
-    "male", "female" or "" where not known. just-prs takes the other sex's figure when a disease has only that one
-    (breast, prostate), so a figure of one sex is shown to that sex alone, the reason given to everyone else. Nothing
+    have placed anew) and today's table of how common each disease is, and scores saved earlier get it too. *sex_of*
+    answers "male", "female" or "" where not known; it is asked only for a disease with a figure of one sex, since
+    finding it reads the sample's record and may read its genome. just-prs takes the other sex's figure when a
+    disease has only that one (breast, prostate), so a figure of one sex is shown to that sex alone, the reason given to everyone else. Nothing
     is downloaded; without the table, or for a figure whose row cannot be told, a row carries no absolute risk."""
     with _LOCK:
         built = _CATALOG
@@ -141,25 +142,27 @@ def with_absolute_risk(rows: list[dict], sex: str, ancestry: str) -> list[dict]:
     index = TraitMetadataIndex(pl.read_parquet(path), "efo_id")
     traits = {i: str(t or "").split(",") for i, t in pl.scan_parquet(listed).select("pgs_id", "trait_efo_id")
               .filter(pl.col("pgs_id").is_in([str(r.get("pgs_id")) for r in rows])).collect().iter_rows()}
-    return [{**row, **_absolute_risk(prs, index, traits.get(str(row.get("pgs_id")), []), row, sex, ancestry)}
+    return [{**row, **_absolute_risk(prs, index, traits.get(str(row.get("pgs_id")), []), row, sex_of, ancestry)}
             for row in rows]
 
 
-def _absolute_risk(prs: PRSCatalog, index: TraitMetadataIndex, trait_ids: list[str], row: dict, sex: str,
-                   ancestry: str) -> dict:
+def _absolute_risk(prs: PRSCatalog, index: TraitMetadataIndex, trait_ids: list[str], row: dict,
+                   sex_of: Callable[[], str], ancestry: str) -> dict:
     # A figure saved with the row (the previous interface did) belongs to another day's table: always replaced.
     none = {"absolute_risk_percent": None, "population_average_percent": None, "risk_ratio_value": None,
             "absolute_risk_text": "", "absolute_risk_status": "unavailable"}
     z_score = _compute_z_score(row.get("percentile"))
     if z_score is None:
         return none
+    requested = [i for raw in trait_ids if (i := normalize_trait_id(raw)) is not None]
+    listed = index.rows(index.expand(requested))
+    sex = sex_of() if any(f["sex"] for f in listed) else ""
     bundle = prs.absolute_risk_bundle(str(row["pgs_id"]), z_score, sex=sex or None, selected_ancestry=ancestry,
                                       allow_network=False)
     best = bundle.best_estimate
     if best is None:
         return {**none, "absolute_risk_status": str(bundle.status), "odds_ratio_vs_average": bundle.odds_ratio_vs_average}
-    requested = [i for raw in trait_ids if (i := normalize_trait_id(raw)) is not None]
-    figures = [f for f in index.rows(index.expand(requested)) if f["source"] == best.prevalence_source
+    figures = [f for f in listed if f["source"] == best.prevalence_source
                and f["prevalence"] == best.population_prevalence and f["prevalence_type"] in PREVALENCE_WORDS]
     if not figures:
         return none

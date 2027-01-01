@@ -15,6 +15,7 @@ PRS tab's chart), one series per person.
 
 from __future__ import annotations
 
+import functools
 import json
 from collections import Counter
 from pathlib import Path
@@ -432,14 +433,14 @@ def trait_summary(members: list[str], pgs_ids: list[str], names: Optional[list[s
     rows = _member_rows(members, basis)
     wanted = set(pgs_ids)
     people = []
-    sexes = dict(zip(members, known_sexes([sample_dir(m) for m in members], sample_details)))
+    sexes = functools.cache(lambda: dict(zip(members, known_sexes([sample_dir(m) for m in members], sample_details))))
     heritable = trait_heritability(sorted(wanted), {a for kept in rows.values() for i, (r, _) in kept.items()
                                                     if i in wanted and (a := _ancestry(r))})
     for member in members:
         scored = [dict(row) for i, (row, _) in sorted(rows[member].items()) if i in wanted]
         ancestry = Counter(a for r in scored if (a := _ancestry(r))).most_common(1)
         primary = ancestry[0][0] if ancestry else "EUR"
-        scored = with_absolute_risk(scored, sexes[member], primary)
+        scored = with_absolute_risk(scored, lambda m=member: sexes()[m], primary)
         stats = summarize_trait_rows(scored, model_scope=models, selected_ancestry=primary)
         best = stats.best_row or {}
         people.append(PersonTraitSummary(
