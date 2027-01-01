@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2027-01-01, 13:20 CET)
+**just-dna-lite: where it stands** (updated 2027-01-01, 12:54 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. **Version 0.3.30 is out** since the night of 1 January ([download and notes](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.30)).
 
