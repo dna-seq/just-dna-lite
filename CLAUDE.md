@@ -2949,8 +2949,11 @@ annotation.
   `~/Library/Application Support/JustDNALite`, linked back into the bundle at each launch (`macos/keep_data.sh`, #53);
   Windows keeps them in the install folder, which a reinstall leaves; the uninstaller asks before it deletes `data/`,
   keeps it by default and in a silent uninstall (`[Code]`; never list it in `[UninstallDelete]`), and never touches `.env`.
+  `UninstallLogMode=overwrite` stays: Inno Setup's default adds to the older version's uninstall record, and 0.3.29's entry
+  deleted `data/` after an update (the trial over the published version, 2027-01-01).
   After each build, `try-*` jobs install it, start it until port 3007 answers, write a data and a settings marker,
-  install the same build over it, start again and check both markers; on Windows also after a silent uninstall and
+  install the same build over it, start again and check both markers, each twice: over itself and over the newest published
+  version (`matrix.from`); on Windows also after a silent uninstall and
   the install that follows it (`macos/try_installer.sh`,
   `windows/try-installer.ps1`; outside CI both refuse to run over an existing install). They report and do not gate
   the release job. No Gatekeeper or SmartScreen dialog appears there: a person still tries the first launch.

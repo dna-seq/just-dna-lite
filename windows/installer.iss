@@ -31,6 +31,9 @@ SetupIconFile=icon.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+; The default adds to the older version's uninstall record, and 0.3.29 and before recorded "delete the data folder": after an
+; update their entry still ran and the genomes went without a question (issue 53). Files only an old version had stay behind.
+UninstallLogMode=overwrite
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
