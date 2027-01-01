@@ -22,9 +22,12 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   demo still shows percentiles of the older method until it is moved to 0.3.30 and scored again (the twin's and the sysadmin's step).
   #53 stays open until a person clicks the uninstall question on a real Windows computer.
 - **The stop of 2026-12-30 was not the person's:** october/bosun's helper pressed Escape to end a usage-limit wait (657572945).
-- **Live demo check:** passed on 794d9f06 too (350 saved scores, 44 writing routes refused), sent to the twin 2027-01-01. A later
-  commit named for the demo needs its own run: the data copy is `~/data/jdl-demo-20261230` (`run.sh TAG`, a synced worktree
-  `.worktrees/live-check`). Not covered: whale's processor has no AVX2.
+- **Live demo check: the released v0.3.30 (8adb7e44) passed, 2027-01-01 15:32 CET**, named for the demo by Anton's lead (657805764): 2 genomes,
+  2 reports, 350 saved scores still shown (the older method's percentiles; the demo refuses scoring, so new ones are computed off the site),
+  44 writing routes refused. After its first start the demo annotates both genomes again and writes their comparison: 53 min here
+  (17 and 55 min in the two runs before), the slowest answer meanwhile 6.8 s against a limit of 8. Sent to the twin and the sysadmin;
+  the move is theirs. A later commit named for the demo needs its own run: the data copy is `~/data/jdl-demo-20261230` (`run.sh TAG`, a
+  synced worktree `.worktrees/live-check`, removed after this run). Not covered: whale's processor has no AVX2.
 - **Windows uninstall (#53) on main 2026-12-30** (95a5a447): nobody has clicked the question on a real Windows computer yet; the person chose to publish without that.
 - **Done 2026-12-30:** six roadmap items open on a readable state (774c006a); the plan-mirror watcher runs; just-prs 0.12.12's August
   table never matched our prepared genomes, so no saved score is computed again.
