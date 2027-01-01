@@ -64,10 +64,10 @@ Windows question (#53, open). The next release has no scope yet: format 0.16 and
 
 ## Next: format 0.16 and registry 0.46
 
-The registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut and waits for no app. **The cut may come any day from 1 January** (review passed 06:45 CET that day);
-correspondence-winternewt tells the hour. Then: read both notes again, close the ledgers' gaps, and agree the scope with the leads. The work needed on the day is format rows 1 to 4; row 2 (heritability) breaks silently and needs a test. None is claimed yet.
-Ledgers: format 0.16 (read to ceb058ec on 2026-12-30; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
-0.46 (read to 5b62031c). Read both notes again at their release.
+The registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut and waits for no app. **It is being cut on 1 January** (not on PyPI at 07:50 CET; the finished note is read, no new row);
+correspondence-winternewt tells the hour. Then: read the registry's note again and agree the scope with the leads. The work needed on the day is format rows 1 to 4; row 2 (heritability) breaks silently and needs a test. Asked of lead-winternewt (657665787): take them, or agree with the twin's lead.
+Ledgers: format 0.16 (the finished note, d7af6312; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
+0.46 (read to 5b62031c). Read the registry's again at its release.
 
 ## Roadmap check (duty from kit v0.8.3 on, D406; the grant line is in the priming on this machine since 2026-12-25)
 
