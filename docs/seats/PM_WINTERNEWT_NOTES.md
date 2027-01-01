@@ -59,12 +59,10 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 Scope at the top of the proposal, both leads agree; the program changes are all on main (old interface off, #60, #63, #74, the percentile repair 794d9f06, the Windows uninstaller 95a5a447).
 **Proposed for 2 or 3 January 2027**: the registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut (about 3 January) and waits for no app. Coming second harms only a new
 store account named "test..." on an older app. The registry expects its move by 10 January.
-lead-winternewt agrees to the date (656860366) but **has not started: the person stopped it mid-check on 2026-12-30 and it waits for their word** (said on the desk question). Its demo check on 794d9f06 ended, result unread:
-not passed yet. The other side's lead agrees too (656863963), names the date to Anton the same day, and waits for that demo check's result.
-**The owner's yes is [desk #1557](https://github.com/fogbank-isles/desk/issues/1557)** (S1; on silence it is prepared, not published; option 2 there is a person clicking the uninstaller's question on Windows first).
-Item 6 is checked (656862466, 2026-12-30). Left: whole Tests and the installer trials on the exact commit (Apple Silicon was cancelled in the trial of 2026-12-30); the public demo
-moved. The notes keep "do not uninstall first": the uninstallers of 0.3.29 and older still delete the data.
-**When it is out:** tell just-prs/lead-winternewt, who then uploads `panel_rows.parquet` (approved 2026-12-30, desk #1534; not uploaded as of 17:00 CET). Released apps ignore the file (656683044).
+**Approved 2027-01-01** (desk #1557, "A: 1"): published once the automatic checks pass, no hand trial on Windows first. lead-winternewt has the branch `release/0.3.30` at 3ce1bbc4, runs Tests 53066956183 and
+installers 53066958979 (running at 02:20 CET); I read its notes, nothing missing. The demo check passed on 794d9f06. Asked of the lead: has an update from a real 0.3.29 been tried (the trials install the same
+version over itself)? Left after that: the tag, the public demo moved.
+**When it is out:** tell just-prs/lead-winternewt, who then uploads `panel_rows.parquet` (approved 2026-12-30, desk #1534; not uploaded as of 2027-01-01, 02:20 CET). Released apps ignore the file (656683044).
 just-prs 0.12.16 (2026-12-30: a chip's unreadable marker is not scored as the reference) is not needed: we do not use its chip reader, and all 64 percentiles are the same on 0.12.15.
 Ledgers: format 0.16 (read to ceb058ec on 2026-12-30; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
 0.46 (read to 5b62031c). Read both notes again at their release.

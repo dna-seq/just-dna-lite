@@ -85,18 +85,21 @@ install then gets no default modules at all. So:
 7. **Uninstalling on Windows no longer deletes a person's genomes without asking** (added 2026-12-30, the open half of [#53](https://github.com/dna-seq/just-dna-lite/issues/53); the Mac half
    is out since 0.3.27). `windows/installer.iss` removes the whole `data` folder at every uninstall; since 0.3.27 only the release notes warn of it. The uninstaller asks, and keeps the data unless
    the person says to delete it; a silent uninstall keeps it. Checked in `windows/try-installer.ps1`: after a silent uninstall the marker is still there, and an install after it finds it.
-   **State, 2026-12-30** (lead-winternewt, 656695887): **done on main** (95a5a447), `.env` kept either way; the installer trial passed with the uninstall step (656699496). Left before the tag: a person
-   clicks the new question once on a real Windows computer. **The notes keep "do not uninstall first" in any case**: the uninstaller of an installed 0.3.29 or older still deletes the data.
+   **State, 2026-12-30** (lead-winternewt, 656695887): **done on main** (95a5a447), `.env` kept either way; the installer trial passed with the uninstall step (656699496). No person
+   has clicked the new question on a real Windows computer, and the release does not wait for it (desk #1557). **The notes keep "do not uninstall first" in any case**: the uninstaller of an installed 0.3.29 or older still deletes the data.
 
 **Proposed 2026-12-30: 2 or 3 January, no longer "by the 8th".** The registry ruled that day that production takes 0.46 right after format 0.16 is cut (expected about 3 January, not before 31 December) and
 waits for no app (its commit 3e3e87c); it expects the move by 10 January. If the store moves first, one thing breaks for 0.3.29 and older: an account whose name starts with "test" is refused at registration until its owner updates
 ([#74](https://github.com/dna-seq/just-dna-lite/issues/74)). So coming second is a small harm, never a reason to skip a check. Adopting format 0.16 is not part of this release.
 Both leads agree to the date (2026-12-30: 656860366, 656863963), and nothing of the other side's is missing from main.
-The owner's yes is asked on [desk #1557](https://github.com/fogbank-isles/desk/issues/1557) the same day.
+**Approved 2027-01-01** by winternewt on [desk #1557](https://github.com/fogbank-isles/desk/issues/1557), "A: 1": publish once the automatic checks pass on the exact version; nobody has to try the
+Windows question by hand first. lead-winternewt cut `release/0.3.30` from main 465be816 the same night (3ce1bbc4; [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/53066956183),
+[installer trials](https://github.com/dna-seq/just-dna-lite/actions/runs/53066958979), both still running at 02:20 CET). The notes were read by the pm and hold every point this plan asks for. The public demo check passed on 794d9f06.
+just-prs 0.12.16 to 0.12.18 and registry 0.45.3 came out meanwhile; none is needed here (docs/upstreams/).
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
 
-**Before the tag:** the installer trials start and check the new interface alone on all three systems (Apple Silicon has not been tried since 0.3.29: its part of the 30 December [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52715906575) was cancelled, Windows and Intel Mac passed); an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings; whole Tests
+**Before the tag:** the installer trials start and check the new interface alone on all three systems (Apple Silicon has not been tried since 0.3.29: its part of the 30 December [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52715906575) was cancelled, Windows and Intel Mac passed); an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings (the trials install the same version over itself, so this one is put to the lead, 2027-01-01); whole Tests
 green on the exact commit; an owner's yes, told that the old interface is gone.
 
 ## 0.3.29: published 2026-12-29 (proposed 2026-12-28, changed the same day)
