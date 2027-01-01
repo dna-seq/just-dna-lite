@@ -6,11 +6,11 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## 2026-12-11: first seating, on october
 
-- **0.3.30 is being released (2027-01-01).** Publishing is approved: desk #1557, option 1, "A: 1" (winternewt, 2027-01-01), once the
-  automatic checks pass on the exact commit. Branch `release/0.3.30` at 3ce1bbc4, cut from main 465be816 (worktree
-  `.worktrees/release-0.3.30`, locked). Runs: Tests 53066956183, installers 53066958979. **Next:** both green, including `try-windows` and both
-  `try-macos` jobs, then tag `v0.3.30` on that commit (the tag publishes), check the release page and its three files, tell
-  just-prs/lead-winternewt that `panel_rows.parquet` may go up, bring the branch's version and notes to main, tell the pm.
+- **0.3.30 is out (2027-01-01, 03:03 CET)**, tag `v0.3.30` at 8adb7e44, on winternewt's yes (desk #1557, option 1); merged to main as c95fff67.
+  Before the tag: all tests, and the installer trials on all three systems, each over itself and over the published 0.3.29. That last trial found
+  that after an update 0.3.29's own uninstall entry still deleted `data/`; fixed by `UninstallLogMode=overwrite`. The trials on the tag itself:
+  run 53072931094. **Next:** just-prs uploads `panel_rows.parquet` (they were told); then the demo's 350 saved percentiles can be computed again.
+  #53 stays open until a person clicks the uninstall question on a real Windows computer.
 - **The stop of 2026-12-30 was not the person's:** october/bosun's helper pressed Escape to end a usage-limit wait (657572945).
 - **Live demo check:** passed on 794d9f06 too (350 saved scores, 44 writing routes refused), sent to the twin 2027-01-01. A later
   commit named for the demo needs its own run: the data copy is `~/data/jdl-demo-20261230` (`run.sh TAG`, a synced worktree
