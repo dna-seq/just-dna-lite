@@ -21,7 +21,18 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 7. **Post** the page and the pictures under the request, with the module versions and anything left out. The O family's
    pages go to #just-dna-lite only, never into the repository.
 
-## Now (2026-12-30, 23:50 CET)
+## Now (2027-01-01, 15:45 CET)
+
+- **Seven-person report, third version, under way** on the lead's word (657804530): run folder `cohort-1229`, `log3/`, jobs
+  7065240 (people, all ended well) and 7065241 (page and check). Main at 90d2bb6f, percentile table `panel_rows.parquet`,
+  Sleep 1.0.21. Left: read the check, compare percentiles with the page of 30 December, click it, pack, upload to
+  REPORTS, post under 656395016, tell the lead. Do not touch the worktree `cohort-now` before that.
+- **Ancestry tab on main** (ea2e9877): the report's two sentences and test table in each model's fold, the long account one
+  fold deeper; the demo's top bar wraps on a phone. Full click-through passed; pictures in report steps (657822509).
+- **Live demo check:** the real site's data has not come; release 0.3.30 is out. Still due before the live demo moves.
+- **This seat does not move the kit pin** (desk question 277 withdrawn, its default applied). All owed pictures are posted.
+
+## Earlier (2026-12-30, 23:50 CET)
 
 - **The search for repeated text in the report's tabs is finished.** On main, each with a picture in report steps: what
   "assumed" and "no data" mean once per positions table (dfbe37be); a called medicine result says shared text once
@@ -31,10 +42,6 @@ The worked example is the run folder `cohort-1227` under the account's runs, sev
 - **Reading a test run:** `-k WORD` that matches no test prints nothing in `tl.sh`, which filters the output; run `raw.sh`
   before saying a run was cut off. A suite part that ends with `END 2` and import errors had a broken install: the job
   script now starts its retry from a clean environment.
-- **Pictures still owed in report steps:** comparisons brought to installed modules, the left-out explanation notice, the
-  source line, the animal evidence key, the chart axis.
-- **Next:** the live demo check once the lead passes on the real site's data (before 0.3.30); the seven-person report again
-  once correspondence says the percentile table is published.
 
 ## Earlier (2026-12-30, 18:00 CET)
 
