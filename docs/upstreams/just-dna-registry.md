@@ -9,6 +9,18 @@ Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`).
 
 ## Entries
 
+### 0.46 (its upgrade note read complete at 94cb78c, 2027-01-01; not released)
+
+It now takes format 0.16 and follows as soon as PyPI serves 0.16.0; the split into 0.46 and 0.47 is off. New since the draft at e70e5d7, for us: three more reserved file names (eight in
+all), `just-prs>=0.12.9` for a score with a constant row (our floor is 0.12.15), and score references with `statistic: auc` or ancestry `multi` (rows 10 and 11 of the format 0.16 ledger).
+Its team found no latest version on either store that meets the new wrong-ALT refusal. Verdict: **nothing new needed on the day**.
+
+**An install cut short (their note of 2027-01-01, reproduced here the same day on main 6b09b06a).** `module_store.install_registry_module` removes the installed folder before it unpacks
+the new one. With an archive cut at two thirds it raised `EOFError` and left the new `manifest.json` beside a third of `weights.parquet`, the old module gone. Read in the code, not run:
+`install_default_modules` counts a folder with a `manifest.json` as present, so a default module left so is not repaired at the next start; and `api/store.install` catches neither
+`EOFError` nor `IntegrityError`, so the page gets a 500. The first patch after 0.46 makes `get_tarball` raise `IntegrityError` (no `RegistryError`) for a damaged archive; a full disk
+stays ours. Verdict: **ours to fix**, handed to the lead: unpack beside the module folder, swap when whole, and word both errors.
+
 ### 0.45.3 (read 2026-12-31)
 
 Wheel diffed against 0.45.2: server files only, the client is the same. Both public stores answer 0.45.3 (format 0.15.3) as of 23:35 CET. 119 tests of
