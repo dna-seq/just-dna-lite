@@ -14,8 +14,9 @@ def test_every_figure_says_what_it_counts_in_whom_and_from_which_paper() -> None
         assert facts and facts.how_common and facts.meaning, (module, section)
         assert facts.how_common.counted and facts.how_common.pmid, (module, section)
         for said in (facts.age, facts.women_men):
-            # An inherited change is there from birth by what the word means: no study counted that.
-            assert said is None or said.text == "present from birth" or (said.counted and said.pmid), (module, section)
+            # True by what the words mean, so no study counted it.
+            by_meaning = ("present from birth", "only people who have a prostate")
+            assert said is None or said.text in by_meaning or (said.counted and said.pmid), (module, section)
 
 
 def test_a_shortened_name_opens_the_sections_own_and_the_longest_one_wins() -> None:
@@ -85,6 +86,17 @@ def test_a_comparison_shows_each_rows_own_condition_and_its_papers_once(tmp_path
     assert all("No estimate in this report" in c and "in 100" not in c for c in unknown)
     # Who was counted and the paper: in the opened row, once for everyone there.
     assert html.count("Counted in: southern Sweden") == len(known)
+
+
+def test_a_meaning_that_is_its_own_sentence_follows_a_full_stop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most meanings finish the figure's sentence ("have it now"); one that opens with a capital stands alone."""
+    html = _comparison(tmp_path / "joined", monkeypatch, [HAND])
+    joined = sf.section_facts(MODULE, HAND).meaning
+    assert f"</b> {joined}." in html
+    own = sf.SectionFacts(name="A", how_common=sf.Stated(text="1 in 100 people"), meaning="The cancer is not counted")
+    monkeypatch.setattr(report_logic, "section_facts", lambda *_: own)
+    html = _comparison(tmp_path / "own", monkeypatch, [HAND])
+    assert "<b>1 in 100 people</b>. The cancer is not counted." in html
 
 
 def test_a_table_without_any_figure_shows_no_condition_column(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
