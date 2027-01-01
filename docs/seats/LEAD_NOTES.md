@@ -4,22 +4,27 @@ The state the seat's last holder left. State, not rules: the rules are the primi
 this file, and the kit's role. Rewritten on 2026-12-29; the state below on 2027-01-01.
 
 
-**State on 2027-01-01, 16:00 CET.** Next steps, in this order:
+**State on 2027-01-01, 20:20 CET.** Next steps, in this order:
 
-1. **Two questions wait for Anton**: publishing Pathogenic 2.0.5, Cancer 2.1.5 and Cardio 2.1.6 to the public store
+1. **The live demo's saved scores** (two public genomes, 134 and 220 rows) are computed again with just-prs 0.12.15 and were sent to
+   winternewt's lead, who runs them through the live check on 0.3.30 (run folder `demo-rescore`, `back/`; the PLINK2 check is in
+   `plink-demo-0101`: 59 of 80 results within one point, 18 before). When the demo runs 0.3.30, click through https://lite.just-dna.life
+   and check its version (`/api/status`).
+2. **Two questions wait for Anton**: publishing Pathogenic 2.0.5, Cancer 2.1.5 and Cardio 2.1.6 to the public store
    (https://github.com/longevity-genie/desk/issues/291) and the European ancestry model on Hugging Face
-   (https://github.com/longevity-genie/desk/issues/276, updated today). The answer goes on the desk first.
-2. **Release 0.3.30 is public** (1 January, on winternewt's yes), and so is `panel_rows.parquet`. The live demo's check on
-   `794d9f06` passed; the demo moves to 0.3.30 on the winternewt side.
-3. **The LDL percentiles of Figure 5 are computed again**: `docs/manuscript/benchmarks/2027-01-01-ldl-percentiles/`, handed to the
-   writer. report-ui-builder scores the seven-person report once.
-4. **The timed VEP and ANNOVAR runs**: job 7061173 (three tasks), account `cluster`, partition `requeue`, still queued on priority; our own
-   account was full on 1 January. Finished lines are kept in `results/timed.done.*`. When done: REPORT.md, then the paper topic.
-5. **Dog traits 0.1.9** is with curation's model reviewer; pattern for the next version in the run folder `dogs-019`. Medicines
-   0.3.5 waits on desk 292.
-6. **Format 0.16**: winternewt's lead builds all four rows of its adoption; nothing of ours is started there.
-7. **Genom Austria**, aligned again by just-pipelines: nearly all 23 are done. Their translocation lists are mostly false in some
-   libraries (noted beside the data). Then: validation against the site's two hair and eye colours and the sex.
+   (https://github.com/longevity-genie/desk/issues/276). The answer goes on the desk first.
+3. **Absolute risk** is on the By trait page (15ac29ff); the reports do not show it. A just-prs release with the table of 29 diseases is
+   asked of winternewt's lead through the secretary; correspondence gathers European figures. Anton wants absolute risks for most
+   disease scores.
+4. **The timed VEP and ANNOVAR runs**: job 7061173 (three tasks), account `cluster`, partition `requeue`, still queued. Finished lines are
+   kept in `results/timed.done.*`. When done: REPORT.md, then the paper topic.
+5. **Module pages**: the seven-person pages of Cholesterol 3.0.18, Skin and looks 0.5.4, Brain ageing 0.1.6 and Clots 3.0.17 passed the
+   review (`family-pages/send`; check one on a phone with `family-pages/code/phone.py` and `anc.py`, which opens the folds). Dog traits
+   0.1.12 is with the reviewer (`dogs-0112`). Medicines 0.3.5 waits on desk 292.
+6. **Format 0.16**, just-prs 0.12.20 and registry 0.46: winternewt's lead takes them in one relock; nothing of ours is started there.
+7. **Genom Austria**, aligned again by just-pipelines: 20 of 22 ready. In PGA5, PGA7, PGA15, PGA16 and PGA22 use only translocations with
+   many reads; PGA10 has a depth of about 20. Then: validation against the site's hair and eye colours and the sex, naming a genome only
+   by the site's PGA number.
 
 ## How this seat works today
 
