@@ -225,6 +225,13 @@ h1 {
 .model-cell .model-pct { display: block; text-align: left; font-weight: 600; }
 .model-cell .model-bar { display: block; height: 0.5rem; margin-top: 0.25rem; min-width: 4rem; background: #e6edf3; border-radius: 0.25rem; overflow: hidden; }
 .model-cell .model-bar > span { display: block; height: 100%; background: #9fb3c8; }
+/* Seven people's columns need the page's width; the text keeps a readable line. */
+.trait-result.model-compare { max-width: none; }
+.model-compare > .trait-text { max-width: 46rem; }
+.model-compare > .table-shell, .model-compare > .model-positions-fold { margin: 0.75rem 0 1rem; }
+.model-positions-fold > .table-shell { margin-top: 0.5rem; }
+.model-people .model-row > td:first-child { font-size: 1.02rem; }
+.model-people .model-pct { white-space: nowrap; }
 .model-read td { color: var(--muted, #5b6b7b); font-size: 0.88rem; }
 .model-pct { text-align: right; font-variant-numeric: tabular-nums; }
 /* Phenotype results (phenotype_section.html.j2): open blocks with a status rule, not nested cards. */

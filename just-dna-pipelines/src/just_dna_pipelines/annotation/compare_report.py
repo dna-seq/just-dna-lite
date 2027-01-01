@@ -605,6 +605,9 @@ def compare_models(entries_each: list[list[dict]], labels: list[str],
                         **{k: p[k] for k in ("rsid", "chrom", "start", "gene", "effect_allele")}, "cells": [None] * len(labels)})
                     place["cells"][slot] = {"observed": p["observed"], "evidence": p["evidence"]}
             words = handle.replace("_", " ").strip()
+            # The format names a model by its handle alone; the outcomes beside it say what it predicts.
+            if held[0]["link"] != "identity":
+                words += ": " + " or ".join([x for x in (", ".join(r["label"] for r in rows[:-1]), rows[-1]["label"]) if x])
             models.append({"model": handle, "link": held[0]["link"], "title": words[:1].upper() + words[1:],
                            "sites": max(m["sites"] for m in held), "people": people, "rows": rows,
                            "positions": list(places.values()), "any_assumed": any(p["assumed"] for p in people),
