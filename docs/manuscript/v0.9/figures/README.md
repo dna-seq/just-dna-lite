@@ -64,7 +64,7 @@ Figure 3: `dot -Tsvg figure-module-lifecycle.dot -o figure-module-lifecycle.svg`
 `dot -Tpng -Gdpi=300 figure-module-lifecycle.dot -o figure-module-lifecycle.png` (Graphviz 2.44). It is 713 pt wide
 with 11 pt labels, 7.8 pt in print (2,971 by 908 pixels, 178 by 54 mm).
 
-## How Figure 5 was captured
+## How Figure 6 was captured
 
 A screenshot of the public demonstration, taken on 26 October 2026 with Playwright driving Google Chrome at a
 device scale factor of 2, so the PNG is twice the CSS pixel size (1,990 pixels wide: 284 dpi at 178 mm, 300 dpi
@@ -73,11 +73,11 @@ also held four other uploaded files, is cropped out. v0.5's Figure 1
 (`../../v0.5/figures/figure-1-annotation-interface.jpg`) showed other people's sample names and is not used
 again.
 
-- **Figure 5**: the Polygenic Risk Scores tab for Anton Kulaga's public genome, trait "low density lipoprotein
+- **Figure 6**: the Polygenic Risk Scores tab for Anton Kulaga's public genome, trait "low density lipoprotein
   cholesterol measurement" found with the trait search, selected with *Select Filtered* and computed with
   *Compute PRS for Selected Traits* (DuckDB engine, harmonized scores included, absent-locus recovery off);
   the result row then selected in *PRS Results*. The demo scored all 101 models in the background (about an
   hour, 15:00 to 15:39 UTC). The report card renders in an iframe; the clip is that card down to the start of
   its "How to read Quality" note.
 
-The capture script of Figure 5 is not kept in the repository.
+The capture script of Figure 6 is not kept in the repository.

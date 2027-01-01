@@ -977,7 +977,7 @@ items:
   where: 2.1 Annotation Pipeline
   line: 110
   status: addressed
-  now: '**Figure 4. A genotype with its conclusion and its sources.** One row of the Longevity genetics section,
+  now: '**Figure 5. A genotype with its conclusion and its sources.** One row of the Longevity genetics section,
     opened, in the report of Figure 3 (module version 3.1.0): rs2802292 in the FOXO3 region, which the file lists
     as G/T.'
   why: 'The build now numbers pages and lines (RM11, 129a627): the Word copy has a PAGE footer and line numbers
@@ -1174,7 +1174,7 @@ items:
     A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring,
     for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with
     a section for each selected module (Figure 3). Each report section opens with summary counts, and each matched
-    variant opens to the module's conclusion, its text about that genotype and its sources (Figure 4). Registry
+    variant opens to the module's conclusion, its text about that genotype and its sources (Figure 5). Registry
     modules are installed from a Module Catalog (Supplementary Figure S2), which opens on the modules for human
     genomes and can be narrowed by species and by reference genome. Where the user has not stated a person's sex,
     the table of samples shows the one the file itself supports, read from the number of copies of chromosome X
@@ -1442,7 +1442,7 @@ items:
   status: addressed
   now: Polygenic scores for one trait in a cohort.** The Polygenic scores tab for the cohort of Figure 1, opened
     on low-density lipoprotein (LDL) cholesterol.
-  why: The three drawn diagrams, the one commented on (now Figure 4) among them, are set in the PDF from their SVG
+  why: The three drawn diagrams, the one commented on (now Figure 5) among them, are set in the PDF from their SVG
     sources as vector graphics (RM11, 129a627; checked in the built LaTeX on 2026-11-23). The two interface figures
     stay raster, and, as Livia's reply asks, their captions now say they are screenshots (Figures 1 and 5). The
     Word copy keeps PNGs, since Google Docs does not take SVG.
@@ -1990,7 +1990,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 251
   status: addressed
-  now: '**Figure 5. Polygenic scores for one trait in a cohort.**'
+  now: '**Figure 6. Polygenic scores for one trait in a cohort.**'
   why: 'The caption explains the third row: a 37-variant score beside genome-wide ones (counts read from the figure).
     Applied by the reviser.'
   category: Figures and tables
