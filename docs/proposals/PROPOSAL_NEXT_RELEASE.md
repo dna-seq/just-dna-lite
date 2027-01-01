@@ -49,7 +49,7 @@ install then gets no default modules at all. So:
 [installer trials](https://github.com/dna-seq/just-dna-lite/actions/runs/53068474608) passed on that commit: Windows and both kinds of Mac, each updated over itself and over the published 0.3.29, 19 of 19 modules on Windows (log read by the pm).
 **The update over 0.3.29 found a fault the older trials could not see** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/53067440284)): after it, removing the app on Windows still deleted the genomes, because 0.3.29's own
 uninstall entry stayed in force. Repaired in 8adb7e44, and the update over the published version is now part of every trial. Left: a person's click on the question ([#53](https://github.com/dna-seq/just-dna-lite/issues/53)),
-just-prs's file (item 6), the public demo. What follows is the scope as it was.
+the public demo. just-prs's file (item 6) is public since 03:09 CET the same day, and 0.3.30 fetches it. What follows is the scope as it was.
 
 **Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
 (D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.

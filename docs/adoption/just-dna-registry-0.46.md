@@ -1,15 +1,15 @@
 # Adoption ledger: just-dna-registry 0.46 (preview)
 
 Upstream note: just-dna-registry `docs/INTEGRATION_0_46.md` on its branch `0.46`, read at afb5e96 by correspondence-winternewt on 2026-12-29, the day it was
-opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then (0.16 is expected about 3 January). With format 0.16, server and clients move together again. Read again 2026-12-30 at 5b62031c: rows 7 and 8 are new; the release follows format 0.16, by 10 January. Read it again at the release. Ledger kept by
+opened. Fuller drafts were read at e70e5d7 and 80ee479 (branch `format-0.16-adoption`) that night. **Not released**: its own half has an ETA of 10 January 2027, and the half that needs format 0.16 moves to 0.47 if 0.16 is not out by then (0.16 passed its review on 1 January and may be cut any day). With format 0.16, server and clients move together again. Read again 2026-12-30 at 5b62031c: rows 7 and 8 are new; the release follows format 0.16, by 10 January. Read it again at the release. Ledger kept by
 `pm-winternewt` under D10. A row is closed when it names its commit and test, or why not.
 
 **Needed before the public store moves: row 1.** An installed app cannot be repaired afterwards without an update. **The store does not wait for it** (the registry's pm, 2026-12-30, its commit 3e3e87c, from its D16 and
-D17): production follows format 0.16's cut, expected about 3 January. On an older app only a new account whose name starts with "test" is refused.
+D17): production follows format 0.16's cut, possible any day from 1 January. On an older app only a new account whose name starts with "test" is refused.
 
 | # | Upstream item | State | What it means here |
 |---|---|---|---|
-| 1 | Production refuses a new account handle, organisation or organisation namespace starting with `test-` (422 `test_data_on_prod`) unless `allow_test_data` is sent | **met** on main: 0efbecd2, `tests/test_registry_handle.py`; has to be released before the move | our `derive_handle` made such a handle from the name "Test" or "Test-Lab". It no longer does: [#74](https://github.com/dna-seq/just-dna-lite/issues/74) |
+| 1 | Production refuses a new account handle, organisation or organisation namespace starting with `test-` (422 `test_data_on_prod`) unless `allow_test_data` is sent | **met** on main: 0efbecd2, `tests/test_registry_handle.py`; released in 0.3.30, 2027-01-01 | our `derive_handle` made such a handle from the name "Test" or "Test-Lab". It no longer does: [#74](https://github.com/dna-seq/just-dna-lite/issues/74) |
 | 2 | The same rule for a personal namespace | met | we ask `requires_allow_test_data` first |
 | 3 | The same rule for `registry_org_cli` | open, small | it prints the refusal and has no flag to pass; only a maintainer runs it |
 | 4 | Accounts that already exist | not affected | the rule is for new ones. The store's cleanup of test data goes by the same prefix, today already |

@@ -58,13 +58,14 @@ Desk #1449 had no answer on 2026-12-29 at 18:50 CET. RM29's mixed-caller test is
 
 At 8adb7e44, desk #1557 taken and closed. Checked: page, notes, three files, tests and six installer trials on that commit, the Windows log of the update from 0.3.29. That trial, asked for by this seat, found that removing the app after
 an update still deleted the genomes; repaired before the tag. **Ask for an update over the published version before every release** (now in the trial scripts). An update from 0.3.28 was not tried.
-The tag's own trials (run 53072931094) were still going at 03:10 CET.
-**Left:** `panel_rows.parquet` goes up (just-prs/lead-winternewt was told by lead-winternewt; not there at 03:10 CET), then correct the state post's percentile line; the public demo moves; a person clicks the
-Windows question (#53, open). The next release has no scope yet: format 0.16 and registry 0.46 are its likely core, with just-prs 0.12.18 and [#64](https://github.com/dna-seq/just-dna-lite/issues/64).
+The tag's own trials (run 53072931094) passed. `panel_rows.parquet` is public since 03:09 CET and 0.3.30 fetches it.
+**Left:** the public demo moves; a person clicks the
+Windows question (#53, open). The next release has no scope yet: format 0.16 and registry 0.46 are its likely core, with just-prs 0.12.19 (a cut score download is tried again) and [#64](https://github.com/dna-seq/just-dna-lite/issues/64).
 
 ## Next: format 0.16 and registry 0.46
 
-The registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut (about 3 January) and waits for no app; it expects the move by 10 January.
+The registry ruled on 2026-12-30 (3e3e87c) that production takes 0.46 right after format 0.16's cut and waits for no app. **The cut may come any day from 1 January** (review passed 06:45 CET that day);
+correspondence-winternewt tells the hour. Then: read both notes again, close the ledgers' gaps, and agree the scope with the leads. The work needed on the day is format rows 1 to 4; row 2 (heritability) breaks silently and needs a test. None is claimed yet.
 Ledgers: format 0.16 (read to ceb058ec on 2026-12-30; row 2, heritability, breaks silently, its columns are renamed and it has no test; row 3 is the one break the probe found) and registry
 0.46 (read to 5b62031c). Read both notes again at their release.
 
