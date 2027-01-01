@@ -43,7 +43,13 @@ install then gets no default modules at all. So:
   overnight, which is the fault this release exists to fix.
 - **If the stores do not move**, nothing merges, and the release on 0.13 as described below stands ready.
 
-## 0.3.30: the old interface goes (2026-12-29; both leads agree)
+## 0.3.30: published 2027-01-01 (proposed 2026-12-29)
+
+**[Published](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.30) 2027-01-01, 03:03 CET**, at 8adb7e44, on winternewt's yes ([desk #1557](https://github.com/fogbank-isles/desk/issues/1557)). [Tests](https://github.com/dna-seq/just-dna-lite/actions/runs/53068471819) and all six
+[installer trials](https://github.com/dna-seq/just-dna-lite/actions/runs/53068474608) passed on that commit: Windows and both kinds of Mac, each updated over itself and over the published 0.3.29, 19 of 19 modules on Windows (log read by the pm).
+**The update over 0.3.29 found a fault the older trials could not see** ([run](https://github.com/dna-seq/just-dna-lite/actions/runs/53067440284)): after it, removing the app on Windows still deleted the genomes, because 0.3.29's own
+uninstall entry stayed in force. Repaired in 8adb7e44, and the update over the published version is now part of every trial. Left: a person's click on the question ([#53](https://github.com/dna-seq/just-dna-lite/issues/53)),
+just-prs's file (item 6), the public demo. What follows is the scope as it was.
 
 **Proposed: one release in the week of 5 January 2027, with what main holds by then and without the old interface**
 (D21's second step). Sooner only if 0.3.29 turns out broken for its users; then only that fix goes out, picked onto the 0.3.29 branch.
@@ -94,12 +100,12 @@ waits for no app (its commit 3e3e87c); it expects the move by 10 January. If the
 Both leads agree to the date (2026-12-30: 656860366, 656863963), and nothing of the other side's is missing from main.
 **Approved 2027-01-01** by winternewt on [desk #1557](https://github.com/fogbank-isles/desk/issues/1557), "A: 1": publish once the automatic checks pass on the exact version; nobody has to try the
 Windows question by hand first. lead-winternewt cut `release/0.3.30` from main 465be816 the same night (3ce1bbc4; [tests](https://github.com/dna-seq/just-dna-lite/actions/runs/53066956183),
-[installer trials](https://github.com/dna-seq/just-dna-lite/actions/runs/53066958979), both still running at 02:20 CET). The notes were read by the pm and hold every point this plan asks for. The public demo check passed on 794d9f06.
+[installer trials](https://github.com/dna-seq/just-dna-lite/actions/runs/53066958979), superseded by the runs above). The notes were read by the pm and hold every point this plan asks for. The public demo check passed on 794d9f06.
 just-prs 0.12.16 to 0.12.18 and registry 0.45.3 came out meanwhile; none is needed here (docs/upstreams/).
 
 **Waits:** the search by gene or variant ([#64](https://github.com/dna-seq/just-dna-lite/issues/64)), a feature of its own; ancestry taken from just-vcf 0.3.0, until that is published; other vendors' chip files.
 
-**Before the tag:** the installer trials start and check the new interface alone on all three systems (Apple Silicon has not been tried since 0.3.29: its part of the 30 December [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52715906575) was cancelled, Windows and Intel Mac passed); an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings (the trials install the same version over itself, so this one is put to the lead, 2027-01-01); whole Tests
+**Before the tag:** the installer trials start and check the new interface alone on all three systems (Apple Silicon has not been tried since 0.3.29: its part of the 30 December [trial](https://github.com/dna-seq/just-dna-lite/actions/runs/52715906575) was cancelled, Windows and Intel Mac passed); an update from 0.3.28 and from 0.3.29 keeps genomes, reports and settings (from 0.3.29 tried on all three systems, see above; from 0.3.28 not tried); whole Tests
 green on the exact commit; an owner's yes, told that the old interface is gone.
 
 ## 0.3.29: published 2026-12-29 (proposed 2026-12-28, changed the same day)
