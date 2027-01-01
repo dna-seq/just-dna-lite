@@ -1174,7 +1174,7 @@ items:
     A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring,
     for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with
     a section for each selected module (Figure 3). Each report section opens with summary counts, and each matched
-    variant opens to the module's conclusion, its text about that genotype and its sources (Figure 5). Registry
+    variant opens to the module's conclusion, its text about that genotype and its sources (one is shown in Section 3.1). Registry
     modules are installed from a Module Catalog (Supplementary Figure S2), which opens on the modules for human
     genomes and can be narrowed by species and by reference genome. Where the user has not stated a person's sex,
     the table of samples shows the one the file itself supports, read from the number of copies of chromosome X
