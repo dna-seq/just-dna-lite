@@ -1092,6 +1092,9 @@ export interface AncestryModel {
   groups: { id: string; name: string; region?: string | null; short_name?: string | null; lat?: number | null; lon?: number | null }[];
   /** The one sentence that stays visible when the model's text folds; the first caveat stands in without it. */
   headline?: string | null;
+  /** What the model does and how to read its answer, and how it did when tested: the HTML report's own words. */
+  plain?: string[];
+  tested?: { tested: string; people: string; result: string }[];
   caveats: string[];
   installed: boolean;
   /** Not installed, and every missing file is published: the first run downloads them, so a run can be offered. */

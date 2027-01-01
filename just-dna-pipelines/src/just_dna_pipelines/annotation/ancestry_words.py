@@ -1,4 +1,5 @@
-"""The Ancestry fold's words and test tables (Anton, 2026-12-28, of a paragraph full of counts: "if it is numbers we
+"""The words and test tables of the report's Ancestry fold and of the app's Ancestry tab, so no sentence here names
+either page or a table only one of them has (Anton, 2026-12-28, of a paragraph full of counts: "if it is numbers we
 visualize, if it is text it should be nice and clear"). A sentence here holds one number at most; counts are rows.
 
 The registry's longer texts (`ancestry/models.py`) stay the source: every figure in a table here stands in the model's
@@ -21,14 +22,14 @@ FULL_ACCOUNT_URL = "https://github.com/dna-seq/just-dna-lite/blob/main/docs/ANCE
 #: What each model does and how to read its answer.
 PLAIN: dict[str, tuple[str, ...]] = {
     SUPERPOPULATION.id: (
-        "Names the continent whose reference people the genome resembles most. The polygenic scores in this report rely "
-        "on this answer.",
+        "Names the continent whose reference people the genome resembles most. Polygenic scores rely on this "
+        "answer.",
         "It knows five continental groups. A person of mixed ancestry gets the nearest one or no answer.",
     ),
     EUROPEAN_POPULATION.id: (
         "Compares a European genome with 11 European reference groups and names the closest one. The percentage says how "
         "sure the model is of that group.",
-        "Neighbouring peoples often get the same answer, as the table shows. A person with parents from two groups gets "
+        "Neighbouring peoples often get the same answer. A person with parents from two groups gets "
         "one of them, or a group between the two.",
     ),
     FINE_POPULATION.id: (

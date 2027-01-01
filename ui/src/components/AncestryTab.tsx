@@ -518,6 +518,14 @@ function ModelAbout(props: { model: AncestryModel; reading?: string }) {
       </Show>
       <details class="ancestry-about">
         <summary>How this model works and its limits</summary>
+        <For each={props.model.plain ?? []}>{(text) => <p>{text}</p>}</For>
+        <Show when={props.model.tested?.length}>
+          <table class="ancestry-tested">
+            <thead><tr><th scope="col">Tested</th><th scope="col">People</th><th scope="col">Result</th></tr></thead>
+            <tbody><For each={props.model.tested}>{(t) => <tr><th scope="row">{t.tested}</th><td>{t.people}</td><td>{t.result}</td></tr>}</For></tbody>
+          </table>
+        </Show>
+        <details class="ancestry-small"><summary>The full account of this model</summary>
         <p>{props.model.description}</p>
         <Show when={props.model.details}>
           {(d) => (
@@ -535,6 +543,7 @@ function ModelAbout(props: { model: AncestryModel; reading?: string }) {
         <p class="muted ancestry-reference">Reference: {props.model.reference.name}
           {props.model.reference.licence ? `, ${props.model.reference.licence}` : ""}
           <Show when={props.model.reference.source}>{" · "}<a href={props.model.reference.source} target="_blank" rel="noopener">source</a></Show></p>
+        </details>
       </details>
     </>
   );

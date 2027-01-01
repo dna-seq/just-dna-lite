@@ -172,6 +172,7 @@ a.nav-tab:hover { background: #f0f0f0; color: #333; }
   .app-shell { flex-direction: column; }
   .sidebar { position: static; max-height: none; flex-basis: auto; width: 100%; }
   .topbar { height: auto; flex-wrap: wrap; padding: 8px 12px; }
+  .topbar-brand { flex: 0 1 auto; flex-wrap: wrap; row-gap: 4px; }
   .topbar-spacer { display: none; }
 }
 
@@ -827,6 +828,11 @@ body:has(.faq-page) { background: #f9fafb; }
 .ancestry-note, .ancestry-reading { margin: 0.3rem 0; }
 .ancestry-reading { color: #3d4a57; }
 .ancestry-weak strong { color: var(--muted, #5d6b7a); font-weight: 600; }
+.ancestry-about > p { max-width: 60rem; }
+.ancestry-tested { border-collapse: collapse; margin: 0.5rem 0; }
+.ancestry-tested th, .ancestry-tested td { text-align: left; font-weight: 400; padding: 0.3rem 1rem 0.3rem 0; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+.ancestry-tested thead th { font-weight: 700; }
+.ancestry-tested td, .ancestry-tested thead th { white-space: nowrap; }
 .ancestry-details { margin: 0.6rem 0; max-width: 60rem; line-height: 1.5; }
 .ancestry-details dt { font-weight: 700; margin-top: 0.5rem; }
 .ancestry-details dd { margin: 0; }

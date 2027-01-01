@@ -21,6 +21,7 @@ from just_dna_pipelines import species as species_vocab
 from just_dna_pipelines.ancestry import artefacts, compute, models, results
 from just_dna_pipelines.ancestry.compute import Outcome
 from just_dna_pipelines.ancestry.models import Artefact, Published
+from just_dna_pipelines.annotation import ancestry_words
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME
 from just_dna_pipelines.lite_mcp import ancestry_worker, jobs
 from just_dna_pipelines.sample_ancestry import NORMALIZED_PARQUET_NAME
@@ -198,6 +199,9 @@ def test_the_models_are_listed_with_their_groups_caveats_and_whether_they_are_in
         assert all(g["short_name"] and len(g["short_name"]) <= models.MAX_SHORT_NAME_CHARS for g in entry["groups"])
         assert entry["caveats"] == list(registered.caveats) and all(entry["caveats"])
         assert entry["headline"] == registered.headline and entry["requires"] == list(registered.requires)
+        # The tab says what the HTML report says of a model, from the one place both read.
+        assert entry["plain"] == list(ancestry_words.PLAIN[entry["id"]]) and entry["plain"]
+        assert [tuple(t.values()) for t in entry["tested"]] == list(ancestry_words.TESTED[entry["id"]])
         assert entry["downloadable"] is False  # nothing is published in this installation
         assert (entry["title"], entry["description"], entry["kind"]) == (registered.title, registered.description, registered.kind)
     by_id = {m["id"]: m for m in listed}

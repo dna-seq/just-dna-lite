@@ -18,10 +18,19 @@ from just_dna_pipelines.ancestry.artefacts import (
 )
 from just_dna_pipelines.ancestry.models import MODELS, AncestryModel, Artefact, Group, ModelDetails, ModelKind, Reference
 from just_dna_pipelines.ancestry.results import SampleAncestry, sample_state
+from just_dna_pipelines.annotation.ancestry_words import PLAIN, TESTED
 from just_dna_pipelines.lite_mcp import catalog, cohort_prs, jobs, samples
 from just_dna_pipelines.lite_mcp.cohort_ops import Invalid, NotForSpecies, _stored_cohort, listed_sample, plain_component
 from just_dna_pipelines.lite_mcp.jobs import AncestryRequest, JobRecord
 from just_dna_pipelines.species import capability_refusal
+
+
+class AncestryTest(BaseModel):
+    """One row of a model's test table, as the HTML report prints it."""
+
+    tested: str
+    people: str = Field(description="How many people it was tested on; empty where the test counts none")
+    result: str
 
 
 class AncestryModelView(BaseModel):
@@ -36,6 +45,9 @@ class AncestryModelView(BaseModel):
     caveats: list[str]
     headline: str = Field(description="The one short sentence to keep visible when the model's text folds. A "
                                       "mixture's result carries a longer `reading` to show beside its shares.")
+    plain: list[str] = Field(description="What the model does and how to read its answer, the HTML report's own "
+                                         "sentences (`annotation.ancestry_words`)")
+    tested: list[AncestryTest] = Field(description="How it did when tested, the HTML report's table")
     requires: list[str] = Field(description="Models a run computes first, because this one reads their answer")
     installed: bool = Field(description="Every file the model needs is on this machine")
     downloadable: bool = Field(description="Not installed, and every missing file is published: a run downloads them "
@@ -75,7 +87,9 @@ class CohortAncestry(BaseModel):
 def _view(model: AncestryModel) -> AncestryModelView:
     return AncestryModelView(
         id=model.id, title=model.title, description=model.description, kind=model.kind, version=model.version,
-        groups=list(model.groups), caveats=list(model.caveats), headline=model.headline, requires=list(model.requires),
+        groups=list(model.groups), caveats=list(model.caveats), headline=model.headline,
+        plain=list(PLAIN[model.id]), requires=list(model.requires),
+        tested=[AncestryTest(tested=what, people=people, result=result) for what, people, result in TESTED[model.id]],
         installed=is_installed(model), downloadable=is_downloadable(model),
         reference=model.reference, artefacts=list(model.artefacts), details=model.details,
         show_populations=model.show_populations, default_for=model.default_for,
