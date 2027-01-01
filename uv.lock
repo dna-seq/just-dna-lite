@@ -2236,7 +2236,7 @@ wheels = [
 
 [[package]]
 name = "just-dna-lite"
-version = "0.3.29"
+version = "0.3.30"
 source = { editable = "." }
 dependencies = [
     { name = "dagster-dg-cli" },
@@ -2302,7 +2302,7 @@ dev = [
 
 [[package]]
 name = "just-dna-pipelines"
-version = "0.2.10"
+version = "0.2.11"
 source = { editable = "just-dna-pipelines" }
 dependencies = [
     { name = "agno", extra = ["mcp"] },
