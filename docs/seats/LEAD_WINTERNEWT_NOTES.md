@@ -6,10 +6,13 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
 
 ## 2026-12-11: first seating, on october
 
-- **Next release, this seat's share** (scope: the pm's notes). On main 2027-01-01 (b8dd2afc, run 53133186694 all green): an install cut short leaves
-  the old module whole (ffc4e365), and format 0.16 rows 2 and 4 (24b86966). **Waits until** PyPI has 0.16 and both stores serve it: rows 1 and 3
-  (floors with registry 0.46, the two ancestry lead tables) and just-prs 0.12.19 at the same relock. Then two trials the pm asked for: an update
-  over the published 0.3.30, and a real 0.3.30 pressing Update on a module the store has rebuilt. The release needs winternewt's yes.
+- **Next release, this seat's share** (scope: the pm's notes). On main 2027-01-01, each after a full green run: an install cut short leaves the
+  old module whole (ffc4e365); format 0.16 rows 2 and 4 (24b86966); #77 and the two sentences of #76 (b8c05673); #75, the conversion data
+  offered on the page (e85ee759; the real 1.8 GB fetched once through it, 16 min, 2.3 GB kept, a chip file then read by itself).
+  **Waits until** PyPI has 0.16 and both stores serve it: rows 1 and 3 (floors with registry 0.46, the two ancestry lead tables) and
+  just-prs 0.12.20 at the same relock. **On the release branch:** #75 from the installed Windows and Mac app (then close it), an update over the
+  published 0.3.30, and a real 0.3.30 pressing Update on a module the store has rebuilt. The release needs winternewt's yes.
+- **Open:** whether an imputed result may be red (#77, the pm's to settle); a dog file's conversion data is still a command.
 - **A test that fails under load:** `test_compare_report.py::test_the_page_fills_an_opened_row_...` waits a fixed 200 ms in node; alone it passes.
 - **0.3.30 is out (2027-01-01, 03:03 CET)**, tag `v0.3.30` at 8adb7e44, on winternewt's yes (desk #1557, option 1); merged to main as c95fff67.
   Before the tag: all tests, and the installer trials on all three systems, each over itself and over the published 0.3.29. That last trial found
