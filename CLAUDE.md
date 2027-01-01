@@ -1131,7 +1131,9 @@ path for a model beside another lead table), and `model_terms` without the `meta
 - **A page for several people** (`compare_report.compare_models`, `model_compare.html.j2`, context `model_compare`;
   `model_modules` is emptied there, or the first person's section stands alone as "you", as it did on seven people's page,
   2027-01-01): one table per model, a row per outcome in the module's order, a column for **every** person, no outcome
-  named; no result says so in the column, its reason under the table; positions read and assumed per person. The
+  named; no result says so in the column, its reason under the table; positions read and assumed per person, the assumed
+  ones named in sight, apart from those whose reading failed the quality check (`TermReading.unread_reason`, the keys of
+  `COVERAGE_REASONS`; the module's reviewer, 2027-01-01), which are never assumed. The
   comparison manifest's `predictions` holds each person's own record, and `report_check._check_model_comparison` holds
   each column to it, counts the people and refuses "you". Tests: `tests/test_model_comparison.py`.
 - **The MCP and the API**: the worker snapshots `{module}_model.parquet` with the other outputs (`catalog.RESULT_KINDS`),

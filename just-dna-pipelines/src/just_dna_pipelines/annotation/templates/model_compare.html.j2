@@ -36,20 +36,32 @@
                 </td>{% endfor %}</tr>
             {% endfor %}
             <tr class="model-read"><td>Positions read from the file</td>{% for p in m.people %}<td>{% if p.sites %}{{ p.read }} of {{ p.sites }}{% else %}none{% endif %}</td>{% endfor %}</tr>
-            <tr class="model-read"><td>Positions assumed</td>{% for p in m.people %}<td>{% if p.sites %}{{ p.assumed }}{% else %}none{% endif %}</td>{% endfor %}</tr>
+            <tr class="model-read"><td>Positions assumed: the file does not list them</td>{% for p in m.people %}<td>{% if p.sites %}{{ p.assumed }}{% if p.assumed_names %}<small class="model-names">{{ p.assumed_names | join(", ") }}</small>{% endif %}{% else %}none{% endif %}</td>{% endfor %}</tr>
+            {% if m.any_failed %}
+            <tr class="model-read"><td>Positions whose reading failed the quality check</td>{% for p in m.people %}<td>{{ p.failed_quality | length }}{% if p.failed_quality %}<small class="model-names">{{ p.failed_quality | join(", ") }}</small>{% endif %}</td>{% endfor %}</tr>
+            {% endif %}
+            {% if m.any_not_read %}
+            <tr class="model-read"><td>Positions with no reading, and nothing assumed</td>{% for p in m.people %}<td>{{ p.not_read | length }}{% if p.not_read %}<small class="model-names">{{ p.not_read | map(attribute="name") | join(", ") }}</small>{% endif %}</td>{% endfor %}</tr>
+            {% endif %}
             </tbody>
         </table>
         </div></div>
         {% for p in m.people if p.reason %}
-        <p class="trait-text model-no-result" data-person="{{ p.label }}"><strong>{{ p.label }}: no result.</strong> The reason: {{ p.reason }}.</p>
+        <p class="trait-text model-no-result" data-person="{{ p.label }}"><strong>{{ p.label }}: no result.</strong> The reason: {{ p.reason }}.
+            {% if p.failed_quality %}The file has a reading at {{ p.failed_quality | join(", ") }}, but it failed the quality check, so it is not used and no letter is assumed there.{% endif %}
+            {% for u in p.not_read if u.why != "not recorded why" %}{{ u.name }}: {{ u.why }}. {% endfor %}</p>
         {% endfor %}
         {% for p in m.people if p.partial %}
         <p class="trait-text"><strong>{{ p.label }}:</strong> the score comes from part of the model, without {{ p.partial }}. The module allows that.</p>
         {% endfor %}
         {% for p in m.people %}{% for line in p.reference_lines %}<p class="trait-text"><strong>{{ p.label }}:</strong> {{ line }}</p>{% endfor %}{% endfor %}
         {% if m.any_assumed %}
-        <p class="trait-text">A position is assumed when the file does not list it and positions close by were read: it is then
-            taken to match the reference genome. If it was in fact not sequenced, the result would change.</p>
+        <p class="trait-text"><strong>Assumed:</strong> the file does not list the position, and positions close by were read, so the letter
+            of the reference genome is taken. If the position was in fact not sequenced, the result could change.</p>
+        {% endif %}
+        {% if m.any_failed %}
+        <p class="trait-text"><strong>Failed the quality check:</strong> the file has a reading at the position, but one too weak to trust.
+            Nothing is assumed in its place{% if m.link == "multinomial_logit" %}, and the model gives no result without it{% endif %}.</p>
         {% endif %}
         <details class="model-positions-fold">
             <summary>How each position was read</summary>
@@ -60,7 +72,7 @@
                 {% for s in m.positions %}
                 <tr><td>{% if s.rsid %}{% if s.rsid|dbsnp_url %}<a href="{{ s.rsid|dbsnp_url }}" target="_blank" rel="noopener">{{ s.rsid }}</a>{% else %}{{ s.rsid }}{% endif %}{% elif s.chrom %}chr{{ s.chrom }}:{{ s.start }}{% else %}not placed{% endif %}{% if s.gene %}<br><small>{{ s.gene }}</small>{% endif %}</td>
                     <td>{{ s.effect_allele }}</td>
-                    {% for c in s.cells %}<td>{% if c and c.observed %}{{ c.observed | join("/") }}<br><small class="muted-note">{% if c.evidence == "restored_hom_ref" %}assumed{% else %}read{% endif %}</small>{% else %}<small class="muted-note">not read</small>{% endif %}</td>{% endfor %}</tr>
+                    {% for c in s.cells %}<td>{% if c and c.observed %}{{ c.observed | join("/") }}<br><small class="muted-note">{% if c.evidence == "restored_hom_ref" %}assumed{% else %}read{% endif %}</small>{% elif c and c.failed_quality %}<small class="muted-note">failed the quality check</small>{% else %}<small class="muted-note">not read</small>{% endif %}</td>{% endfor %}</tr>
                 {% endfor %}
                 </tbody>
             </table>

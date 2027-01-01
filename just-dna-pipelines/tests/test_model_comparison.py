@@ -92,6 +92,31 @@ def test_a_score_is_shown_for_each_person_and_a_partial_one_says_so(score_info, 
     assert [f.outcome for f in _predictions(path)] == ["passed"]
 
 
+def _row_of(block, label: str) -> list[str]:
+    (row,) = [tr for tr in block.find_all("tr", "model-read") if label in tr.text()]
+    return [" ".join(td.text().split()) for td in row.find_all("td")][1:]
+
+
+def test_a_reading_that_failed_the_quality_check_is_told_from_an_assumed_position(colour_info, tmp_path, monkeypatch) -> None:
+    """The module's reviewer, 2027-01-01: both stay in sight, and a weak reading is never said to be assumed."""
+    entries = _each(tmp_path, "toy_colour", colour_info, COLOUR)
+    (weak,) = [p for p in entries[2][0]["models"][0]["positions"] if not p["observed"]]
+    # The engine wrote why it is unread (this small file allows no assumption at all).
+    assert weak["unread_reason"] == "restoration_off"
+    weak["unread_reason"] = "quality_filtered"
+    (assumed,) = [p for p in entries[1][0]["models"][0]["positions"] if p["rsid"] == "rs900000002"]
+    assumed["evidence"] = "restored_hom_ref"
+    entries[1][0]["models"][0].update(sites_called=1, sites_inferred=1)
+    path = _write(tmp_path, monkeypatch, entries)
+    (block,) = parse_html(_page(path)).find_all("article", "model-compare")
+    failed = _row_of(block, "failed the quality check")
+    assert failed[:2] == ["0", "0"] and "rs900000002" in failed[2]
+    listed = _row_of(block, "Positions assumed")
+    assert "rs900000002" in listed[1] and "rs900000002" not in listed[0] + listed[2]
+    (why,) = block.find_all("p", "model-no-result")
+    assert "it failed the quality check, so it is not used and no letter is assumed there" in " ".join(why.text().split())
+
+
 @pytest.mark.parametrize(("change", "said"), [
     (lambda h: h.replace('<th class="score-person" data-person="Livia"', '<th data-person="Livia"', 1), "2 of the page's 3 people"),
     (lambda h: h.replace("The reason: the model", "The reason: your model", 1), "says 'your'"),

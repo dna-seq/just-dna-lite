@@ -117,6 +117,8 @@ class TermReading(BaseModel):
     restored_flank_bp: Optional[int]
     coefficient: Optional[float]
     contribution: Optional[float]
+    # Why there is no reading here and none was assumed, a key of `restoration.COVERAGE_REASONS`.
+    unread_reason: Optional[str] = None
 
 
 class OutcomePrediction(BaseModel):
@@ -378,7 +380,7 @@ def predict_model(
     if reason is None and uncountable:
         reason = "; ".join(uncountable)
     if reason is None and missing and (not identity or coverage is None or coverage < floor):
-        unread = (f"{len(missing)} of {len(definition.terms)} could not be read from the file or inferred: "
+        unread = (f"{len(missing)} of {len(definition.terms)} gave no usable reading: "
                   f"{', '.join(missing)}")
         if not identity or floor >= 1.0:
             reason = f"the model needs every one of its positions, and {unread}"
@@ -420,6 +422,7 @@ def predict_model(
                 restored_flank_bp=site.restored_flank_bp if site is not None else None,
                 coefficient=coefficient,
                 contribution=coefficient * dosage if coefficient is not None and dosage is not None else None,
+                unread_reason=site.unread_reason if site is not None else None,
             ))
         rows.append(OutcomePrediction(
             module=definition.module, model=definition.model, link=definition.link, status=status, reason=reason,
@@ -477,6 +480,7 @@ _INPUT_STRUCT = pl.Struct(
         "restored_flank_bp": pl.Int64,
         "coefficient": pl.Float64,
         "contribution": pl.Float64,
+        "unread_reason": pl.String,
     }
 )
 # Stated, not inferred: a not_assessed row has null numbers, and an empty module still writes typed columns.

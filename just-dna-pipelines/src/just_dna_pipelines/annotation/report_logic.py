@@ -4695,6 +4695,8 @@ def build_model_report_data(
             missing_sites = list(first["missing_sites"] or [])
             positions = [
                 {"gene": i.get("gene"), "rsid": i.get("rsid"), "chrom": i.get("chrom"), "start": i.get("start"),
+                 # None in a run from before 2027-01-01, which did not record it.
+                 "unread_reason": i.get("unread_reason"),
                  "effect_allele": i["effect_allele"], "observed": i.get("observed"), "dosage": i.get("dosage"),
                  "evidence": i["evidence"], "matched_by": i.get("matched_by"),
                  "restored_flank_bp": i.get("restored_flank_bp")}

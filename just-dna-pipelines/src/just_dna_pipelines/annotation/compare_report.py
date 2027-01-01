@@ -556,16 +556,28 @@ def compare_scores(scores_each: list[list[dict]]) -> list[dict]:
 _LABEL_FIGURE = re.compile(r"\s*\((\d+(?:\.\d+)?)×[^()]*\b(?:odds|risk)\b[^()]*\)$")
 
 
+def _position_name(p: dict) -> str:
+    return p["rsid"] or (f"chr{p['chrom']}:{p['start']}" if p["chrom"] else "a position the module did not place")
+
+
 def _model_person(model: Optional[dict], ran: bool, label: str, superpopulation: Optional[str]) -> dict:
     """One person's column of a model's table: whether it gave a result, why not, and how its positions were read."""
     if model is None:
         why = "the version of the module read for this file has no such model" if ran else "this module was not run for this file"
         return {"label": label, "status": "not_run", "reason": why, "sites": 0, "read": 0, "assumed": 0, "partial": "",
+                "assumed_names": [], "failed_quality": [], "not_read": [],
                 "reference_lines": [], "ancestry_apart": ""}
     assessed = model["status"] != "not_assessed"
     codes = {c.upper() for c in model["training_ancestry"] if c}
     apart = assessed and superpopulation and codes and "MULTI" not in codes and superpopulation.upper() not in codes
+    unread = [p for p in model["positions"] if not p["observed"]]
     return {"label": label, "status": model["status"],
+            # Two cases a reader must not mix up (the module's reviewer, 2027-01-01): a position the file does not list,
+            # taken as the reference letter, and one whose reading failed the quality check, which is never assumed.
+            "assumed_names": [_position_name(p) for p in model["positions"] if p["evidence"] == report_logic.EVIDENCE_RESTORED],
+            "failed_quality": [_position_name(p) for p in unread if p["unread_reason"] == "quality_filtered"],
+            "not_read": [{"name": _position_name(p), "why": report_logic.coverage_reason_text(p["unread_reason"], person=True)}
+                         for p in unread if p["unread_reason"] != "quality_filtered"],
             "reason": "" if assessed else report_logic.about_person(model["reason"] or "not recorded"),
             "sites": model["sites"], "read": model["sites_called"], "assumed": model["sites_inferred"],
             "partial": _join_words(model["missing_sites"]) if assessed and model["missing_sites"] else "",
@@ -603,7 +615,8 @@ def compare_models(entries_each: list[list[dict]], labels: list[str],
                 for p in m["positions"] if m else []:
                     place = places.setdefault((p["rsid"], p["chrom"], p["start"], p["effect_allele"]), {
                         **{k: p[k] for k in ("rsid", "chrom", "start", "gene", "effect_allele")}, "cells": [None] * len(labels)})
-                    place["cells"][slot] = {"observed": p["observed"], "evidence": p["evidence"]}
+                    place["cells"][slot] = {"observed": p["observed"], "evidence": p["evidence"],
+                                            "failed_quality": p["unread_reason"] == "quality_filtered"}
             words = handle.replace("_", " ").strip()
             # The format names a model by its handle alone; the outcomes beside it say what it predicts.
             if held[0]["link"] != "identity":
@@ -611,6 +624,7 @@ def compare_models(entries_each: list[list[dict]], labels: list[str],
             models.append({"model": handle, "link": held[0]["link"], "title": words[:1].upper() + words[1:],
                            "sites": max(m["sites"] for m in held), "people": people, "rows": rows,
                            "positions": list(places.values()), "any_assumed": any(p["assumed"] for p in people),
+                           "any_failed": any(p["failed_quality"] for p in people), "any_not_read": any(p["not_read"] for p in people),
                            "ancestry_note": report_logic.model_ancestry_note(held[0]["training_ancestry"], None),
                            "pmid": held[0]["pmid"]})
         compared.append({**next(e for e in entries if e), "models": models})
