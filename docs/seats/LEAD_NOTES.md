@@ -1,30 +1,25 @@
 # Lead notes
 
 The state the seat's last holder left. State, not rules: the rules are the priming, `LEAD.md` beside
-this file, and the kit's role. Rewritten on 2026-12-29; the state below on 2026-12-31.
+this file, and the kit's role. Rewritten on 2026-12-29; the state below on 2027-01-01.
 
 
-**State on 2026-12-31, 04:25 CET. The weekly Claude quota is nearly used up; seats go on from Friday 1 January, 09:00 CET.**
-Everything of this seat's is on main. Next steps, in this order:
+**State on 2027-01-01, 16:00 CET.** Next steps, in this order:
 
-1. **Two questions wait for Anton** (asked in chat, no answer yet): release 0.3.30 on 2 or 3 January if the remaining checks
-   pass (on a yes, tell winternewt's pm through the desk's secretary; plan in `docs/proposals/PROPOSAL_NEXT_RELEASE.md`);
-   and publishing Pathogenic 2.0.5, Cancer 2.1.5 and Cardio 2.1.6 to the public store
-   (https://github.com/longevity-genie/desk/issues/291; the answer goes on the desk first).
-2. **The live demo's check on `794d9f06`** was promised by winternewt's lead for 30 December; the result had not come.
-   Main has moved since, by report wording and notes.
-3. **The timed VEP and ANNOVAR runs**: job 7061173 (three tasks) moved to account `cluster`, partition `requeue`, on 30 December
-   and still queued. It can be interrupted there; finished lines are kept in `results/timed.done.*` and skipped. When it is done:
-   REPORT.md in the run folder, then the paper topic.
-4. **Dog traits 0.1.9** is with curation's model reviewer. Its pages came from the run folder `dogs-019`, the pattern for the
-   next version (`go.sh`, started from inside the folder). Medicines 0.3.5 waits on desk 292.
-5. **Percentiles on just-prs 0.12.15** are on main and work with and without `panel_rows.parquet`. Once that file is on
-   Hugging Face: the LDL figures (Figure 5) again for the writer, and report-ui-builder scores the seven-person report once.
-   Newer just-prs versions follow release 0.3.30.
-6. **Genom Austria**, aligned again by just-pipelines: PGA2, PGA16 and PGA21 are ready, sex agrees with the site for PGA21, the
-   rest are running. Their translocation lists are mostly false in some libraries (noted beside the data).
-
-The Research Software Catalyst proposal (due 31 December) has this seat's answers; nothing more was asked.
+1. **Two questions wait for Anton**: publishing Pathogenic 2.0.5, Cancer 2.1.5 and Cardio 2.1.6 to the public store
+   (https://github.com/longevity-genie/desk/issues/291) and the European ancestry model on Hugging Face
+   (https://github.com/longevity-genie/desk/issues/276, updated today). The answer goes on the desk first.
+2. **Release 0.3.30 is public** (1 January, on winternewt's yes), and so is `panel_rows.parquet`. The live demo's check on
+   `794d9f06` passed; the demo moves to 0.3.30 on the winternewt side.
+3. **The LDL percentiles of Figure 5 are computed again**: `docs/manuscript/benchmarks/2027-01-01-ldl-percentiles/`, handed to the
+   writer. report-ui-builder scores the seven-person report once.
+4. **The timed VEP and ANNOVAR runs**: job 7061173 (three tasks), account `cluster`, partition `requeue`, still queued on priority; our own
+   account was full on 1 January. Finished lines are kept in `results/timed.done.*`. When done: REPORT.md, then the paper topic.
+5. **Dog traits 0.1.9** is with curation's model reviewer; pattern for the next version in the run folder `dogs-019`. Medicines
+   0.3.5 waits on desk 292.
+6. **Format 0.16**: winternewt's lead builds all four rows of its adoption; nothing of ours is started there.
+7. **Genom Austria**, aligned again by just-pipelines: nearly all 23 are done. Their translocation lists are mostly false in some
+   libraries (noted beside the data). Then: validation against the site's two hair and eye colours and the sex.
 
 ## How this seat works today
 
