@@ -253,7 +253,7 @@ def test_a_store_out_of_reach_keeps_its_own_error_so_it_is_still_tried_again(sto
 def test_a_default_an_older_app_left_in_pieces_is_missed_and_installed_again_at_the_next_start(
         store, monkeypatch, damage) -> None:
     modules_dir, _ = store
-    monkeypatch.setattr(module_config.MODULES_CONFIG, "default_modules", ["just-dna-seq/coronary@2.0.0"])
+    monkeypatch.setattr(module_store.MODULES_CONFIG, "default_modules", ["just-dna-seq/coronary@2.0.0"])
     _install(monkeypatch, modules_dir, "2.0.0")
     assert module_store.missing_defaults(modules_dir) == []
     table, manifest = modules_dir / KEY / "weights.parquet", modules_dir / KEY / "manifest.json"
@@ -291,7 +291,7 @@ def test_what_is_being_unpacked_is_never_listed_as_a_module(tmp_path) -> None:
 
 def test_removing_an_installed_default_declines_it(store, monkeypatch) -> None:
     modules_dir, _ = store
-    monkeypatch.setattr(module_config.MODULES_CONFIG, "default_modules", ["just-dna-seq/coronary"])
+    monkeypatch.setattr(module_store.MODULES_CONFIG, "default_modules", ["just-dna-seq/coronary"])
     assert module_store.decline_if_default("just_dna_seq__coronary", modules_dir) is True
     assert module_store.decline_if_default("my_own_module", modules_dir) is False
     report = module_store.install_default_modules(url="https://store", modules_dir=modules_dir)
