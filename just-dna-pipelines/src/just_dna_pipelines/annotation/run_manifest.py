@@ -109,6 +109,8 @@ def _variant_record(module: str, variant: dict) -> dict:
         "gene": variant.get("gene") or None,
         "genotype": variant.get("genotype_str") or None,
         "call_status": _call_status(variant),
+        # Taken from an imputed file, where a genotype may be calculated and not measured.
+        "imputed": bool(variant.get("imputed")),
         # The caller's numbers for a read genotype and why its reading is marked weak; None when inferred.
         "caller": variant.get("caller"),
         "effect_allele": variant.get("effect_allele") or None,

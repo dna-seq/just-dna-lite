@@ -1970,7 +1970,8 @@ def test_a_file_that_is_not_a_whole_genome_is_named_first_in_its_column_head(tmp
         assert not any(line.startswith("The file is") for line in facts["lines"])
     else:
         assert facts["short"] == f"{kind} · typical depth 29 · 30% of records set aside · no inferred results"
-        assert facts["lines"][0] == f"The file is {kind}: it holds results only where it was sequenced or typed"
+        holds = "many of its genotypes may have been calculated" if callset_type == "imputed" else "it holds results only where it was sequenced"
+        assert facts["lines"][0].startswith(f"The file is {kind}: {holds}") and facts["imputed"] is (callset_type == "imputed")
 
 
 def test_a_file_with_no_quality_record_states_no_depth_and_never_a_guess(tmp_path: Path) -> None:

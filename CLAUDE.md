@@ -1662,6 +1662,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   read from at least two files, so the row and the pairs table agree; a pair or a module with nothing read from two
   files reads *unknown*, never 0 %; a comparison of one module names it in the page's heading and tab title
   (`only_module`, its own gene pairs not counting as a second section), and the tab title names the people once.
+- **An imputed file's results are never "read directly"** (issue 77, 2027-01-01; `report_logic.file_origin`, just-vcf's `callset_type`): the report
+  opens on a notice, every row taken from the file carries *imputed* (`v["imputed"]`, the manifest's `imputed`), gene pairs and models say so,
+  and a comparison names the person. All are marked, since the prepared copy does not keep which places were measured, and the words say "may":
+  just-vcf goes by the header, and Beagle declares the same fields when it only phased a sequenced file. Whether such a result may be red is open.
+  A gVCF (`blocks`) is not said to list only differences (issue 76; its blocks are not read yet). Tests: `tests/test_imputed_files.py`.
 - **Each person's column head says what their file is like** (`compare_report.sample_facts`; Anton through the lead,
   2026-12-24): typical depth and the share of records the quality filter set aside, lifted from GRCh37, inferred
   results off and why, a warning sign for a typical depth under `LOW_TYPICAL_DEPTH` (20), a lifted file or inferred

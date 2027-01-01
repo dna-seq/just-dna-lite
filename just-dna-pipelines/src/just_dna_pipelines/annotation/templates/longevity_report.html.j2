@@ -707,7 +707,7 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .tabulator-cell .compare-badge, .compare-grid.tabulator .tabulator-cell .consequence-badge { display: inline-block; margin: 0.15rem 0.2rem 0 0; }
 .compare-grid.tabulator .pc-geno { font-weight: 600; }
 .compare-grid.tabulator .pc-geno br { display: none; }
-.compare-grid.tabulator .pc-geno .restored-badge, .compare-grid.tabulator .pc-geno .read-note { margin-left: 0.4rem; font-weight: 400; }
+.compare-grid.tabulator .pc-geno .restored-badge, .compare-grid.tabulator .pc-geno .imputed-badge, .compare-grid.tabulator .pc-geno .read-note { margin-left: 0.4rem; font-weight: 400; }
 .compare-grid.tabulator .pc-finding { margin-top: 0.2rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .compare-grid.tabulator .pc-effect { margin-top: 0.25rem; }
 .compare-grid.tabulator .pc-effect:empty, .compare-grid.tabulator .pc-finding:empty { display: none; }
@@ -746,7 +746,7 @@ tr.variant-summary { cursor: pointer; }
 .group-head, .studies-head { margin: 0 0 0.4rem; font-size: 1rem; }
 .group-genotype { font-weight: 600; color: #334e68; margin-left: 0.3rem; }
 .group-genotype br { display: none; }
-.group-genotype .restored-badge, .group-genotype .read-note { margin-left: 0.3rem; font-weight: 400; }
+.group-genotype .restored-badge, .group-genotype .imputed-badge, .group-genotype .read-note { margin-left: 0.3rem; font-weight: 400; }
 .position-studies { max-width: 100%; }
 .ancestry-model { padding: 0.75rem 0.9rem; margin: 0 !important; }
 .other-terms { color: #595959; }
@@ -1064,6 +1064,17 @@ td.tier-cell .tier-badge { margin-left: 0; font-weight: 700; min-width: 1.6rem; 
     color: var(--muted);
     font-size: 0.72rem;
     white-space: nowrap;
+}
+.imputed-badge {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border: 1px dashed #7a5ea8;
+    border-radius: 999px;
+    background: rgba(122, 94, 168, 0.12);
+    color: #553a86;
+    font-size: max(0.7em, 11px);
+    font-weight: 700;
+    vertical-align: middle;
 }
 .restored-badge {
     display: inline-block;
@@ -2762,6 +2773,8 @@ document.addEventListener("DOMContentLoaded", function() {
 {% macro commonness_label(c) %}{% if c %}{% if c.found %}<div class="heritability-label commonness-label" data-commonness="found"><p><strong>How common is it:</strong> <span class="her-meaning">{{ c.common }}</span></p>
 <p><small>{% if c.population %}Who was counted: {{ c.population }}. {% endif %}{% if c.source %}Source: {{ c.source }}. {% endif %}{% for p in c.pmids %}<a href="https://pubmed.ncbi.nlm.nih.gov/{{ p }}/" target="_blank" rel="noopener">PubMed {{ p }}</a>{% if not loop.last %}, {% else %}. {% endif %}{% endfor %}The figure is for those {{ subj.many }}. Multiplying it by the odds of a row gives a wrong answer.</small></p></div>
 {% else %}<p class="heritability-label commonness-label" data-commonness="missing"><strong>How common is it:</strong> this module gives no figure for this section</p>{% endif %}{% endif %}{% endmacro %}
+{# Issue 77: a genotype an imputation program worked out is not a reading of this person's DNA. #}
+{% macro imputed_badge() %}<span class="imputed-badge" title="From an imputed file: this genotype may have been calculated from the DNA around it, not measured.">imputed</span>{% endmacro %}
 {# A read genotype the caller's own numbers make doubtful (`report_logic.caller_confidence`): marked, never hidden. #}
 {% macro weak_mark(v) %}{% if v.caller and v.caller.weak %}<span class="weak-call" title="An uncertain reading of the DNA here: {{ v.caller.weak | join('; ') }}. The details give the caller's numbers.">&#9888; uncertain reading</span>{% endif %}{% endmacro %}
 {# Higher-risk rows read from the file, each linked to its row (issue 46; the maintainer, 2026-12-20: "highlight
@@ -3075,7 +3088,7 @@ document.addEventListener("DOMContentLoaded", function() {
         {# The shared column order (just-dna-curation docs/FORMATS.md, 2026-12-14). The rsID sits under the gene. #}
         <td class="gene-cell">{% if v.gene %}{# Ensembl's gene page where the snapshot names the gene's id, else HGNC (Anton, 2026-12-21). #}{% set ens = (v.biology.gene_id if v.biology and v.biology.gene == v.gene else none)|ensembl_gene_url %}{% set gene_url = (gene_href_base ~ v.gene) if gene_href_base else (ens or v.gene|hgnc_url) %}{% if gene_url %}<a href="{{ gene_url }}" target="_blank" rel="noopener" title="{{ 'Ensembl' if ens else 'HGNC' }}: {{ v.gene }}">{{ v.gene }}</a>{% else %}{{ v.gene }}{% endif %}<br>{% endif %}<small>{% if v.rsid|dbsnp_url %}<a href="{{ v.rsid|dbsnp_url }}" target="_blank" rel="noopener" title="dbSNP: {{ v.rsid }}">{{ v.rsid }}</a> <a class="ensembl-link" href="{{ v.rsid|ensembl_variant_url }}" target="_blank" rel="noopener" title="{{ v.rsid }} in Ensembl">Ensembl</a>{% else %}{{ v.rsid }}{% endif %}</small>{% if v.compare_label %}<br><span class="compare-badge compare-{{ v.compare_kind }}">{{ v.compare_label }}</span>{% endif %}{% if v.biology %}<span class="consequence-badge region-{{ v.biology.region or 'between' }}{% if v.biology.protein_changing %} protein{% endif %}" title="Where and what the variant is, as Ensembl predicts it: {{ v.biology.consequence }}{% if v.biology.where %}, {{ v.biology.where }}{% endif %}{% if v.biology.variant_class %}, {{ v.biology.variant_class }}{% endif %}{% if v.biology.impact %}, predicted impact {{ v.biology.impact|lower }}{% endif %}. A prediction, not a study result.">{{ v.biology.label }}{% if v.biology.where %} · {{ v.biology.where.replace(" of ", "/") }}{% endif %}</span>{% endif %}</td>
         {% if show_tier %}<td class="tier-cell">{% if v.tier %}<span class="tier-badge tier-{{ v.tier|lower }}" title="Evidence tier in this module's own letters; How to read this section says what they mean, or that the module does not explain them.">{{ v.tier }}</span>{% endif %}</td>{% endif %}
-        <td class="genotype-cell" data-label="{{ (v.sample_label ~ "'s genotype") if v.sample_label else (subj.your ~ " genotype") | capitalize }}">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}</td>
+        <td class="genotype-cell" data-label="{{ (v.sample_label ~ "'s genotype") if v.sample_label else (subj.your ~ " genotype") | capitalize }}">{% if v.sample_label %}<span class="sample-label">{{ v.sample_label }}</span><br>{% endif %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% elif v.imputed %}{{ imputed_badge() }}{{ weak_mark(v) }}{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}</td>
         {% if show_phenotype %}<td data-label="Phenotype">{{ v.trait_label }}</td>{% endif %}
         {# The finding whole, never split; the outcome text stays beside the bar (the model reviewer, 2026-12-14). #}
         {% if show_result %}<td class="finding-cell" data-label="Finding">{% set about = v | specific_finding %}{% if v.higher_risk %}<span class="risk-badge">Higher risk{% if v.one_sex %} {{ v.one_sex }}{% endif %}</span> {% elif v.carrier %}{{ carrier_badge(v) }} {% elif v.susceptibility %}{{ susceptibility_badge(v) }} {% elif v.lower_risk %}<span class="protective-badge">Protective</span> {% endif %}{% if about %}{{ about | join("; ") }}<br><small class="other-terms">Other terms in ClinVar are in the details</small>{% else %}{% if v.restored and v.phenotype %}<span class="restored-note">If assumed: </span>{% endif %}{{ v.phenotype }}{% endif %}</td>{% endif %}
@@ -3161,7 +3174,7 @@ document.addEventListener("DOMContentLoaded", function() {
 {% if c.phased %}{% if ns.n %} · {% endif %}{% set ns.n = ns.n + 1 %}phased{% if c.phase_set is not none %} (set {{ c.phase_set }}){% endif %}{% endif %}
 {% if c.weak %}<p class="weak-reasons">&#9888; An uncertain reading: {{ c.weak | join("; ") }}. Treat this result with more caution than the others.</p>{% endif %}</li>{% endfor %}
 </ul></td></tr>{% endif %}{% endmacro %}
-{% macro compare_genotype(v) %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}{% endmacro %}
+{% macro compare_genotype(v) %}{% if v.genotype_marks %}{% for m in v.genotype_marks %}{% if not loop.first %}{{ m.sep }}{% endif %}{% if m.effect %}<strong class="effect-allele" title="The allele the study measured (effect allele)">{{ m.allele }}</strong>{% else %}{{ m.allele }}{% endif %}{% endfor %}{% else %}{{ v.genotype_str }}{% endif %}<br>{% if v.restored %}<span class="restored-badge" title="Inferred from the absence of a variant call at this position, not directly observed.">inferred</span>{% elif v.imputed %}{{ imputed_badge() }}{{ weak_mark(v) }}{% else %}<small class="read-note">read directly</small>{{ weak_mark(v) }}{% endif %}{% endmacro %}
 
 {% macro elsewhere_link(e, person="") %}{% if e.row_target %}<a class="row-link"{% if person %} data-person="{{ person }}"{% endif %} href="#{{ e.row_target }}" onclick="revealRow(event, '{{ e.row_target }}')">{{ e.finding }}</a>{% else %}{{ e.finding }}{% endif %}{% endmacro %}
 
@@ -3187,7 +3200,7 @@ document.addEventListener("DOMContentLoaded", function() {
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
            module has no entry for that genotype, so no finding and no effect. #}
-        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% else %}<small class="read-note">read directly</small>{% endif %}</td>
+        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% elif people[slot].facts and people[slot].facts.imputed %}{{ imputed_badge() }}{% else %}<small class="read-note">read directly</small>{% endif %}</td>
         {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding"><small class="muted-note" title="{{ "The usual version. " if f.restored }}The module has no entry for this genotype.">no result in the module</small></td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect"></td>{% endif %}
         {% elif pos.elsewhere and pos.elsewhere[slot] %}{% set e = pos.elsewhere[slot] %}
@@ -3254,7 +3267,7 @@ document.addEventListener("DOMContentLoaded", function() {
 {# One medicine and gene: what was found, how many places show no change, which gave no result (`medicine_answers`). #}
 {% macro answer_words(a, label="", whose="your") %}<strong class="answer-{{ a.status }}">{{ a.headline }}</strong>
 {% if a.found or a.unread or a.assumed_places %}<ul class="answer-places-list">
-{% for p in a.found %}<li>{{ answer_place(p, label) }}: {{ p.genotype_str }}, {% if p.restored %}inferred{% else %}read directly{% endif %}{% if a.found | map(attribute="result") | unique | list | length > 1 %}: {{ p.result | lower }}{% endif %}</li>{% endfor %}
+{% for p in a.found %}<li>{{ answer_place(p, label) }}: {{ p.genotype_str }}, {% if p.restored %}inferred{% elif p.imputed %}{{ imputed_badge() }}{% else %}read directly{% endif %}{% if a.found | map(attribute="result") | unique | list | length > 1 %}: {{ p.result | lower }}{% endif %}</li>{% endfor %}
 {% for p in a.unread %}<li>{{ answer_place(p, label) }}: {% if a.found %}not decided, {% endif %}{{ p.why }}</li>{% endfor %}
 {% if a.rest %}<li>{{ a.rest }}</li>{% endif %}
 {% if a.assumed_places %}<li>Usual letters assumed, as the file lists nothing there: {% for p in a.assumed_places %}{{ answer_place(p, label) }}{% if not loop.last %}, {% endif %}{% endfor %} <span class="restored-badge">inferred</span></li>{% endif %}
@@ -3419,6 +3432,14 @@ document.addEventListener("DOMContentLoaded", function() {
 {% macro glance_weak(f) %}{{ weak_mark({"caller": {"weak": f.weak}}) }}{% endmacro %}
 {% macro glance_row_link(f) %}{% if f.row %} <a class="row-link" href="#{{ f.row }}" onclick="revealRow(event, '{{ f.row }}')">Open its row</a>{% endif %}{% endmacro %}
 {% macro glance_also(f) %}{% if f.also %}<span class="summary-also">Also in: {% for o in f.also %}{% if o.row %}<a href="#{{ o.row }}" onclick="revealRow(event, '{{ o.row }}')" title="{{ o.label }}: {{ o.genotype_str }}">{{ o.label }}</a>{% else %}{{ o.label }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</span>{% elif f.also is defined %}<span class="summary-also">{% if other_species %}No other animal{% else %}No one else{% endif %} here has it.</span>{% endif %}{% endmacro %}
+{% macro imputed_warning(whose) %}
+<p class="build-unknown-text imputed-text"><strong>{{ whose | capitalize if whose == "your" else whose }} file is imputed: many of its
+    genotypes may not have been measured.</strong> A program works such genotypes out from nearby places that were measured and from
+    how DNA is usually inherited together. That is often right for common variants and much less often for rare ones. This report
+    cannot tell the measured places from the calculated ones, so it marks every result from the file {{ imputed_badge() }}. Confirm a
+    result that matters with a test that reads the place itself. If the file comes from sequencing and the program only sorted its
+    letters by parent (phasing), the results were measured after all.</p>
+{% endmacro %}
 {# Issue 57, in the release notes' words: a file naming no build is read as GRCh38 throughout. #}
 {% macro build_unknown_warning(whose, whom) %}
 <p class="build-unknown-text" role="alert"><strong>{{ whose | capitalize if whose == "your" else whose }} file does not say which
@@ -3602,10 +3623,17 @@ document.addEventListener("DOMContentLoaded", function() {
             A chip is also less sure than sequencing about rare variants: one it reports, above all one listed as
             disease-causing, can be a misreading, so such a result is a reason to ask for a clinical test.
         </p>
+        {% elif file_origin and file_origin.blocks %}
+        {# A gVCF (issue 76): its reference blocks are counted and not kept, so nothing is inferred and nothing read there. #}
+        <p id="inferred" class="gvcf-note">
+            Your file is a gVCF. Beside the places where your DNA differs from the reference genome, it states which
+            stretches were read and found to be the same. This report does not use those stretches yet: where your file
+            lists no difference it gives no result, even if the place was read well, and no result here is inferred.
+        </p>
         {% else %}
         <p id="inferred">
-            A genotype marked <span class="restored-badge">inferred</span> was not read in {% if comparison_labels %}that person's file. A
-            file lists only the places where a person's DNA differs{% else %}your file. Your
+            A genotype marked <span class="restored-badge">inferred</span> was not read in {% if comparison_labels %}that person's file. Most
+            files list only the places where a person's DNA differs{% else %}your file. Your
             file lists only the places where your DNA differs{% endif %} from the reference genome, so a place it
             does not list usually carries the reference letters, and the report assumes so when another
             variant was read nearby. It can also mean the place was not read well enough to call, and
@@ -3654,6 +3682,18 @@ document.addEventListener("DOMContentLoaded", function() {
         </aside>
 {% endset %}
 <main class="report-main"{% if multi_section %} data-tabbed{% endif %}>
+    {# Issue 77: said before any result, in a one-section report and a comparison too. #}
+    {% if file_origin and file_origin.imputed %}
+    <section class="report-section build-unknown-warning imputed-warning" id="imputed-file" data-tab="overview">
+        <p class="section-kicker">Read this first</p>
+        {{ imputed_warning("your") }}
+    </section>
+    {% elif imputed_people %}
+    <section class="report-section build-unknown-warning imputed-warning" id="imputed-file" data-tab="overview">
+        <p class="section-kicker">Read this first</p>
+        {% for person in imputed_people %}{{ imputed_warning(person ~ "'s") }}{% endfor %}
+    </section>
+    {% endif %}
     {% if multi_section and other_modules | selectattr("applies_to") | list %}
     <section class="report-section applies-first" data-tab="overview">{% for m in other_modules %}{{ applies_to_block(m, true) }}{% endfor %}</section>
     {% endif %}
