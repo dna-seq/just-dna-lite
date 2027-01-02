@@ -31,6 +31,7 @@ from just_dna_pipelines.annotation.grid_library import inline_grid_library
 from just_dna_pipelines.annotation.medicine_answers import answer_key, merge_answers, short_result
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo, local_module_dir
 from just_dna_pipelines.annotation.deferred_rows import defer_rows
+from just_dna_pipelines.annotation.other_change import changes, other_change, tested_changes
 from just_dna_pipelines.annotation.restoration import VCF_FACET_NAME, absence_refusal, chip_refusal, read_unread_sites
 from just_dna_pipelines.annotation.run_progress import report_progress
 from just_dna_pipelines.annotation.run_manifest import _prediction_records, _variant_record, report_code_revision
@@ -265,6 +266,8 @@ def merge_module(mods: list[dict], labels: list[str],
             if k not in order:
                 order.append(k)
         by_person.append(grouped)
+    tested = tested_changes(str(mods[0].get("module_name") or ""), module_info,
+                            {site for each in fills or [] for site, g in each.items() if g.status == "called"})
     blocks = []
     for k in order:
         rows_each = [grouped.get(k, []) for grouped in by_person]
@@ -291,6 +294,12 @@ def merge_module(mods: list[dict], labels: list[str],
                 filled[slot] = {"genotype_str": g.genotype_str, "restored": g.status == "inferred", "status": g.status}
                 if g.other_ref and not g.respelled:
                     filled[slot]["other_ref"] = g.other_ref
+                if g.status == "called":
+                    # Another change than the one tested is named as that: its letters can be a pair the module lists.
+                    ref = anchor.get("ref") if g.respelled else g.other_ref or anchor.get("ref")
+                    named = other_change(changes(ref, g.genotype_str), tested.get(site, []))
+                    if named:
+                        filled[slot]["other_change"] = named
         kind, text = compare_kind([r[0] if r else filled.get(slot) for slot, r in enumerate(rows_each)], labels,
                                   tuple(labels[slot] for slot in elsewhere))
         missing: dict[int, str] = {}
@@ -787,7 +796,7 @@ def genes_across_modules(modules: list[dict], pairs: list[dict], people: int) ->
                 cells.append({"genotype": c["genotype_str"], "finding": "; ".join(specific_finding(c)) or c.get("phenotype") or "", "restored": bool(c.get("restored")),
                               "higher_risk": bool(c.get("higher_risk")), "carrier": bool(c.get("carrier")), "lower_risk": bool(c.get("lower_risk"))} if c is not None
                              else {"genotype": filled["genotype_str"], "finding": "", "restored": bool(filled.get("restored")),
-                                   "no_entry": True} if filled else None)
+                                   "no_entry": True, **({"other_change": filled["other_change"]} if filled.get("other_change") else {})} if filled else None)
             trait = str(lead.get("trait_label") or "")
             add(lead.get("gene"), mod["module_name"], mod["display_name"], {
                 "kind": "position", "site": _site(lead), "rsid": lead.get("rsid") or "", "tier": lead.get("tier") or "",
@@ -1274,7 +1283,8 @@ def manifest_rows(modules: list[dict], labels: list[str]) -> list[dict]:
                     people[label] = _variant_record(mod["module_name"], cell) if cell is not None else None
                     if cell is None:
                         filled = (pos.get("filled") or {}).get(slot)
-                        why[label] = ("a genotype the module gives no result for" if filled
+                        why[label] = ("another change than the module tests here" if filled and filled.get("other_change")
+                                      else "a genotype the module gives no result for" if filled
                                       else (pos.get("missing") or {}).get(slot) or "no result")
                 rows.append({"module": mod["module_name"], "group": group, "row_target": pos.get("row_target"),
                              "people": people, "why_none": why})

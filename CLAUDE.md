@@ -1929,6 +1929,11 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`report_logic.uncovered_calls`, `uncovered_calls.html.j2`): the position join keeps it with no module
   columns, and the section shows it as *called, not covered by this module* beside the genotypes the lead
   table does name there, never matched to the nearest one. Generic module sections only.
+- **A comparison names another change at a tested place** (`annotation/other_change.py`; the model reviewer on Bones
+  0.1.11, 2027-01-02): a letter added (A>AT) where the module tests a letter removed (AT>A) showed as "A/AT, no result
+  in the module", a pair the module lists. `tested_changes` reads the lead table's changes at the place, `other_change`
+  words the file's own and the tested ones, in the cell, the opened row, By gene and the manifest's `why_none`; the
+  tested change in a pair without a row keeps "no result in the module". Tests: `tests/test_compare_report.py`.
 - Source credits list terms only for `layer == "annotation"`; permission booleans are tri-state.
 - **Polygenic scores have a section of their own** (`prs_section.html.j2`, RM16), after *Combined results*,
   one table per trait, never mixed into the variant tables: `report_logic.load_prs_results` reads the previous

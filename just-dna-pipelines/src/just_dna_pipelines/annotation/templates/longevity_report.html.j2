@@ -747,6 +747,8 @@ table.compare-overview th.person-group { text-align: center; }
 .compare-grid.tabulator .pc-geno br { display: none; }
 .compare-grid.tabulator .pc-geno .restored-badge, .compare-grid.tabulator .pc-geno .imputed-badge, .compare-grid.tabulator .pc-geno .read-note { margin-left: 0.4rem; font-weight: 400; }
 .compare-grid.tabulator .pc-finding { margin-top: 0.2rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Two changes named side by side: cut short, the letters that tell them apart were what went missing. */
+.compare-grid.tabulator .pc-finding:has(.other-change) { display: block; }
 .compare-grid.tabulator .pc-effect { margin-top: 0.25rem; }
 .compare-grid.tabulator .pc-effect:empty, .compare-grid.tabulator .pc-finding:empty { display: none; }
 .compare-grid.tabulator .pc-missing { color: #627d98; font-size: 0.82rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3308,8 +3310,8 @@ document.addEventListener("DOMContentLoaded", function() {
         {% elif pos.filled[slot] %}{% set f = pos.filled[slot] %}
         {# The outer join (Anton, 2026-12-22): this person's own file at the position, read or inferred, though the
            module has no entry for that genotype, so no finding and no effect. #}
-        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% elif people[slot].facts and people[slot].facts.imputed %}{{ imputed_badge() }}{% else %}<small class="read-note">read directly</small>{% endif %}</td>
-        {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding"><small class="muted-note" title="{{ "The usual version. " if f.restored }}The module has no entry for this genotype.">no result in the module</small></td>{% endif %}
+        <td class="genotype-cell person-start person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="{{ people[slot].label }}" data-rank="3">{{ f.genotype_str }}<br>{% if f.restored %}<span class="restored-badge" title="No variant is listed here in {{ people[slot].label }}'s file, and the file reads the DNA around it, so the usual (reference) version is assumed.">inferred</span>{% elif people[slot].facts and people[slot].facts.imputed %}{{ imputed_badge() }}{% else %}<small class="read-note">read directly</small>{% endif %}{% if f.other_change and not show_result %}<br>{{ other_change_short(f.other_change) }}{% endif %}</td>
+        {% if show_result %}<td class="finding-cell person-{{ slot }} filled-finding" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Finding">{% if f.other_change %}{{ other_change_short(f.other_change) }}{% else %}<small class="muted-note" title="{{ "The usual version. " if f.restored }}The module has no entry for this genotype.">no result in the module</small>{% endif %}</td>{% endif %}
         {% if show_bar %}<td class="effect-column person-{{ slot }}" data-row="{{ pos.row_target }}" data-person="{{ people[slot].label }}" data-label="Effect"></td>{% endif %}
         {% elif pos.elsewhere and pos.elsewhere[slot] %}{% set e = pos.elsewhere[slot] %}
         {# The module tests this place in two ways and this file fits the other row: the result is named and linked,
@@ -3327,7 +3329,7 @@ document.addEventListener("DOMContentLoaded", function() {
         {% for g in pos.detail_groups %}<div class="detail-group{% if g.higher_risk %} risk-group{% elif g.carrier %} carrier-group{% elif g.lower_risk %} protective-group{% endif %}{% if g.kind != 'row' %} plain-group{% endif %}" data-slots="{{ g.slots | join(' ') }}"><h4 class="group-head">{{ g.names }}{% if g.kind == "row" %} <span class="group-genotype">{{ compare_genotype(g.cell) }}</span>{% if g.higher_risk %}{% if not (g.cell | specific_finding) %} <span class="risk-badge">Higher risk{% if g.cell.one_sex %} {{ g.cell.one_sex }}{% endif %}</span>{% endif %}{% elif g.carrier %} {{ carrier_badge(g.cell) }}{% elif g.lower_risk %} <span class="protective-badge">Protective</span>{% endif %}{% elif g.kind == "filled" %} <span class="group-genotype">{{ g.fill.genotype_str }}</span>{% endif %}</h4>
             {% if g.kind == "row" %}{% set c = g.cell %}{{ variant_detail_table(c, "", false, g) }}
             {% if c.ai_explain_links %}<div class="ai-explain-links" data-q="{{ c.ai_explain_links[0].q | with_shared_parts }}">Ask an AI about {{ g.labels[0] }}'s genotype: {% for link in c.ai_explain_links %}<a class="ai-explain-link {{ link.provider }}" href="{{ link.base }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">{{ ai_assistant_icon(link.provider) }}</a>{% endfor %}</div>{% endif %}
-            {% elif g.kind == "filled" %}<p>{% if g.fill.restored %}Inferred: no variant is listed here in {{ "these files" if g.shared else "this file" }}, and {{ "they read" if g.shared else "it reads" }} the DNA around it, so the usual (reference) version is assumed{% else %}Read directly from {{ "these files" if g.shared else "the file" }}{% endif %}. The module has no entry for this genotype, so it gives no result.</p>
+            {% elif g.kind == "filled" %}<p>{% if g.fill.restored %}Inferred: no variant is listed here in {{ "these files" if g.shared else "this file" }}, and {{ "they read" if g.shared else "it reads" }} the DNA around it, so the usual (reference) version is assumed{% else %}Read directly from {{ "these files" if g.shared else "the file" }}{% endif %}. {% if g.fill.other_change %}{{ "These files show" if g.shared else "The file shows" }} {{ g.fill.other_change.file }} here. The module tests {{ g.fill.other_change.tests }}, {{ g.fill.other_change.module }}, so it gives no result.{% else %}The module has no entry for this genotype, so it gives no result.{% endif %}</p>
             {% elif g.kind == "elsewhere" %}<p>The module tests this place in two ways, and {{ "these files are" if g.shared else "this file is" }} read by the other one. The result is in its own row: {{ elsewhere_link(g.elsewhere, g.labels[0]) }}.</p>
             {% else %}<p class="muted-note">No result here: {{ g.text | replace("your ", "their ") }}.</p>{% endif %}
         </div>{% endfor %}
@@ -3339,6 +3341,10 @@ document.addEventListener("DOMContentLoaded", function() {
     {% endfor %}
 </tbody>
 {% endmacro %}
+
+{# A change at a tested place that is not the one tested (`other_change`): both named, since A/AT reads the same for a
+   letter added and a letter removed. #}
+{% macro other_change_short(c) %}<small class="muted-note other-change">Another change here: {{ c.file }}. The module tests {{ c.module }}.</small>{% endmacro %}
 
 {# Whose ancestry the studies include, per person: "you" is wrong in a report for several people. #}
 {% macro compare_ancestry_note(v, person) %}{% set m = v.ancestry_match %}{% set sp = person.superpopulation %}{% if m == "included" %}<br><small class="ancestry-match included" title="At least one study of this result was done in people of {{ person.label }}'s inferred ancestry.">✓ includes {{ person.label }}'s ancestry{% if sp %} ({{ sp }}){% endif %}</small>{% elif m == "not_included" %}<br><small class="ancestry-match not-included" title="Every study of this result names its ancestry, and none is {{ person.label }}'s.">⚠ no study in {{ person.label }}'s ancestry{% if sp %} ({{ sp }}){% endif %}</small>{% endif %}{% endmacro %}

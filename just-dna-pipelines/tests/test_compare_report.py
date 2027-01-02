@@ -2316,3 +2316,51 @@ def test_a_gene_pair_is_one_module_s_line_beside_another_module_s_position() -> 
     assert gene["lines"][1]["cells"][1] == {"genotype": "C/C", "finding": "", "restored": True, "no_entry": True}
     assert gene["lines"][1]["trait"] == ""                             # the module's own name is not said twice
     assert compare_report.genes_across_modules([module], [], 2) == []  # one module alone is no synthesis
+
+
+# --- another change at a tested place is named as that --------------------------------------------------------------
+
+def _deletion_module(tmp_path: Path) -> ModuleInfo:
+    """Bones 0.1.11 at 12:108758324: a letter removed, AT>A, with all three pairs written."""
+    lead = tmp_path / "weights.parquet"
+    pl.DataFrame({"chrom": ["chr12"] * 3 + ["7"] * 2, "start": [100] * 3 + [200] * 2, "ref": ["AT"] * 3 + ["T"] * 2,
+                  "genotype": [["A", "A"], ["A", "AT"], ["AT", "AT"], ["G", "T"], ["G", "G"]]},
+                 schema_overrides={"start": pl.UInt32}).write_parquet(lead)
+    return ModuleInfo(name="m", repo_id="local", path=str(tmp_path), lead_url=str(lead))
+
+
+@pytest.mark.parametrize(("site", "ref", "fill", "file", "module"), [
+    (("12", 100), "AT", SiteGenotype("called", "A/AT", other_ref="A"), "one letter added (A to AT)", "one letter removed (AT to A)"),
+    (("7", 200), "T", SiteGenotype("called", "C/T"), "T changed to C", "T changed to G"),
+    (("7", 200), "T", SiteGenotype("called", "C/G"), "T changed to C", "T changed to G"),  # one of two is tested
+    # The tested change in a pair the module has no row for, written over longer letters, and the usual version.
+    (("12", 100), "AT", SiteGenotype("called", "AT/ATT", other_ref="ATT"), None, None),
+    (("7", 200), "T", SiteGenotype("called", "T/T"), None, None),
+    (("7", 200), "T", SiteGenotype("inferred", "T/T"), None, None),
+])
+def test_another_change_at_a_tested_place_is_named_beside_the_tested_one(tmp_path, site, ref, fill, file, module) -> None:
+    """A letter added was shown as "A/AT, no result in the module" where the module lists A/AT for a letter removed
+    (the model reviewer, 2027-01-02)."""
+    anton = _module([_placed("rs1", [ref, ref], *site, ref)])
+    pos = compare_report.merge_module([anton, _module([])], ["Anton", "Livia"], None, [{}, {site: fill}],
+                                      _deletion_module(tmp_path))["positions"][0]
+    named = pos["filled"][1].get("other_change")
+    assert (named and (named["file"], named["module"])) == (file and (file, module))
+
+
+def test_the_page_says_which_change_the_file_shows_and_which_the_module_tests(monkeypatch, tmp_path) -> None:
+    def page(fill: SiteGenotype, folder: str) -> str:
+        info = _deletion_module(tmp_path)
+        builts = iter([{**_built([_module(rows)], {"m": ("1.0.0", "sha256:aa")}), "module_infos": {"m": info}}
+                       for rows in ([_placed("rs1", ["AT", "AT"], "12", 100, "AT")], [])])
+        fills = iter([{}, {("12", 100): fill}])
+        monkeypatch.setattr(report_logic, "build_report_context", lambda *args, **kw: next(builts))
+        monkeypatch.setattr(compare_report, "site_genotypes", lambda *args, **kw: next(fills))
+        return _page(compare_report.write_comparison([tmp_path / "a", tmp_path / "b"], ["Anton", "Livia"], tmp_path / folder))
+
+    html = page(SiteGenotype("called", "A/AT", other_ref="A"), "added")
+    assert "Another change here: one letter added (A to AT). The module tests one letter removed (AT to A)." in html
+    assert "The module tests a different change, one letter removed (AT to A), so it gives no result." in html
+    assert "no result in the module" not in html
+    # The change the module does test keeps the plain words.
+    assert "no result in the module" in page(SiteGenotype("called", "AT/ATT", other_ref="ATT"), "same")
