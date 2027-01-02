@@ -44,6 +44,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **2 January, ancestry of the 23 Austrians written:** Supplementary S19 has a new paragraph (segment EU2) and Section 4.4 one sentence (segment AX2), from `docs/ANCESTRY.md` on main ("Whole genomes of Central Europe, 2 January 2027"). Neither file rebuilt after it. The letter to Genom Austria: Anton found "do not wish to" too bold; the paragraph now offers forwarding first and direct sending to participants who agree (658090563). The curation lead wrote a letter for the British project; mine is for Genom Austria (658089871).
 
+**2 January, letters to the two projects:** on Anton's "Make Gmail drafts", two drafts exist (Genom Austria, and Personal Genome Project UK with the address the curation lead gave, unchecked), each with its cohort page attached and opening with thanks for the public data. **The Gmail connector of this session is logged in to Livia's account, so the drafts are in her mailbox, signed by Anton**; told him (658092786). Not sent. Attachments not confirmed by read-back. The pages attached are those made at quality 20; the report-ui-builder remakes them at 15: new drafts then (an update drops the files).
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
