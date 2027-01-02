@@ -341,11 +341,16 @@ name others. `--prepare`, `--shard K/N`, `--no-run`, `--modules-from` and `--peo
 
   | | before | after |
   |---|---|---|
-  | pairs with a genome percentile | 231 | 238 |
-  | exome also shows a percentile | 231, at a median match rate of 0.999 | 0 (median match rate 0.008) |
-  | exome percentile more than 10 points from the genome's | 167 (median move 25, largest 93) | none shown |
-  | chip-like file also shows a percentile | 231, at a median match rate of 0.999 | 31, each at a match rate of 0.9 or more (median 0.154 over all) |
-  | chip percentile more than 10 points from the genome's | 148 (median move 19, largest 95) | 8 of the 31 (median move 3, largest 37) |
+  | pairs with a genome percentile | 231 | 231 |
+  | exome also shows a percentile | 231, at a median match rate of 0.999 | 0 (median match rate 0.013) |
+  | exome percentile more than 10 points from the genome's | 168 (median move 26 over all 231, largest 93) | none shown |
+  | chip-like file also shows a percentile | 231, at a median match rate of 0.999 | 25, each at a match rate of 0.9 or more (median 0.157 over all) |
+  | chip percentile more than 10 points from the genome's | 149 (median move 19 over all 231, largest 95) | 8 of the 25 (median move 3, largest 37) |
+
+  Each score is counted once a person. The later result file lists the coronary score twice for each person, once as
+  requested and once as the module's own; an earlier edition of this table counted both (238 pairs, 31 chip
+  percentiles) and was one short in the two "before" counts. Recounted from the two result files on 2027-01-02, after
+  the paper's second reviewer found the difference.
 
   Before, a position the file lacked was counted as reference, so the match rate read near 1 and a percentile was
   shown that was not the person's (PGS000010 for HG002: 61 from the genome, 4 from the exome, both "match rate
