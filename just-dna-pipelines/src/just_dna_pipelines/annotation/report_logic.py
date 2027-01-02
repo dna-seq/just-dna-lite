@@ -58,6 +58,7 @@ from just_dna_pipelines.annotation.module_prs import (
     module_prs_for_report,
     requested_prs_rows,
     requested_score_views,
+    saved_requested_rows,
     score_meaning,
     score_trait_ids,
 )
@@ -6656,13 +6657,15 @@ def build_report_context(
     sample_name: str = "",
     pgs_ids: Optional[list[str]] = None,
     sex: str = "",
+    saved_scores: bool = False,
 ) -> dict:
     """Everything one sample's report shows, before rendering: ``context`` (the template's variables) and what its run
     manifest is built from (``module_provenance``, ``registry_ids``, ``sections``, ``ancestry_record``).
 
     `generate_longevity_report` renders it; `compare_report` merges several samples' (RM20). Reads all available
     module parquet files from the modules directory; ``module_names`` limits them, ``pgs_ids`` are PGS Catalog scores
-    the run asked for, scored for the sample beside the web UI's. ``sex`` settles rows that matter in one sex only
+    the run asked for, scored for the sample beside the web UI's; ``saved_scores`` adds those an earlier run of this
+    sample asked for, as saved (`saved_requested_rows`; a comparison wants them). ``sex`` settles rows that matter in one sex only
     (`apply_sample_sex`).
     """
     with start_action(action_type="build_report_context", modules_dir=str(modules_dir)):
@@ -6815,6 +6818,9 @@ def build_report_context(
                 modules_dir.parent, section["module_name"], module_infos.get(section["module_name"]), superpopulation)
             link_scores_to_sections(section["module_name"], section.get("groups"), section["pgs_scores"])
         requested = [] if "prs" in off else requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation)
+        if saved_scores and "prs" not in off:
+            asked = {r["pgs_id"] for r in requested}
+            requested += [r for r in saved_requested_rows(modules_dir.parent) if r["pgs_id"] not in asked]
         placed_scores = place_requested_scores(
             ([longevity_data] if longevity_data else []) + other_modules_data, module_infos,
             requested_score_views(requested, score_trait_ids([r["pgs_id"] for r in requested]), superpopulation))

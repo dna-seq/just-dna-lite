@@ -1090,7 +1090,9 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     first is the caller's (``lite_mcp.version_settling``).
 
     ``pgs_ids`` are PGS Catalog scores to compute for everyone, shown in the polygenic scores section (as a single
-    run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none)."""
+    run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none). The scores each
+    person's own run was asked for are shown as saved, without asking again (2027-01-02: 69 scores computed for each of
+    23 people stood in none of the comparison's columns)."""
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")
     builts = []
@@ -1098,7 +1100,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
     for d, label, sex in zip(sample_dirs, labels, sexes):
         report_progress(len(builts), len(labels), "people", label)
         builts.append(report_logic.build_report_context(d / "modules", user_name=user_name, sample_name=label, pgs_ids=pgs_ids,
-                                                          sex=sex))
+                                                          sex=sex, saved_scores=True))
     report_progress(len(labels), len(labels), "people", "putting them side by side")
     mismatched = check_module_versions(builts, labels)
     moved = moved_texts(builts, labels)

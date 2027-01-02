@@ -1919,7 +1919,7 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   one table per trait, never mixed into the variant tables: `report_logic.load_prs_results` reads the previous
   interface's saved scores beside the sample (`just_dna_pipelines.prs_files.PRS_CHECKPOINT_FILENAME`), and
   `build_prs_section` shows "what a higher score means" only for a `resolved` just-prs curation. A report holds
-  the scores computed before it was generated. Tests: `tests/test_report_logic.py`. **A run may ask for scores by id** (a comparison too: `compare-report --pgs ID`)
+  the scores computed before it was generated. Tests: `tests/test_report_logic.py`. **A run may ask for scores by id** (a comparison too: `compare-report --pgs ID`, and it shows those each person's own run asked for as saved, `module_prs.saved_requested_rows`, scoring nothing)
   (`annotate --pgs PGS000018`, the MCP's `start_annotation(pgs_ids=...)`, `AnnotationRequest.pgs_ids` → `ReportConfig.pgs_ids`):
   the report scores them as it scores a module's own (`module_prs.requested_prs_rows`, cached in `requested_prs.json`
   beside the sample, never in that file) and

@@ -827,6 +827,22 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
     return rows
 
 
+def saved_requested_rows(sample_dir: Path) -> list[dict]:
+    """The scores this sample's own run was asked for and that are still saved for it, as `requested_prs_rows` gives
+    them, for a comparison: it scores nothing and writes nothing.
+
+    Read id by id from the per-score files (`cached_score`), so a score the person removed stays out, as does one
+    computed on an earlier reading of the genome. An id the scorer could not score has no row here.
+    """
+    record = sample_dir / REQUESTED_PRS_FILENAME
+    if not record.is_file():
+        return []
+    asked = json.loads(record.read_text(encoding="utf-8")).get("key", {}).get("pgs_ids", [])
+    found = [cached_score(sample_dir, i) for i in asked]
+    return [{k: _percentile_text(v) if k == "percentile" else v for k, v in row.items() if k != "ancestry"}
+            for row in found if row is not None]
+
+
 def score_trait_ids(pgs_ids: list[str]) -> dict[str, list[str]]:
     """The trait ids the PGS Catalog gives each score, from just-prs's metadata; {} when it cannot be read."""
     if not pgs_ids:

@@ -24,6 +24,7 @@ from just_dna_pipelines.annotation.module_prs import (
     module_prs_view,
     requested_prs_rows,
     requested_score_views,
+    saved_requested_rows,
     scored_rows,
 )
 from just_dna_pipelines.annotation.hf_modules import ModuleInfo
@@ -146,6 +147,21 @@ def test_score_ids_a_run_asks_for_are_normalized(asked, expected) -> None:
 def test_a_malformed_score_id_is_refused(bad: str) -> None:
     with pytest.raises(ValueError, match="not a PGS Catalog score id"):
         normalize_pgs_ids(["PGS000018", bad])
+
+
+def test_a_comparison_reads_the_scores_a_run_asked_for_as_saved(tmp_path: Path) -> None:
+    """69 scores asked for with `--pgs` stood in each person's report and in no column of the comparison (2027-01-02)."""
+    sample = _sample(tmp_path)
+    assert saved_requested_rows(sample) == []
+    asked = ["PGS000018", "PGS000020", "PGS000999"]
+    rows = requested_prs_rows(sample, asked, "EUR", lambda n, ids, a: [_scored(i) for i in ids if i != "PGS000999"])
+    before = (sample / REQUESTED_PRS_FILENAME).read_bytes()
+    assert saved_requested_rows(sample) == [r for r in rows if r["pgs_id"] != "PGS000999"]
+    assert (sample / REQUESTED_PRS_FILENAME).read_bytes() == before
+    next(sample.rglob("PGS000020.json")).unlink()                                 # removed by the person: stays out
+    assert [r["pgs_id"] for r in saved_requested_rows(sample)] == ["PGS000018"]
+    pl.DataFrame({"chrom": ["1", "2"], "start": [1, 2]}).write_parquet(sample / "user_vcf_normalized.parquet")
+    assert saved_requested_rows(sample) == []                                     # the genome was read again since
 
 
 def test_requested_scores_are_scored_cached_and_reach_the_prs_section(tmp_path: Path) -> None:

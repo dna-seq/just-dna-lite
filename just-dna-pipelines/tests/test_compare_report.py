@@ -19,7 +19,7 @@ from typer.testing import CliRunner
 from kinship_fixtures import NO_HARD_REGIONS, child, founder, make_genome, write_sample
 
 from just_dna_pipelines import kinship
-from just_dna_pipelines.annotation import compare_report, report_logic, restoration
+from just_dna_pipelines.annotation import compare_report, module_prs, report_logic, restoration
 from just_dna_pipelines.annotation.hf_modules import AnnotationManifest, ModuleInfo
 from just_dna_pipelines.cli import app as cli_app
 from just_dna_pipelines.annotation.restoration import unread_sites_path
@@ -1525,6 +1525,29 @@ def test_scores_asked_for_by_id_are_computed_for_every_person(monkeypatch, tmp_p
     assert section.count("PGS001232</a>") == section.count("PGS002135</a>") == 1
     refused = CliRunner().invoke(cli_app, ["compare-report", str(tmp_path / "a"), str(tmp_path / "b"), "--pgs", "height"])
     assert refused.exit_code == 2 and len(asked) == 2     # a wrong id stops before any work
+
+
+def test_scores_each_person_s_own_run_asked_for_stand_side_by_side(monkeypatch, tmp_path) -> None:
+    """Computed with `annotate --pgs` for each person, they were missing from the comparison (2027-01-02)."""
+    people = []
+    for name, percentile in (("a", 12.0), ("b", 88.0)):
+        sample = tmp_path / name
+        (sample / "modules").mkdir(parents=True)
+        ran = AnnotationManifest(user_name="u", sample_name=name, source_vcf=f"{name}.vcf", modules=[])
+        (sample / "modules" / "manifest.json").write_text(ran.model_dump_json(), encoding="utf-8")
+        pl.DataFrame({"chrom": ["1"], "start": [1]}).write_parquet(sample / "user_vcf_normalized.parquet")
+        module_prs.requested_prs_rows(sample, ["PGS001232"], "EUR", lambda n, ids, a, p=percentile: [
+            {"pgs_id": i, "percentile": p, "percentile_reliable": True, "percentile_caveat": "", "match_rate": 0.95,
+             "variants_matched": 950, "variants_total": 1000, "reference_panel_ancestry": "EUR",
+             "trait_reported": "Height", "curation_status": "", "higher_percentile_means": ""} for i in ids])
+        people.append(sample)
+    monkeypatch.setattr(report_logic, "score_trait_ids", lambda ids: {})
+    def never(*args, **kw):
+        raise AssertionError("a comparison scores nothing by itself")
+    monkeypatch.setattr(module_prs, "score_ids_cached", never)
+    html = _page(compare_report.write_comparison(people, ["Anton", "Livia"], tmp_path / "out"))
+    row = html.split('id="polygenic-scores"')[1].split("PGS001232</a>")[1].split("</tr>")[0]
+    assert re.findall(r"<strong>(\w+)</strong>", row) == ["12", "88"]
 
 
 def _trait_score(pgs_id: str, percentile: Optional[float], means: str = "A higher score means more of it", **more) -> dict:
