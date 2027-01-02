@@ -15,9 +15,11 @@ sessions work as `CLAUDE.md` says.
 | `correspondence` | `correspondence` (triage and liaison) | `docs/upstreams/`, the issues and outside pull requests, dependency bumps | [CORRESPONDENCE.md](CORRESPONDENCE.md) | [CORRESPONDENCE_NOTES.md](CORRESPONDENCE_NOTES.md) |
 | `reviser` | `reviser` | `docs/manuscript/`, the open round | [REVISER.md](REVISER.md) | [REVISER_NOTES.md](REVISER_NOTES.md) |
 | `lead-winternewt` | `lead` | shared with `lead` by claim: the plan, the decisions, the code | [LEAD_WINTERNEWT.md](LEAD_WINTERNEWT.md) | [LEAD_WINTERNEWT_NOTES.md](LEAD_WINTERNEWT_NOTES.md) |
+| `neon-reviewer` | advisory reviewer & writing editor (Antigravity Neon) | `NEON_REVIEWER_NOTES.md`; advisory reviews and prose edits on demand across this and other repositories | [NEON_REVIEWER.md](NEON_REVIEWER.md) | [NEON_REVIEWER_NOTES.md](NEON_REVIEWER_NOTES.md) |
 
 `lead`, `correspondence` and `reviser` run on one always-on server in Anton's organisation. The lead pushes
-`main` (a fast-forward); the other two commit and the lead pushes what they committed.
+`main` (a fast-forward); the other two commit and the lead pushes what they committed. `neon-reviewer`
+runs on Antigravity (Neon), advisory by default, on demand from the maintainer or peer review pings.
 
 `lead-winternewt` is the lead's twin in winternewt's organisation, on winternewt's machine october, its table an
 overlay from winternewt's desk. The two leads are equal; a work item is claimed on the forge before either builds
