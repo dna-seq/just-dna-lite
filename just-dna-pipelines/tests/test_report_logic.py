@@ -5613,7 +5613,8 @@ def test_each_cell_of_the_glance_table_names_its_person_and_the_others_are_count
     def cells(*summaries: dict) -> tuple[list[tuple[str, bool]], list[str]]:
         listed = [{"label": n, "s": s} for n, s in zip(people, summaries)]
         found = glance_findings(listed)
-        html = _render(other_modules=[module], opening_summaries=listed, glance_findings=found, glance_table=glance_table(found))
+        html = _render(other_modules=[module, _module_data([])], comparison_overview={"sections": [], "people": []},
+                       opening_summaries=listed, glance_findings=found, glance_table=glance_table(found))
         row = html.split('<tbody data-kind="variants">')[1].split("</tbody>")[0]
         return ([(name, "gt-empty" in css) for name, css in re.findall(r'<td data-label="([^"]*)" class="(gt-person[^"]*)"', row)],
                 re.findall(r'<td class="gt-others">([^<]*)</td>', row))

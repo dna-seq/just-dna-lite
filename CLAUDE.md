@@ -1312,7 +1312,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   conditions gets no line, since one condition's figure read as every row's). Who was counted, what the
   figure counts and the paper are in the opened row, once per position in a comparison. A section without a figure
   says "No estimate in this report", a table with no figure at all keeps the README's line above it and shows no column, and a module's
-  figure never stands on another section's row. Tests: `tests/test_section_facts.py`.
+  figure never stands on another section's row. **The module's own README table ("How common is it") comes first** for how
+  common it is (`with_readme`; the lead, 2027-01-02), so a figure the curators correct needs no second edit here; the
+  TSV gives age, women against men and the sections without a README row. A section of several conditions has a TSV line
+  with `fit` = `mixed`, which keeps the README's figure of one of them off its rows too. Tests: `tests/test_section_facts.py`.
 - **An empty ClinVar panel says what it looked for** (`clinvar_panel_positions`: distinct positions its lead
   table lists as (likely) pathogenic through the effective `clin_sig`; 0 for other modules, read only for an
   empty section), at how many of its positions the file gives a clear result (`site_coverage`'s `called`: passing

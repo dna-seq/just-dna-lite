@@ -4,6 +4,10 @@ Anton, 2026-12-28: an odds figure says little unless the condition's own frequen
 (`section_facts.tsv`, just-dna-curation's `scout/leads/how-common-age-sex.tsv`, one line per module and report
 section) gives each figure with the people it was counted in, what it counts and the paper it was read from. A
 section it does not hold has None, never another section's figure; "not found" is a search that found nothing.
+
+A module's own README table ("How common is it") comes first for how common a section's condition is, so a figure the
+curators correct reaches the reader with the module's next version (just-dna-curation's lead, 2027-01-02); this table
+still gives the age, women against men, and the sections without a README row (`with_readme`).
 """
 
 import csv
@@ -16,6 +20,8 @@ from pydantic import BaseModel
 
 TABLE = Path(__file__).with_name("section_facts.tsv")
 NOT_FOUND = "not found"
+#: A section of several conditions: a figure of one of them, the README's too, stands above its table, never on its rows.
+MIXED = "mixed"
 #: How well the figure's condition fits the section's, where it does not fit well.
 FIT_NOTES = {"near": "The figure is for the nearest condition that has one, not exactly this one.",
              "fair": "The figure fits this condition only roughly."}
@@ -27,6 +33,7 @@ class Stated(BaseModel):
     text: str
     counted: Optional[str] = None
     pmid: Optional[str] = None
+    more_pmids: list[str] = []
 
 
 class SectionFacts(BaseModel):
@@ -37,7 +44,7 @@ class SectionFacts(BaseModel):
     meaning: Optional[str] = None
     age: Optional[Stated] = None
     women_men: Optional[Stated] = None
-    fit: Optional[Literal["good", "fair", "near"]] = None
+    fit: Optional[Literal["good", "fair", "near", "mixed"]] = None
     fit_note: Optional[str] = None
 
 
@@ -89,3 +96,18 @@ def _facts(name: str, row: dict[str, str]) -> SectionFacts:
                         meaning=row["meaning"] or None, age=_stated(row["age"], row["age_counted"], row["age_pmid"]),
                         women_men=_stated(row["women_men"], row["women_men_counted"], row["women_men_pmid"]),
                         fit=row["fit"], fit_note=FIT_NOTES.get(row["fit"]))
+
+
+def with_readme(facts: Optional[SectionFacts], section: str, row: Optional[dict]) -> Optional[SectionFacts]:
+    """``facts`` with the module's own README row for how common the condition is (`report_logic.commonness_for`), its
+    text being whole sentences' worth, so it takes no ``meaning``. Without a row, and for a mixed section, as it was."""
+    if not row or not row.get("found") or (facts and facts.fit == MIXED):
+        return facts
+    name = facts.name if facts else (section or row["section"]).strip().partition(": ")[0]
+    first, *more = row["pmids"] or [None]
+    stated = Stated(text=row["common"], counted=row["population"] or None, pmid=first, more_pmids=more)
+    # How well the figure fits the condition is known for the table's paper only, so it is said of that paper's figure.
+    same_paper = bool(facts and facts.how_common and facts.how_common.pmid in row["pmids"])
+    return SectionFacts(name=name, how_common=stated, age=facts.age if facts else None,
+                        women_men=facts.women_men if facts else None, fit=facts.fit if same_paper else None,
+                        fit_note=facts.fit_note if same_paper else None)

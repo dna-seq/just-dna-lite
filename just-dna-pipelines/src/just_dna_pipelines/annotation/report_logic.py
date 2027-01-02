@@ -31,7 +31,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_vcf.schema import CallsetType
 from just_dna_pipelines.annotation import gene_inheritance
 from just_dna_pipelines.annotation.age_risk import ages_view
-from just_dna_pipelines.annotation.section_facts import section_facts
+from just_dna_pipelines.annotation.section_facts import SectionFacts, section_facts, with_readme
 from just_dna_pipelines.annotation.condition_facts import condition_groups, one_copy_can_cause, sources_line, specific_finding
 from just_dna_pipelines.annotation.action_steps import NO_DOSE_ADVICE, group_steps, medicine_steps, medicine_test_limits, open_step, place_steps, position_step, step_records
 from just_dna_pipelines.annotation.medicine_answers import glance_words, medicine_answers, short_result
@@ -2500,13 +2500,18 @@ def apply_trait_labels(variants: list[dict], module_label: str, *, use_category:
         v["trait_label"] = (category_words(v.get("category") or "") if use_category else "") or module_label
 
 
-def apply_section_conditions(variants: list[dict], module_name: str) -> None:
+def apply_section_conditions(variants: list[dict], module_name: str, commonness: Optional[list[dict]] = None) -> None:
     """How common the condition of a row's own section is, at what age it comes, and women against men, for the
     Condition column beside its odds (Anton, 2026-12-28: the heading that says it scrolls away). Read by the row's
     own `category`, never an average over a module; a section without a figure says that it is not known, and a table
-    none of whose sections has one shows no column (`section_facts`)."""
+    none of whose sections has one shows no column (`section_facts`). ``commonness``: the module's own README rows
+    (`readme_commonness`), which come first for how common the condition is."""
     for v in variants:
-        found = section_facts(module_name, v.get("category") or "")
+        section = v.get("category") or ""
+        row = commonness_for(commonness or [], [section], only_table=not section)
+        found = with_readme(section_facts(module_name, section), section, row)
+        if found is None and commonness and section:
+            found = SectionFacts(name=section.strip().partition(": ")[0])  # its neighbours have a figure, it has none
         v["section_condition"] = found.model_dump() if found else None
 
 
@@ -3697,7 +3702,7 @@ def build_module_report_data(
         risk_rows = apply_risk_order(variants, directional, module_name)
         apply_effect_bars(variants)
         apply_trait_labels(variants, get_module_display_name(module_name))
-        apply_section_conditions(variants, module_name)
+        apply_section_conditions(variants, module_name, readme_commonness(local_module_dir(module_info)))
         summary = {
             "total_variants": len(variants),
             "directional": directional,
