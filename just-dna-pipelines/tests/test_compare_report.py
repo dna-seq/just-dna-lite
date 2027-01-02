@@ -1542,6 +1542,7 @@ def test_scores_each_person_s_own_run_asked_for_stand_side_by_side(monkeypatch, 
              "trait_reported": "Height", "curation_status": "", "higher_percentile_means": ""} for i in ids])
         people.append(sample)
     monkeypatch.setattr(report_logic, "score_trait_ids", lambda ids: {})
+    monkeypatch.setattr(report_logic, "sample_ancestry", lambda sample_dir: None)
     def never(*args, **kw):
         raise AssertionError("a comparison scores nothing by itself")
     monkeypatch.setattr(module_prs, "score_ids_cached", never)
