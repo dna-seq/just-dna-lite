@@ -48,6 +48,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **2 January, quality threshold 15 is on main** (the lead's 5b825554, decision D27). Section 2.1 now says QUAL ≥ 15, that it was 20 until 2 January 2027, and that every result of the paper was made at 20 unless its section says otherwise. **When the lead remakes a result at 15, that section must say so, or the sentence in 2.1 becomes false.** Coming: the remade Austrian and British validation pages (then Sections 4.2, 4.4, 4.6 and Supplementary S19 get new counts and a word that they were made at 15), and the correspondence seat's comparison of the 2015 Austrian files with ours (branch `docs/austria-2015-files`, not on main yet).
 
+**2 January, the 2015 Austrian files against the new ones are in Section 4.6** (the correspondence seat's page, c1bd5ed7; made at threshold 20, and the paragraph says so; one inferred result wrong, rs62445286, stated). Kit: the take of v0.8.57 moved this clone. The lead's trial of a Central European group said no (23 too few); nothing to write from it unless a page lands. The curation lead makes the Gmail drafts from here on; mine in Livia's mailbox may be superseded.
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
