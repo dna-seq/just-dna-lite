@@ -36,6 +36,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **2 January, morning:** the 11 British genomes on new GRCh38 files are in Section 4.6 (sex 11 of 11, blood group 7 of 7, eyes 4 of 4, not red 7 of 7; the 11 added results are all inferred; from `docs/validation/v8_pgp_uk_2027-01-02.md`, the lead's 6065f72c), and Genom Austria is in Data Availability. Not rebuilt after this edit. Kit v0.8.55 held like 53 and 54. Running as of 03:00 CET: the Austrian check against the page's answers and PLINK2 (lead), reports and scores per person (report-ui-builder), the old Austrian variant files (correspondence).
 
+**2 January, later:** Section 4.2 has a new segment AT1: the app against PLINK2 on the 23 Austrian genomes (68 models, 1,564 results; 575 of 575 within 0.01 where PLINK2 reads every variant; recounted from the CSV of the lead's 00eb434b). Build started after it. Still to write when tables exist: Austrian sex and colours, ancestry placement of the 23, old against new Austrian variant files.
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
