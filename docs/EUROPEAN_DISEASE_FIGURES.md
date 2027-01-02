@@ -45,8 +45,8 @@ asked or examined. The two are different quantities, so read the column on the A
 | coronary artery disorder | men, 18+ | 6.6 % | share of people | Germany | 4.9 % (everyone) | no: past 12 months, the American figure is ever diagnosed | [GEDA 2019/2020-EHIS, Robert Koch Institute, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8734117/) |
 | stroke disorder | women, 18+ | 2.1 % | share of people | Germany | 2.9 % (everyone) | no: past 12 months, the American figure is ever had a stroke | [GEDA 2019/2020-EHIS, Robert Koch Institute, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8734117/) |
 | stroke disorder | men, 18+ | 2.3 % | share of people | Germany | 2.9 % (everyone) | no: past 12 months, the American figure is ever had a stroke | [GEDA 2019/2020-EHIS, Robert Koch Institute, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8734117/) |
-| asthma | women, 18+ | 7.1 % | share of people | Germany | 8.5 % (everyone) | nearly: past 12 months by own report, the American figure is current asthma | [GEDA 2014/2015-EHIS, PMID 37168951](https://pubmed.ncbi.nlm.nih.gov/37168951/) |
-| asthma | men, 18+ | 5.4 % | share of people | Germany | 8.5 % (everyone) | nearly: past 12 months by own report, the American figure is current asthma | [GEDA 2014/2015-EHIS, PMID 37168951](https://pubmed.ncbi.nlm.nih.gov/37168951/) |
+| asthma | women, 18+ | 9.1 % | share of people | Germany | 8.5 % (everyone) | nearly: past 12 months by own report, the American figure is current asthma | [GEDA 2019/2020-EHIS, Robert Koch Institute, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8734117/) |
+| asthma | men, 18+ | 7 % | share of people | Germany | 8.5 % (everyone) | nearly: past 12 months by own report, the American figure is current asthma | [GEDA 2019/2020-EHIS, Robert Koch Institute, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8734117/) |
 | myocardial infarction | women, 40-79 | 2.5 % | share of people | Germany | 4.5 % (everyone) | no: ages 40 to 79, the American figure is all adults | [Gößwald et al. 2013, PMID 23703482](https://pubmed.ncbi.nlm.nih.gov/23703482/) |
 | myocardial infarction | men, 40-79 | 7 % | share of people | Germany | 4.5 % (everyone) | no: ages 40 to 79, the American figure is all adults | [Gößwald et al. 2013, PMID 23703482](https://pubmed.ncbi.nlm.nih.gov/23703482/) |
 | type 2 diabetes mellitus | women, all ages | 21 % | lifetime risk | Denmark | 8.6 % (everyone) | no: lifetime risk, the American figure is the share who have it now | [Carstensen et al. 2021, PMID 33653710](https://pubmed.ncbi.nlm.nih.gov/33653710/) |
@@ -60,7 +60,7 @@ asked or examined. The two are different quantities, so read the column on the A
 | psoriasis | everyone, all ages | 2.51 % | share of people | Germany | 3 % | no: diagnosed within a year, the American figure is ever diagnosed | [Hagenström et al. 2024, PMID 38128108](https://pubmed.ncbi.nlm.nih.gov/38128108/) |
 | major depressive disorder | everyone, 18-75 | 24.9 % | share of people | Netherlands | 20.6 % | yes, ages 18 to 75 | [ten Have et al. 2023, PMID 37159351](https://pubmed.ncbi.nlm.nih.gov/37159351/) |
 | chronic kidney disease | everyone, 18-79 | 12.7 % | share of people | Germany | 14 % | no: corrected to lasting cases, the American figure is not; ages 18 to 79 | [Girndt et al. 2016, PMID 26931624](https://pubmed.ncbi.nlm.nih.gov/26931624/) |
-| inflammatory bowel disease | everyone, all ages | 0.744 % | share of people | Germany | 0.721 % | yes | [Hein et al. 2014, PMID 25259808](https://pubmed.ncbi.nlm.nih.gov/25259808/) |
+| inflammatory bowel disease | everyone, all ages | 0.744 % | share of people | Germany | 0.721 % | nearly: people in active treatment at one regional insurer, the American figure is diagnosed people with four years of cover | [Hein et al. 2014, PMID 25259808](https://pubmed.ncbi.nlm.nih.gov/25259808/) |
 | Alzheimer disease | everyone, 65+ | 4.4 % | share of people | Europe | 11 % | no: studies of the 1990s, the American figure is a 2026 estimate | [Lobo et al. 2000, PMID 10854354](https://pubmed.ncbi.nlm.nih.gov/10854354/) |
 
 ## How they were collected
@@ -71,6 +71,7 @@ asked or examined. The two are different quantities, so read the column on the A
 - **Check:** a second agent opened the sources of a first draft of 41 rows. Every printed number matched its source. It found
   7 rows with a wrong note or wording and 1 it could not settle. These were corrected or removed. The corrected table
   was not checked a second time.
+- **Checked by just-prs against the sources, 2 January 2027** ([its issue](https://github.com/dna-seq/just-prs/issues/22)): no value was wrong. On its word the asthma rows moved to the newer survey (2019/2020), the heart attack rows gained their ranges, the bowel disease row reads "nearly", and the diabetes rows say that diabetes in pregnancy is left out. Two figures it could not confirm in the papers themselves: depression 24.9 %, and whether the erratum PMID 27752758 touches rheumatoid arthritis 0.95 %.
 - **Read only as abstracts:** hypertensive disorder, rheumatoid arthritis, psoriasis, inflammatory bowel disease and
   Alzheimer disease. The rheumatoid arthritis paper has an erratum (PMID 27752758) that could not be opened.
 - **Left out:** heart failure, because the paper is closed and its age range is unknown, and hypothyroidism, because the
