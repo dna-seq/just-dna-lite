@@ -267,9 +267,7 @@ items:
   where: Abstract
   line: 35
   status: addressed
-  now: AI assistants can run the same steps as tools, through Model Context Protocol (MCP) servers. On one workstation,
-    the ten modules that formed the default set in October 2026 annotate a whole genome in about a minute; version 0.3.26 with its 19 default modules, timed on another machine, took about three and a half minutes. The platform
-    is infrastructure for research and education and does not establish the clinical validity of what it reports.
+  now: 'AI assistants can run the same steps as tools through Model Context Protocol (MCP) servers. On one workstation, the ten modules that formed the default set in October 2026 annotate a whole genome in about a minute. Timed on another machine, version 0.3.26 with its 19 default modules took about three and a half minutes. The platform is infrastructure for research and education and does not establish the clinical validity of what it reports. ## **1.'
   why: 'The Abstract ends with the measured annotation time (Section 4.1) and the research-and-education scope with
     no clinical validity (Section 5.4). Under desk #72''s default (option 1), applied by the reviser, open for veto.
     The Abstract is now about 270 words, over most listed venues'' limit; it is cut at submission to the chosen
@@ -443,10 +441,7 @@ items:
   where: 1.1 Background and Significance
   line: 55
   status: addressed
-  now: Open-source projects between the two each cover part of the task, such as local annotation with installable
-    modules (OpenCRAVAT; Pagel et al., 2020), ancestry-normalized scoring of models from the PGS Catalog, the open
-    database of published polygenic scores (pgsc_calc, Lambert et al., 2024; GenoPred, Pain et al., 2024), or access
-    to a genome from an AI assistant (GeneChat MCP; Costello, 2026).
+  now: 'Open-source projects between the two each cover part of the task: local annotation with installable modules (OpenCRAVAT; Pagel et al., 2020), access to a genome from an AI assistant (GeneChat MCP; Costello, 2026), or ancestry-normalized scoring of models from the PGS Catalog, the open database of published polygenic scores (pgsc_calc, Lambert et al., 2024; GenoPred, Pain et al., 2024).'
   why: Filled with one tool per part of the task, from Table S7, with Table S7's citations; Lambert et al. 2024,
     Pain et al. 2024 and Costello 2026 added to the bibliography.
   category: References
@@ -470,9 +465,7 @@ items:
   where: 1.1 Background and Significance
   line: 55
   status: addressed
-  now: At the other end, research-grade tools such as PLINK (Chang et al., 2015), ANNOVAR (Wang et al., 2010) and
-    VEP (McLaren et al., 2016) are powerful, and each is still maintained and was updated within the last two years
-    (Table S7).
+  now: At the other end, research-grade tools such as PLINK (Chang et al., 2015), ANNOVAR (Wang et al., 2010) and VEP (McLaren et al., 2016) are still maintained, and each was updated within the last two years (Table S7).
   why: The sentence now says the three tools are maintained, with their recent releases in Table S7 (VEP 116.3,
     2026-10-09; ANNOVAR, 2025-03-02; PLINK 2.0.0-a.7.11, 2026-10-01).
   category: References
@@ -497,10 +490,7 @@ items:
   where: 1.1 Background and Significance
   line: 55
   status: addressed
-  now: Open-source projects between the two each cover part of the task, such as local annotation with installable
-    modules (OpenCRAVAT; Pagel et al., 2020), ancestry-normalized scoring of models from the PGS Catalog, the open
-    database of published polygenic scores (pgsc_calc, Lambert et al., 2024; GenoPred, Pain et al., 2024), or access
-    to a genome from an AI assistant (GeneChat MCP; Costello, 2026).
+  now: 'Open-source projects between the two each cover part of the task: local annotation with installable modules (OpenCRAVAT; Pagel et al., 2020), access to a genome from an AI assistant (GeneChat MCP; Costello, 2026), or ancestry-normalized scoring of models from the PGS Catalog, the open database of published polygenic scores (pgsc_calc, Lambert et al., 2024; GenoPred, Pain et al., 2024).'
   why: 'Answered with S5: the Introduction now names and cites OpenCRAVAT, pgsc_calc, GenoPred and GeneChat MCP
     between the two extremes.'
   category: References
@@ -559,8 +549,7 @@ items:
   where: 1.1 Background and Significance
   line: 60
   status: addressed
-  now: Genetic association studies have repeatedly linked loci such as APOE and FOXO3 to longevity (Broer et al.,
-    2015; Caruso et al., 2022).
+  now: At the variant level, genetic association studies have repeatedly linked loci such as APOE and FOXO3 to longevity (Broer et al., 2015; Caruso et al., 2022).
   why: The heritability sentence and the loci sentence are now linked. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -893,13 +882,7 @@ items:
   where: 1.2 Overview of Just-DNA-Lite
   line: 100
   status: addressed
-  now: '- **Three ways in.** The main operations are available in three ways. The first is the web interface. The
-    second is an AI assistant, such as Claude Code, Codex, Cursor or another MCP client. It reaches them through
-    two MCP servers: the Just-DNA-Lite server for samples, modules, annotation jobs and results, and just-prs-mcp
-    for polygenic scores. Installable plugins add skills, which are written instructions for the assistant. Section
-    3.2.1 names the clients for which each server documents its set-up. The third is the Python libraries and command-line
-    tools published on PyPI, the Python package index (just-prs, prs-ui, just-dna-format, just-dna-compiler and
-    the just-dna-registry client).'
+  now: '- **Three ways in.** The main operations are available through three interfaces: the web interface, an AI assistant, and Python libraries with command-line tools published on PyPI, the Python package index (just-prs, prs-ui, just-dna-format, just-dna-compiler and the just-dna-registry client). AI assistants such as Claude Code, Codex, Cursor or other MCP clients reach these operations through two MCP servers: the Just-DNA-Lite server for samples, modules, annotation jobs and results, and just-prs-mcp for polygenic scores. Installable plugins add skills, which are written instructions for the assistant, and Section 3.2.1 names the clients for which each server documents its set-up.'
   why: The Key features name the two servers and point to Section 3.2.1. Applied by the reviser.
   category: Writing and clarity
   severity: minor
@@ -932,20 +915,7 @@ items:
   where: '2. System and Methods: Platform Architecture'
   line: 107
   status: addressed
-  now: '**Figure 2. How the components of Just-DNA-Lite work together.** (**a**) Making a module. An author writes
-    the module''s tables by hand, or has an AI assistant draft them with the just-module-creator plugin. Three libraries
-    then take the tables in turn: just-dna-enricher adds each variant''s position and alleles from Ensembl, just-dna-compiler
-    checks the tables and packs them, and just-dna-registry publishes the result as a fixed version. just-dna-format
-    holds the rules all of them share (Sections 2.2 and 3.4). (**b**) Reading a genome. just-vcf reads the VCF and,
-    where needed, lifts it from the GRCh37 to the GRCh38 reference genome; just-dna-pipelines filters it for quality
-    and stores it as one Parquet file (Section 2.1). Module annotation, polygenic scoring with just-prs (Section
-    3.2) and the ancestry models (Section 3.2.2) read that file, and their results meet in the report for one person
-    and in the comparison of a cohort (Section 2.3). KronGenome 64bp 10x6h, a research model at an intermediate
-    training checkpoint (Section 3.5), predicts the effect of single-nucleotide variants, by default those the annotation
-    matched; its report is separate. (**c**) Ways to start a run. AI assistants reach annotation, scoring and comparison
-    through Model Context Protocol (MCP) servers; the ancestry models and the KronGenome model are started from
-    the web interface or the command line. The small pictures inside the boxes are schematic, not data. Drawn for
-    this paper from the code.'
+  now: 'The first three lead to a report for one person, a cohort comparison and files; KronGenome 64bp 10x6h leads by a dashed arrow to a separate prediction report. Panel c, three ways to start a run: the web interface, AI assistants through MCP for annotation, scores and comparison, and the command line with the Python libraries. A legend marks reference data kept on the computer and the dashed outline of the research model."} **Figure 2. How the components of Just-DNA-Lite work together.** (**a**) Making a module. An author writes the module''s tables by hand, or uses an AI assistant to draft them with the just-module-creator plugin. Three libraries then take the tables in turn: just-dna-enricher adds each variant''s position and alleles from Ensembl, just-dna-compiler checks the tables and packs them, and just-dna-registry publishes the result as a fixed version. just-dna-format defines the rules all of them share (Sections 2.2 and 3.4). (**b**) Reading a genome. just-vcf reads the VCF and, where needed, lifts it from the GRCh37 to the GRCh38 reference genome; just-dna-pipelines filters it for quality and stores it as one Parquet file (Section 2.1). Module annotation, polygenic scoring with just-prs (Section 3.2) and the ancestry models (Section 3.2.2) read that file, and their results meet in the report for one person and in the comparison of a cohort (Section 2.3). KronGenome 64bp 10x6h, a research model at an intermediate training checkpoint (Section 3.5), predicts the effect of single-nucleotide variants, by default those the annotation matched; its report is separate. (**c**) Ways to start a run. AI assistants reach annotation, scoring and comparison through Model Context Protocol (MCP) servers; the ancestry models and the KronGenome model are started from the web interface or the command line. The small pictures inside the boxes are schematic illustrations and carry no data. Drawn for this paper from the code. ### **2.1 Annotation Pipeline** The standalone annotation engine reads VCF files, the standard text format for a genome''s variants, with the just-vcf library, which is built on polars-bio (a genomics library for Polars; Wiewiórka et al., 2025).'
   why: 'A system overview diagram opens Section 2 as Figure 2. Drafted by the reviser under desk #75''s default,
     open for veto; the old Figures 2 and 3 are now 4 and 5. The diagrams are plain Graphviz drafts (figures/*.dot)
     and may need redrawing before submission.'
@@ -1164,25 +1134,7 @@ items:
   where: 2.3 Web Interface and Self-Exploration
   line: 155
   status: addressed
-  now: The interface is organised around samples and cohorts (Figure 1a). A sample is one person's genome file,
-    and a cohort is a named group of samples, a family for example. The left side lists the user's cohorts and an
-    example cohort made of the two public genomes analysed in this paper. Files are added on the interface's Sample
-    editor, a page that lists every sample, or inside an open cohort. They are uploaded from the computer or imported
-    from a Zenodo record, and a file added inside a cohort joins that cohort. A sample and a cohort open on the
-    same tabs, for reports, polygenic scores, ancestry and the runs made so far, and a sample also lists its files.
-    A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring,
-    for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with
-    a section for each selected module (Figure 3). Each report section opens with summary counts, and each matched
-    variant opens to the module's conclusion, its text about that genotype and its sources (one is shown in Section 3.1). Registry
-    modules are installed from a Module Catalog (Supplementary Figure S2), which opens on the modules for human
-    genomes and can be narrowed by species and by reference genome. Where the user has not stated a person's sex,
-    the table of samples shows the one the file itself supports, read from the number of copies of chromosome X
-    and marked as coming from the genome; it is not saved, and no analysis uses it. Users can browse the full variant
-    table with sorting, filtering and search, including the columns the optional Ensembl annotation adds. All data
-    can be exported as Parquet for downstream analysis in Python, R, DuckDB or any other tool that reads Parquet.
-    The interface is built with the Astro and Solid web frameworks and is served by the application's own HTTP API.
-    An earlier interface, written in Python with Reflex (Reflex, 2026), was shipped up to version 0.3.29 and has
-    since been removed from the repository.
+  now: The interface is organised around samples and cohorts (Figure 1a). A sample is one person's genome file, and a cohort is a named group of samples (for example, a family). The left side lists the user's cohorts and an example cohort made of the two public genomes analysed in this paper. Files are added on the interface's Sample editor (a page listing every sample) or inside an open cohort. They are uploaded from the computer or imported from a Zenodo record, and a file added inside a cohort joins that cohort. Samples and cohorts share the same tabs for reports, polygenic scores, ancestry and the runs made so far, and a sample also lists its files. A *New analysis* menu starts module annotation (including the optional Ensembl annotation) or polygenic scoring for one sample or for every member of a cohort at once. An annotation run writes one HTML report per run, with a section for each selected module (Figure 3). Each report section begins with summary counts, and each matched variant expands to display the module's conclusion, its text about that genotype and its sources (one is shown in Section 3.1). Registry modules are installed from a Module Catalog (Supplementary Figure S2), which defaults to modules for human genomes and can be narrowed by species and by reference genome. Where the user has not stated a person's sex, the table of samples displays the sex supported by the file, read from the number of copies of chromosome X and marked as coming from the genome. That value is not saved, and no analysis uses it. Users can browse the full variant table with sorting, filtering and search, including the columns added by the optional Ensembl annotation. All data can be exported as Parquet for downstream analysis in Python, R, DuckDB or any other tool that reads Parquet. The interface is built with the Astro and Solid web frameworks and is served by the application's own HTTP API. An earlier interface, written in Python with Reflex (Reflex, 2026), was shipped up to version 0.3.29 and has since been removed from the repository. ![](figures/figure-3-report-opening.png){width=100% alt="Screenshot of the top of a report.
   why: The interface has no feature called self-exploration; the word is dropped from Section 2.3's heading and
     its list.
   category: Writing and clarity
@@ -1384,8 +1336,7 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 211
   status: addressed
-  now: '**A report in use.** In a stored report of this module for Anton Kulaga''s public genome, made with version
-    2.1.0, rs2802292, in the FOXO3 region, is called G/T and appears in the general-ageing category in tier B.'
+  now: '**A report in use.** In a stored version 2.1.0 report of this module for Anton Kulaga''s public genome, rs2802292 in the FOXO3 region is called G/T and appears in tier B under the general-ageing category.'
   why: '''A report in use'' now opens with the figure it describes.'
   category: Story and structure
   severity: minor
@@ -1408,9 +1359,7 @@ items:
   where: 3.1 Longevity Variants Module (example)
   line: 211
   status: addressed
-  now: The row carries no weight, and its tier is not a predicted change in lifespan. The module's own notes mark
-    five of the six study rows as nominal and not genome-wide significant (the healthspan row only one-sided; its
-    two-sided p is 0.060), and the sixth is the multivariate analysis.
+  now: The row carries no weight; its tier grades the supporting evidence for the locus and is not a predicted change in lifespan. The module's own notes mark five of the six study rows as nominal and not genome-wide significant (the healthspan row is one-sided only, with a two-sided p of 0.060), while the sixth is the multivariate analysis.
   why: With Longevity Map 2.1.0 the row carries no weight, so the sentence on the weight is gone; the passage now
     says what the row's tier is (a grade of the evidence for the locus) and what it is not (a predicted change in
     lifespan).
@@ -1530,13 +1479,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 226
   status: addressed
-  now: A file-level audit reads each harmonized GRCh38 scoring file in full and classifies it by whether just-prs
-    can place its rows (each has a harmonized position) and match them (the effect allele is a nucleotide string
-    that a VCF allele can equal). A file is “as specified”, “approximated” or “cannot be scored” (Table S5). It
-    is approximated, for example, when rows that cannot be placed or matched carry 10% or more of the file's total
-    absolute weight, the sum of the absolute weights of all its rows, or when a row that the score's authors defined
-    as dominant or recessive, counted by whether the allele is present once or twice, is scored additively, by its
-    number of copies. It cannot be scored when no scorable row with nonzero weight is left.
+  now: A file-level audit reads each harmonized GRCh38 scoring file in full and classifies it by whether just-prs can place its rows (each has a harmonized position) and match them (the effect allele is a nucleotide string that a VCF allele can equal). A file is “as specified”, “approximated” or “cannot be scored” (Table S5). For example, a file is approximated when rows that cannot be placed or matched carry 10% or more of the file's total absolute weight (the sum of the absolute weights of all its rows). The same label applies when a row defined by the score's authors as dominant or recessive (counted by whether the allele is present once or twice) is scored additively by its number of copies. It cannot be scored when no scorable row with nonzero weight is left.
   why: 'The sentence names the whole: the file''s total absolute weight, the sum over all its rows. Applied by the
     reviser.'
   category: Writing and clarity
@@ -1562,10 +1505,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 230
   status: addressed
-  now: '**A prepared catalogue.** The scoring files, metadata and reference distributions that just-prs reads are
-    prepared once, stored as Parquet and downloaded on first use from HuggingFace (datasets `just-dna-seq/pgs-catalog`
-    and `just-dna-seq/prs-percentiles`), so users do not assemble them; Table S15 lists what they hold for each
-    score.'
+  now: '**A prepared catalogue.** The scoring files, metadata and reference distributions that just-prs reads are prepared once, stored as Parquet and downloaded on first use from HuggingFace (datasets `just-dna-seq/pgs-catalog` and `just-dna-seq/prs-percentiles`), so users do not assemble them. Table S15 lists what these datasets contain for each score.'
   why: 'What the prepared catalogue holds for each score, and where each part comes from, is Table S15 in Supplementary
     S15. Drafted by the reviser under desk #75''s default, open for veto; the old Figures 2 and 3 are now 4 and
     5. The diagrams are plain Graphviz drafts (figures/*.dot) and may need redrawing before submission.'
@@ -1627,12 +1567,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 230
   status: addressed
-  now: The Catalog names the genome build a score was developed on in nine spellings. These spellings, such as GRCh37
-    and hg19, are mapped to the three builds they name, GRCh37, GRCh38 and NCBI36, or to "not reported". Performance
-    metrics that the Catalog publishes as text, such as "1.55 [1.52,1.58]", are parsed into estimates, confidence
-    intervals and standard errors. This covers effect sizes (odds ratios, hazard ratios and betas) and two measures
-    of how well a score separates cases from non-cases, the area under the receiver operating characteristic curve
-    (AUROC) and the C-index.
+  now: 'The metadata are cleaned: the nine spellings the Catalog uses for the genome build a score was developed on (such as GRCh37 and hg19) are mapped to the three builds they name (GRCh37, GRCh38 and NCBI36) or to "not reported". Performance metrics that the Catalog publishes as text, such as "1.55 [1.52,1.58]", are parsed into estimates, confidence intervals and standard errors. This covers effect sizes (odds ratios, hazard ratios and betas) and two measures of how well a score separates cases from non-cases, the area under the receiver operating characteristic curve (AUROC) and the C-index.'
   why: The sentence says what the nine labels are (spellings of the build) and names the three builds. Applied by
     the reviser.
   category: Writing and clarity
@@ -1864,14 +1799,7 @@ items:
   where: 3.2 Polygenic Risk Scores
   line: 243
   status: addressed
-  now: For variant-only whole-genome VCFs, just-prs can count scoring loci absent from the file as homozygous reference,
-    which raises coverage, the share of a score's variants matched in the genome, on the assumption that those loci
-    were callable; the web interface does so by default for a whole-genome sample, and the user can turn it off.
-    A consumer array tests a fixed set of positions. For such a file the library can estimate a scoring variant
-    the array did not test from tested variants that are usually inherited with it, using linkage disequilibrium
-    (LD) proxy tables; the web upload does not yet use them. Supplementary S15 gives the rules for both. A score
-    therefore has to be read together with its coverage and with the assumption by which each missing locus was
-    filled in.
+  now: For variant-only whole-genome VCFs, just-prs can count scoring loci absent from the file as homozygous reference. This raises coverage (the share of a score's variants matched in the genome) on the assumption that those loci were callable; the web interface does so by default for a whole-genome sample, and the user can turn it off. A consumer array tests a fixed set of positions. For such a file, the library can estimate a scoring variant the array did not test from tested variants that are usually inherited with it, using linkage disequilibrium (LD) proxy tables. The web upload does not yet use these tables. Supplementary S15 gives the rules for both. A score therefore has to be read together with its coverage and with the assumption by which each missing locus was filled in.
   why: 'Moved to the supplement, leaving a plain summary in the main text: Section 2.1''s restoration rules (to
     S12), Section 3.2''s quality-label and ranking rules and the two ways of recovering absent loci (new S15), Section
     3.2.2''s classifier detail (new S16), Section 4.1''s memory figures and the machine''s use during runs (S10,
@@ -2084,18 +2012,7 @@ items:
   where: 3.2.2 Ancestry Inference
   line: 272
   status: addressed
-  now: The reference superpopulation is chosen by a k-nearest-neighbour classifier, built once from the 1000 Genomes
-    high-coverage panel (Byrska-Bishop et al., 2022) after its related individuals were removed with a KING kinship
-    list (Manichaikul et al., 2010), and downloaded as a fixed model. A principal component analysis of common,
-    independent SNVs in the panel, selected with PLINK2 (Chang et al., 2015), defines the space; the user's genome
-    is placed in that space by the projection method of FRAPOSA (Zhang et al., 2020; Supplementary S16) and is assigned
-    the superpopulation most common among its nearest reference individuals. The model reads the genome at a fixed
-    set of SNV positions (sites). Sites that a variant-only VCF does not list are assumed to be homozygous reference.
-    An exome file reads only a small part of the sites, and for the 18 exome files we ran no superpopulation was
-    called (Supplementary S18). For a genotyping-chip file nothing is assumed at the positions the chip does not
-    test, and no ancestry is called. When too few of the model's sites can be used, the ancestry is reported as
-    unknown and the user chooses the reference. Supplementary S16 gives the panel, its quality control, the projection
-    and the thresholds; Section 4.4 reports how well the classifier separates the reference superpopulations.
+  now: The reference superpopulation is chosen by a k-nearest-neighbour classifier built once from the 1000 Genomes high-coverage panel (Byrska-Bishop et al., 2022), after removing related individuals with a KING kinship list (Manichaikul et al., 2010), and downloaded as a fixed model. A principal component analysis of common, independent SNVs selected from the panel with PLINK2 (Chang et al., 2015) defines the space. The user's genome is placed in that space by the projection method of FRAPOSA (Zhang et al., 2020; Supplementary S16) and assigned the superpopulation most common among its nearest reference individuals. The model reads the genome at a fixed set of SNV positions (sites). Sites that a variant-only VCF does not list are assumed to be homozygous reference. An exome file reads only a small part of the sites, and for the 18 exome files we ran no superpopulation was called (Supplementary S18). For a genotyping-chip file nothing is assumed at the positions the chip does not test, and no ancestry is called. When too few of the model's sites can be used, the ancestry is reported as unknown and the user chooses the reference. Supplementary S16 gives the panel, its quality control, the projection and the thresholds, and Section 4.4 reports how well the classifier separates the reference superpopulations.
   why: Section 3.2.2 now explains in plain terms how the reference population is chosen; the panel, kinship filter,
     pruning thresholds, FRAPOSA projection and neighbour counts moved word for word to the new Supplementary S16.
     Applied by the reviser under the default, open for veto.
@@ -2277,9 +2194,7 @@ items:
   where: 3.3 Additional Trait Annotation Modules
   line: 281
   status: partly
-  now: Supplementary Table S4, a separate table file, gives for each of the 19, and for two further modules of the
-    same namespace that are not installed by default, its artifact digest, the authorship its manifest declares,
-    how its variants were chosen, the source databases with their release and every paper it cites.
+  now: Supplementary Table S4 (a separate table file) gives, for each of the 19 modules and for two further modules of the same namespace not installed by default, its artifact digest, the authorship its manifest declares, how its variants were chosen, the source databases with their release and every paper it cites.
   why: Table 1's caption says where Table S4 is (a separate table file) and what it gives for each of the 19 modules.
   next: Table 1 is already the short form of Table S4 in the main text. Whether more of Table S4 belongs there depends
     on the chosen journal's page limit; decide with the journal.
@@ -2317,13 +2232,7 @@ items:
   where: 3.4 Growing the Module Ecosystem
   line: 286
   status: addressed
-  now: Rather than embedding its own assistant, the platform exposes its operations to the AI assistants users already
-    use. Modules can be drafted in such an assistant through the just-module-creator plugin (github.com/dna-seq/just-module-creator);
-    the result is the same kind of artifact, validated and compiled the same way. Its manifest can mark it as AI-generated
-    through its authorship entries, which tag each contributor as human or AI. These entries are declared by whoever
-    builds the module and are not verified, so an AI draft left unmarked reads as a human-curated module (Section
-    5.4). Through the platform's MCP server, the assistant can then install the draft, annotate a genome with it
-    and inspect the result (Section 3.2.1).
+  now: The platform embeds no assistant of its own and exposes its operations to the AI assistants users already employ. Modules can be drafted in such an assistant through the just-module-creator plugin (github.com/dna-seq/just-module-creator); the result is the same kind of artifact, validated and compiled the same way. Its manifest can mark it as AI-generated through its authorship entries, which tag each contributor as human or AI. These entries are declared by whoever builds the module and are not verified, so an AI draft left unmarked reads as a human-curated module (Section 5.4). Through the platform's MCP server, the assistant can then install the draft, annotate a genome with it and inspect the result (Section 3.2.1).
   why: The co-author's suggested edit, applied by the reviser on 2026-11-19 while the maintainer was away, open
     for his veto.
   category: Writing and clarity
@@ -2570,10 +2479,7 @@ items:
   where: 4.1 Annotation Speed
   line: 304
   status: partly
-  now: '**A prepared catalogue.** The scoring files, metadata and reference distributions that just-prs reads are
-    prepared once, stored as Parquet and downloaded on first use from HuggingFace (datasets `just-dna-seq/pgs-catalog`
-    and `just-dna-seq/prs-percentiles`), so users do not assemble them; Table S15 lists what they hold for each
-    score.'
+  now: '**A prepared catalogue.** The scoring files, metadata and reference distributions that just-prs reads are prepared once, stored as Parquet and downloaded on first use from HuggingFace (datasets `just-dna-seq/pgs-catalog` and `just-dna-seq/prs-percentiles`), so users do not assemble them. Table S15 lists what these datasets contain for each score.'
   why: 'Every ''Table S'' reference was checked against the supplement: each resolves (S4 and S5 are the separate
     table files), and Table S15, which had no citation in the main text, is now cited.'
   next: 'Renumber the supplementary items in the order the paper first cites them, when the supplement is adapted
@@ -2689,18 +2595,7 @@ items:
   where: 4.1 Annotation Speed
   line: 312
   status: addressed
-  now: Generation II annotated each genome with the ten modules that formed the default set then (Longevity Map,
-    Coronary Artery Disease, Lipid Metabolism, VO2 Max, Superhuman, Thrombophilia, Cardio, Cancer, Pathogenic and
-    Pharmacogenomics), in the versions the registry held on 10 October 2026 (listed in the benchmark record), with
-    Ensembl annotation off, in three modes. *Warm* runs reuse the sample's quality-filtered table, so the VCF is
-    not read again. *Full* runs start from a fresh instance and read the VCF, as every OakVar run does, so they
-    are the counterpart of an OakVar run (same VCF and same kind of report, not the same computation). *Cold* runs
-    are full runs after the operating system's page cache, its in-memory copy of recently read files, has been dropped,
-    so the VCF and the module files are read from disk again. Generation I was OakVar 2.13.1 (Oak Bioinformatics,
-    2026) with its modules and annotation databases installed from the OakVar store. It ran on the published call
-    set and on Livia Zaharia's genome; a further series on the published call set, with only its annotator for dbSNP,
-    the public database of known variants and their rsIDs, was compared with Generation II with Ensembl annotation
-    on. Supplementary S2 gives the run order, how the machine was used during each series and the Generation I setup.
+  now: 'Generation II annotated each genome in three modes with Ensembl annotation off, using the ten modules that formed the default set at the time (Longevity Map, Coronary Artery Disease, Lipid Metabolism, VO2 Max, Superhuman, Thrombophilia, Cardio, Cancer, Pathogenic and Pharmacogenomics) in the versions served by the registry on 10 October 2026 (listed in the benchmark record). *Warm* runs reuse the sample''s quality-filtered table, so the VCF is not read again. *Full* runs start from a fresh instance and read the VCF as every OakVar run does; they are the direct counterpart of an OakVar run (starting from the same VCF to produce the same kind of report with a different underlying computation). *Cold* runs are full runs after the operating system''s page cache, its in-memory copy of recently read files, has been dropped, so the VCF and the module files are read from disk again. Generation I was OakVar 2.13.1 (Oak Bioinformatics, 2026) with its modules and annotation databases installed from the OakVar store. It ran on the published call set and on Livia Zaharia''s genome; a separate series on the published call set compared Generation I running only its dbSNP annotator (the public database of known variants and their rsIDs) with Generation II running with Ensembl annotation on. Supplementary S2 gives the run order, how the machine was used during each series and the Generation I setup. The software timed was release 0.3.25, at a commit of 10 October 2026 (Table S6). The pipeline has changed since: it reads the VCF with the just-vcf library, the Ensembl step adds more columns than the rsID, and the default set has grown to 19 modules. None of these changes was timed on that workstation. Across the two call sets Generation I ran on, a full Generation II run was 128 to 181 times as fast (Table 2). Table 2''s caption says how the machine was used during the runs. Against a whole-genome reference database the gap narrows. Generation II with Ensembl annotation turned on took a median of 103.1 s and Generation I with dbSNP alone 3,537.2 s, about 34-fold (two runs each; 24- to 57-fold across pairs of runs).'
   why: The run modes stay in Section 4.1; which series ran with the machine idle or in light desktop use moved to
     Supplementary S2, which the paragraph points to. The one caveat a reader needs for the 128-fold figure (most
     Generation I runs on Livia Zaharia's genome were in light use) stays in the results paragraph and Table 2's
@@ -3132,9 +3027,7 @@ items:
   where: 5.4 Limitations
   line: 439
   status: addressed
-  now: A GRCh37 file read as GRCh38 gives wrong results, not slightly shifted ones. In a trial on three simulated
-    genomes, drawn from public allele frequencies, such a file lost about 99% of its true results and showed about
-    47 false ones per person, nearly all of them marked pathogenic or likely pathogenic
+  now: Reading a GRCh37 file as GRCh38 gives wrong results at its positions, and the error is not a small shift. In a trial on three simulated genomes, drawn from public allele frequencies, such a file lost about 99% of its true results and showed about 47 false ones per person, nearly all of them marked pathogenic or likely pathogenic (`docs/probes/BUILD_FROM_DATA.md` in the repository).
   why: 'The sentence says how bad a build mismatch is (results unusable, not slightly off) and is updated to the
     code: since commit 5e31431 the web interface refuses a sample that names another build. Applied by the reviser.'
   category: Claims and evidence
@@ -3511,11 +3404,7 @@ items:
   where: Abstract
   line: 31
   status: addressed
-  now: What the platform reports comes from modules, versioned tables of variant-trait associations that researchers
-    write as tables, with no program code. Ready-made modules cover longevity, disease predisposition and drug response.
-    Researchers publish new modules to just-dna-registry, an open registry that works like an app store, where users
-    browse, install and apply them without a new software release. The just-module-creator plugin drafts modules
-    from the literature and public databases with an AI assistant of the researcher's choice.
+  now: 'What the platform reports comes from modules: versioned tables of variant-trait associations that researchers write without program code. Ready-made modules cover longevity, disease predisposition and drug response. Researchers publish new modules to just-dna-registry, an open registry that works like an app store, where users browse, install and apply them without a new software release. The just-module-creator plugin drafts modules from the literature and public databases with an AI assistant such as Claude Code or Codex.'
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Writing and clarity
   severity: minor
@@ -3597,8 +3486,7 @@ items:
   where: Abstract
   line: 33
   status: addressed
-  now: just-prs computes the scores of the PGS Catalog, the open database of published polygenic scores, from a
-    cleaned copy of it.
+  now: Using a cleaned copy of the PGS Catalog, the open database of published polygenic scores, just-prs computes these scores.
   why: The Abstract now says what the PGS Catalog is.
   category: Writing and clarity
   severity: minor
@@ -3632,13 +3520,7 @@ items:
   where: 1.1 Background and Significance
   line: 52
   status: addressed
-  now: 'Such raw data come from genotyping arrays or from sequencing: some direct-to-consumer companies offer exome
-    or genome sequencing, some of them as a data file without interpretation (O''Daniel et al., 2025). While the
-    National Human Genome Research Institute (NHGRI) estimates that the first human genome cost US$500 million to
-    US$1 billion (NHGRI, 2021), by 2025, manufacturers advertised the sequencing of a human genome for US$80 to
-    US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory studies report higher costs after including
-    labour, computing and analysis, with estimates depending on the workflow and costing scope (Mordaunt et al.,
-    2024; Ehman et al., 2025).'
+  now: 'Consumers face the same barrier (O''Daniel et al., 2025). Many of those surveyed turned to outside tools: in a survey of 1,137 customers recruited through social media, 89% had downloaded their raw data and 94% of those had used at least one third-party interpretation tool (Nelson et al., 2019). Such raw data come from genotyping arrays or sequencing: some direct-to-consumer companies offer exome or genome sequencing, and some supply a data file without interpretation (O''Daniel et al., 2025). While the National Human Genome Research Institute (NHGRI) estimates that the first human genome cost US$500 million to US$1 billion (NHGRI, 2021), by 2025 manufacturers advertised human genome sequencing for US$80 to US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory studies report higher costs after including labour, computing and analysis, with estimates depending on the workflow and costing scope (Mordaunt et al., 2024; Ehman et al., 2025).'
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Claims and evidence
   severity: minor
@@ -3673,13 +3555,7 @@ items:
   where: 1.1 Background and Significance
   line: 52
   status: addressed
-  now: 'Such raw data come from genotyping arrays or from sequencing: some direct-to-consumer companies offer exome
-    or genome sequencing, some of them as a data file without interpretation (O''Daniel et al., 2025). While the
-    National Human Genome Research Institute (NHGRI) estimates that the first human genome cost US$500 million to
-    US$1 billion (NHGRI, 2021), by 2025, manufacturers advertised the sequencing of a human genome for US$80 to
-    US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory studies report higher costs after including
-    labour, computing and analysis, with estimates depending on the workflow and costing scope (Mordaunt et al.,
-    2024; Ehman et al., 2025).'
+  now: 'Consumers face the same barrier (O''Daniel et al., 2025). Many of those surveyed turned to outside tools: in a survey of 1,137 customers recruited through social media, 89% had downloaded their raw data and 94% of those had used at least one third-party interpretation tool (Nelson et al., 2019). Such raw data come from genotyping arrays or sequencing: some direct-to-consumer companies offer exome or genome sequencing, and some supply a data file without interpretation (O''Daniel et al., 2025). While the National Human Genome Research Institute (NHGRI) estimates that the first human genome cost US$500 million to US$1 billion (NHGRI, 2021), by 2025 manufacturers advertised human genome sequencing for US$80 to US$200 (Illumina, 2023; Ultima Genomics, 2025). Clinical laboratory studies report higher costs after including labour, computing and analysis, with estimates depending on the workflow and costing scope (Mordaunt et al., 2024; Ehman et al., 2025).'
   why: Accepted in the v0.7 Doc; carried into the master on 2026-11-19 (0eb68c5), signed as the co-authors' edit.
   category: Writing and clarity
   severity: minor
