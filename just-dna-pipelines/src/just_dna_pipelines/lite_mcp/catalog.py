@@ -130,6 +130,12 @@ class SampleListing(BaseModel):
     output_dir: str
 
 
+def samples_without_folders(listing: SampleListing) -> SampleListing:
+    """A listing for the public demo's visitors: where this server keeps its files is not theirs to read."""
+    return listing.model_copy(update={"input_dir": "", "output_dir": "",
+                                      "samples": [s.model_copy(update={"vcf_path": None}) for s in listing.samples]})
+
+
 def _vcf_files(directory: Path) -> list[Path]:
     """The sample files of a user's input folder: VCFs by name, chip exports by content (`input_formats`)."""
     return sample_files(directory)
@@ -415,6 +421,12 @@ def summarize_module(info: ModuleInfo, trial: bool) -> ModuleSummary:
         assembly=info.assembly,
         species_source=info.species_source,
     )
+
+
+def module_without_folders(module: ModuleSummary) -> ModuleSummary:
+    """A module for the public demo's visitors: that it is on this server, never in which folder."""
+    here = hf_modules.is_local_module_url(module.source)
+    return module.model_copy(update={"local_dir": None, "source": "this server" if here else module.source})
 
 
 def list_modules(species: Optional[str] = None) -> list[ModuleSummary]:

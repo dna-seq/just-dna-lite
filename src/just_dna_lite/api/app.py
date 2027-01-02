@@ -456,10 +456,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     @app.get("/api/status", tags=["status"], operation_id="getStatus")
     def get_status() -> ApiStatus:
         """Which checkout this is and what it holds."""
-        found = server.status().model_dump()
-        if is_immutable_mode():  # this machine's folders are no visitor's business (the review, 2026-12-22)
-            found.update(workspace_root="", dagster_home="", input_dir="", output_dir="", active_jobs=[])
-        return ApiStatus(**found, immutable_mode=is_immutable_mode())
+        return ApiStatus(**server.status().model_dump(), immutable_mode=is_immutable_mode())
 
     @app.get("/api/species", tags=["species"], operation_id="listSpecies")
     def list_species() -> list[Species]:
@@ -483,7 +480,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
         """Genomes available for annotation, and configured public genomes not downloaded yet."""
         if is_immutable_mode():
             _public_only(user or PUBLIC_USER)
-            return catalog.list_samples(PUBLIC_USER)
+            return catalog.samples_without_folders(catalog.list_samples(PUBLIC_USER))
         return catalog.list_samples(safe_component(user, "user") if user is not None else None)
 
     @app.get("/api/samples/{user}/{sample}/reports", tags=["reports"], operation_id="listReports")
@@ -630,7 +627,7 @@ def create_app(poll_seconds: float = DEFAULT_POLL_SECONDS, ui_dist: Optional[Pat
     def download_module(name: str, background: BackgroundTasks) -> FileResponse:
         """A module of this machine as a zip of every file in its folder, which *Add your own module* takes back."""
         safe_component(name, "module name")
-        info = next((m for m in server.list_modules() if m.name == name), None)
+        info = next((m for m in catalog.list_modules() if m.name == name), None)
         if info is None or info.local_dir is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No module named {name!r} is on this machine")
         packed = own_modules.pack_module(Path(info.local_dir))

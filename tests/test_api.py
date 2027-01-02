@@ -2769,7 +2769,7 @@ def test_a_module_of_this_machine_downloads_as_a_zip_of_its_folder(
         (folder / name).write_bytes(content)
     here = catalog.ModuleSummary(name="mine", lead_table="weights", source="x", local_dir=str(folder))
     remote = catalog.ModuleSummary(name="remote", lead_table="weights", source="x")
-    monkeypatch.setattr(server, "list_modules", lambda **_: [here, remote])
+    monkeypatch.setattr(catalog, "list_modules", lambda *_: [here, remote])
     answer = client.get("/api/modules/mine/download")
     assert answer.status_code == 200 and 'filename="mine.zip"' in answer.headers["content-disposition"]
     with zipfile.ZipFile(io.BytesIO(answer.content)) as packed:
@@ -3283,6 +3283,26 @@ def test_the_public_demo_shows_no_folders_jobs_or_sorted_copies(client: TestClie
     for url in (table_url, "/api/samples/public/open/input"):
         assert client.get(url, params={"sort": "chrom"}).status_code == 403
     assert not (home / "interim" / "lite_mcp" / "table_sort_cache").exists()
+
+
+def test_no_listing_of_the_public_demo_names_a_folder_of_its_server(
+        client: TestClient, home: Path, immutable: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Found on the live demo, 2027-01-02: the lists of samples and of modules gave each file's full path."""
+    add_sample(home, "public", "open.vcf")
+    folder = home / "registered_modules" / "mine"
+    here = catalog.ModuleSummary(name="mine", lead_table="weights", source=str(folder.parent), local_dir=str(folder))
+    remote = catalog.ModuleSummary(name="remote", lead_table="weights", source="org/repo")
+    monkeypatch.setattr(catalog, "list_modules", lambda *_: [here, remote])
+    plain = [path for path, routes in client.get("/openapi.json").json()["paths"].items() if "get" in routes and "{" not in path
+             and not path.startswith(("/api/prs/", "/api/store/modules"))]      # these two ask the network
+    answers = {path: client.get(path) for path in plain}
+    assert {"/api/samples", "/api/modules", "/api/status"} <= set(answers)
+    assert [s["sample_id"] for s in answers["/api/samples"].json()["samples"]] == ["public/open"]
+    assert [(m["source"], m["local_dir"]) for m in answers["/api/modules"].json()] == [("this server", None), ("org/repo", None)]
+    told = [answer.model_dump_json() for answer in (server.status(), server.list_samples())]                # the MCP's tools
+    told += [m.model_dump_json() for m in server.list_modules()]
+    assert [path for path, answer in answers.items() if str(home) in answer.text] == []
+    assert [text for text in told if str(home) in text] == []
 
 
 def test_a_worker_that_cannot_start_leaves_a_failed_job_not_a_queued_one(

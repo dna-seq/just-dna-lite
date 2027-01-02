@@ -203,7 +203,7 @@ processes, and `catalog.write_json` names each temporary file per call (one shar
 two writers); a file that does not parse is `CohortFileBroken`, a 409 naming it, never written over. A comparison whose
 manifest names sample folders under another output directory (the data moved) is mapped by their last two parts, and an
 unreadable manifest no longer hides the list. The local-model test sends the saved key only to the saved address. A
-store that cannot be reached is a 502 naming it. `/api/status` never opens Dagster (every page asks for it; opening an instance reads 264 migration files, 0.7 to 52 s on a loaded shared disk): it counts the sample files, `catalog.count_samples`. On the public demo `/api/status` names no folders, `/api/jobs*` lists and serves no job, and `?sort=` is a 403 (a sorted page is cut from a sorted copy of the whole file). `POST /api/annotations` checks `user` like every route. Tests:
+store that cannot be reached is a 502 naming it. `/api/status` never opens Dagster (every page asks for it; opening an instance reads 264 migration files, 0.7 to 52 s on a loaded shared disk): it counts the sample files, `catalog.count_samples`. On the public demo no listing names a folder of the server (`server.status`, `catalog.samples_without_folders`, `module_without_folders`, the MCP's tools too; `test_no_listing_of_the_public_demo_names_a_folder_of_its_server` asks every plain GET route), `/api/jobs*` lists and serves no job, and `?sort=` is a 403 (a sorted page is cut from a sorted copy of the whole file). `POST /api/annotations` checks `user` like every route. Tests:
 `tests/test_api.py` (`test_two_processes_changing_one_user_s_cohorts_lose_nothing` runs three writer processes),
 `tests/test_api_settings_and_runs.py`.
 

@@ -137,7 +137,7 @@ def status() -> ServerStatus:
     """Is just-dna-lite reachable, which checkout is it, and what does it hold. Call this first."""
     active = jobs.active_jobs()
     close_dead_runs()
-    return ServerStatus(
+    found = ServerStatus(
         just_dna_lite_version=_version("just-dna-lite"),
         just_dna_pipelines_version=_version("just-dna-pipelines"),
         workspace_root=str(get_workspace_root()),
@@ -149,6 +149,9 @@ def status() -> ServerStatus:
         samples=catalog.count_samples(),
         active_jobs=[j.job_id for j in active],
     )
+    if is_immutable_mode():  # this machine's folders are no visitor's business (the review, 2026-12-22)
+        return found.model_copy(update={"workspace_root": "", "dagster_home": "", "input_dir": "", "output_dir": "", "active_jobs": []})
+    return found
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -160,7 +163,8 @@ def list_samples(
     Pass a sample's `sample_id` (user/sample) to start_annotation. A public genome's `alias` also
     works; the worker downloads it on first use (hundreds of MB).
     """
-    return catalog.list_samples(user)
+    listing = catalog.list_samples(user)
+    return catalog.samples_without_folders(listing) if is_immutable_mode() else listing
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -195,7 +199,7 @@ def list_modules(
         raise _fail(str(exc)) from exc
     if contains:
         modules = [m for m in modules if contains.lower() in m.name.lower()]
-    return modules
+    return [catalog.module_without_folders(m) for m in modules] if is_immutable_mode() else modules
 
 
 @mcp.tool(annotations={"destructiveHint": True, "idempotentHint": True, "openWorldHint": False})
