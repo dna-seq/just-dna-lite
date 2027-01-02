@@ -1329,7 +1329,10 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
 - **A module section orders rows by the module's `tier:` flag** (S, A, B, C, then none; `_tier_rank`, within one
   module only), then the larger authored effect (`_effect_magnitude`: |log| of a ratio, else |value|; order only, never
   shown), weight and evidence level breaking ties (Anton, 2026-12-21: "sort by tier -> effect size"); the tier is its own
-  column after Gene, coloured S to D, and the higher-risk list is a line of chips, eight shown and the rest folded; shows each
+  column after Gene, coloured S to D. **Each module says what its letters mean** (Anton, 2026-12-23): the README's `## What the
+  evidence letters mean` table (`Letter`, `What it means`; `readme_tier_letters`) is kept on the module's section as
+  `data-tier-letters`, and a letter or the column's "i" opens it in one panel (`setupTierLetters`: hover shows, a click or
+  Enter keeps, Escape closes); a module without the section gets no panel, never another module's letters. The higher-risk list is a line of chips, eight shown and the rest folded; shows each
   genotype's `phenotype` as a Result column, and, when its annotations state two or more `category` values,
   one table per category (`group_by_category`, rows with none last as *Other*), each opened once by its plain-language text before key, table or empty state (`describe_groups`: the README's "What each trait is" (or "What each section is") entry `- **Label:** prose`, the category matched exactly, then with an expansion such as "(IBS)" set aside; ambiguous shows nothing; else a `##`/`###` section named after it; the interim source agreed with the model reviewer, 2026-12-19, until the format has a field; a module whose rows name one `category` shows that section's title and text the same way, `only_section`), with an index of them when
   there are three or more (`trait_link`: a list in columns, in a comparison the traits without a result for anyone in a fold); each table's anchor is `module-<name>-<the title as a slug>` (`anchor_slug`), never a number by
@@ -1342,6 +1345,9 @@ inverts on reference records (RM57); for gVCF use `MIN_DP` with interval contain
   (`_genotype_marks`). Two equal letters on X outside the ends it shares with Y may be a man's one copy (`x_pair`): the report
   does not know the sex, so every count of copies says both, and no effect is doubled there: words and bar show the figure per copy and say so (`_one_or_two_copies`). The "why not in your report" box speaks plain words (`COVERAGE_REASON_TEXT`: no "call",
   "genotype", "position", "quality filter", "map"). Tests: `tests/test_report_logic.py`.
+- **On a phone At a glance is a card per finding** (`glance_table.html.j2`; the model reviewer, 2027-01-02): a line per person
+  who has it, named by `data-label`, and one that counts the others (`gt-others`); the two columns that stay at the left of the
+  wide table took the whole window.
 - **Every variant table shows its heritability, visible with rows closed** (a cell's figure is its first number, a range only where it starts there, and "at least" or "at most" only beside that figure, `heritability_bar`; "62 % (…, where at least one had it)" once read "at least 62 %", 2026-12-28) (issue 44; the maintainer, 2026-12-20:
   "users see 5x higher odds but do not know if it is 1% or 70% heritable"). `report_logic.readme_heritability` reads
   the README's `## How heritable is it` table (just-dna-curation's contract, 77b87300: `| Report section | Genes

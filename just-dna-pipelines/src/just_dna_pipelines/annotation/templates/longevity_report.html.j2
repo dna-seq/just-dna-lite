@@ -542,6 +542,17 @@ table.ui tbody tr.variant-summary.pair-first > td { border-top: 2px solid #9fb3c
 .col-info:hover, .col-info:focus { opacity: 1; outline: none; }
 .col-info:hover::after, .col-info:focus::after { content: attr(data-tip); position: absolute; top: 1.5rem; left: 50%; transform: translateX(-30%); z-index: 60; width: max-content; max-width: 19rem; padding: 0.5rem 0.65rem; border-radius: 6px; background: #102a43; color: #fff; font: 400 0.82rem/1.4 system-ui, sans-serif; text-align: left; white-space: normal; box-shadow: 0 4px 14px rgba(16, 42, 67, 0.3); }
 th:last-child .col-info:hover::after, th:last-child .col-info:focus::after { left: auto; right: 0; transform: none; }
+/* What a module's evidence letters mean: one panel, opened by a letter or by the "i" of its column. */
+[data-tier-letters] .tier-badge { cursor: help; }
+[data-tier-letters] .tier-head .col-info::after, [data-tier-letters] .tabulator-col.tier-cell .col-info::after { display: none !important; }
+.tier-panel { position: fixed; z-index: 90; width: min(25rem, calc(100vw - 1.5rem)); max-height: min(70vh, 32rem); overflow: auto; padding: 0.8rem 0.95rem; border-radius: 8px; background: #102a43; color: #fff; font-size: 0.86rem; line-height: 1.45; box-shadow: 0 6px 22px rgba(16, 42, 67, 0.4); }
+.tier-panel[hidden] { display: none; }
+.tier-panel strong.tier-panel-title { display: block; font-size: 0.95rem; }
+.tier-panel p { margin: 0.25rem 0 0.5rem; color: #d9e2ec; }
+.tier-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.6rem; margin: 0; }
+.tier-panel dt { font-weight: 700; text-align: center; min-width: 1.5rem; }
+.tier-panel dd { margin: 0; }
+.tier-panel .tier-asked { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
 .measure-cell { font-size: 0.86rem; line-height: 1.35; min-width: 9rem; max-width: 15rem; }
 .condition-cell { font-size: 0.86rem; line-height: 1.35; min-width: 10rem; max-width: 16rem; }
 .condition-cell strong, .condition-cell small, .condition-cell .cond-common { display: block; }
@@ -664,6 +675,21 @@ table.glance-frame { border-collapse: separate; border-spacing: 0; table-layout:
 .glance-frame td.gt-undecided > a, .glance-frame td.gt-inferred > a { color: #52606d; font-weight: 400; font-style: italic; }
 .gt-none { color: #9fb3c8; }
 @media (max-width: 760px) { .gt-c-name { width: 7.4rem; } .gt-c-what { width: 14rem; } .gt-c-person { width: 10rem; } .gt-c-source, .glance-frame .gt-source { display: none; } table.glance-frame { width: calc(21.4rem + var(--people) * 10rem); font-size: 0.86rem; } }
+.glance-frame .gt-others { display: none; }
+/* On a phone a card per finding, each person on a line of their own, as the gene types' own tab has it: the two columns
+   that stay left took the whole window and left a sliver of the first person (the model reviewer, 2027-01-02). */
+@media (max-width: 600px) {
+    .gt-head, .glance-frame col { display: none; }
+    table.glance-frame, .glance-frame tbody:not([hidden]), .glance-frame tr:not([hidden]), .glance-frame .gt-group th { display: block; width: auto; min-width: 0; }
+    .glance-frame tr:not(.gt-group) { padding: 0.5rem 0.2rem 0.6rem; border-bottom: 2px solid #9fb3c8; }
+    .glance-frame tr:not(.gt-group) > * { display: flow-root; border: 0; padding: 0.15rem 0.5rem; }
+    .glance-frame .gt-name { position: static; font-size: 1rem; }
+    .gt-group-words { position: static; width: auto; }
+    .glance-frame td.gt-person { margin-top: 0.2rem; padding-left: 7.6rem; border-radius: 4px; }
+    .glance-frame td.gt-person::before { content: attr(data-label); float: left; width: 6.7rem; margin-left: -7.1rem; color: #243b53; font-weight: 700; overflow-wrap: anywhere; }
+    .glance-frame tr:not(.gt-group) > td.gt-empty { display: none; }
+    .glance-frame td.gt-others { color: #52606d; font-size: 0.85rem; }
+}
 #comparison-overview h2 + .table-shell + h2, #comparison-overview .table-shell + h2 { margin-top: 2.2rem; }
 table.compare-overview td.muted-cell { color: var(--muted, #52606d); font-style: italic; }
 table.compare-overview .small-link { font-size: 0.8rem; }
@@ -2489,6 +2515,74 @@ function setupColumnInfo() {
 }
 document.addEventListener("DOMContentLoaded", setupColumnInfo);
 
+// What the evidence letters mean, in the module's own words (Anton, 2026-12-23): hovering a letter or its column's "i"
+// shows the module's table, a click, tap or Enter keeps it open until the next click elsewhere or Escape. One panel for
+// the page, placed over it, since a table's own box would cut it off. A section without the table answers nothing.
+function setupTierLetters() {
+    const panel = document.createElement("div");
+    panel.className = "tier-panel";
+    panel.setAttribute("role", "tooltip");
+    panel.id = "tierPanel";
+    panel.hidden = true;
+    document.body.appendChild(panel);
+    let kept = false;
+    const close = function() { panel.hidden = true; kept = false; };
+    const asked = function(event) {
+        const from = event.target && event.target.closest ? event.target : null;
+        const spot = from && from.closest(".tier-badge, .tier-head .col-info, .tabulator-col.tier-cell .col-info");
+        const section = spot && spot.closest("[data-tier-letters]");
+        return section ? {spot: spot, key: JSON.parse(section.getAttribute("data-tier-letters"))} : null;
+    };
+    const add = function(parent, tag, text, name) {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        if (name) el.className = name;
+        parent.appendChild(el);
+        return el;
+    };
+    const open = function(ask) {
+        const letter = ask.spot.classList.contains("tier-badge") ? ask.spot.textContent.trim() : "";
+        ask.spot.removeAttribute("title");
+        ask.spot.setAttribute("aria-describedby", panel.id);
+        panel.textContent = "";
+        add(panel, "strong", "What the evidence letters mean", "tier-panel-title");
+        if (ask.key.intro) add(panel, "p", ask.key.intro);
+        const list = add(panel, "dl", "");
+        ask.key.rows.forEach(function(row) {
+            const mark = row[0] === letter ? "tier-asked" : "";
+            add(list, "dt", row[0], mark);
+            add(list, "dd", row[1], mark);
+        });
+        panel.hidden = false;
+        const box = ask.spot.getBoundingClientRect(), own = panel.getBoundingClientRect();
+        const below = box.bottom + 6, above = box.top - own.height - 6;
+        panel.style.left = Math.max(8, Math.min(box.left, window.innerWidth - own.width - 8)) + "px";
+        panel.style.top = Math.max(8, below + own.height <= window.innerHeight - 8 || above < 8 ? Math.min(below, window.innerHeight - own.height - 8) : above) + "px";
+    };
+    document.addEventListener("mouseover", function(event) {
+        if (kept) return;
+        const ask = asked(event);
+        if (ask) open(ask); else if (!panel.hidden) close();
+    });
+    document.addEventListener("focusin", function(event) { const ask = asked(event); if (ask && !kept) open(ask); });
+    document.addEventListener("click", function(event) {
+        if (panel.contains(event.target)) return;
+        const ask = asked(event);
+        if (!ask) { close(); return; }
+        event.stopPropagation();  // the letter stands in a row that opens on a click
+        event.preventDefault();
+        open(ask);
+        kept = true;
+    }, true);
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape") { close(); return; }
+        const ask = event.key === "Enter" || event.key === " " ? asked(event) : null;
+        if (ask) { open(ask); kept = true; }
+    }, true);
+    window.addEventListener("scroll", function(event) { if (!panel.hidden && !panel.contains(event.target)) close(); }, true);
+}
+document.addEventListener("DOMContentLoaded", setupTierLetters);
+
 // A link that stands in one person's block (their higher-risk chips, their column of At a glance) opens the row on that
 // person and brings their column into view: on the seven-person page the last four people's columns lie off a 1280 px
 // screen, so a chip landed on a row that showed other people (the module seat's reviewer, Bones 0.1.2, 2026-12-25).
@@ -3356,11 +3450,15 @@ document.addEventListener("DOMContentLoaded", function() {
 {# What the evidence letters mean. The letters stand on every row, so a comparison says it once above its tables: it was two
    folds deep, repeated under each person's name (thrombophilia 3.0.7's review, 2026-12-25). The legend names the grades
    the module uses: statin's are G, E and N, under "S strongest, then A to D" (the module seat, 2026-12-23). #}
+{# The module's own table of its letters, kept on its section: every letter and the column's "i" open it (`setupTierLetters`). #}
+{% macro tier_letters_attr(mod) %}{% if mod.tier_letters %} data-tier-letters="{{ mod.tier_letters | tojson | forceescape }}"{% endif %}{% endmacro %}
 {% macro tier_legend(mod) %}
         {# With the positions no file gave a result for: F11's F stood in their table while the key named A and S alone
            (six cats, 2026-12-28). #}
         {% set tiers = (mod.variants | map(attribute="tier") | list + (mod.unread or []) | map(attribute="tier") | list) | select | unique | sort | list %}
-        {% if tiers and not mod.tier_text and other_species and not tiers | reject("in", animal_tiers) | list %}<p class="section-intro">Each letter says how strong the evidence is, from F, the strongest, to D. This module uses:</p>
+        {% if tiers and mod.tier_letters %}<p class="section-intro">{{ mod.tier_letters.intro or "The letter says how well a result is supported." }}</p>
+        <ul class="tier-key">{% for letter, words in mod.tier_letters.rows %}<li><strong>{{ letter }}:</strong> {{ words }}</li>{% endfor %}</ul>
+        {% elif tiers and not mod.tier_text and other_species and not tiers | reject("in", animal_tiers) | list %}<p class="section-intro">Each letter says how strong the evidence is, from F, the strongest, to D. This module uses:</p>
         <ul class="tier-key">{% for t, words in animal_tiers.items() if t in tiers %}<li><strong>{{ t }}:</strong> {{ words }}.</li>{% endfor %}</ul>
         {% elif tiers and mod.tier_text %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}. In its own words: {{ mod.tier_text }}</p>
         {% elif tiers and tiers | reject("in", ["S", "A", "B", "C", "D"]) | list %}<p class="section-intro">Tier is the module's own evidence grade. This module uses {{ tiers | join(", ") }}, and it does not say here what each means.</p>
@@ -3829,10 +3927,10 @@ document.addEventListener("DOMContentLoaded", function() {
         <p class="section-kicker">Summary</p>
         <h2>At a glance</h2>
         <p class="section-intro">
-            The results the modules rate best supported: a row for each finding, a column for each {{ subj.one }}. Click {{ subj.a_one }}'s
-            result to open it in its table, or their name to put their findings first. A result marked
+            The results the modules rate best supported: each finding with every {{ subj.one }}'s result. Click {{ subj.a_one }}'s
+            result to open it in its table<span class="wide-only">, or their name to put their findings first</span>. A result marked
             <em>inferred</em> rests on positions the file does not list, where the usual letters are assumed: it deserves
-            less weight than one that was read. A dash means the {{ subj.one }}'s file gave no such result.
+            less weight than one that was read.<span class="wide-only"> A dash means the {{ subj.one }}'s file gave no such result.</span>
         </p>
         {% for os_ in opening_summaries if os_.s.build_unknown %}
         <div class="build-unknown-warning">{{ build_unknown_warning(os_.label ~ "'s", os_.label) }}</div>
@@ -3973,7 +4071,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
 
     {% if longevity %}
-    <section class="report-section" id="variants" data-tab-label="{{ module_display_names.get("longevitymap", "Longevity Variants") }}">
+    <section class="report-section" id="variants" data-tab-label="{{ module_display_names.get("longevitymap", "Longevity Variants") }}"{{ tier_letters_attr(longevity) }}>
         <p class="section-kicker">Module results</p>
         <h2>{{ module_icon_svg(longevity.icon) }}{{ module_display_names.get("longevitymap", "Longevity Variants") }}</h2>
         {{ module_for(longevity.icon) }}
@@ -4035,7 +4133,7 @@ document.addEventListener("DOMContentLoaded", function() {
     {% endif %}
 
     {% for mod in other_modules %}
-    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}">
+    <section class="report-section" id="module-{{ mod.module_name }}" data-tab-label="{{ mod.display_name }}"{{ tier_letters_attr(mod) }}>
         <p class="section-kicker">Module results</p>
         <h2>{{ module_icon_svg(mod.icon) }}{{ mod.display_name }}</h2>
         {{ module_for(mod.icon) }}

@@ -5244,6 +5244,50 @@ def test_the_module_s_tier_key_is_read_wherever_its_readme_states_it(tmp_path, r
     assert report_logic.readme_tier_text(tmp_path) == said
 
 
+_LETTERS_README = """# M
+
+## What the evidence letters mean
+
+The letter says how well a result is supported, never how large its effect is.
+
+| Letter | What it means |
+|---|---|
+| G | A **guideline** acts on it, "first" & foremost. |
+| N | Well tested and not found. |
+
+## What is in it
+
+| Letter | What it means |
+|---|---|
+| X | Another table. |
+"""
+
+
+@pytest.mark.parametrize(("readme", "read"), [
+    (_LETTERS_README, {"intro": "The letter says how well a result is supported, never how large its effect is.",
+                       "rows": [["G", 'A guideline acts on it, "first" & foremost.'], ["N", "Well tested and not found."]]}),
+    ("# M\n\n## What the evidence letters mean\n\nNo table yet.\n", {}),
+    ("# M\n\n- **Tier:** G is a guideline.\n", {}),
+    ("", {}),
+], ids=["table", "no-table", "other-key", "empty"])
+def test_a_module_s_own_table_of_its_evidence_letters_is_read(tmp_path, readme, read) -> None:
+    """Anton, 2026-12-23: an information button beside the evidence letters; the table is the module's (2027-01-02)."""
+    (tmp_path / "README.md").write_text(readme, encoding="utf-8")
+    assert report_logic.readme_tier_letters(tmp_path) == read
+
+
+def test_the_evidence_letters_open_the_module_s_own_table_and_no_other_module_s(tmp_path) -> None:
+    (tmp_path / "README.md").write_text(_LETTERS_README, encoding="utf-8")
+    key = report_logic.readme_tier_letters(tmp_path)
+    variants = [_build_variant({**_trait_row("rs1", 0.0, "risk"), "flags": ["tier:G"]}, {})]
+    html = _render(other_modules=[{**_module_data(variants), "tier_letters": key}])
+    attributes = re.findall(r'<section[^>]* data-tier-letters="([^"]*)"', html)
+    assert [json.loads(html_lib.unescape(a)) for a in attributes] == [key]           # whole, quotes and ampersand included
+    legend = html.split('<ul class="tier-key">')[1].split("</ul>")[0]
+    assert re.findall(r"<strong>(\w):</strong>", legend) == ["G", "N"]
+    assert not re.search(r"<section[^>]* data-tier-letters", _render(other_modules=[_module_data(variants)]))
+
+
 def test_no_tier_tooltip_states_a_fixed_scale() -> None:
     """An E badge was explained by "S the strongest, then A, B, C, D" (the lead, 654686412)."""
     variants = [_build_variant({**_trait_row("rs1", 0.0, "risk"), "flags": ["tier:E"]}, {})]
@@ -5554,3 +5598,26 @@ def test_a_called_gene_s_question_says_whose_file_it_is(parts: dict | None) -> N
     prompt = report_logic._build_phenotype_ai_prompt("Medicines", gene | ({"conclusion_parts": parts} if parts else {}))
     assert "Positions read from my DNA file:" in prompt
     assert ("If the gene versions are *17/*4: Two." in prompt) == bool(parts)
+
+
+def test_each_cell_of_the_glance_table_names_its_person_and_the_others_are_counted() -> None:
+    """On a phone a finding is a card with a line per person: the line needs the name, and whoever has no such result is
+    counted in one line (the model reviewer, 2027-01-02: two fixed columns left a sliver of the first person)."""
+    module = _summary_module("pathogenic", [_summary_row("rs1", "SURE", ["C", "T"], clin_sig="pathogenic", clinvar=True,
+                                                         weight=-1.0, phenotype="Condition", conclusion="ClinVar: pathogenic (2★)")])
+    module["risk_rows"] = report_logic.apply_risk_order(module["variants"], True, "pathogenic")
+    has = report_logic.build_opening_summary(None, [module], [], [], {}, {})
+    none = {**has, "clinvar": []}
+    people = ["Anna", "Ben", "Cleo"]
+
+    def cells(*summaries: dict) -> tuple[list[tuple[str, bool]], list[str]]:
+        listed = [{"label": n, "s": s} for n, s in zip(people, summaries)]
+        found = glance_findings(listed)
+        html = _render(other_modules=[module], opening_summaries=listed, glance_findings=found, glance_table=glance_table(found))
+        row = html.split('<tbody data-kind="variants">')[1].split("</tbody>")[0]
+        return ([(name, "gt-empty" in css) for name, css in re.findall(r'<td data-label="([^"]*)" class="(gt-person[^"]*)"', row)],
+                re.findall(r'<td class="gt-others">([^<]*)</td>', row))
+
+    assert cells(has, none, none) == ([("Anna", False), ("Ben", True), ("Cleo", True)], ["None from the other 2 files"])
+    assert cells(has, has, none)[1] == ["None from the other file"]
+    assert cells(has, has, has) == ([(n, False) for n in people], [])

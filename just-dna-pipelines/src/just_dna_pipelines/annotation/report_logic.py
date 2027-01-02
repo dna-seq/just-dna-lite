@@ -3625,6 +3625,7 @@ def build_longevity_report_data(
             "commonness": commonness_for(
                 readme_commonness(local_module_dir(module_info)),
                 ["Longevity", get_module_display_name(module_name)], only_table=True),
+            "tier_letters": readme_tier_letters(local_module_dir(module_info)),
         }
 
 
@@ -3737,6 +3738,7 @@ def build_module_report_data(
             ),
             "uncovered": uncovered_calls(enriched_df, module_name, module_info),
             "tier_text": readme_tier_text(local_module_dir(module_info)),
+            "tier_letters": readme_tier_letters(local_module_dir(module_info)),
         }
 
 
@@ -5135,6 +5137,29 @@ def readme_tier_text(module_dir: Optional[Path]) -> str:
         if re.search(r"\b(?:the|each|a row's|its) tiers?\b|\btiers? (?:says?|means?|letters?)\b", paragraph, re.I):
             return re.sub(r"(\*\*|__|\*|`)", "", paragraph)
     return ""
+
+
+TIER_LETTERS_HEADING = "What the evidence letters mean"
+
+
+def readme_tier_letters(module_dir: Optional[Path]) -> dict:
+    """The README's ``## What the evidence letters mean`` section, for the information button beside the letters (Anton,
+    2026-12-23; just-dna-curation's shape, 2027-01-02): ``intro``, its sentences above the table, and ``rows``, the
+    table's ``[letter, meaning]`` pairs in its own order. ``{}`` without the section or its table: no button then, since
+    the letters differ between modules."""
+    intro: list[str] = []
+    rows: list[list[str]] = []
+    for line in readme_section_lines(module_dir, TIER_LETTERS_HEADING):
+        text = re.sub(r"(\*\*|__|`)", "", line.strip())
+        if not text.startswith("|"):
+            if text and not rows:
+                intro.append(text)
+            continue
+        cells = [c.strip() for c in text.strip("|").split("|")]
+        if len(cells) < 2 or set("".join(cells)) <= set("-: ") or cells[0].lower() == "letter" or not cells[0] or not cells[1]:
+            continue
+        rows.append(cells[:2])
+    return {"intro": " ".join(intro), "rows": rows} if rows else {}
 
 
 def readme_section_lines(module_dir: Optional[Path], heading: str) -> list[str]:
