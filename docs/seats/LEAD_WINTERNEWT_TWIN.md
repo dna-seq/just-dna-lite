@@ -298,3 +298,20 @@ touches this side's work or ledgers.
   0.15's two new reasons; no effect doubled where two equal letters on X may be one copy.
 - **Tests** (d97e4b0d): two no longer depend on the machine's cores or console width.
 - **Touches this side:** nothing on `release/0.3.27` (05a71d0f, waiting on the desk). The 2 January cut takes these.
+
+## 2027-01-02, 88b6bf55..6a6ba044 (Anton's: 127; read by subject, not commit by commit)
+
+- **Quality limit** (5b825554, D27): a variant is read from QUAL 15, no longer 20, on benchmark genomes and exomes.
+- **Engine** (79f5b021): a reference call the file writes under a longer change meets the module's reference row.
+- **Percentiles** (794d9f06 and after): count the rows the comparison group's curve counted; out in 0.3.30.
+- **Comparison report**: a prediction model has a column for everyone (3bc6fd07); scores each person's own run asked for
+  are shown, an out-of-date one computed again (5ccbbe00, eea641b6); another change at a tested place is named (c3d0df6d).
+- **Report**: evidence letters explained, findings as cards on a phone (f4a8eb69); how common a condition is comes from the
+  module's README first (16f6d044); an uncertain reading is marked in the overview (0ddcaacf).
+- **App**: By trait has a line for the absolute risk (25cf83f4), empty until just-prs gives figures; the ancestry tab's short
+  words, and the phone's top bar fits again (ea2e9877).
+- **Validation**: 23 Austrian and 11 British genomes against their owners' answers, published genotypes, the 2015 files and
+  PLINK2; results in `docs/validation/` and the paper's Section 4.6.
+- **Seats**: a neon-reviewer for the paper (c72edd2a). Decisions D20 to D27.
+- **Touches this side:** the next release prepares every genome again (D27). D22: no change on bioethical, legal or
+  gatekeeping grounds without Anton's review. D25: main takes the latest dependencies as soon as they work.
