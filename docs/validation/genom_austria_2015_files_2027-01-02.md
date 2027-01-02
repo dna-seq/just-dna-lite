@@ -65,10 +65,30 @@ The app never infers from a file it moved from GRCh37, so the last row is expect
 | PGA6 | rs11032074 | A/G | A/A | 13 A, 1 G |
 
 **One inferred result is wrong.** PGA1 has both letters at rs62445286: our own new alignment also shows 30 A and 16 C.
-DeepVariant wrote no record there, and the app read the missing record as two reference copies. The two other inferred
+DeepVariant could not decide there, and just-pipelines leaves undecided places out of the final file, so the app read the
+missing record as two reference copies. The two other inferred
 results in the table cannot be settled with so few reads of the second letter. In 25 other cases the 2015 file does
 state the genotype the app inferred, and all 25 agree. 23 of them are Factor V Leiden (rs6025), where nobody has the
 risk letter.
+
+## Inferred results against the caller's full files
+
+DeepVariant also writes a full file per person that says, for every stretch of the genome, whether it saw the reference,
+a change, or could not decide. All 7,217 inferred results of the 23 people were looked up there (28 of them are also in
+the 2015 files).
+
+| What the full file says | Inferred results |
+|---|---|
+| Two reference copies | 7,196 (99.7%) |
+| Could not decide, with reads of a second letter | 6 |
+| Could not decide, no change seen | 8 |
+| No line | 7 |
+
+The six are rs62445286 (PGA1) and rs116400099 (PGA5, PGA20, PGA21, PGA22, PGA6). A final file that kept undecided places
+would stop the app from inferring at them.
+
+The same lookup explains the 117 genotypes that stand only in the 2015 file with no record in ours: DeepVariant could not
+decide at 57, called two reference copies at 59, and has no line at 1.
 
 ## How it was done
 
@@ -85,7 +105,7 @@ risk letter.
 
 - Both files come from the same sequencing reads, so agreement says nothing about sequencing errors.
 - The 2015 file is not the truth. A difference says that one of the two is wrong, not which.
-- The 7,189 inferred results are not confirmed by this: the 2015 file has no usable call there either, which fits two
-  reference copies but does not prove them.
+- The 7,189 inferred results with no usable call in the 2015 file rest on DeepVariant's full file alone, which comes from
+  the same reads.
 
 Read counts for every difference: [genom_austria_2015_files_2027-01-02.csv](genom_austria_2015_files_2027-01-02.csv).
