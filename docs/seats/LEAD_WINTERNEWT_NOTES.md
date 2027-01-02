@@ -28,18 +28,15 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   (17 and 55 min in the two runs before), the slowest answer meanwhile 6.8 s against a limit of 8. Sent to the twin and the sysadmin;
   the move is theirs. A later commit named for the demo needs its own run: the data copy is `~/data/jdl-demo-20261230` (`run.sh TAG`, a
   synced worktree `.worktrees/live-check`, removed after this run). Not covered: whale's processor has no AVX2.
-- **The demo's move to 0.3.30 (2027-01-01):** the sysadmin's trial on the demo's host passed (657842200); Anton's lead agrees to any time
-  (657843929). Waits for winternewt's word on the sysadmin's desk item; then tell Anton's lead it is up, who clicks through it. Going back means
-  restoring the copy of the whole data folder, never 0.3.28 on data 0.3.30 wrote. Anton's lead computes the 350 saved scores again and sends
-  a file: it must be `prs_results.json` (a `prs_scores/` file is refused by modification time, `cached_score`); run it through `run.sh` first.
-  **The recalculated files came back (657920480) and passed the live check on 0.3.30, 2027-01-01 20:21 CET:** 354 scores shown, kept in
-  `~/data/jdl-demo-20261230/scores-0330/`. The sysadmin is asked to put them in before 0.3.30's first start, since its reports and comparison
-  are written from them. At 20:25 CET the live site still ran the old version; winternewt has the command for the move.
-  The unchanged command with the score files included was confirmed to winternewt (657944905). 2027-01-02, morning: the site still runs the old version.
+- **The demo runs 0.3.30 since 2027-01-02 21:25 CET** (the person ran it; 658482255), with the recalculated 354 scores; it wrote its own
+  comparison by 21:33. Clicked through from outside at 1500 and 390 px: every tab opens, no failed request. Told to the twin (658485610), whose
+  lead clicks through it too. Going back means restoring the whole data folder (the sysadmin keeps 0.3.28 with its data about two weeks), never
+  0.3.28 on data 0.3.30 wrote. The check copy `~/data/jdl-demo-20261230/` stays for the next release's check. Two faults seen: the phone's top
+  bar (fixed by ea2e9877) and server folders in the sample and module lists (fixed here); both go live with the next release.
 - **European disease figures (40 rows, 27 diseases; the twin's table, just-prs #22):** passed to just-prs (hand-6ef9234f86f1707ae260c24f);
   their answer (657951615, 657961636) carried back to the twin 2027-01-02 (658142470). just-prs will take a `country` argument and keep
-  `same_measure_as_us`, in the first release that shows the American figures or the next; whether it shows them waits for winternewt
-  (desk #1641). The twin agreed to the whole design (658150130), corrected four rows (93a5430b) and confirmed the last two figures in the
+  `same_measure_as_us`, in the first release that shows the American figures or the next; winternewt said yes on 2027-01-02
+  (desk #1641, option 1: the 925 scores with a measured effect; the others keep N/A). The twin agreed to the whole design (658150130), corrected four rows (93a5430b) and confirmed the last two figures in the
   papers (f31f99c7); all passed on. Nothing to build here until that release.
 - **Next release prepares every genome again:** the quality limit is 15 instead of 20 on main since 5b825554 (D27).
 - **Windows uninstall (#53) on main 2026-12-30** (95a5a447): nobody has clicked the question on a real Windows computer yet; the person chose to publish without that.

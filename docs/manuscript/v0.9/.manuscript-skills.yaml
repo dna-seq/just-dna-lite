@@ -98,8 +98,11 @@ coauthors:
         Supplementary Table S4. Module sources (v0.9): https://docs.google.com/document/d/1fIU2Jgl7Q0Y7_Em9XWnPqRcDAgRMQymtFQNcADK1A_k/edit
         Supplementary Table S5. PGS Catalog coverage of just-prs (v0.9): https://docs.google.com/document/d/1XuTNFaRLHBgptR1mjHufujjAowtDg80kIX1sQW5X80w/edit
         1. Changes from v0.8 to v0.9: https://docs.google.com/spreadsheets/d/1G-2gjRC44DTPejvWxLWksVU-OIwHjTPqY86hEuPf3Dk/edit
+        '1. Just-DNA-Lite: a Local-First, Open-Source Platform for Personal Genome Annotation and Polygenic Risk Scoring (v0.9, 2 January 2027, night)': https://docs.google.com/document/d/11ZF8YlAh8mtm9hNeiYtFfppxPfw52aJovuR7shi4KXU/edit
       circulated:
       - date: '2026-12-29'
         commit: 98e536e7
+      - date: '2027-01-02'
+        commit: b9beeb94
 other_models:
 - codex/gpt-6.1-sol
