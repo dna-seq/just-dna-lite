@@ -35,6 +35,12 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   **The recalculated files came back (657920480) and passed the live check on 0.3.30, 2027-01-01 20:21 CET:** 354 scores shown, kept in
   `~/data/jdl-demo-20261230/scores-0330/`. The sysadmin is asked to put them in before 0.3.30's first start, since its reports and comparison
   are written from them. At 20:25 CET the live site still ran the old version; winternewt has the command for the move.
+  The unchanged command with the score files included was confirmed to winternewt (657944905). 2027-01-02, morning: the site still runs the old version.
+- **European disease figures (40 rows, 27 diseases; the twin's table, just-prs #22):** passed to just-prs (hand-6ef9234f86f1707ae260c24f);
+  their answer (657951615, 657961636) carried back to the twin 2027-01-02 (658142470). just-prs will take a `country` argument and keep
+  `same_measure_as_us`, in the first release that shows the American figures or the next; whether it shows them waits for winternewt
+  (desk #1641). Nothing to build here until that release.
+- **Next release prepares every genome again:** the quality limit is 15 instead of 20 on main since 5b825554 (D27).
 - **Windows uninstall (#53) on main 2026-12-30** (95a5a447): nobody has clicked the question on a real Windows computer yet; the person chose to publish without that.
 - **Done 2026-12-30:** six roadmap items open on a readable state (774c006a); the plan-mirror watcher runs; just-prs 0.12.12's August
   table never matched our prepared genomes, so no saved score is computed again.
