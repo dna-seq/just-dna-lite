@@ -38,6 +38,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **2 January, later:** Section 4.2 has a new segment AT1: the app against PLINK2 on the 23 Austrian genomes (68 models, 1,564 results; 575 of 575 within 0.01 where PLINK2 reads every variant; recounted from the CSV of the lead's 00eb434b). Build started after it. Still to write when tables exist: Austrian sex and colours, ancestry placement of the 23, old against new Austrian variant files.
 
+**2 January, about 05:00 CET (unattended):** the Austrian answers are in the Section 4.6 paragraph (sex 23 of 23, eyes 1 of 1 read, not red 2 of 2 inferred; the lead's 0782419b). Not rebuilt after it. Ancestry placement of the 23 (the lead's 658072583: all 23 European; 17 north-western, 4 Eastern, 2 Tuscan; strong for 4; one read as 89 % Ashkenazi by the other model and placed in Tuscany at 95 %) has no committed table yet: asked the lead for one; it belongs in Supplementary S19 and fills the "German whole genome was not measured" gap. No question of mine is on the desk or owed there: the dashboard-stage run is a bare go, and the Conclusion stays as it is unless Anton says otherwise.
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
