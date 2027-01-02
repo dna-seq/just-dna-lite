@@ -632,7 +632,7 @@ project calls all 23 European and says no more of their families, so "Austrian" 
 | The answer is worded strong / fair / weak | 4 / 10 / 9 | 8 / 0 / 0 |
 
 The other three British people are refused by the European gate. The model has no Central European group, and it shows: 17 Austrians are nearest to the north-western
-group but mostly without a strong probability, and seven of the 23 give the Eastern European group between 0.24 and 0.66. This is what
+group but mostly without a strong probability, and six of the 23 give the Eastern European group between 0.24 and 0.65. This is what
 the 13 sparse German arrays hinted at. **A gap in the gate:** the Austrian placed in the Tuscan group at 0.95 reads as 89 % Ashkenazi
 Jewish in the gnomAD mixture. The European model has no such group, the gate does not look at that share, and so the answer is
 strong and wrong in kind. Nothing was changed from these people.
