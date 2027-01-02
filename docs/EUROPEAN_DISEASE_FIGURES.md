@@ -73,7 +73,7 @@ asked or examined. The two are different quantities, so read the column on the A
   was not checked a second time.
 - **Checked by just-prs against the sources, 2 January 2027** ([its issue](https://github.com/dna-seq/just-prs/issues/22)): no value was wrong. On its word the asthma rows moved to the newer survey (2019/2020), the heart attack rows gained their ranges, the bowel disease row reads "nearly", and the diabetes rows say that diabetes in pregnancy is left out. The two figures it could not confirm were then read in the papers (the lead, same day): depression 24.9 % is the paper's own figure for major depressive disorder at some time in life ([its table 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC10168151/): men 19.2 %, women 30.5 %, all 24.9 %), and the erratum to the rheumatoid arthritis paper ([PMID 27752758](https://link.springer.com/article/10.1007/s00393-016-0191-2)) corrects the letters and colours of three figures and no number, so 0.95 % stands.
 - **Read only as abstracts:** hypertensive disorder, rheumatoid arthritis, psoriasis, inflammatory bowel disease and
-  Alzheimer disease. The rheumatoid arthritis paper has an erratum (PMID 27752758) that could not be opened.
+  Alzheimer disease. The rheumatoid arthritis paper's erratum (PMID 27752758) was read later; see the check above.
 - **Left out:** heart failure, because the paper is closed and its age range is unknown, and hypothyroidism, because the
   pooled figure contradicts another in the same paper.
 - **Added after the check:** Alzheimer disease, from studies of the 1990s.
