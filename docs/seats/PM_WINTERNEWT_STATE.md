@@ -1,4 +1,4 @@
-**just-dna-lite: where it stands** (updated 2027-01-01, 18:10 CET)
+**just-dna-lite: where it stands** (updated 2027-01-02, 05:55 CET)
 
 just-dna-lite reads a person's genome file on their own computer and writes a report in plain words. **Version 0.3.30 is out** since the night of 1 January ([download and notes](https://github.com/dna-seq/just-dna-lite/releases/tag/v0.3.30)).
 
@@ -15,8 +15,8 @@ just-dna-lite reads a person's genome file on their own computer and writes a re
 - ✅ **More polygenic score percentiles are right in 0.3.30.** Of 64 scores checked against another program on two public genomes, 53 and 55 now come within one point; before, 45 in each. The reference file this needs is public since 1 January, and the app fetches it by itself. Scores computed before 0.3.30 have to be computed again to get them.
 
 **Next**
-1. ⏳ The public demo moves to the new interface.
+1. ⏳ The public demo moves to the new interface. Tried and ready; it waits for winternewt's yes ([desk #1637](https://github.com/fogbank-isles/desk/issues/1637)).
 2. ⏳ The app follows the module store, which moves to its next version by about 10 January, perhaps within days. 0.3.30 is built to go on installing modules from it.
-3. ⏳ The next release. Written, with all tests passing: a 23andMe file or an older-build genome gets its conversion data from a button in the app (about 1.8 GB to download, 16 minutes when tried), a failed module download no longer breaks the module you had, and a file with guessed (imputed) results says so. Still to do: the move to the module store's next version, and trying that button in the installed app on Windows and a Mac. No date yet; it follows the store.
+3. ⏳ The next release. Written, with all tests passing: a 23andMe file or an older-build genome gets its conversion data from a button in the app (about 1.8 GB to download, 16 minutes when tried), a failed module download no longer breaks the module you had, and a file with guessed (imputed) results says so. Also written: fewer correct results are left out, because the limit on how sure a reading must be went from 20 to 15 ([why](https://github.com/dna-seq/just-dna-lite/blob/main/docs/validation/quality_limit_2027-01-02.md)); after the update each genome is read again at its next analysis. Still to do: the move to the module store's next version, and trying that button in the installed app on Windows and a Mac. No date yet; it follows the store.
 4. ⏳ A person opens the installed app on Windows and on a Mac: only GitHub's machines have so far.
 5. ⏳ The other plan items: rough dates, or what holds each one up, on the [roadmap](https://github.com/dna-seq/just-dna-lite/blob/main/docs/ROADMAP.md).
