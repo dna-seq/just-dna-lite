@@ -2419,6 +2419,20 @@ def test_the_served_api_answers_over_a_real_socket(home: Path) -> None:
         proc.wait(timeout=30)
 
 
+def test_a_man_s_x_written_as_one_letter_counts_as_read(home: Path) -> None:
+    """DeepVariant writes a man's single X as "1" and the stretches X shares with Y as "0/1": left out of the count, the
+    one-letter calls made seven British men read 55 to 68 % "one copy changed" (2027-01-02)."""
+    add_sample(home, "alice", "s1.vcf")
+    folder = home / "output" / "alice" / "s1"
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [("X", 1_000 + i, "C", "T", "0/1", 30, 40) for i in range(5)]
+    rows += [("X", 50_000_000 + i, "C", "T", "1", 30, 40) for i in range(95)] + [("X", 90_000_000, "C", "T", ".", 30, 40)]
+    pl.DataFrame(rows, schema={"chrom": pl.String, "start": pl.UInt32, "ref": pl.String, "alt": pl.String,
+                               "GT": pl.String, "DP": pl.Int32, "GQ": pl.Int32}, orient="row"
+                 ).write_parquet(folder / "user_vcf_normalized.parquet")
+    assert sample_qc.compute_qc("alice/s1", folder).chrx_het_share == 0.05
+
+
 #: (chrom, start, ref, alt, GT, DP, GQ) and what each row is, the expected counts below summed from these words.
 QC_ROWS = [
     ("1", 100, "A", "G", "0/1", 10, 30),        # SNV, transition, het

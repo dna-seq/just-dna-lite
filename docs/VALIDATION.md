@@ -210,6 +210,13 @@ two-caller rules). Of those who answered, got a result, and of those matched:
 (4 answered); red hair 0 of 7 got a result, since "not red" needs four reference positions read. No
 disagreement. Thirteen people answered at all, two of them without a genome.
 
+**UK, the same 11 people with reads realigned to GRCh38** (2027-01-02, [page](validation/v8_pgp_uk_2027-01-02.md)). Every
+answer that could be compared agrees: sex 11 of 11; blood group O or not 7 of 7 (5 read, 2 inferred); blue or brown eyes 4 of 4
+(2 read, 2 inferred); "not red" hair 7 of 7 (all inferred). The project's old files left 2 of the 7 blood groups, 2 of the 4 eye
+colours and all 7 hair colours without a result. Nobody of the 11 has red hair, so a false "not red" could not show here. The sex check first read all seven men as women, because
+DeepVariant writes a man's single X as one letter and `sample_qc` counted only two-letter calls; the count was mended and the
+comparison repeated.
+
 **Genome in a Bottle, six benchmark VCFs** (not full call sets): blood group 3 of 3 read and 2 of 3 inferred;
 lactase 1 of 1 read and 1 of 3 inferred. The inferred blood-group disagreement is one person whose record says
 B+ and who reads T/T; the realigned trio below shows that reading is the genome's, not the benchmark file's.

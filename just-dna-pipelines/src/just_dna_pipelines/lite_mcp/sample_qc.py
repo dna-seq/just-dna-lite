@@ -39,7 +39,8 @@ QC_FILENAME = "sample_qc.json"
 #: Raise when the same normalized file would now give other numbers. 2: rows with no alternate allele (a chip's
 #: reference genotypes, a VCF's reference records) are `reference_calls`, no longer among `other_variants`.
 #: 3 adds `callset_type`, just-vcf's reading of the file's kind. 4 adds the sex and the species the file shows.
-QC_VERSION = 4
+#: 5 counts an X call written as one letter (a man's single X) in `chrx_het_share`.
+QC_VERSION = 5
 #: `callset_scope` of a genotyping-chip export, beside the restoration gate's own `wgs` and `targeted`.
 CHIP_SCOPE = "chip"
 #: The flank the restoration gate reads the callset scope with, so the two never disagree.
@@ -192,6 +193,8 @@ def compute_qc(sample_id: str, folder: Path) -> SampleQc:
         all_one.alias("alt_one"),
         (alts.list.len() > 1).alias("multi"),
         called.alias("called"),
+        # A caller may write a man's single X as one letter ("1"): a call, of one version.
+        (called | (first.is_in(["", "."]).not_() & second.is_null())).alias("read"),
         (called & (first != second)).alias("het"),
         (called & (first == second) & (first != "0")).alias("hom_alt"),
         pl.col("GT").fill_null("").str.contains("|", literal=True).alias("phased"),
@@ -215,7 +218,7 @@ def compute_qc(sample_id: str, folder: Path) -> SampleQc:
             TRANSITIONS)).sum().alias("tv"),
     ).collect().row(0, named=True)
     per_chrom = (frame.group_by("chrom").agg(pl.len().alias("n"), pl.col("het").sum().alias("het"),
-                                             pl.col("called").sum().alias("called"))
+                                             pl.col("read").sum().alias("read"))
                  .sort("chrom").collect())
     counts = {r["chrom"]: int(r["n"]) for r in per_chrom.iter_rows(named=True)}
     x = next((r for r in per_chrom.iter_rows(named=True) if r["chrom"] == "X"), None)
@@ -249,7 +252,7 @@ def compute_qc(sample_id: str, folder: Path) -> SampleQc:
         callset_scope=str(scope), callset_scope_reason=reason,
         callset_type=facet.get("callset_type"),
         calls_per_chromosome={c: counts[c] for c in PRIMARY_CONTIGS if c in counts},
-        chrx_het_share=_ratio(int(x["het"]), int(x["called"])) if x else None,
+        chrx_het_share=_ratio(int(x["het"]), int(x["read"])) if x else None,
         chry_calls=counts.get("Y", 0), mt_calls=counts.get("MT", 0),
     )
 
