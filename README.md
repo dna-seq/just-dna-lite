@@ -138,7 +138,7 @@ podman-compose up --build
 
 With Docker Compose the last line is `docker compose up --build`. Open `http://localhost:3007`. Reports land in `my_results/`. The first Ensembl cross-check, if you turn it on, downloads about 14 GB into a volume that survives restarts.
 
-There is no prebuilt image to pull yet. Compose builds it from this repository.
+Compose builds the image from this repository. Each release is also published as a prebuilt image, `ghcr.io/dna-seq/just-dna-lite` with the version as its tag (`0.3.30`); `latest` follows the newest code, not the newest release. The automatic check on it only loads the app and shows its commands; it does not run a genome.
 
 </details>
 
