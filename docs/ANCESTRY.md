@@ -619,6 +619,24 @@ separate decision. Chosen on the same folds and so slightly flattering:
 the prior's 60 alleles (log loss 0.58, 0.30 and 0.35 at 20, 60 and 200) and the positions (their choice and
 pruning used everyone).
 
+**Whole genomes of Central Europe, 2 January 2027: 23 Austrians** ([Genom Austria](https://www.genomaustria.at/unser-genom/),
+realigned to GRCh38, about 176,000 positions read each), with the 11 British genomes realigned in the same way beside them. The
+project calls all 23 European and says no more of their families, so "Austrian" is the project's label.
+
+| | Austrian (23) | British whom the model answers for (8) |
+|---|---|---|
+| Continental group European | 23 | 8 |
+| Placed in the north-western European group | 17 | 7 |
+| Placed in the Eastern European group | 4 | 0 |
+| Placed in the Tuscan group | 2 | 1 |
+| The answer is worded strong / fair / weak | 4 / 10 / 9 | 8 / 0 / 0 |
+
+The other three British people are refused by the European gate. The model has no Central European group, and it shows: 17 Austrians are nearest to the north-western
+group but mostly without a strong probability, and seven of the 23 give the Eastern European group between 0.24 and 0.66. This is what
+the 13 sparse German arrays hinted at. **A gap in the gate:** the Austrian placed in the Tuscan group at 0.95 reads as 89 % Ashkenazi
+Jewish in the gnomAD mixture. The European model has no such group, the gate does not look at that share, and so the answer is
+strong and wrong in kind. Nothing was changed from these people.
+
 **`gnomad_mixture`**: no accuracy on real people of known ancestry has been measured. On simulated people who are
 exactly a mixture of the groups (`docs/ancestry/gnomad_admixture.md`), a share is recovered within about one
 percentage point on average and within 3.4 points for the worst of 180 people with 30 % of markers uncovered.
