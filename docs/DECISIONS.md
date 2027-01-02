@@ -379,3 +379,17 @@ pushed there. A branch kept on purpose is a short experiment still running. A se
 the lead, who does (D2).
 
 Rejected: seats working for long on forks and branches of their own, which then drift apart and build the same thing twice.
+
+## D27 — The call-quality limit is 15, no longer 20 (2027-01-02)
+
+Anton, in `#just-dna-lite > human decisions`, on the lead's question whether the limit can go from 20 to 15
+(https://longevity-genie.zulipchat.com/#narrow/channel/656392/topic/human.20decisions/near/658089229): "Yes it can".
+
+Decided: `quality_filters.min_qual` is 15 in both `modules.yaml` files. The measurement is
+`docs/validation/quality_limit_2027-01-02.md`: against the Genome in a Bottle truth sets, the calls between 15 and 20 of
+the six genomes our pipeline called with DeepVariant are 96 to 99 % right, and three Austrians had lost a hair-colour
+position to the old limit. A normalized file made under 20 is stale by its filter hash and is made again at its next
+run; the paper's counts are made again on the new limit.
+
+Rejected: staying at 20, which on those six genomes keeps 4,963 wrong calls out and drops 182,056 right ones; and a
+limit per variant caller, which fits each caller better but adds a setting nobody can check on an unlabelled file.

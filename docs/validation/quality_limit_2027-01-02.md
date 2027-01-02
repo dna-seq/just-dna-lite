@@ -1,6 +1,8 @@
 # The quality limit: 20 against 15
 
-The app drops a call whose quality (QUAL) is under 20 (`quality_filters.min_qual` in `modules.yaml`). report-ui-builder found that our
+**Decided on 2 January 2027: the limit is 15** (Anton, decision D27 in `docs/DECISIONS.md`). This page is the measurement it rests on, written while the limit was 20.
+
+The app dropped a call whose quality (QUAL) was under 20 (`quality_filters.min_qual` in `modules.yaml`). report-ui-builder found that our
 own pipeline's DeepVariant calls lose about 520,000 calls a genome to it. This page measures what a limit of 15 would bring back, on people
 whose true genotypes are known (Genome in a Bottle v4.2.1, GRCh38, chromosomes 1 to 22).
 

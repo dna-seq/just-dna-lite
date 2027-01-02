@@ -34,6 +34,7 @@ this file, and the kit's role. Rewritten on 2026-12-29; the state below on 2027-
 - **Promised to Anton:** a trial European model with a Central European group (some Austrians teach, the others test), and the
   model holding back when a genome reads as mostly Ashkenazi. Nothing published before Anton saw the numbers.
 - **Waits for Anton: the quality limit.** Measured on 11 genomes and 14 exomes (`docs/validation/quality_limit_2027-01-02.md`); 15 recommended,
+- **Quality limit: decided 15 on 2 January (D27, Anton's "Yes it can", 658089229); `min_qual` is 15 in both `modules.yaml` files.** Left: report-ui-builder makes the 34 genomes and the reports again; the paper's counts are made again (writer); the letters to the two projects wait for the new reports (just-dna-curation/lead makes the Gmail drafts).
   asked in the validation topic (658084857), copy in human decisions (kept post `hd-quality-limit`). On yes: change `min_qual` in both
   `modules.yaml` files, docs and tests, then normalize again and remake the paper's numbers.
 - **Done:** Dog traits 0.1.14, page posted and cleared by the model reviewer; no real dog has a record at the fifteen new places.

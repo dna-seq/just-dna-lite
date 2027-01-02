@@ -94,7 +94,7 @@ class QualityFilters(BaseModel):
 quality_filters:
   pass_filters: ["PASS", "."]
   min_depth: 10
-  min_qual: 20
+  min_qual: 15
 ```
 
 - Set any field to `null` or `0` to disable that filter.

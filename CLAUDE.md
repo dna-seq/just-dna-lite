@@ -2155,7 +2155,9 @@ toggles Zenodo import.
 ## VCF quality filtering
 
 `quality_filters` in `modules.yaml` (`pass_filters: ["PASS", "."]`, `min_depth`, `min_qual`; null or 0
-disables; absent section = no filtering) is applied in `user_vcf_normalized`. A non-partitioned
+disables; absent section = no filtering) is applied in `user_vcf_normalized`. The defaults are depth 10 and QUAL 15
+(20 until 2027-01-02; Anton's decision D27 on `docs/validation/quality_limit_2027-01-02.md`: against GIAB, the calls between
+15 and 20 of our own DeepVariant genomes are 96 to 99 % right). A non-partitioned
 `quality_filters_config` asset hashes it, so a change marks normalized partitions stale.
 
 - **Never bypass**: every annotation path reads the normalized parquet, never the raw VCF. The HF engine
