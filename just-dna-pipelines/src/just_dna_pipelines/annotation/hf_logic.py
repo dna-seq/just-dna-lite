@@ -321,6 +321,51 @@ def _as_module_writes_one_copy(vcf_lf: pl.LazyFrame, weights_lf: pl.LazyFrame, k
     )
 
 
+def _reference_as_module_spells(vcf_lf: pl.LazyFrame, weights_lf: pl.LazyFrame) -> pl.LazyFrame:
+    """The sample's reference calls in the module's spelling of the reference, where the file's is longer.
+
+    A file may state a place under another change than the module tests: `CAATT>C 0/0` where the module reads
+    `CA>C` (a dog's FGA, 24 public dogs, just-dna-curation's model reviewer, 2027-01-02). The call says the animal
+    has the reference letters over the whole of `CAATT`, so over `CA` too, yet the joins compare the letters whole
+    and `CAATT/CAATT` met no row: the page said the module describes only other versions of a place whose
+    reference genotype it does describe. Such a call takes the module's `ref` and is written in its letters, as
+    many as the file wrote. Only a call whose every letter is the file's reference, whose `ref` begins with the
+    module's shorter one, at a place where the module authors the reference genotype and no row under the file's
+    own `ref`; of several shorter spellings the longest is taken. A call that carries the file's other change
+    (`C/CAATT`) is left as it is: a different change, which matches nothing.
+    """
+    vcf_schema = vcf_lf.collect_schema()
+    weight_names = weights_lf.collect_schema().names()
+    if not {"chrom", "start", "ref", "genotype"} <= set(vcf_schema.names()) or not {"chrom", "start", "ref", "genotype"} <= set(weight_names):
+        return vcf_lf
+    letters = pl.col("genotype").list
+    is_reference = ((letters.len() > 0) & (letters.n_unique() == 1) & (letters.first() == pl.col("ref"))).fill_null(False)
+    placed = weights_lf.filter(pl.col("chrom").is_not_null() & pl.col("start").is_not_null() & pl.col("ref").is_not_null())
+    authored = placed.filter(is_reference).select("chrom", "start", _module_ref="ref").unique()
+    own = placed.select("chrom", "start", "ref").unique()
+    mapping = (
+        vcf_lf.filter(is_reference).select("chrom", "start", "ref").unique()
+        .join(own, on=["chrom", "start", "ref"], how="anti")
+        .join(authored, on=["chrom", "start"])
+        .filter((pl.col("ref").str.len_chars() > pl.col("_module_ref").str.len_chars())
+                & pl.col("ref").str.starts_with(pl.col("_module_ref")))
+        .collect()
+        .sort("chrom", "start", "ref", pl.col("_module_ref").str.len_chars(), "_module_ref", descending=[False, False, False, True, False])
+        .unique(["chrom", "start", "ref"], keep="first", maintain_order=True)
+    )
+    if mapping.is_empty():
+        return vcf_lf
+    respelled = pl.col("_module_ref").is_not_null() & is_reference
+    return (
+        vcf_lf.join(mapping.lazy(), on=["chrom", "start", "ref"], how="left")
+        .with_columns(
+            pl.when(respelled).then(pl.col("_module_ref").repeat_by(letters.len())).otherwise(pl.col("genotype")).alias("genotype"),
+            pl.when(respelled).then(pl.col("_module_ref")).otherwise(pl.col("ref")).alias("ref"),
+        )
+        .drop("_module_ref")
+    )
+
+
 def _covered_reference_rows(annotated_lf: pl.LazyFrame, module_name: str) -> pl.DataFrame:
     """The matched reference rows (`chrom`, `start`, `ref`, `genotype`) that a wider matched reference row already states.
 
@@ -527,6 +572,7 @@ def annotate_vcf_with_module_weights(
                 on=["chrom", "start"],
                 how="semi"
             )
+            vcf_filtered = _reference_as_module_spells(vcf_filtered, weights_lf)
             vcf_filtered = _as_module_writes_one_copy(vcf_filtered, weights_lf, ["chrom", "start"])
 
             # Join on position + genotype. The genotype lists hold allele *strings*, not GT

@@ -1324,6 +1324,66 @@ class TestOneCopyIsOneStatement:
             assert pl.read_parquet(out)["conclusion"].to_list() == [expected]
 
 
+class TestReferenceCallUnderAnotherChange:
+    """A file may state a place under a longer change than the module tests (`CAATT>C` where the module reads
+    `CA>C`): its reference call is the module's reference genotype too (a dog's FGA, 2027-01-02)."""
+
+    #: start, the file's ref, GT and letters, the letters read (None: no result)
+    CASES = [
+        (100, "CAATT", "0/0", ["CAATT", "CAATT"], ["CA", "CA"]),   # reference under the longer spelling
+        (200, "CAATT", "0/1", ["C", "CAATT"], None),                # carries the file's other change
+        (300, "CAATT", "1/1", ["C", "C"], None),                    # two copies of it: never the module's C/C
+        (400, "CA", "0/0", ["CA", "CA"], ["CA", "CA"]),             # the module's own spelling, as before
+        (500, "C", "0/0", ["C", "C"], None),                        # a shorter reference says nothing of the A
+        (600, "CGATT", "0/0", ["CGATT", "CGATT"], None),            # other letters: another place in effect
+        (700, "CAATT", "0", ["CAATT"], ["CA"]),                     # one copy written once keeps its one letter
+    ]
+
+    #: letters equal to the module's `C/C` under a `ref` that is not its `CA`: discarded by the ref rule
+    DISCARDED = {300, 500}
+
+    def _run(self, tmp_path, lead_rows):
+        from just_dna_pipelines.annotation.hf_logic import annotate_vcf_with_module_weights
+
+        start, ref, gt, letters, _ = map(list, zip(*self.CASES))
+        lead = tmp_path / "weights.parquet"
+        pl.DataFrame(lead_rows, schema_overrides={"chrom": pl.String, "start": pl.Int64}).write_parquet(lead)
+        info = ModuleInfo(name="panel", repo_id="org/repo", path=str(tmp_path), weights_url=str(lead))
+        vcf = pl.LazyFrame({"chrom": ["15"] * len(start), "start": start, "rsid": [None] * len(start), "ref": ref,
+                            "alt": ["C"] * len(start), "GT": gt, "genotype": letters},
+                           schema_overrides={"rsid": pl.String})
+        out, matched, _ = annotate_vcf_with_module_weights(vcf, "panel", tmp_path / "out.parquet", module_info=info)
+        return pl.read_parquet(out), matched
+
+    def _lead(self, genotypes):
+        rows = [(s, g, f"{s}:{'/'.join(g)}") for s in [c[0] for c in self.CASES] for g in genotypes]
+        return {"module": ["panel"] * len(rows), "rsid": [f"rs{s}" for s, _, _ in rows], "chrom": ["15"] * len(rows),
+                "start": [s for s, _, _ in rows], "ref": ["CA"] * len(rows), "genotype": [g for _, g, _ in rows],
+                "conclusion": [c for _, _, c in rows]}
+
+    def test_a_reference_call_under_a_longer_change_reads_as_the_modules_reference(self, tmp_path):
+        result, matched = self._run(tmp_path, self._lead([["CA", "CA"], ["C", "CA"], ["C", "C"], ["CA"]]))
+        read = result.filter(pl.col("conclusion").is_not_null())
+        expected = {c[0]: c[4] for c in self.CASES if c[4] is not None}
+        assert {r["start"]: r["genotype"] for r in read.iter_rows(named=True)} == expected
+        assert {r["start"]: r["conclusion"] for r in read.iter_rows(named=True)} == {
+            s: f"{s}:{'/'.join(g)}" for s, g in expected.items()}
+        assert matched == read.height
+        # A call that met no row keeps the file's own letters and ref. Two calls are gone: their letters equal
+        # the module's two-copy genotype under another ref, which the ref rule discards as it did before.
+        kept = result.filter(pl.col("conclusion").is_null())
+        assert {r["start"]: (r["ref"], r["genotype"]) for r in kept.iter_rows(named=True)} == {
+            c[0]: (c[1], c[3]) for c in self.CASES if c[4] is None and c[0] not in self.DISCARDED}
+        assert dict(result.select("start", "GT").iter_rows()) == {
+            c[0]: c[2] for c in self.CASES if c[0] not in self.DISCARDED}
+
+    def test_a_module_without_the_reference_genotype_reads_nothing_from_it(self, tmp_path):
+        result, matched = self._run(tmp_path, self._lead([["C", "CA"], ["C", "C"]]))
+        assert matched == 0 and result["conclusion"].null_count() == result.height
+        assert dict(result.select("start", "ref").iter_rows()) == {
+            c[0]: c[1] for c in self.CASES if c[0] not in self.DISCARDED}
+
+
 class TestPositionJoinRequiresRefAgreement:
     """Genotype lists hold allele strings, so a shared ALT alone can collide two variants."""
 

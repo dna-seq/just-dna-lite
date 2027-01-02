@@ -994,6 +994,12 @@ was lost in the report, not here.
   narrower reference row goes when the wider one's alternates hold its own. Two records where a change **is** called are
   never joined (which copy carries which needs phase): the module's narrow row then speaks for its one change alone.
   Tests: `test_hf_modules.py::TestOneAbsenceWrittenTwice`.
+- **A reference call under a longer change is the module's reference genotype too** (`_reference_as_module_spells`, before
+  the position join): a file's `CAATT>C 0/0` where the module reads `CA>C` takes the module's `ref` and letters, so its
+  `CA/CA` row matches. Only a call whose every letter is the file's reference, whose `ref` begins with the module's shorter
+  one, where the module authors the reference genotype and no row under the file's own `ref`. A call carrying the file's
+  other change stays as written and matches nothing. Tests: `test_hf_modules.py::TestReferenceCallUnderAnotherChange`
+  (a dog's FGA, just-dna-curation's model reviewer, 2027-01-02).
 - **Contigs go through `just_dna_format.vrs.normalize_chrom`**, mapped over distinct contigs as one
   vectorized replace. A `^chr` strip turns `chrM` into `M` and silently drops all mtDNA.
 - **The rsid join explodes semicolon-separated VCF IDs** (`_vcf_rsid_join_keys` → `_rsid_join_key`,
