@@ -827,20 +827,34 @@ def requested_prs_rows(sample_dir: Path, pgs_ids: list[str], superpopulation: Op
     return rows
 
 
-def saved_requested_rows(sample_dir: Path) -> list[dict]:
+def saved_requested_rows(sample_dir: Path, superpopulation: Optional[str] = None,
+                         scorer: Optional[Scorer] = None) -> list[dict]:
     """The scores this sample's own run was asked for and that are still saved for it, as `requested_prs_rows` gives
-    them, for a comparison: it scores nothing and writes nothing.
+    them, for a comparison.
 
-    Read id by id from the per-score files (`cached_score`), so a score the person removed stays out, as does one
-    computed on an earlier reading of the genome. An id the scorer could not score has no row here.
+    Read id by id from the per-score files, so a score the person removed stays out, as does one that never could be
+    scored. A saved score that is out of date (the genome was read again, just-prs or its reference distributions
+    changed) is scored again, as a module's own are: left out without a word, a whole page lost its scores (2027-01-02).
     """
     record = sample_dir / REQUESTED_PRS_FILENAME
-    if not record.is_file():
+    if not record.is_file() or not (sample_dir / NORMALIZED_PARQUET_NAME).exists():
         return []
     asked = json.loads(record.read_text(encoding="utf-8")).get("key", {}).get("pgs_ids", [])
-    found = [cached_score(sample_dir, i) for i in asked]
-    return [{k: _percentile_text(v) if k == "percentile" else v for k, v in row.items() if k != "ancestry"}
-            for row in found if row is not None]
+    kept = [i for i in asked if (DEFAULT_BASIS.folder(sample_dir) / f"{i}.json").is_file()]
+    found = {i: row for i in kept if (row := cached_score(sample_dir, i)) is not None}
+    outdated = [i for i in kept if i not in found]
+    again = score_ids_cached(sample_dir, outdated, superpopulation or "EUR", scorer) if outdated else ScoredIds()
+    found.update(again.rows)
+    rows = []
+    for pgs_id in kept:
+        if pgs_id in found:
+            rows.append({k: _percentile_text(v) if k == "percentile" else v
+                         for k, v in found[pgs_id].items() if k != "ancestry"})
+        else:
+            rows.append({"pgs_id": pgs_id, "percentile": "", "percentile_reliable": False,
+                         "percentile_caveat": f"scoring failed: {SCORING_FAILED_TEXT}" if pgs_id in again.failed
+                         else "not scored for this file"})
+    return rows
 
 
 def score_trait_ids(pgs_ids: list[str]) -> dict[str, list[str]]:

@@ -1091,7 +1091,7 @@ def build_comparison(sample_dirs: list[Path], labels: list[str], user_name: str 
 
     ``pgs_ids`` are PGS Catalog scores to compute for everyone, shown in the polygenic scores section (as a single
     run's ``--pgs``; Anton, 2026-12-25: intelligence scores beside a module that declares none). The scores each
-    person's own run was asked for are shown as saved, without asking again (2027-01-02: 69 scores computed for each of
+    person's own run was asked for are shown as saved, an outdated one scored again (2027-01-02: 69 scores computed for each of
     23 people stood in none of the comparison's columns)."""
     if len(sample_dirs) < 2 or len(sample_dirs) != len(labels):
         raise ValueError("a comparison needs two or more samples, one label each")

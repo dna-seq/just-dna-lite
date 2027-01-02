@@ -161,7 +161,13 @@ def test_a_comparison_reads_the_scores_a_run_asked_for_as_saved(tmp_path: Path) 
     next(sample.rglob("PGS000020.json")).unlink()                                 # removed by the person: stays out
     assert [r["pgs_id"] for r in saved_requested_rows(sample)] == ["PGS000018"]
     pl.DataFrame({"chrom": ["1", "2"], "start": [1, 2]}).write_parquet(sample / "user_vcf_normalized.parquet")
-    assert saved_requested_rows(sample) == []                                     # the genome was read again since
+    again: list[list[str]] = []                                                   # the genome was read again since
+    def scorer(normalized: Path, ids: list[str], ancestry: str) -> list[dict]:
+        again.append(list(ids))
+        return [_scored(i) for i in ids]
+    assert [r["pgs_id"] for r in saved_requested_rows(sample, "EUR", scorer)] == ["PGS000018"]
+    assert [r["pgs_id"] for r in saved_requested_rows(sample, "EUR", scorer)] == ["PGS000018"]
+    assert again == [["PGS000018"]]                                               # once, and never the removed one
 
 
 def test_requested_scores_are_scored_cached_and_reach_the_prs_section(tmp_path: Path) -> None:

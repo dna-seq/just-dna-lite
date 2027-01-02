@@ -6820,7 +6820,7 @@ def build_report_context(
         requested = [] if "prs" in off else requested_prs_rows(modules_dir.parent, pgs_ids or [], superpopulation)
         if saved_scores and "prs" not in off:
             asked = {r["pgs_id"] for r in requested}
-            requested += [r for r in saved_requested_rows(modules_dir.parent) if r["pgs_id"] not in asked]
+            requested += [r for r in saved_requested_rows(modules_dir.parent, superpopulation) if r["pgs_id"] not in asked]
         placed_scores = place_requested_scores(
             ([longevity_data] if longevity_data else []) + other_modules_data, module_infos,
             requested_score_views(requested, score_trait_ids([r["pgs_id"] for r in requested]), superpopulation))
