@@ -26,6 +26,18 @@ this file, and the kit's role. Rewritten on 2026-12-29; the state below on 2027-
    many reads; PGA10 has a depth of about 20. Then: validation against the site's hair and eye colours and the sex, naming a genome only
    by the site's PGA number.
 
+## Night of 2 January 2027: validation on 34 new genomes
+
+- **Done, on main and posted in the validation topic:** 11 British and 23 Austrian genomes against their own statements (no
+  disagreement), app percentiles against PLINK2 on the 23 (575 of 575 within 0.01 where PLINK2 reads every place), the European
+  ancestry model on both groups (`docs/ANCESTRY.md`), and the sex check's count of a man's one-letter X (`sample_qc`, version 5).
+- **Promised to Anton:** a trial European model with a Central European group (some Austrians teach, the others test), and the
+  model holding back when a genome reads as mostly Ashkenazi. Nothing published before Anton saw the numbers.
+- **Promised to report-ui-builder:** measure the quality limit 20 against 15 on HG002, HG004 and another caller's file, then put it to
+  Anton with the cost for the paper (every genome normalized again). Their script: run folder `austria-0102`, `truth.py`.
+- **Running:** Dog traits 0.1.14 on the 24 dogs (run folder `dogs-0114`); then look at MTM1 on X in male dogs and answer 658040410.
+- The other 90 British genomes stay unaligned (Anton).
+
 ## How this seat works today
 
 - **Where code is written.** Never in the shared checkout: its local `main` split from the remote on
