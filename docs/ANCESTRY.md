@@ -637,6 +637,11 @@ the 13 sparse German arrays hinted at. **A gap in the gate:** the Austrian place
 Jewish in the gnomAD mixture. The European model has no such group, the gate does not look at that share, and so the answer is
 strong and wrong in kind. Nothing was changed from these people.
 
+Read again at the quality limit of 15 (2027-01-02), every placement is the same and the probabilities move in the third decimal.
+A trial that taught a Central European group on three quarters of the Austrians placed none of the other quarter in it (0 of 22,
+four folds; 0 of 11 British): 16 or 17 people are too few beside reference groups of 100 to 200, and the Austrians' Fst is 0.001 to the
+north-western group and 0.0014 to the Ukrainians. No such group was added.
+
 **`gnomad_mixture`**: no accuracy on real people of known ancestry has been measured. On simulated people who are
 exactly a mixture of the groups (`docs/ancestry/gnomad_admixture.md`), a share is recovered within about one
 percentage point on average and within 3.4 points for the worst of 180 people with 30 % of markers uncovered.

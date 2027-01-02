@@ -228,6 +228,10 @@ agrees: sex 23 of 23 (read), "not red" hair 2 of 2 (inferred), blue eyes 1 of 1 
 person. What these genomes test better: [the genotypes the project published](validation/genom_austria_published_genotypes_2027-01-02.md)
 and [percentiles against PLINK2](manuscript/benchmarks/2027-01-02-austrian-percentiles-against-plink2/README.md).
 
+**The same 34 genomes at the quality limit of 15** (2027-01-02, the day the limit moved from 20). Both tables come out the same, answer for
+answer, for the Austrian and the British people. Each Austrian genome gains 210,000 to 273,000 calls and each British one 112,000 to
+135,000. The 1,587 Austrian polygenic scores do not move, because scoring already read the calls the filter set aside.
+
 ### The first realigned trio (HG002 with his parents HG003 and HG004), 2026-12-25
 
 The first full call sets on GRCh38 (reads realigned to Ensembl's reference, DeepVariant 1.10; depth 44.7, 33.6 and
