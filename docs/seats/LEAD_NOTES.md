@@ -33,9 +33,10 @@ this file, and the kit's role. Rewritten on 2026-12-29; the state below on 2027-
   ancestry model on both groups (`docs/ANCESTRY.md`), and the sex check's count of a man's one-letter X (`sample_qc`, version 5).
 - **Promised to Anton:** a trial European model with a Central European group (some Austrians teach, the others test), and the
   model holding back when a genome reads as mostly Ashkenazi. Nothing published before Anton saw the numbers.
-- **Promised to report-ui-builder:** measure the quality limit 20 against 15 on HG002, HG004 and another caller's file, then put it to
-  Anton with the cost for the paper (every genome normalized again). Their script: run folder `austria-0102`, `truth.py`.
-- **Running:** Dog traits 0.1.14 on the 24 dogs (run folder `dogs-0114`); then look at MTM1 on X in male dogs and answer 658040410.
+- **Waits for Anton: the quality limit.** Measured on 11 genomes and 14 exomes (`docs/validation/quality_limit_2027-01-02.md`); 15 recommended,
+  asked in the validation topic (658084857), copy in human decisions (kept post `hd-quality-limit`). On yes: change `min_qual` in both
+  `modules.yaml` files, docs and tests, then normalize again and remake the paper's numbers.
+- **Done:** Dog traits 0.1.14, page posted and cleared by the model reviewer; no real dog has a record at the fifteen new places.
 - The other 90 British genomes stay unaligned (Anton).
 
 ## How this seat works today
