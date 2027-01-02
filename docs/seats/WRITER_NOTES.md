@@ -34,6 +34,8 @@ Written 30 December 2026, about 17:10 CET, on frida's line for Anton: Fable is n
 
 **2 January, 01:30 CET:** the lead split the Austrian work (658041962): reports, cohort pages and scores are the report-ui-builder's; scores by PLINK2 and results against the page's answers are the lead's; the published genotypes are the correspondence seat's; the paper text is mine. Written: the published-genotypes paragraph in Section 4.6 (370 of 379, from the correspondence seat's branch `docs/austria-published`, d24bbb36, recounted from its CSV). Pushed as 0c96e9c3 once the page was on main (2565c3a6). Build and read the printed paragraph. Still to write when their tables exist: sex and colours, score agreement with PLINK2, ancestry placement of the 23.
 
+**2 January, morning:** the 11 British genomes on new GRCh38 files are in Section 4.6 (sex 11 of 11, blood group 7 of 7, eyes 4 of 4, not red 7 of 7; the 11 added results are all inferred; from `docs/validation/v8_pgp_uk_2027-01-02.md`, the lead's 6065f72c), and Genom Austria is in Data Availability. Not rebuilt after this edit. Kit v0.8.55 held like 53 and 54. Running as of 03:00 CET: the Austrian check against the page's answers and PLINK2 (lead), reports and scores per person (report-ui-builder), the old Austrian variant files (correspondence).
+
 **List 2, wait for Friday** (claims in the paper, decisions, anything costly to undo):
 
 - **Any edit to the master or the supplement.** This includes: the Key features ancestry entry (still nine sentences while the detail is in S19; with the Abstract after desk 303); Section 3.1's "A report in use" paragraph, which still describes the stored 2.1.0 report beside a Figure 4 of 3.1.0; the reader stops left open (list in the entry of this date below).
