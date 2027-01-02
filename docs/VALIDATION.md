@@ -223,7 +223,10 @@ B+ and who reads T/T; the realigned trio below shows that reading is the genome'
 The six people are tied to their survey rows by the Coriell catalogue, which names each one's Personal Genome
 Project participant code (see the trio).
 
-**Austria**: no genome is here yet. The survey side gives sex for 23, hair colour for 2 and eye colour for 1.
+**Austria, 23 genomes realigned to GRCh38** (2027-01-02, [page](validation/v8_genom_austria_2027-01-02.md)). Every stated answer
+agrees: sex 23 of 23 (read), "not red" hair 2 of 2 (inferred), blue eyes 1 of 1 (read). The project's page has no survey: one line a
+person. What these genomes test better: [the genotypes the project published](validation/genom_austria_published_genotypes_2027-01-02.md)
+and [percentiles against PLINK2](manuscript/benchmarks/2027-01-02-austrian-percentiles-against-plink2/README.md).
 
 ### The first realigned trio (HG002 with his parents HG003 and HG004), 2026-12-25
 
