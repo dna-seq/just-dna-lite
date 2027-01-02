@@ -32,7 +32,7 @@ priming, `LEAD_WINTERNEWT.md` beside this file, then `LEAD.md`, and the kit's ro
   comparison by 21:33. Clicked through from outside at 1500 and 390 px: every tab opens, no failed request. Told to the twin (658485610), whose
   lead clicks through it too. Going back means restoring the whole data folder (the sysadmin keeps 0.3.28 with its data about two weeks), never
   0.3.28 on data 0.3.30 wrote. The check copy `~/data/jdl-demo-20261230/` stays for the next release's check. Two faults seen: the phone's top
-  bar (fixed by ea2e9877) and server folders in the sample and module lists (fixed here); both go live with the next release.
+  bar (fixed by ea2e9877) and server folders in the sample and module lists (f1f4146a); both go live with the next release.
 - **European disease figures (40 rows, 27 diseases; the twin's table, just-prs #22):** passed to just-prs (hand-6ef9234f86f1707ae260c24f);
   their answer (657951615, 657961636) carried back to the twin 2027-01-02 (658142470). just-prs will take a `country` argument and keep
   `same_measure_as_us`, in the first release that shows the American figures or the next; winternewt said yes on 2027-01-02
